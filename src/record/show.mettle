@@ -1,4 +1,4 @@
-// Prints what records hold.
+// prints what records hold.
 
 import "std/io";
 import "port/port";
@@ -14,11 +14,11 @@ fn alph_record_pid(pid: Word) {
   print("{(Word)(pid >> ALPH_PLACE_SHIFT)}:{slot}.{turn}");
 }
 
-// Prints the last `most` messages of count records, oldest first, one to a
+// prints the last `most` messages of count records, oldest first, one to a
 // line: when it ran, in microseconds before the last one, the actor it was
-// for as place:slot.turn, its tag, arg and ref, and who sent it. Records
-// with clocks are read as one, in the order things ran. Without clocks
-// they are printed one after another. Up to 64 records.
+// for as place:slot.turn, its tag, arg and ref, and who sent it. records
+// with clocks are read as one, in the order things ran. without clocks
+// they are printed one after another. up to 64 records.
 export fn alph_record_show(r: AlphRecord*, records: Word, most: Word) {
   var count: Word = records;
   if (count > 64) {

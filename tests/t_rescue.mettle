@@ -1,11 +1,11 @@
-// Work stuck behind a long handler, with every other scheduler asleep and
-// nobody spinning: the watchdog must get it moving. Checks, in order:
-//   1. a socket owner whose scheduler is in a 60 ms handler hears about
-//      data on its socket within a few ms: the watchdog reads the socket
-//      for the stuck scheduler, and an idle scheduler steals the owner
-//   2. a plain actor queued behind the same kind of handler runs within a
-//      few ms: an idle scheduler steals it
-// Each runs a few rounds, after an idle pause long enough for every spin to
+// work stuck behind a long handler, with every other scheduler asleep and
+// nobody spinning: the watchdog must get it moving. checks, in order:
+//   1. a socket owner whose scheduler is in a 60 ms handler hears about data
+//      on its socket within a few ms: the watchdog reads the socket for the
+//      stuck scheduler, and an idle scheduler steals the owner
+//   2. a plain actor queued behind the same kind of handler runs within a few
+//      ms: an idle scheduler steals it
+// each runs a few rounds, after an idle pause long enough for every spin to
 // have stopped paying.
 
 import "std/io";
@@ -19,7 +19,8 @@ const START: int64 = ALPH_TAG_USER + 1;
 const POKE: int64 = ALPH_TAG_USER + 2;
 const ROUNDS: int64 = 3;
 const HOG_MS: int64 = 60;
-const LIMIT_MS: int64 = 20;     // generous for a 5 ms watchdog pause, far below HOG_MS
+// generous for a 5 ms watchdog pause, far below HOG_MS
+const LIMIT_MS: int64 = 20;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;
@@ -28,7 +29,8 @@ var g_hog: int64 = 0;
 var g_owner: int64 = 0;
 var g_plain: int64 = 0;
 var g_ready: int64 = 0;         // the owner armed its socket
-var g_heard_at: int64 = 0;      // when the owner got ALPH_TAG_IO, or the plain actor POKE
+// when the owner got ALPH_TAG_IO, or the plain actor POKE
+var g_heard_at: int64 = 0;
 var g_hog_from: int64 = 0;      // when the hog started its long handler
 
 fn expect(ok: bool, what: string) {
@@ -76,7 +78,7 @@ fn plain(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Spawns the hog and the others as its siblings, so all start on one
+// spawns the hog and the others as its siblings, so all start on one
 // scheduler.
 fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {

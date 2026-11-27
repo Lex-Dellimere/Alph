@@ -1,5 +1,5 @@
-// Counts the primes below a million on four cores at once. The boss hands
-// the range out in chunks. A worker that answers gets the next chunk, so a
+// counts the primes below a million on four cores at once. the boss hands
+// the range out in chunks. a worker that answers gets the next chunk, so a
 // core that is free does more of the work.
 //
 //   mettle --build --release examples/spread.mettle -I ports/host -o spread

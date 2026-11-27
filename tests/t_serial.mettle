@@ -1,6 +1,6 @@
-// A serial device opened for a line (port/serial): bytes cross it both
-// ways exactly as they were sent. The device here is a pseudo-terminal,
-// which takes the same settings as a real serial port.
+// a serial device opened for a line (port/serial): bytes cross it both ways
+// exactly as they were sent. the device here is a pseudo-terminal, which
+// takes the same settings as a real serial port.
 
 import "std/io";
 import "port/serial";
@@ -18,7 +18,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Writes n in decimal at out, returns how many digits.
+// writes n in decimal at out, returns how many digits.
 fn digits(out: uint8*, n: int32) -> int32 {
   var text: uint8[12];
   var count: int32 = 0;
@@ -62,7 +62,7 @@ fn main() -> int32 {
   expect(line >= 0, "the device opens as a line ({line})");
   expect(alph_serial_open("/dev/no-such-device", 115200) < 0, "a device that is not there does not");
 
-  // Every byte value that a terminal would otherwise change or act on.
+  // every byte value that a terminal would otherwise change or act on.
   var sent: uint8[8];
   sent[0] = 10;   // newline
   sent[1] = 13;   // carriage return

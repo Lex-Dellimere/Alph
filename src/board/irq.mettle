@@ -1,21 +1,14 @@
-// Interrupts as messages, on a board. A source of external interrupts (a
+// interrupts as messages, on a board. a source of external interrupts (a
 // pin, a sensor that has a reading, a counter that wrapped) is given an
 // actor and a tag: each interrupt sends that actor one message, with the
-// source in arg and how many there have been in ref. The handler then runs
+// source in arg and how many there have been in ref. the handler then runs
 // like any other, outside the interrupt, so it may take its time.
-//
-// A device that keeps asking until it is answered has to be quieted in the
-// interrupt itself, or the interrupt comes again at once: give a function
-// for that. It runs in the interrupt and should do nothing else.
-//
-// If the actor's mailbox is full the message is lost and the count still
-// goes up, so the actor sees from ref that it missed some.
 
 import "port/port";
 import "port/line";
 import "alph/actor/actor";
 
-// One source: who is told, and how.
+// one source: who is told, and how.
 export struct AlphIrq {
   source: Word;
   to: Word;
@@ -44,7 +37,7 @@ fn alph_irq_trap(source: int32) {
   }
 }
 
-// Gives the interrupts their node and the memory for `room` sources. Call
+// gives the interrupts their node and the memory for `room` sources. call
 // it once, before the first on.
 export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word) {
   g_node = node;
@@ -54,9 +47,13 @@ export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word) {
   alph_board_others(&alph_irq_trap);
 }
 
-// From now on each interrupt from `source` sends `to` a message with this
-// tag. quiet, if not 0, is called in the interrupt first, to stop the
-// device asking. Returns ALPH_OK, or ALPH_FULL when every source is taken.
+// from now on each interrupt from `source` sends `to` a message with this
+// tag. quiet, if not 0, is called in the interrupt first, to stop the device
+// asking: a device that keeps asking until it is answered has to be quieted
+// there, or the interrupt comes again at once. quiet should do nothing else.
+// if the actor's mailbox is full the message is lost and the count still goes
+// up, so the actor sees from ref that it missed some. returns ALPH_OK, or
+// ALPH_FULL when every source is taken.
 export fn alph_irq(source: Word, to: Word, tag: Word, quiet: fn(Word) -> void) -> Word {
   if (g_count >= g_room) {
     return ALPH_FULL;

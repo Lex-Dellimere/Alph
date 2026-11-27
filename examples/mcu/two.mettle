@@ -1,12 +1,12 @@
-// Two boards of one device working as one, with no bigger machine: the two
-// chips of a robot's arm, say, joined by a serial line. Each board does one
+// two boards of one device working as one, with no bigger machine: the two
+// chips of a robot's arm, say, joined by a serial line. each board does one
 // kind of work for the other and asks the other for the kind it cannot do
-// itself. Neither knows the other's actors: a board asks for a kind, and
+// itself. neither knows the other's actors: a board asks for a kind, and
 // alph finds who does it at the other end of the line.
 //
-// This file is the whole program for both boards. two_a.mettle and
+// this file is the whole program for both boards. two_a.mettle and
 // two_b.mettle only say which board each is. check.sh runs the pair in two
-// QEMUs.
+// qemus.
 //
 //   mettle --release examples/mcu/two_a.mettle --target riscv32-none \
 //       --board qemu-virt --emit-flat two_a.bin -I ports/mcu
@@ -50,11 +50,10 @@ fn grip(n: Word) -> Word {
   return (Word)(n * 2);
 }
 
-// Asks for one number at a time. The line sends nothing again, so a
+// asks for one number at a time. the line sends nothing again, so a
 // question with no answer by the next tick is asked once more, and the
-// answer to any asking of it will do. The board
-// stops when it has its six answers and the other board has asked for
-// nothing for a second.
+// answer to any asking of it will do. the board stops when it has its six
+// answers and the other board has asked for nothing for a second.
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   var s: Asker* = (Asker*)a->state;
   if (m->tag == ALPH_WORKED) {
@@ -99,7 +98,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// Board `place` (0 or 1) does the kind with its own number and asks for
+// board `place` (0 or 1) does the kind with its own number and asks for
 // the other.
 export fn two(place: Word) -> int32 {
   alph_board_start();

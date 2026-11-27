@@ -1,10 +1,10 @@
-// A guard brings a thread back when a handler crashes: a trap the compiler
+// a guard brings a thread back when a handler crashes: a trap the compiler
 // put in (a bad index, a division by zero, a null pointer) or a fault signal
-// such as SIGSEGV. The crash ends the handler, not the process.
+// such as sigsegv. the crash ends the handler, not the process.
 //
-// Mettle's runtime asks a hook where to resume before it ends the process.
-// A guard is a saved place to resume: the registers a function must keep,
-// the stack pointer and the return address, like setjmp. Build with -s:
+// mettle's runtime asks a hook where to resume before it ends the process.
+// a guard is a saved place to resume: the registers a function must keep,
+// the stack pointer and the return address, like setjmp. build with -s:
 // without it a trap is an inline exit that never reaches the hook.
 
 extern fn mettle_crash_set_live_recovery(point: int64, wait: int64, jump: int64) with none;
@@ -13,7 +13,8 @@ extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with
 extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 const GUARDS: int64 = 64;
-const BELOW: int64 = 1048576;  // how much deeper the stack may be when it crashes
+// how much deeper the stack may be when it crashes
+const BELOW: int64 = 1048576;
 const ABOVE: int64 = 65536;
 
 export struct AlphGuard {
@@ -30,8 +31,8 @@ var g_guards: int64[64];
 var g_guard_lock: int32 = 0;
 var g_guard_hooked: int32 = 0;
 
-// Saves where to resume. Returns 0 now, and 1 a second time when a crash
-// comes back here. The frame that calls it must still be running then.
+// saves where to resume. returns 0 now, and 1 a second time when a crash
+// comes back here. the frame that calls it must still be running then.
 @naked export fn AlphGuard_save__ptr(g: AlphGuard*) -> int64 {
   asm {
     mov [rdi], rbx
@@ -65,7 +66,7 @@ var g_guard_hooked: int32 = 0;
   }
 }
 
-// The runtime calls these three on a crash. The first runs inside a signal
+// the runtime calls these three on a crash. the first runs inside a signal
 // handler, so it only reads: it finds the armed guard of the thread whose
 // stack holds the address.
 fn alph_guard_point(stack: int64) -> int64 {
@@ -89,7 +90,7 @@ fn alph_guard_jump(slot: int64) {
   alph_guard_resume(slot);
 }
 
-// Makes g the calling thread's guard. False when 64 threads have one.
+// makes g the calling thread's guard. false when 64 threads have one.
 export fn AlphGuard_open__ptr(g: AlphGuard*) -> bool {
   var here: int64 = 0;
   var found: bool = false;
@@ -123,7 +124,7 @@ export fn AlphGuard_close__ptr(g: AlphGuard*) {
   }
 }
 
-// From here a crash on this thread resumes at the last save.
+// from here a crash on this thread resumes at the last save.
 export fn AlphGuard_arm__ptr(g: AlphGuard*) {
   g->armed = 1;
 }

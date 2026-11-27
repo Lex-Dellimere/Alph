@@ -1,15 +1,15 @@
-// Counts the primes below two million on however many machines run this
-// program. Every machine runs the same code: each knows how to count a
-// chunk and shares that work. The one started as the boss hands the chunks
+// counts the primes below two million on however many machines run this
+// program. every machine runs the same code: each knows how to count a
+// chunk and shares that work. the one started as the boss hands the chunks
 // out, and alph sends each to one of its own cores or to another machine,
 // wherever it should be done first.
 //
-// With no arguments two machines run in this one process:
+// with no arguments two machines run in this one process:
 //
 //   mettle --build -s --release examples/share.mettle -I ports/host -o share
 //   ./share
 //
-// On two computers, each with the other's address:
+// on two computers, each with the other's address:
 //
 //   ./share helper 192.168.1.10
 //   ./share boss 192.168.1.20
@@ -22,7 +22,7 @@ import "alph/batch/batch";
 
 const CHUNK: Word = 10000;
 const CHUNKS: Word = 200;
-const PRIMES: Word = 0;  // the kind of job: in is a chunk, out the primes in it
+const PRIMES: Word = 0;  // a kind of job: in is a chunk, out its primes
 const GO: Word = 1;
 const BOSS_PORT: int64 = 7451;
 const HELPER_PORT: int64 = 7452;
@@ -54,7 +54,7 @@ fn count_primes(job: AlphJob*) -> Word {
   return 0;
 }
 
-// What every machine does: three cores, the one kind of work, shared.
+// what every machine does: three cores, the one kind of work, shared.
 fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64) {
   m->init(3, first, false);
   m->peer(other, 3, ip, port);
@@ -87,7 +87,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
     println("port {BOSS_PORT} is taken");
     return 1;
   }
-  thread_sleep_ms(150);  // a moment for the helper to be heard, if there is one
+  thread_sleep_ms(150);  // time for the helper to be heard, if there is one
   g_boss.cores.send(pid, GO, 0);
   g_boss.run();
   g_boss.shut();
@@ -103,7 +103,7 @@ fn helper_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// The address a.b.c.d in text as one number, 0 when it is not one.
+// the address a.b.c.d in text as one number, 0 when it is not one.
 fn address(text: cstring) -> uint32 {
   var part: int64[4];
   var at: int32 = 0;
@@ -133,7 +133,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       println("the address should look like 192.168.1.10");
       return 2;
     }
-    if (argv[1][0] == 104) {  // h: a helper waits for work until it is stopped
+    if (argv[1][0] == 104) {  // h: a helper waits for work until stopped
       machine(&g_helper, 3, 0, ip, BOSS_PORT);
       if (g_helper.start(HELPER_PORT) != ALPH_OK) {
         println("port {HELPER_PORT} is taken");

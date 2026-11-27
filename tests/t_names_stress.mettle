@@ -1,15 +1,13 @@
-// Names under heavy concurrency. alph_whereis reads the name table from
+// names under heavy concurrency. alph_whereis reads the name table from
 // handlers with no lock while writers (register, unregister, exit) take one;
-// removed entries are freed later and the table resizes as it fills. This
-// test hammers all of that and checks that:
-//   - a name never has two holders (each key has an atomic holder count that
-//     must go from 0 to 1 on every successful register);
-//   - no lookup crashes or returns a pid that is not a slot of this node;
-//   - once everyone has stopped, no name is left and every count is 0;
-//   - the table still works afterwards.
-// 128 churners register, unregister and sometimes stop while holding names;
-// a supervisor respawns them until told to stop. 64 readers look names up in
-// a loop. The main thread lets them run for about two seconds.
+// removed entries are freed later and the table resizes as it fills. checks
+// that a name never has two holders (each key's atomic holder count goes from
+// 0 to 1 on every register), that no lookup crashes or returns a pid that is
+// not a slot of this node, that no name or count is left once everyone has
+// stopped, and that the table still works afterwards. 128 churners register,
+// unregister and sometimes stop while holding names; a supervisor respawns
+// them until told to stop. 64 readers look names up in a loop for about two
+// seconds.
 
 import "std/io";
 import "std/mem";
@@ -38,8 +36,8 @@ var tns_seed: int64 = 0;
 var tns_regs: int64 = 0;
 var tns_lookups: int64 = 0;
 var tns_hits: int64 = 0;
-var tns_uniq: int64 = 0;         // a register that found the key already counted
-var tns_bad_pid: int64 = 0;      // a lookup that returned a pid that is no slot
+var tns_uniq: int64 = 0;  // a register that found the key already counted
+var tns_bad_pid: int64 = 0;  // a lookup that returned a pid that is no slot
 var tns_final: int64 = 0;        // 1 ok, 2 failed: the fresh actor's checks
 
 fn expect(ok: bool, what: string) {
@@ -57,15 +55,13 @@ fn tns_next(x: int64) -> int64 {
   return (x * 1103515245 + 12345) & 2147483647;
 }
 
-// ---- churners ----------------------------------------------------------------
-
 struct TnsChurn {
   x: int64;
   nkeys: int64;
   keys: int64[4];
 }
 
-// Runs when a churner exits however it exits, before the runtime drops its
+// runs when a churner exits however it exits, before the runtime drops its
 // names: the counts must be right by the time anyone else can take them.
 fn churn_exit(ctx: AlphCtx*, reason: int64) -> int64 {
   var c: TnsChurn* = (TnsChurn*)ctx->state;
@@ -104,7 +100,7 @@ fn churn_register(ctx: AlphCtx*, c: TnsChurn*) {
   }
 }
 
-// Drops the key at position at; the count goes down before the name goes.
+// drops the key at position at; the count goes down before the name goes.
 fn churn_unregister(ctx: AlphCtx*, c: TnsChurn*, at: int64) {
   var key: int64 = c->keys[at];
   alph_atomic_add(&tns_holders[key], -1);
@@ -136,7 +132,8 @@ fn churner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     c->x = tns_next(c->x);
     var r2: int64 = c->x >> 8;
     if (c->nkeys > 0 && r1 % (50 * OPS_PER_TICK) == 0) {
-      return alph_stop(ctx, ALPH_NORMAL);  // keeps its names: the exit hook settles the counts
+      // keeps its names: the exit hook settles the counts
+      return alph_stop(ctx, ALPH_NORMAL);
     }
     if (c->nkeys == 0 || (c->nkeys < HOLD_MAX && r2 % 2 == 0)) {
       churn_register(ctx, c);
@@ -147,8 +144,6 @@ fn churner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   alph_send(ctx, ctx->self, TNS_TICK, 0);
   return ALPH_CONTINUE;
 }
-
-// ---- readers -----------------------------------------------------------------
 
 struct TnsRead {
   x: int64;
@@ -189,8 +184,6 @@ fn reader(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- parent of both ----------------------------------------------------------
-
 struct TnsParent {
   alive: int64;
 }
@@ -205,8 +198,8 @@ fn spawn_churner(ctx: AlphCtx*, p: TnsParent*) {
   }
 }
 
-// Starts the churners and readers, replaces each churner that stops until
-// the stop flag is set, and ends itself once every child is gone.
+// starts the churners and readers, replaces each churner that stops until the
+// stop flag is set, and ends itself once every child is gone.
 fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var p: TnsParent* = (TnsParent*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -233,7 +226,7 @@ fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A fresh actor on the emptied table: registers, finds, drops.
+// a fresh actor on the emptied table: registers, finds, drops.
 fn finalizer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     var ok: bool = true;

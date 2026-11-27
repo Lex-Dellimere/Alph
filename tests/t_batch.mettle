@@ -1,7 +1,7 @@
-// Batches and the machine (src/batch, src/machine) on one machine: every
-// piece of a batch is answered once with the right result, a second batch
-// can follow the first, messages that are not the batch's are left to the
-// actor, and pieces of a kind no place can run come back as gone.
+// batches and the machine (src/batch, src/machine) on one machine: every
+// piece of a batch is answered once with the right result, a second batch can
+// follow the first, messages that are not the batch's are left to the actor,
+// and pieces of a kind no place can run come back as gone.
 
 import "std/io";
 import "alph/actor/actor";
@@ -107,7 +107,7 @@ fn main() -> int32 {
   g_batch.init(&g_m.places);
   var pid: Word = g_m.cores.spawn_on(0, &boss, (rawptr)&s);
 
-  // A thousand pieces, with other mail for the actor in between.
+  // a thousand pieces, with other mail for the actor in between.
   clear(&t);
   s.kind = DOUBLE;
   s.total = PIECES;
@@ -125,7 +125,7 @@ fn main() -> int32 {
   expect(t.notes == 2, "mail that is not the batch's is left to the actor ({t.notes} of 2)");
   expect(g_m.seats[0].ran > 0 && g_m.seats[1].ran > 0, "both cores that take work took some");
 
-  // The batch again, for a second lot.
+  // the batch again, for a second lot.
   clear(&t);
   s.total = 100;
   g_m.cores.send(pid, GO, 0);
@@ -136,8 +136,8 @@ fn main() -> int32 {
   }
   expect(answered == 100 && t.wrong == 0 && g_batch.over(), "a batch can be begun again ({answered} of 100)");
 
-  // A kind no place can run: every piece comes back as gone, and the batch
-  // is over.
+  // a kind no place can run: every piece comes back as gone, and the batch is
+  // over.
   clear(&t);
   s.kind = NOWHERE;
   s.total = 5;
@@ -145,8 +145,8 @@ fn main() -> int32 {
   g_m.run();
   expect(t.gone == 5 && g_batch.gone == 5 && g_batch.over(), "pieces no place can run come back as gone ({t.gone} of 5)");
 
-  // A batch of no pieces is over at once, and a kind that is not 0 to 7
-  // is refused.
+  // a batch of no pieces is over at once, and a kind that is not 0 to 7 is
+  // refused.
   clear(&t);
   s.kind = DOUBLE;
   s.total = 0;
@@ -155,7 +155,7 @@ fn main() -> int32 {
   expect(g_batch.over() && g_batch.back == 0, "a batch of no pieces is over at once");
   expect(g_m.share(8) == ALPH_GONE && g_m.share(-1) == ALPH_GONE, "a kind that is not 0 to 7 cannot be shared");
 
-  // With room for forty out at once, the batch still sends a core only what
+  // with room for forty out at once, the batch still sends a core only what
   // it can start soon: no more than two pieces wait at one.
   clear(&t);
   s.total = PIECES;
@@ -170,7 +170,7 @@ fn main() -> int32 {
   expect(answered == PIECES && t.twice == 0 && t.wrong == 0, "with more room every piece is still answered once ({answered} of {PIECES}, {t.twice} twice, {t.wrong} wrong)");
   expect(g_most >= 1 && g_most <= 2, "and no more than two wait at a core ({g_most})");
 
-  // The same with no actor of the program's: work does a kind and returns.
+  // the same with no actor of the program's: work does a kind and returns.
   clear(&t);
   var undone: Word = g_m.work(DOUBLE, 300, &fill, &took, (rawptr)&t);
   answered = 0;

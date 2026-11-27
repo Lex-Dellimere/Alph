@@ -1,6 +1,6 @@
-// A board's stamps in the machines' time (AlphMachine_board_now). The board
+// a board's stamps in the machines' time (AlphMachine_board_now). the board
 // is tests/mcu/clock_board.mettle: each job gives back what the board's
-// clock read when it was done. Turned into the machines' time, that must
+// clock read when it was done. turned into the machines' time, that must
 // lie between when the job was sent and when its answer came, give or take
 // the board's tick of a millisecond.
 //

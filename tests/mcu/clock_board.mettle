@@ -1,4 +1,4 @@
-// A board that stamps its work with its own clock, for
+// a board that stamps its work with its own clock, for
 // tests/mcu/clock_host.mettle: its one kind of work gives back what the
 // clock read when the job was done.
 

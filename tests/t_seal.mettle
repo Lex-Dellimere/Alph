@@ -1,7 +1,7 @@
-// A sealed link (src/seal): two machines with the same key talk as before.
-// A datagram in the clear, one sealed with another key, one changed on the
-// way and one played a second time are all dropped, and beats recorded from
-// an earlier run of a machine do not make it look alive.
+// a sealed link (src/seal): two machines with the same key talk as before. a
+// datagram in the clear, one sealed with another key, one changed on the way
+// and one played a second time are all dropped, and beats recorded from an
+// earlier run of a machine do not make it look alive.
 
 import "std/io";
 import "std/thread";
@@ -40,7 +40,8 @@ var g_b_parcels: AlphParcel[2];
 var g_other_seal: AlphSeal;  // seals as B would, with another key,
 var g_other_link: AlphLink;  // through a link that only stands in for B's
 
-var g_old_seal: AlphSeal;    // seals with the right key, as a run of B long over
+// seals with the right key, as a run of B long over
+var g_old_seal: AlphSeal;
 var g_old_link: AlphLink;
 
 var g_ponger: Word = 0;
@@ -77,7 +78,7 @@ struct Driver {
   sum: Word;
 }
 
-// Pings the ponger once B is up. Later counts NOTEs and stops at END.
+// pings the ponger once B is up. later counts NOTEs and stops at END.
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   var d: Driver* = (Driver*)a->state;
   if (m->tag == ALPH_UP) {
@@ -103,7 +104,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// The link's wire format, to make what another machine might send.
+// the link's wire format, to make what another machine might send.
 struct Packet {
   magic: uint32;
   kind: uint32;
@@ -161,9 +162,9 @@ fn main() -> int32 {
   expect(g_b_seal.init(&g_b_link, &key[0]) == ALPH_OK, "B's link is sealed with the same key");
   expect(g_b_seal.init(&g_b_link, &key[0]) == ALPH_GONE, "a link is sealed once");
 
-  // Before B starts: beats recorded from a run of B that is long over are
-  // played to A. They are sealed with the right key, but they were said to
-  // an earlier run of A, so B does not count as alive.
+  // before B starts: beats recorded from a run of B that is long over are
+  // played to A. they are sealed with the right key, but they were said to an
+  // earlier run of A, so B does not count as alive.
   expect(g_a_link.start(port_a) == ALPH_OK, "A listens");
   var third: AlphWire;
   var k: Packet;
@@ -195,7 +196,7 @@ fn main() -> int32 {
   expect(d.rounds == ROUNDS && d.bad == 0, "with the same key, requests and replies cross ({d.rounds} rounds, {d.bad} bad)");
   expect(g_a_link.refused == 0 && g_b_link.refused == 0, "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})");
 
-  // A full parcel crosses sealed too.
+  // a full parcel crosses sealed too.
   var bytes: uint8[1024];
   var want: Word = 1024;
   for i in 0..1024 {
@@ -207,12 +208,12 @@ fn main() -> int32 {
   g_a.run();
   expect(d.sum == want, "and arrive whole ({d.sum} for {want})");
 
-  // The link counts a message as taken a moment after it hands it to its
-  // actor, and the driver may be here before that: wait, so that the
-  // number given to the note below is the next one.
+  // the link counts a message as taken a moment after it hands it to its
+  // actor, and the driver may be here before that: wait, so that the number
+  // given to the note below is the next one.
   thread_sleep_ms(20);
 
-  // From the third socket: a note for the driver, made as B would make it.
+  // from the third socket: a note for the driver, made as B would make it.
   g_other_link.cores = &g_b;
   g_other_link.sealer = 0;
   g_other_link.born = g_b_link.born;
@@ -253,8 +254,8 @@ fn main() -> int32 {
   expect(d.notes == 1, "of five notes only the one sealed with the key and not played before arrives ({d.notes})");
   expect(g_a_link.refused == 4, "the other four are refused ({g_a_link.refused})");
 
-  // The old run's beat again, now that the real B is known: refused, since
-  // it is from before the latest run heard.
+  // the old run's beat again, now that the real B is known: refused, since it
+  // is from before the latest run heard.
   k.kind = 1;
   k.from_life = g_old_link.life;
   n = g_old_seal.make(&sealed[0], (uint8*)&k, 24);

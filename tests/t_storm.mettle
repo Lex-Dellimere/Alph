@@ -1,9 +1,9 @@
-// A crash storm: many actors on every scheduler crash at the same moment,
-// round after round, mixing trapped checks (divide by zero) and faults
-// (a write through a wild pointer). Every crash must end only its own
-// actor, reach its monitor, and leave the node running. Before the Mettle
-// runtime serialized crash reports (Mettle PR #150), two crashes at the
-// same moment ended the whole process (alph/reports/001).
+// a crash storm: many actors on every scheduler crash at the same moment,
+// round after round, mixing trapped checks (divide by zero) and faults (a
+// write through a wild pointer). every crash must end only its own actor,
+// reach its monitor, and leave the node running. two crashes at the same
+// moment end the whole process unless the mettle runtime serializes crash
+// reports (alph/reports/001).
 
 import "std/io";
 import "std/mem";
@@ -17,7 +17,8 @@ const ROUNDS: int64 = 30;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;
-var g_go: int64 = 0;      // the round victims wait for, spinning on their own threads
+// the round victims wait for, spinning on their own threads
+var g_go: int64 = 0;
 var g_wild: int64 = 16;
 
 fn expect(ok: bool, what: string) {
@@ -27,9 +28,9 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Spins until the boss opens the round, so all victims crash together,
-// then crashes one of two ways. Bound, so each has its own thread and the
-// spin blocks nobody else.
+// spins until the boss opens the round, so all victims crash together, then
+// crashes one of two ways. bound, so each has its own thread and the spin
+// blocks nobody else.
 fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == TAG_GO) {
     while (alph_atomic_load(&g_go) < m->arg) {

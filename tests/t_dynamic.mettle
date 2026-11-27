@@ -1,7 +1,7 @@
-// Dynamic supervisors: children started on request up to max_children;
-// transient children restarted after a crash but not after a normal exit;
-// too many restarts end the supervisor and every child; a supervisor whose
-// parent dies stops its children, killing one that ignores the shutdown.
+// dynamic supervisors: children started on request up to max_children;
+// transient children restarted after a crash but not after a normal exit; too
+// many restarts end the supervisor and every child; a supervisor whose parent
+// dies stops its children, killing one that ignores the shutdown.
 
 import "std/io";
 import "std/mem";
@@ -47,7 +47,7 @@ fn kid(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Owns the second supervisor and starts its stubborn children.
+// owns the second supervisor and starts its stubborn children.
 fn mid(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     var spec: AlphDynSpec;
@@ -81,7 +81,8 @@ struct Boss {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    alph_trap_exits(ctx, true);  // the supervisor is linked; its exit must not end the boss
+    // the supervisor is linked; its exit must not end the boss
+    alph_trap_exits(ctx, true);
     var spec: AlphDynSpec;
     alph_dyn_init(&spec, &kid);
     spec.restart = ALPH_TRANSIENT;
@@ -118,14 +119,15 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (b->step == 1 && m->tag == TAG_HELLO) {
     expect(m->arg == 0 && m->from != b->pids[0], "a crashed transient child restarts with a new pid");
-    // One crash at a time, so the restart count is known at each step.
+    // one crash at a time, so the restart count is known at each step.
     alph_send(ctx, b->pids[2], TAG_CRASH, 0);
     b->step = 2;
     return ALPH_CONTINUE;
   }
   if (b->step == 2 && m->tag == TAG_HELLO) {
     expect(m->arg == 2, "only crashed children restart");
-    alph_send(ctx, b->pids[3], TAG_CRASH, 0);  // the third restart is one too many
+    // the third restart is one too many
+    alph_send(ctx, b->pids[3], TAG_CRASH, 0);
     return ALPH_CONTINUE;
   }
   if (b->step == 2 && m->tag == ALPH_TAG_DOWN) {

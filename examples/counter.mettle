@@ -1,4 +1,4 @@
-// A counter actor: three messages from outside, then it halts the node.
+// a counter actor: three messages from outside, then it halts the node.
 
 import "std/io";
 import "alph/alph";

@@ -1,11 +1,11 @@
-// Passive healing: a worker crashes on bad input and its supervisor starts
+// passive healing: a worker crashes on bad input and its supervisor starts
 // a fresh one, with a new pid and its initial state.
 
 import "std/io";
 import "alph/alph";
 
 const TAG_STARTED: int64 = ALPH_TAG_USER;    // from the worker, to the root
-const TAG_SHARE: int64 = ALPH_TAG_USER + 1;  // arg = how many to split 100 between
+const TAG_SHARE: int64 = ALPH_TAG_USER + 1;  // arg = shares to split 100 into
 const TAG_DONE: int64 = ALPH_TAG_USER + 2;   // the root's own timer
 
 struct Worker {

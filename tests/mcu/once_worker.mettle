@@ -1,7 +1,7 @@
-// The board that does the work in the check of a board asking for work
-// done at most once (once_asker.mettle is the other). It counts how often
+// the board that does the work in the check of a board asking for work
+// done at most once (once_asker.mettle is the other). it counts how often
 // each job was done, and in the middle forgets everything it remembered,
-// as a restart would make it. It passes when no job was done twice.
+// as a restart would make it. it passes when no job was done twice.
 
 import "port/port";
 import "port/board";

@@ -1,4 +1,4 @@
-// Lanes between cores (src/cores): a full lane refuses, a full mailbox holds
+// lanes between cores (src/cores): a full lane refuses, a full mailbox holds
 // its lane, mail for a gone actor is dropped, a storm of random sends among
 // many actors loses, doubles and reorders nothing, sends from other threads
 // still arrive, and the cores stop and run again.
@@ -51,8 +51,8 @@ fn place_of(pid: Word) -> Word {
   return (Word)(pid >> ALPH_PLACE_SHIFT);
 }
 
-// A hog keeps core 2 busy while the filler fills the lane from core 1 to
-// core 2, so nothing is taken out of the lane until the hog lets go.
+// a hog keeps core 2 busy while the filler fills the lane from core 1 to core
+// 2, so nothing is taken out of the lane until the hog lets go.
 var g_release: volatile int32 = 0;
 
 struct Fill {
@@ -136,7 +136,7 @@ fn ender(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
-// Talkers send numbered messages to random others; each checks that what
+// talkers send numbered messages to random others; each checks that what
 // comes from each sender comes in order.
 struct Talker {
   id: Word;
@@ -154,7 +154,7 @@ var g_pids: Word[48];
 var g_got: int32 = 0;
 var g_total: int32 = 0;
 
-// A refused MORE is no loss: the mailbox is full, so the talker runs again.
+// a refused MORE is no loss: the mailbox is full, so the talker runs again.
 fn again(a: AlphActor*, t: Talker*) {
   if (t->more == 0 && a->send(a->pid, MORE, 0) == ALPH_OK) {
     t->more = 1;
@@ -203,7 +203,7 @@ fn talker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// An actor fed from a thread that runs no core.
+// an actor fed from a thread that runs no core.
 struct Listener {
   got: Word;
   bad: Word;
@@ -290,7 +290,7 @@ fn main() -> int32 {
   g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
   g_cores.lanes(&g_lanes[0], &g_letters[0], LANE);
 
-  // A full lane, a full mailbox holding its lane, mail for the gone.
+  // a full lane, a full mailbox holding its lane, mail for the gone.
   g_fill.filler = g_cores.spawn_on(1, &filler, 0);
   g_fill.gone = g_cores.spawn_on(2, &ender, 0);
   var hog_pid: Word = g_cores.spawn_on(2, &hog, 0);
@@ -306,7 +306,7 @@ fn main() -> int32 {
   expect(g_fill.y_at_z >= ROOM, "z waited behind y's full mailbox (y had {g_fill.y_at_z} when z got its first)");
   expect(g_fill.bad == 0, "the lane kept order and refused only with ALPH_FULL ({g_fill.bad})");
 
-  // A storm, then the same talkers again with a thread that runs no core
+  // a storm, then the same talkers again with a thread that runs no core
   // sending to one more actor at the same time.
   for i in 0..TALKERS {
     var t: Talker* = &g_talkers[i];
@@ -335,7 +335,7 @@ fn main() -> int32 {
     full = full + g_talkers[i].full;
   }
 
-  // A timer's thread reaches an actor on another core.
+  // a timer's thread reaches an actor on another core.
   var woke: Word = 0;
   g_time.init(&g_core[0].node, &g_timers[0], 4);
   g_time.after(3, g_cores.spawn_on(3, &sleeper, (rawptr)&woke), DUE, 7);

@@ -1,6 +1,6 @@
-// What load shedding (alph_mailbox_shed) must never drop, and when it must
-// not start. Each check runs a few times, since the faults were timing
-// dependent. Checks, in order:
+// what load shedding (alph_mailbox_shed) must never drop, and when it must
+// not start. each check runs a few times, since the faults are timing
+// dependent. checks, in order:
 //   1. a reply to the shedding actor's own request, arriving while it sheds,
 //      is delivered: the request ends in its reply, not a TIMEOUT
 //   2. a TIMEOUT arriving while it sheds is delivered (timers come as
@@ -10,9 +10,9 @@
 //      interval of standing delay first
 //   4. a kill reaches an actor shedding a backlog of stale requests at once
 //   5. a request to a server whose waits are above target and that has been
-//      in one handler longer than the target is refused by its sender at
-//      once (ALPH_BUSY, nothing sent); once the server is idle again,
-//      requests go through
+//      in one handler longer than the target is refused by its sender at once
+//      (ALPH_BUSY, nothing sent); once the server is idle again, requests go
+//      through
 
 import "std/io";
 import "std/thread";
@@ -89,10 +89,10 @@ fn silent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Checks 1 and 2. GO queues two requests to itself, then asks the backend
-// (or the silent one) and stays busy 5 ms, so everything behind it waits
-// above the 1 ms target. The first PAD starts the interval, the second is
-// shed; the answer to the outside request comes during the shedding.
+// checks 1 and 2. GO queues two requests to itself, then asks the backend (or
+// the silent one) and stays busy 5 ms, so everything behind it waits above
+// the 1 ms target. the first PAD starts the interval, the second is shed; the
+// answer to the outside request comes during the shedding.
 fn server_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     alph_mailbox_shed(ctx, 1000, 1000);
@@ -133,7 +133,7 @@ fn server_b(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Sends server_b its requests on ASK: arg 1 for SLOW then FAST, 2 for FAST.
+// sends server_b its requests on ASK: arg 1 for SLOW then FAST, 2 for FAST.
 fn asker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ASK) {
     if (m->arg == 1) {
@@ -157,7 +157,7 @@ fn hog(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Check 4: sheds a flood of requests, each costing 100 us when served.
+// check 4: sheds a flood of requests, each costing 100 us when served.
 fn server_c(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_mailbox_limit(ctx, 100000);
@@ -170,7 +170,7 @@ fn server_c(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Check 5: each request costs 2 ms; waits above 0.5 ms count.
+// check 5: each request costs 2 ms; waits above 0.5 ms count.
 fn server_d(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_mailbox_shed(ctx, 500, 100000);
@@ -182,7 +182,7 @@ fn server_d(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Fills server_d's queue on FLOOD, and tries one more request on PROBE.
+// fills server_d's queue on FLOOD, and tries one more request on PROBE.
 fn prober(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == FLOOD) {
     for i: int64 in 0..m->arg {
@@ -258,7 +258,7 @@ fn main() -> int32 {
     wait_for(&b_ready, 1, 1000);
     alph_node_send(&g_solo, ask, ASK, 1);   // SLOW then FAST: FAST waits 3 ms
     thread_sleep_ms(200);
-    // The asker runs first and queues FAST; the hog then holds the only
+    // the asker runs first and queues FAST; the hog then holds the only
     // scheduler for 5 ms before server_b gets to it.
     alph_node_send(&g_solo, ask, ASK, 2);
     alph_node_send(&g_solo, g_hog, HOG, 0);
@@ -297,12 +297,13 @@ fn main() -> int32 {
   alph_atomic_store(&d_ready, 0);
   g_server = alph_node_spawn(&g_node, 0, &server_d);
   wait_for(&d_ready, 1, 1000);
-  // Bound: on a thread of its own, it runs while the server is in a handler.
+  // bound: on a thread of its own, it runs while the server is in a handler.
   var pr: int64 = alph_node_spawn(&g_node, ALPH_BOUND, &prober);
   var st0: AlphStats;
   alph_node_stats(&g_node, &st0);
   alph_node_send(&g_node, pr, FLOOD, 10);
-  thread_sleep_ms(7);  // the server is in its third 2 ms request, waits above target
+  // the server is in its third 2 ms request, waits above target
+  thread_sleep_ms(7);
   alph_atomic_store(&d_probed, 0);
   alph_node_send(&g_node, pr, PROBE, 0);
   wait_for(&d_probed, 1, 1000);

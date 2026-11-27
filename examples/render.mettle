@@ -1,16 +1,14 @@
-// Renders a Mandelbrot picture in tiles, each tile a job that can run on a
-// CPU core or on the GPU. Both ways call the same escape(), so the pixels
+// renders a mandelbrot picture in tiles, each tile a job that can run on a
+// cpu core or on the gpu. both ways call the same escape(), so the pixels
 // are the same bits either way. alph times the two and sends each tile where
 // it should finish first.
 //
-// Work travels, data stays: a tile rendered on the GPU stays there. When the
-// picture is done the boss asks for it on the host, and alph has the GPU's
-// place bring what it holds across once, in one piece.
-// Copying each tile back as it finished cost three times as much for small
-// tiles, nearly all of it the crossing.
+// a tile rendered on the gpu stays there. when the picture is done the boss
+// asks for it on the host, and alph has the gpu's place bring what it holds
+// across once, in one piece.
 //
-// Every size is also rendered on the cores only and on the GPU only, to show
-// what the choice is worth. Without a GPU it all runs on the cores.
+// every size is also rendered on the cores only and on the gpu only, to show
+// what the choice is worth. without a gpu it all runs on the cores.
 //
 //   mettle --build --release examples/render.mettle -I ports/host -o render
 
@@ -29,7 +27,9 @@ const WINDOW: Word = 8;  // tiles out at once
 const EITHER: Word = 0;
 const CORES_ONLY: Word = 1;
 const GPU_ONLY: Word = 2;
-const FETCH: Word = 3;  // a job only a core can run, on data that is on the GPU: alph brings it
+// FETCH runs only on a core, on data that is on the gpu: alph brings the
+// data over.
+const FETCH: Word = 3;
 const GO: Word = 1;
 const STEPS: Word = 13;
 
@@ -50,11 +50,11 @@ var g_tiles: Tile[8];
 var g_image: int32[262144];
 var g_fetched: int32[262144];
 var g_truth: int32[262144];
-var g_on_gpu: uint8[4096];  // by tile: its pixels are on the GPU, not in g_image
+var g_on_gpu: uint8[4096];  // by tile: pixels on the gpu, not in g_image
 var g_device: int64 = 0;
 var g_gpu_state: int32 = 0;  // 0 not tried, 1 ready, 2 none
 
-// How many steps the point of pixel i takes to leave the set, DEPTH if it
+// how many steps the point of pixel i takes to leave the set, DEPTH if it
 // never does.
 fn escape(i: int32) -> int32 {
   var cr: float32 = (float32)(i % WIDTH) * (float32)3 / (float32)WIDTH - (float32)2;
@@ -86,8 +86,8 @@ fn tile_on_core(job: AlphJob*) -> Word {
   return 0;
 }
 
-// Runs on the GPU place's own thread, which is the one that opens the GPU.
-// The pixels stay on the GPU.
+// runs on the gpu place's own thread, which is the one that opens the gpu.
+// the pixels stay on the gpu.
 fn tile_on_gpu(job: AlphJob*) -> Word {
   var t: Tile* = (Tile*)job->data;
   if (g_gpu_state == 0) {
@@ -109,8 +109,8 @@ fn tile_on_gpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// One crossing for everything the GPU holds. alph runs this on the GPU's
-// place when a core is to run a job whose data is on the GPU.
+// one crossing for everything the gpu holds. alph runs this on the gpu's
+// place when a core is to run a job whose data is on the gpu.
 fn bring_picture(job: AlphJob*) -> Word {
   if (g_gpu_state != 1 || gpu_to_host((uint8*)&g_fetched[0], g_device, (int64)PIXELS * 4) != 0) {
     return 1;
@@ -118,7 +118,7 @@ fn bring_picture(job: AlphJob*) -> Word {
   return 0;
 }
 
-// The picture is on the host by the time a core runs this.
+// the picture is on the host by the time a core runs this.
 fn picture_here(job: AlphJob*) -> Word {
   return 0;
 }
@@ -129,10 +129,10 @@ fn now_ns() -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]);
 }
 
-// One step renders the picture several times in tiles of one size, one
-// way. The boss works through the steps: every size on the cores only, on
-// the GPU only, then wherever alph sends it. The first step is one tile on
-// the GPU, so that opening the GPU is not counted in any other.
+// one step renders the picture several times in tiles of one size, one
+// way. the boss works through the steps: every size on the cores only, on
+// the gpu only, then wherever alph sends it. the first step is one tile on
+// the gpu, so that opening the gpu is not counted in any other.
 struct Step {
   kind: Word;
   tile: int32;
@@ -168,7 +168,7 @@ fn begin(b: Boss*) {
   b->began = now_ns();
 }
 
-// The picture is whole on the host from here: the time stops, then it is
+// the picture is whole on the host from here: the time stops, then it is
 // checked.
 fn finish(b: Boss*, s: Step*) {
   if (b->fetching) {
@@ -246,7 +246,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       fetch->size = (Word)PIXELS;
       fetch->home = ALPH_GPU;
       b->fetching = true;
-      b->back = b->back - 1;  // the fetch's answer makes the count whole again
+      b->back = b->back - 1;  // the fetch's answer makes it whole again
       if (g_places.ask(a, fetch) > 0) {
         return 0;
       }

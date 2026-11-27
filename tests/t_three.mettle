@@ -1,6 +1,6 @@
-// Three machines sharing one kind of work (src/machine): one hands out a
-// batch and the other two both take part. Then one of the helpers is lost
-// in the middle of a second batch, and every piece is still answered.
+// three machines sharing one kind of work (src/machine): one hands out a
+// batch and the other two both take part. then one of the helpers is lost in
+// the middle of a second batch, and every piece is still answered.
 
 import "std/io";
 import "std/thread";
@@ -32,7 +32,7 @@ fn now_ns() -> Word {
 }
 
 fn square(job: AlphJob*) -> Word {
-  // Sleeps where real work would compute: a busy machine cannot stretch it.
+  // sleeps where real work would compute: a busy machine cannot stretch it.
   var rest: int64[2];
   rest[0] = (int64)2000000 / 1000000000;
   rest[1] = (int64)2000000 % 1000000000;
@@ -69,7 +69,7 @@ fn helper_main(arg: cstring) -> uint32 {
 fn main() -> int32 {
   var port: int64 = 15000 + (syscall(ALPH_NR_GETPID) % 2000) * 3;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
-  // Machine i has places 3 * i to 3 * i + 2 and listens on port + i.
+  // machine i has places 3 * i to 3 * i + 2 and listens on port + i.
   for i in 0..3 {
     g_m[i].init(3, (Word)(i * 3), false);
     for other in 0..3 {
@@ -88,7 +88,7 @@ fn main() -> int32 {
   var helper1: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[1], 0, 0);
   var helper2: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[2], 0, 0);
 
-  // Wait until the first machine has found both helpers' workers.
+  // wait until the first machine has found both helpers' workers.
   var waited: int32 = 0;
   while ((g_m[0].seats[2].workers[SQUARE] == 0 || g_m[0].seats[3].workers[SQUARE] == 0) && waited < 3000) {
     g_m[0].core[0].node.turn();
@@ -97,7 +97,7 @@ fn main() -> int32 {
   }
   expect(g_m[0].seats[2].workers[SQUARE] != 0 && g_m[0].seats[3].workers[SQUARE] != 0, "the first machine finds a worker on each of the others");
 
-  // Three hundred pieces: both helpers take part.
+  // three hundred pieces: both helpers take part.
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
   var by1: Word = g_m[1].served;
@@ -107,7 +107,7 @@ fn main() -> int32 {
   expect(by1 + by2 >= g_batch.by_way[ALPH_FAR], "what they did covers what went out ({by1} + {by2} for {g_batch.by_way[ALPH_FAR]})");
   var here_first: Word = g_batch.by_way[ALPH_CPU];
 
-  // The same again, and one helper is lost on the way.
+  // the same again, and one helper is lost on the way.
   g_m[0].cores.send(pid, GO, 0);
   g_m[2].link.deaf = 1;
   g_m[2].link.stop();

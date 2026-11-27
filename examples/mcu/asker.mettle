@@ -1,9 +1,9 @@
-// Two boards as one. This board asks the board at the other end of its
+// two boards as one. this board asks the board at the other end of its
 // serial line, which runs examples/mcu/tether.mettle, for the next number
-// fifty times, then tells it to stop. No other machine is involved: each
+// fifty times, then tells it to stop. no other machine is involved: each
 // board's actor reaches the other's by its pid.
 //
-// The line sends nothing again, so the asker does: a question with no
+// the line sends nothing again, so the asker does: a question with no
 // answer after a tenth of a second is asked once more.
 //
 //   mettle --release examples/mcu/asker.mettle --target riscv32-none \
@@ -59,7 +59,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
     s->answered = 0;
     return 0;
   }
-  // A tick: ask if nothing came back since the last one.
+  // a tick: ask if nothing came back since the last one.
   if (s->answered == 0) {
     s->ref = a->ask(s->other, PING, s->number);
   }
@@ -70,7 +70,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
 
 var g_asker: Asker;
 
-// This board is place 0. The other board is place 1, and its one actor is
+// this board is place 0. the other board is place 1, and its one actor is
 // the first it spawned.
 fn main() -> int32 {
   alph_board_start();

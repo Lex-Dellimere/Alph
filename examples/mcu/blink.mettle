@@ -1,5 +1,5 @@
-// alph on a bare 32-bit RISC-V board, no OS. A timer sends TICK to the clock
-// actor every millisecond. The clock counts and tells the lamp, which prints
+// alph on a bare 32-bit risc-v board, no os. a timer sends TICK to the clock
+// actor every millisecond. the clock counts and tells the lamp, which prints
 // the count and stops the node at 5.
 //
 //   mettle --release examples/mcu/blink.mettle --target riscv32-none \

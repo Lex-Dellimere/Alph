@@ -1,4 +1,4 @@
-// TCP over IPv4 without waiting: every call returns at once.
+// tcp over ipv4 without waiting: every call returns at once.
 
 import "port/sys";
 
@@ -16,8 +16,10 @@ const EINTR: int64 = -4;
 const ENOTSOCK: int64 = -88;
 const MSG_NOSIGNAL: int64 = 16384;
 
-export const ALPH_LATER: int64 = -1;   // nothing now: ask to be told when the socket is ready
-export const ALPH_BROKEN: int64 = -2;  // the connection failed or is not there
+// nothing now: ask to be told when the socket is ready
+export const ALPH_LATER: int64 = -1;
+// the connection failed or is not there
+export const ALPH_BROKEN: int64 = -2;
 
 fn alph_net_address(out: uint8*, ip: uint32, port: int64) {
   for i in 0..16 {
@@ -32,14 +34,14 @@ fn alph_net_address(out: uint8*, ip: uint32, port: int64) {
   out[7] = (uint8)(ip & 255);
 }
 
-// A socket that takes connections on a port. Returns it, or ALPH_BROKEN
+// a socket that takes connections on a port. returns it, or ALPH_BROKEN
 // when the port cannot be had.
 export fn alph_tcp_listen(port: int64) -> int64 {
   return alph_tcp_listen_on(0, port, 128);
 }
 
-// The same on one address of this machine (a.b.c.d as one number, 0 for
-// all of them), with room for `waiting` connections not yet accepted. Port
+// the same on one address of this machine (a.b.c.d as one number, 0 for
+// all of them), with room for `waiting` connections not yet accepted. port
 // 0 takes any free port: alph_tcp_port says which.
 export fn alph_tcp_listen_on(ip: uint32, port: int64, waiting: int64) -> int64 {
   var address: uint8[16];
@@ -57,7 +59,7 @@ export fn alph_tcp_listen_on(ip: uint32, port: int64, waiting: int64) -> int64 {
   return fd;
 }
 
-// The port a socket is on, or ALPH_BROKEN.
+// the port a socket is on, or ALPH_BROKEN.
 export fn alph_tcp_port(fd: int64) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
@@ -67,7 +69,7 @@ export fn alph_tcp_port(fd: int64) -> int64 {
   return (int64)address[2] * 256 + (int64)address[3];
 }
 
-// The next connection waiting on a listening socket. Returns it, ALPH_LATER
+// the next connection waiting on a listening socket. returns it, ALPH_LATER
 // when none is waiting, or ALPH_BROKEN.
 export fn alph_tcp_accept(listener: int64) -> int64 {
   var one: int32 = 1;
@@ -82,7 +84,7 @@ export fn alph_tcp_accept(listener: int64) -> int64 {
   return fd;
 }
 
-// Starts a connection to a.b.c.d (as one number) and a port. Returns the
+// starts a connection to a.b.c.d (as one number) and a port. returns the
 // socket: it is connected once it is ready for writing and alph_tcp_failed
 // says it did not fail. ALPH_BROKEN when it could not start.
 export fn alph_tcp_connect(ip: uint32, port: int64) -> int64 {
@@ -102,7 +104,7 @@ export fn alph_tcp_connect(ip: uint32, port: int64) -> int64 {
   return fd;
 }
 
-// Whether a socket's connection has failed.
+// whether a socket's connection has failed.
 export fn alph_tcp_failed(fd: int64) -> bool {
   var error: int32 = 0;
   var size: int32 = 4;
@@ -112,7 +114,7 @@ export fn alph_tcp_failed(fd: int64) -> bool {
   return error != 0;
 }
 
-// Reads what is there, up to room bytes. Returns how many, 0 when the other
+// reads what is there, up to room bytes. returns how many, 0 when the other
 // side has closed, ALPH_LATER when nothing is there yet, or ALPH_BROKEN.
 export fn alph_read(fd: int64, bytes: uint8*, room: int64) -> int64 {
   var got: int64 = syscall(ALPH_NR_READ, fd, (int64)bytes, room);
@@ -125,11 +127,11 @@ export fn alph_read(fd: int64, bytes: uint8*, room: int64) -> int64 {
   return got;
 }
 
-// Writes as much as fits now. Returns how many bytes were taken, which may
+// writes as much as fits now. returns how many bytes were taken, which may
 // be fewer than count, ALPH_LATER when none can be taken yet, or ALPH_BROKEN.
 export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64 {
-  // As a send that raises no signal: a plain write to a socket whose other
-  // side is gone would end the process with SIGPIPE.
+  // as a send that raises no signal: a plain write to a socket whose other
+  // side is gone would end the process with sigpipe.
   var put: int64 = syscall(ALPH_NR_SENDTO, fd, (int64)bytes, count, MSG_NOSIGNAL, 0, 0);
   if (put == ENOTSOCK) {
     put = syscall(ALPH_NR_WRITE, fd, (int64)bytes, count);
@@ -143,7 +145,7 @@ export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64 {
   return put;
 }
 
-// Closes a descriptor.
+// closes a descriptor.
 export fn alph_close(fd: int64) {
   syscall(ALPH_NR_CLOSE, fd);
 }

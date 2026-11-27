@@ -1,8 +1,8 @@
-// What a record takes from Linux: a file for its memory, so that what it
+// what a record takes from linux: a file for its memory, so that what it
 // holds is still there when the program is gone, however it went, and the
-// CPU's count of cycles for its clock.
+// cpu's count of cycles for its clock.
 //
-// A file under /dev/shm is in memory only: it costs no disk, and lasts
+// a file under /dev/shm is in memory only: it costs no disk, and lasts
 // until the machine restarts.
 
 import "port/port";
@@ -14,9 +14,9 @@ const SEEK_END: int64 = 2;
 const READ_WRITE: int64 = 3;
 const MAP_SHARED: int64 = 1;
 
-// Opens a file as memory, making it when it is not there. With bytes above
-// 0 the file is made that long. With 0 it is taken as long as it is, to
-// read what another program left. Returns the memory and puts its length
+// opens a file as memory, making it when it is not there. with bytes above
+// 0 the file is made that long. with 0 it is taken as long as it is, to
+// read what another program left. returns the memory and puts its length
 // in *length, or returns 0 when the file cannot be opened.
 export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* {
   var fd: int64 = alph_sys_open(path, O_RDWR | O_CREAT, 420);
@@ -43,7 +43,7 @@ export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* 
   return (uint8*)at;
 }
 
-// A clock for a record: the CPU's count.
+// a clock for a record: the cpu's count.
 export fn alph_record_stamp() -> Word {
   return (Word)alph_sys_stamp();
 }
@@ -54,7 +54,7 @@ fn alph_record_ns() -> int64 {
   return ts[0] * 1000000000 + ts[1];
 }
 
-// How far that clock goes in a millisecond. It sleeps two milliseconds to
+// how far that clock goes in a millisecond. it sleeps two milliseconds to
 // measure it.
 export fn alph_record_per_ms() -> Word {
   var ts: int64[2];

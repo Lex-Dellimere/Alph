@@ -1,10 +1,10 @@
-// Places (src/place): jobs go to the faster way for their size, a way that
+// places (src/place): jobs go to the faster way for their size, a way that
 // cannot run is left for good, a kind no place can run comes back as gone,
 // work spreads over the places of one way, an answer waits for room in its
 // asker's mailbox, a job stays where its data is, data on the gpu is brought
 // to a core only when a core runs the job, and a kind or a place that does
-// not exist does no harm. The two ways here are stand-ins that take a known
-// time, so the test needs no GPU.
+// not exist does no harm. the two ways here are stand-ins that take a known
+// time, so the test needs no gpu.
 
 import "std/io";
 import "alph/actor/actor";
@@ -20,8 +20,10 @@ const TRADE: Word = 0;   // cpu: 1 us an item. gpu: 300 us, then 10 ns an item
 const NO_GPU: Word = 1;  // the gpu way always fails
 const NOWHERE: Word = 2; // no cpu way, and the gpu way fails
 const QUICK: Word = 3;   // cpu only, takes no time
-const HOMED: Word = 4;   // cpu 20 us, gpu 100 us, and 400 us more to cross either way
-const TOUCH: Word = 5;   // cpu only, does nothing: asks for the data on the host
+// cpu 20 us, gpu 100 us, and 400 us more to cross either way
+const HOMED: Word = 4;
+// cpu only, does nothing: asks for the data on the host
+const TOUCH: Word = 5;
 
 var g_cores: AlphCores;
 var g_core: AlphCore[4];
@@ -34,7 +36,9 @@ var g_jobs: AlphJob[16];
 var g_failures: int32 = 0;
 var g_gpu_tries: int32 = 0;
 var g_brings: int32 = 0;
-var g_over: int32 = 0;  // times a place held more than one job, counted while both have a limit of one
+// times a place held more than one job, counted while both have a limit of
+// one
+var g_over: int32 = 0;
 var g_cpu_saw_gpu_data: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -83,7 +87,7 @@ fn quick_cpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// The cpu way must find its data on the host: alph brings it first.
+// the cpu way must find its data on the host: alph brings it first.
 fn homed_cpu(job: AlphJob*) -> Word {
   if (job->home == ALPH_GPU) {
     atomic_inc_i32(&g_cpu_saw_gpu_data);
@@ -92,7 +96,7 @@ fn homed_cpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// The gpu way sends the data up itself when it is on the host.
+// the gpu way sends the data up itself when it is on the host.
 fn homed_gpu(job: AlphJob*) -> Word {
   if (job->home == ALPH_CPU) {
     burn(400000);
@@ -123,7 +127,7 @@ fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// Asks for total jobs of one kind and size, at most window at a time.
+// asks for total jobs of one kind and size, at most window at a time.
 struct Boss {
   kind: Word;
   size: Word;
@@ -248,20 +252,20 @@ fn main() -> int32 {
   expect(g_places.on_core(&g_cores, 2, ALPH_CPU) > 0, "a cpu place on core 2");
   expect(g_places.on_core(&g_cores, 3, ALPH_GPU) > 0, "a gpu place on core 3");
 
-  // Small jobs: 16 us on a cpu, 300 us on the gpu.
+  // small jobs: 16 us on a cpu, 300 us on the gpu.
   run(TRADE, SMALL, 300, 2, 0);
   var small_cpu: Word = g_boss.by_way[ALPH_CPU];
   expect(g_boss.back == 300 && g_boss.gone == 0, "every small job is answered");
   expect(small_cpu >= 270, "small jobs go to the cpu ({small_cpu} of 300)");
   expect(g_boss.by_way[ALPH_GPU] >= 2, "after the gpu was tried ({g_boss.by_way[ALPH_GPU]} jobs)");
 
-  // Large jobs: 4 ms on a cpu, 340 us on the gpu.
+  // large jobs: 4 ms on a cpu, 340 us on the gpu.
   run(TRADE, LARGE, 100, 2, 0);
   var large_gpu: Word = g_boss.by_way[ALPH_GPU];
   expect(g_boss.back == 100 && g_boss.gone == 0, "every large job is answered");
   expect(large_gpu >= 85, "large jobs go to the gpu ({large_gpu} of 100)");
 
-  // A way that cannot run: tried once, then the cpu does all of it, on both
+  // a way that cannot run: tried once, then the cpu does all of it, on both
   // of its places.
   var ran1: Word = g_seats[0].ran;
   var ran2: Word = g_seats[1].ran;
@@ -270,24 +274,24 @@ fn main() -> int32 {
   expect(g_gpu_tries == 1, "the gpu way is tried once ({g_gpu_tries})");
   expect(g_seats[0].ran > ran1 && g_seats[1].ran > ran2, "both cpu places take work");
 
-  // A kind nothing can run comes back as gone.
+  // a kind nothing can run comes back as gone.
   g_gpu_tries = 0;
   run(NOWHERE, SMALL, 3, 1, 0);
   expect(g_boss.gone == 3 && g_boss.back == 3, "a kind no place can run is gone ({g_boss.gone} of 3)");
   expect(g_gpu_tries == 1, "and its one way is tried once ({g_gpu_tries})");
 
-  // Twelve answers for a mailbox of eight: the rest wait at their places.
+  // twelve answers for a mailbox of eight: the rest wait at their places.
   run(QUICK, SMALL, 12, 12, 3000000);
   expect(g_boss.back == 12 && g_boss.by_way[ALPH_CPU] == 12, "every answer arrives, the late ones too ({g_boss.back} of 12)");
 
-  // Work travels, data stays. With its data on the host a job takes 20 us
-  // on a core and 500 us on the gpu, sending the data up included.
+  // work travels, data stays. with its data on the host a job takes 20 us on
+  // a core and 500 us on the gpu, sending the data up included.
   run_at(ALPH_CPU, HOMED, SMALL, 200, 2);
   var stayed_cpu: Word = g_boss.by_way[ALPH_CPU];
   expect(stayed_cpu >= 120, "most jobs with their data on the host stay on the cores ({stayed_cpu} of 200)");
 
-  // With its data on the gpu the same job takes 100 us there, and 420 us on
-  // a core, bringing the data down included. A core never sees data that is
+  // with its data on the gpu the same job takes 100 us there, and 420 us on a
+  // core, bringing the data down included. a core never sees data that is
   // still on the gpu: the gpu's place brings it first.
   g_brings = 0;
   run_at(ALPH_GPU, HOMED, SMALL, 200, 2);
@@ -296,18 +300,18 @@ fn main() -> int32 {
   expect((Word)g_brings == g_boss.by_way[ALPH_CPU], "data is brought once for each job a core ran ({g_brings} for {g_boss.by_way[ALPH_CPU]})");
   expect(g_cpu_saw_gpu_data == 0, "a core never runs on data still on the gpu ({g_cpu_saw_gpu_data} did)");
 
-  // A kind only a core can run, on data that is on the gpu: this is how a
+  // a kind only a core can run, on data that is on the gpu: this is how a
   // program asks for its data on the host.
   g_brings = 0;
   run_at(ALPH_GPU, TOUCH, SMALL, 10, 1);
   expect(g_boss.by_way[ALPH_CPU] == 10 && g_brings == 10, "asking for data on the host brings it ({g_brings} of 10)");
   expect(g_cpu_saw_gpu_data == 0, "and it is on the host when the core runs");
 
-  // Data on the gpu, a kind only a core can run, and no way to bring it.
+  // data on the gpu, a kind only a core can run, and no way to bring it.
   run_at(ALPH_GPU, QUICK, SMALL, 3, 1);
   expect(g_boss.gone == 3, "data that cannot be brought leaves no place to run ({g_boss.gone} of 3)");
 
-  // A bring that fails is tried once. The job then runs where its data is.
+  // a bring that fails is tried once. the job then runs where its data is.
   g_brings = 0;
   g_places.kind(HOMED, &homed_cpu, &homed_gpu);
   g_places.bring(HOMED, &no_bring);
@@ -315,7 +319,7 @@ fn main() -> int32 {
   expect(g_boss.by_way[ALPH_GPU] == 30 && g_boss.gone == 0, "when data cannot be brought the job runs where it is ({g_boss.by_way[ALPH_GPU]} of 30)");
   expect(g_brings == 1, "a bring that fails is tried once ({g_brings})");
 
-  // A kind that does not exist.
+  // a kind that does not exist.
   var stray: AlphJob;
   stray.kind = 6;
   stray.size = 1;
@@ -323,15 +327,15 @@ fn main() -> int32 {
   stray.kind = -1;
   expect(g_places.ask(&g_actors[0], &stray) == ALPH_GONE, "a kind below 0 is gone");
 
-  // A place that could not be spawned is no place: work still gets done.
+  // a place that could not be spawned is no place: work still gets done.
   expect(g_cores.spawn_on(0, &idle, 0) > 0, "core 0 takes one more actor");
   expect(g_places.on_core(&g_cores, 0, ALPH_CPU) == 0, "a full core gives no place");
   expect(g_places.count == 3, "and the places stay three ({g_places.count})");
   run(QUICK, SMALL, 40, 4, 0);
   expect(g_boss.back == 40 && g_boss.by_way[ALPH_CPU] == 40, "jobs still run after a place could not be made ({g_boss.by_way[ALPH_CPU]} of 40)");
 
-  // A place with a limit holds no more jobs than that. With eight asked for
-  // at once and two places of one job each, the rest are refused for now
+  // a place with a limit holds no more jobs than that. with eight asked for
+  // at once and two places of one job each, the rest are refused at first
   // and asked again, and every one is done.
   g_places.limit(g_seats[0].pid, 1);
   g_places.limit(g_seats[1].pid, 1);

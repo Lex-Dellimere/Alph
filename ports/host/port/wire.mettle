@@ -1,4 +1,4 @@
-// Datagrams between machines: UDP over IPv4.
+// datagrams between machines: udp over ipv4.
 
 import "port/sys";
 
@@ -7,12 +7,12 @@ const SOCK_DGRAM: int64 = 2;
 const SOL_SOCKET: int64 = 1;
 const SO_RCVTIMEO: int64 = 20;
 
-// A UDP socket.
+// a udp socket.
 export struct AlphWire {
   fd: int64;
 }
 
-// The address a.b.c.d as one number.
+// the address a.b.c.d as one number.
 export fn alph_ip4(a: int64, b: int64, c: int64, d: int64) -> uint32 {
   return (uint32)((a << 24) | (b << 16) | (c << 8) | d);
 }
@@ -30,7 +30,7 @@ fn alph_wire_address(out: uint8*, ip: uint32, port: int64) {
   out[7] = (uint8)(ip & 255);
 }
 
-// Listens on a port. recv gives up after wait_ms with nothing. False when
+// listens on a port. recv gives up after wait_ms with nothing. false when
 // the port cannot be had.
 export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool {
   var address: uint8[16];
@@ -51,14 +51,14 @@ export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool 
   return true;
 }
 
-// Any thread may send. False when the datagram could not go out.
+// any thread may send. false when the datagram could not go out.
 export fn AlphWire_send__ptr(w: AlphWire*, ip: uint32, port: int64, bytes: uint8*, count: int64) -> bool {
   var address: uint8[16];
   alph_wire_address(&address[0], ip, port);
   return syscall(ALPH_NR_SENDTO, w->fd, (int64)bytes, count, 0, (int64)&address[0], 16) == count;
 }
 
-// The next datagram, and who sent it. Returns its length, or 0 when none
+// the next datagram, and who sent it. returns its length, or 0 when none
 // came in time.
 export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*, port: int64*) -> int64 {
   var address: uint8[16];
@@ -72,12 +72,13 @@ export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint3
   return got;
 }
 
-// The next datagram if one is here already, without waiting. Returns its
+// the next datagram if one is here already, without waiting. returns its
 // length, or 0 for none.
 export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*, port: int64*) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
-  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 64, (int64)&address[0], (int64)&size);  // 64: do not wait
+  // 64: do not wait
+  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 64, (int64)&address[0], (int64)&size);
   if (got <= 0) {
     return 0;
   }
@@ -86,9 +87,10 @@ export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: u
   return got;
 }
 
-// Waits until a datagram is here, and no longer than `ns` nanoseconds.
+// waits until a datagram is here, and no longer than `ns` nanoseconds.
 export fn AlphWire_wait__ptr(w: AlphWire*, ns: int64) {
-  var fd: int32[2];    // the kernel's pollfd: the descriptor, then what is asked and what is so
+  // the kernel's pollfd: the descriptor, then what is asked and what is so
+  var fd: int32[2];
   var most: int64[2];
   fd[0] = (int32)w->fd;
   fd[1] = 1;           // data to read
@@ -97,7 +99,7 @@ export fn AlphWire_wait__ptr(w: AlphWire*, ns: int64) {
   syscall(ALPH_NR_PPOLL, (int64)&fd[0], 1, (int64)&most[0], 0, 0);
 }
 
-// Closes the socket.
+// closes the socket.
 export fn AlphWire_close__ptr(w: AlphWire*) {
   syscall(ALPH_NR_CLOSE, w->fd);
   w->fd = -1;

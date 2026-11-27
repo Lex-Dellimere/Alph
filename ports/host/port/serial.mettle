@@ -1,7 +1,7 @@
-// A serial device as a line of bytes: a board's UART on /dev/ttyACM0 or
-// /dev/ttyUSB0, say. The device is set to carry bytes as they are (eight
+// a serial device as a line of bytes: a board's uart on /dev/ttyACM0 or
+// /dev/ttyUSB0, say. the device is set to carry bytes as they are (eight
 // bits, no parity, one stop bit, nothing translated, no flow control) at
-// the speed asked for. Give the descriptor to alph_line_open.
+// the speed asked for. give the descriptor to alph_line_open.
 
 import "port/sys";
 
@@ -12,11 +12,12 @@ const TCSETS2: int64 = 1076646955;
 const CS8: uint32 = 48;
 const CREAD: uint32 = 128;
 const CLOCAL: uint32 = 2048;
-const BOTHER: uint32 = 4096;  // the speed is the number given, not one from a table
+// the speed is the number given, not one from a table
+const BOTHER: uint32 = 4096;
 const VTIME: int32 = 5;
 const VMIN: int32 = 6;
 
-// The kernel's own shape for a terminal's settings.
+// the kernel's own shape for a terminal's settings.
 struct Termios {
   iflag: uint32;
   oflag: uint32;
@@ -28,7 +29,7 @@ struct Termios {
   ospeed: uint32;
 }
 
-// Opens a serial device at `baud` bits a second. Returns its descriptor, or
+// opens a serial device at `baud` bits a second. returns its descriptor, or
 // a negative number when it cannot be opened or set.
 export fn alph_serial_open(path: cstring, baud: int64) -> int64 {
   var fd: int64 = alph_sys_open(path, O_RDWR | O_NOCTTY, 0);

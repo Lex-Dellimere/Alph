@@ -1,9 +1,9 @@
-// Links (src/link): two machines in one process, each with its own cores,
-// talking over UDP on this computer. Requests and replies cross, a machine
-// not yet heard or not known is gone, one that goes quiet is noticed in
-// under a second, one that comes back is reachable again as a new one,
-// messages lost on the way are sent again, and mail that is malformed,
-// misaddressed, repeated, out of turn or from an earlier run is dropped.
+// links (src/link): two machines in one process, each with its own cores,
+// talking over udp on this computer. requests and replies cross, a machine
+// not yet heard or not known is gone, one that goes quiet is noticed in under
+// a second, one that comes back is reachable again as a new one, messages
+// lost on the way are sent again, and mail that is malformed, misaddressed,
+// repeated, out of turn or from an earlier run is dropped.
 
 import "std/io";
 import "std/thread";
@@ -17,7 +17,7 @@ const PING: Word = 1;
 const PONG: Word = 2;
 const ROUNDS: Word = 2000;
 
-// Machine A is places 0 and 1, machine B is places 2 and 3.
+// machine a is places 0 and 1, machine b is places 2 and 3.
 var g_a: AlphCores;
 var g_a_core: AlphCore[2];
 var g_a_actors: AlphActor[4];
@@ -60,9 +60,11 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// On machine A: pings the ponger once B is up, and notes when B is lost.
+// on machine a: pings the ponger once machine b is up, and notes when b is
+// lost.
 struct Driver {
-  want: Word;    // rounds to run once B is up, 0 to wait for it to go down
+  // rounds to run once machine b is up, 0 to wait for it to go down
+  want: Word;
   rounds: Word;
   ref: Word;
   bad: Word;
@@ -105,7 +107,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// The wire format, written out here so the test can send what a faulty or
+// the wire format, written out here so the test can send what a faulty or
 // hostile machine might.
 struct Forged {
   magic: uint32;
@@ -130,7 +132,7 @@ struct Forged {
 const NOTE: Word = 3;
 const END: Word = 4;
 
-// On machine A: counts NOTEs and stops the cores at END.
+// on machine a: counts NOTEs and stops the cores at END.
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   var notes: Word* = (Word*)a->state;
   if (m->tag == END) {
@@ -146,10 +148,10 @@ var g_slow_got: Word = 0;
 var g_slow_bad: Word = 0;
 var g_slow_stuck: int32 = 0;
 
-// On machine B: takes two milliseconds over each NOTE, and checks they come
+// on machine b: takes two milliseconds over each NOTE, and checks they come
 // in the order they were numbered.
 fn slow(a: AlphActor*, m: AlphMsg*) -> Word {
-  // Stuck: it stays in its handler, so its mailbox fills and stays full.
+  // stuck: it stays in its handler, so its mailbox fills and stays full.
   while (g_slow_stuck != 0) {
     Sleep(5);
   }
@@ -173,7 +175,8 @@ fn start_b(port_a: int64, port_b: int64) {
   g_b_link.init(&g_b, 2, &g_b_peers[0], 2);
   g_b_link.peer(0, 2, alph_ip4(127, 0, 0, 1), port_a);
   g_ponger = g_b.spawn_on(1, &ponger, 0);
-  g_slow = g_b.spawn_on(0, &slow, 0);  // a core of its own: when it is stuck the ponger still runs
+  // a core of its own: when it is stuck the ponger still runs
+  g_slow = g_b.spawn_on(0, &slow, 0);
   expect(g_b_link.start(port_b) == ALPH_OK, "machine B listens");
   g_b_thread = CreateThread(0, 0, &b_main, 0, 0, 0);
 }
@@ -187,7 +190,8 @@ fn stop_b() {
 }
 
 fn main() -> int32 {
-  var port_a: int64 = 12000 + (syscall(ALPH_NR_GETPID) % 5000) * 4;  // below the ports the system hands out itself
+  // below the ports the system hands out itself
+  var port_a: int64 = 12000 + (syscall(ALPH_NR_GETPID) % 5000) * 4;
   var port_b: int64 = port_a + 1;
   var d: Driver;
   d.rounds = 0;
@@ -201,26 +205,27 @@ fn main() -> int32 {
   g_a_link.watch(g_a.spawn_on(0, &driver, (rawptr)&d));
   expect(g_a_link.start(port_a) == ALPH_OK, "machine A listens");
 
-  // B's ponger will be the first actor on B's second core.
+  // the ponger of machine b will be the first actor on b's second core.
   var there: Word = (Word)(((Word)3 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   expect(g_a.send(there, PING, 0) == ALPH_GONE, "a machine not yet heard is gone");
   expect(g_a.send((Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS)), PING, 0) == ALPH_GONE,
          "a place no machine has is gone");
   expect(!g_a_link.reaches(2), "B is not reachable before it starts");
 
-  // B starts: A is told, and requests and replies cross.
+  // machine b starts: machine a is told, and requests and replies cross.
   start_b(port_a, port_b);
   expect(g_ponger == there, "the ponger is where A expects it");
   d.want = ROUNDS;
   g_a.run();
-  var each_us: Word = (Word)((now_us() - d.half_at) / (ROUNDS / 2));  // the second half: B is known by then
+  // the second half: machine b is known by then
+  var each_us: Word = (Word)((now_us() - d.half_at) / (ROUNDS / 2));
   expect(d.ups == 1, "A is told once that B is up ({d.ups})");
   expect(d.rounds == ROUNDS, "every round crossed and came back ({d.rounds})");
   expect(d.bad == 0, "each reply came from the ponger with its request's ref ({d.bad} did not)");
   expect(g_a_link.reaches(3), "B is reachable");
   var first_life: uint32 = g_a_peers[0].life;
 
-  // B goes quiet: A notices in under a second.
+  // machine b goes quiet: machine a notices in under a second.
   d.want = 0;
   var quiet: Word = now_ms();
   stop_b();
@@ -231,7 +236,7 @@ fn main() -> int32 {
   expect(g_a.send(g_ponger, PING, 0) == ALPH_GONE, "a machine that is down is gone");
   expect(!g_a_link.reaches(2), "B is not reachable");
 
-  // B comes back as a new machine, and is reachable again.
+  // machine b comes back as a new machine, and is reachable again.
   d.rounds = 0;
   d.want = 100;
   start_b(port_a, port_b);
@@ -240,8 +245,9 @@ fn main() -> int32 {
   expect(d.rounds == 100 && d.bad == 0, "requests cross again ({d.rounds} rounds, {d.bad} bad)");
   expect(g_a_peers[0].life != first_life, "the B that came back is a new one");
 
-  // One message in four from A and one in three from B is lost on the way.
-  // Every round still crosses, in order, because what is lost is sent again.
+  // one message in four from machine a and one in three from machine b is
+  // lost on the way. every round still crosses, in order, because what is
+  // lost is sent again.
   g_a_link.lose = 4;
   g_b_link.lose = 3;
   d.rounds = 0;
@@ -254,9 +260,9 @@ fn main() -> int32 {
   g_a_link.lose = 0;
   g_b_link.lose = 0;
 
-  // B is out of A's hearing for a while, though it never stopped. A calls
-  // it down, then up again, and messages cross as before: the same run of
-  // B, so the numbering carries on where it was.
+  // machine b is out of machine a's hearing for a while, though it never
+  // stopped. a calls it down, then up again, and messages cross as before:
+  // the same run of b, so the numbering carries on where it was.
   var b_run: uint32 = g_a_peers[0].life;
   var ups: Word = d.ups;
   var downs: Word = d.downs;
@@ -271,9 +277,9 @@ fn main() -> int32 {
   expect(d.ups == ups + 1 && g_a_peers[0].life == b_run, "it is up again, the same run of it");
   expect(d.rounds == 100 && d.bad == 0, "and requests cross as before ({d.rounds} rounds, {d.bad} bad)");
 
-  // Forty messages at once for an actor whose mailbox holds eight and who
-  // is slow to read them. None is dropped: what finds the mailbox full is
-  // left with A, sent again, and arrives in its turn.
+  // forty messages at once for an actor whose mailbox holds eight and who is
+  // slow to read them. none is dropped: what finds the mailbox full is left
+  // with machine a, sent again, and arrives in its turn.
   g_slow_got = 0;
   g_slow_bad = 0;
   var sent: Word = 0;
@@ -296,7 +302,7 @@ fn main() -> int32 {
   expect(g_b_link.full > 0, "because the ones that found it full were sent again ({g_b_link.full} times)");
   var held: Word = g_b_link.full;
 
-  // An actor that does not read at all: after half a second its message is
+  // an actor that does not read at all: after half a second its message is
   // dropped, and mail for the other actors of its machine crosses again.
   g_slow_stuck = 1;
   sent = 0;
@@ -317,16 +323,17 @@ fn main() -> int32 {
   expect(g_b_link.shed > 0, "because what it would not take was dropped after half a second ({g_b_link.shed})");
   g_slow_stuck = 0;
 
-  // What a faulty machine might send, from a third socket claiming to be B.
+  // what a faulty machine might send, from a third socket claiming to be
+  // machine b.
   var notes: Word = 0;
   var sink_pid: Word = g_a.spawn_on(1, &sink, (rawptr)&notes);
   var third: AlphWire;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   var f: Forged;
   expect(third.open(port_a + 2, 10), "a third socket");
-  // The link counts a message as taken a moment after it hands it to its
-  // actor, and B may still have one on its way: wait, so that the number
-  // given to the notes below is the next one.
+  // the link counts a message as taken a moment after it hands it to its
+  // actor, and machine b may still have one on its way: wait, so that the
+  // number given to the notes below is the next one.
   Sleep(30);
   var b_life: uint32 = g_a_peers[0].life;
   f.magic = 1095520328;
@@ -350,20 +357,24 @@ fn main() -> int32 {
   third.send(here, port_a, (uint8*)&f, 80);   // the same one again
   f.seq = f.seq + 1;
   f.to_life = g_a_link.life + 1;
-  third.send(here, port_a, (uint8*)&f, 80);   // meant for another run of A
+  // meant for another run of machine a
+  third.send(here, port_a, (uint8*)&f, 80);
   f.to_life = g_a_link.life;
   f.to_place = 0;
-  f.to_gen = f.to_gen + 16777216;             // spills into the place: names core 1 from core 0
-  third.send(here, port_a, (uint8*)&f, 80);   // taken in its turn, so nothing waits behind it, then dropped
+  // spills into the place: names core 1 from core 0
+  f.to_gen = f.to_gen + 16777216;
+  // taken in its turn, so nothing waits behind it, then dropped
+  third.send(here, port_a, (uint8*)&f, 80);
   f.seq = f.seq + 1;
   f.to_place = 1;
   f.to_gen = f.to_gen - 16777216;
   third.send(here, port_a, (uint8*)&f, 40);   // cut short
-  f.from_life = b_life - 5000;                // from a run of B before this one
+  f.from_life = b_life - 5000;  // from a run of machine b before this one
   third.send(here, port_a, (uint8*)&f, 80);
   f.from_life = b_life;
   f.seq = f.seq + 3;
-  third.send(here, port_a, (uint8*)&f, 80);   // too early: the ones before it never came
+  // too early: the ones before it never came
+  third.send(here, port_a, (uint8*)&f, 80);
   f.seq = f.seq - 3;
   f.tag = (int64)END;
   third.send(here, port_a, (uint8*)&f, 80);

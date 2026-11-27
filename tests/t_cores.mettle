@@ -1,4 +1,4 @@
-// Nodes on several threads (src/cores): a token round a ring of cores, three
+// nodes on several threads (src/cores): a token round a ring of cores, three
 // cores sending to one, requests and replies between cores, a timer for an
 // actor on another core, where spawn puts actors, pids that name no core, and
 // a core's thread kept from one run to the next.
@@ -43,7 +43,7 @@ fn place_of(pid: Word) -> Word {
   return (Word)(pid >> ALPH_PLACE_SHIFT);
 }
 
-// The token's arg counts hops. Each core must see every fourth one.
+// the token's arg counts hops. each core must see every fourth one.
 struct Hop {
   next: Word;
   expect: Word;
@@ -66,7 +66,7 @@ fn hop(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// Sends NOTES numbered notes. A full mailbox is tried again on the next turn.
+// sends NOTES numbered notes. a full mailbox is tried again on the next turn.
 struct Source {
   sink: Word;
   sent: Word;
@@ -148,7 +148,7 @@ fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
-// Says which thread it runs on, and stops the cores.
+// says which thread it runs on, and stops the cores.
 fn whose(a: AlphActor*, m: AlphMsg*) -> Word {
   var thread: int32* = (int32*)a->state;
   *thread = alph_cpu_self();
@@ -159,7 +159,7 @@ fn whose(a: AlphActor*, m: AlphMsg*) -> Word {
 fn main() -> int32 {
   g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
 
-  // A token goes round the cores.
+  // a token goes round the cores.
   var hops: Hop[4];
   var ring: Word[4];
   for i in 0..CORES {
@@ -181,7 +181,7 @@ fn main() -> int32 {
   expect(hops[0].expect == LAPS * CORES + CORES, "the token went round {LAPS} times");
   expect(g_cores.send(ring[0], TOKEN, 0) == ALPH_GONE, "an actor that ended on another core is gone");
 
-  // Three cores send to one.
+  // three cores send to one.
   var drain: Sink;
   for i in 0..CORES {
     drain.next[i] = 0;
@@ -201,7 +201,7 @@ fn main() -> int32 {
   expect(drain.bad == 0, "each core's notes in order ({drain.bad} were not)");
   var refused: Word = sources[1].refused + sources[2].refused + sources[3].refused;
 
-  // Requests and replies between two cores.
+  // requests and replies between two cores.
   var asker: Pinger;
   asker.ponger = g_cores.spawn_on(2, &ponger, 0);
   asker.rounds = 0;
@@ -211,7 +211,7 @@ fn main() -> int32 {
   expect(asker.rounds == ROUNDS, "every round ran ({asker.rounds})");
   expect(asker.bad == 0, "every reply came from the ponger with its request's ref ({asker.bad} did not)");
 
-  // A timer set through one core's node reaches an actor on another.
+  // a timer set through one core's node reaches an actor on another.
   var woke: Word = 0;
   g_time.init(&g_core[0].node, &g_timers[0], 4);
   g_time.after(3, g_cores.spawn_on(3, &sleeper, (rawptr)&woke), DUE, 7);
@@ -219,7 +219,7 @@ fn main() -> int32 {
   g_time.stop();
   expect(woke == 7, "a timer reaches an actor on another core");
 
-  // Spawn picks the core with the fewest actors, so uneven cores even out.
+  // spawn picks the core with the fewest actors, so uneven cores even out.
   for i in 0..7 {
     g_cores.spawn(&idle, 0);
   }
@@ -236,13 +236,13 @@ fn main() -> int32 {
   }
   expect(most - least <= 1, "spawn evens the cores out (fewest {least}, most {most})");
 
-  // Pids that name no core.
+  // pids that name no core.
   var nowhere: Word = (Word)((CORES << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   expect(g_cores.send(nowhere, NOTE, 0) == ALPH_GONE, "a core that does not exist is gone");
   expect(g_cores.send(-5, NOTE, 0) == ALPH_GONE, "a negative pid is gone");
 
-  // What belongs to a thread, such as a GPU a handler opened, must last
-  // from one run to the next: a core keeps its thread.
+  // what belongs to a thread, such as a gpu a handler opened, must last from
+  // one run to the next: a core keeps its thread.
   var thread: int32 = 0;
   var asked: Word = g_cores.spawn_on(2, &whose, (rawptr)&thread);
   g_cores.send(asked, GO, 0);

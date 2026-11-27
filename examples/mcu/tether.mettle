@@ -1,4 +1,4 @@
-// A board as a place among bigger machines. This is the board's side: one
+// a board as a place among bigger machines. this is the board's side: one
 // actor that answers a number with the next one, over the serial line, to
 // whoever asks. tether_host.mettle is the machine at the other end of the
 // line, and relay_host.mettle is one that asks from a third machine.
@@ -32,7 +32,7 @@ fn answerer(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// The board is place 1. Every other place is down the line: the machine at
+// the board is place 1. every other place is down the line: the machine at
 // its other end, and any machine that one passes mail on to.
 fn main() -> int32 {
   alph_board_start();

@@ -1,8 +1,8 @@
-// A sure tether (src/tether, sure) on its own: the test is the other end of
-// the line and speaks its frames by hand. It checks the numbering, the
-// acks, what is not heeded from a side that does not know this run, a full
-// kept array, sending again on tick and when asked, and a restart of the
-// other side.
+// a sure tether (src/tether, sure) on its own: the test is the other end of
+// the line and speaks its frames by hand. it checks the numbering, the acks,
+// what is not heeded from a side that does not know this run, a full kept
+// array, sending again on tick and when asked, and a restart of the other
+// side.
 
 import "std/io";
 import "port/sys";
@@ -63,8 +63,8 @@ fn sum(f: uint8*, count: int64) -> int64 {
   return s;
 }
 
-// A number as the line carries it: seven bits to a byte, the least first,
-// every byte but the last with its top bit set. Returns how many bytes.
+// a number as the line carries it: seven bits to a byte, the least first,
+// every byte but the last with its top bit set. returns how many bytes.
 fn small(out: uint8*, value: int64) -> int64 {
   var v: int64 = value & 4294967295;
   var n: int64 = 0;
@@ -77,9 +77,8 @@ fn small(out: uint8*, value: int64) -> int64 {
   return n + 1;
 }
 
-// A message for the sink, from place 1, before the escapes. Returns its
-// length. The tag and the arg are not below 0, so each goes as twice
-// itself.
+// a message for the sink, from place 1, before the escapes. returns its
+// length. the tag and the arg are not below 0, so each goes as twice itself.
 fn message(out: uint8*, arg: int64) -> int64 {
   var n: int64 = small(&out[0], 5);
   n = n + small(&out[n], g_gen);
@@ -129,15 +128,15 @@ fn header(kind: int64, seq: int64, ack: int64, from: int64, to: int64) {
   speak(&h[0], 7);
 }
 
-// A message with its header: seq, and life 9 speaking to life 1.
+// a message with its header: seq, and life 9 speaking to life 1.
 fn speak_message(seq: int64, ack: int64, arg: int64) {
   var f: uint8[48];
   header(MSG, seq, ack, 9, 1);
   speak(&f[0], message(&f[0], arg));
 }
 
-// The next frame off the line with something in it, without its escapes.
-// Returns its length, or -1 when nothing comes in a second.
+// the next frame off the line with something in it, without its escapes.
+// returns its length, or -1 when nothing comes in a second.
 fn hear(out: uint8*) -> int64 {
   var n: int64 = 0;
   var b: uint8[1];
@@ -172,7 +171,7 @@ fn hear(out: uint8*) -> int64 {
   return n;
 }
 
-// The next header: kind, seq, ack, from and to in h. Checks its sum.
+// the next header: kind, seq, ack, from and to in h. checks its sum.
 fn hear_header(h: uint8*, what: string) -> bool {
   var n: int64 = hear(h);
   var ok: bool = n == 7 && (int64)h[5] + (int64)h[6] * 128 == sum(h, 5);
@@ -180,12 +179,12 @@ fn hear_header(h: uint8*, what: string) -> bool {
   return ok;
 }
 
-// The next message frame: its arg.
+// the next message frame: its arg.
 fn hear_message(what: string) -> int64 {
   var f: uint8[64];
   var n: int64 = hear(&f[0]);
   expect(n >= 11 && n <= 47 && (int64)f[n - 2] + (int64)f[n - 1] * 256 == sum(&f[0], n - 2), what);
-  // The arg is the eighth of its nine numbers, and twice itself.
+  // the arg is the eighth of its nine numbers, and twice itself.
   var at: int64 = 0;
   var value: int64 = 0;
   for number in 0..8 {
@@ -204,7 +203,7 @@ fn hear_message(what: string) -> int64 {
   return value / 2;
 }
 
-// Runs what has arrived, the tether's helper too.
+// runs what has arrived, the tether's helper too.
 fn settle() {
   for i in 0..30 {
     g_node.turn();
@@ -223,10 +222,11 @@ fn main() -> int32 {
   g_fd = (int64)(*((int32*)&ends[0] + 1));
   tv[0] = 1;
   tv[1] = 0;
-  syscall(ALPH_NR_SETSOCKOPT, g_fd, 1, 20, (int64)&tv[0], 16);  // a read waits a second at most
+  // a read waits a second at most
+  syscall(ALPH_NR_SETSOCKOPT, g_fd, 1, 20, (int64)&tv[0], 16);
   alph_line_open(mine);
 
-  // This machine is place 5. The one on the line is places 0 and 1.
+  // this machine is place 5. the one on the line is places 0 and 1.
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
   g_tether.init(&g_node, 5, 0, 2);
   var pid: Word = g_node.spawn(&sink, (rawptr)&s);
@@ -234,12 +234,12 @@ fn main() -> int32 {
   expect(g_tether.sure(&g_sure, &g_kept[0], 4) == ALPH_OK, "the line is made sure");
   settle();
 
-  // A new run says it is there: a header alone, knowing no life.
+  // a new run says it is there: a header alone, knowing no life.
   if (hear_header(&h[0], "a header when the line is made sure")) {
     expect(h[0] == (uint8)CHASE && h[3] == 0 && h[4] == 0, "it has no life yet and knows none");
   }
 
-  // Four messages are kept and sent, numbered 1 to 4; a fifth is refused.
+  // four messages are kept and sent, numbered 1 to 4; a fifth is refused.
   var there: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)2 << ALPH_INDEX_BITS) | 4);
   for i in 1..5 {
     expect(g_node.send(there, NOTE, (Word)(i * 10)) == ALPH_OK, "a message is kept");
@@ -251,8 +251,8 @@ fn main() -> int32 {
   }
   expect(g_node.send(there, NOTE, 50) == ALPH_FULL, "a fifth is refused while four are kept");
 
-  // The other side, life 9, says it has two, but does not know this run:
-  // that is not heeded, and it is told this run's life.
+  // the other side, life 9, says it has two, but does not know this run: that
+  // is not heeded, and it is told this run's life.
   header(ACK, 0, 2, 9, 0);
   settle();
   if (hear_header(&h[0], "an answer to a side that does not know this run")) {
@@ -260,7 +260,7 @@ fn main() -> int32 {
   }
   expect(g_sure.held == 4, "nothing is heeded from a side that does not know this run");
 
-  // Now it knows: two are had, two kept, and a new one is number 5.
+  // now it knows: two are had, two kept, and a new one is number 5.
   header(ACK, 0, 2, 9, 1);
   settle();
   expect(g_sure.held == 2, "two are dropped once had ({g_sure.held} kept)");
@@ -271,7 +271,7 @@ fn main() -> int32 {
   }
   hear_message("the next message");
 
-  // Messages to this side: in order once each, whatever comes twice or early.
+  // messages to this side: in order once each, whatever comes twice or early.
   speak_message(1, 2, 101);
   settle();
   if (hear_header(&h[0], "an ack")) {
@@ -286,7 +286,7 @@ fn main() -> int32 {
   expect(s.notes == 3 && s.args[0] == 101 && s.args[1] == 102 && s.args[2] == 103,
          "three arrive, once each and in order ({s.notes})");
 
-  // A message with no header, one whose header is damaged, and one that is
+  // a message with no header, one whose header is damaged, and one that is
   // damaged itself: none arrives.
   var f: uint8[48];
   var dropped: Word = g_tether.dropped;
@@ -309,12 +309,12 @@ fn main() -> int32 {
   expect(s.notes == 3, "no false message arrives ({s.notes})");
   expect(g_tether.dropped - dropped == 4, "four frames are dropped ({g_tether.dropped - dropped})");
 
-  // Drain what was said meanwhile: acks only.
+  // drain what was said meanwhile: acks only.
   while (hear(&h[0]) > 0) {
   }
   tv[0] = 1;
 
-  // Ticks: three kept messages wait a whole tick, so the next sends them
+  // ticks: three kept messages wait a whole tick, so the next sends them
   // again; nothing came in its turn since, so it also asks for again.
   g_tether.tick();
   settle();
@@ -335,7 +335,7 @@ fn main() -> int32 {
   expect(again == 3 && g_sure.resent == 3, "three kept are sent again on the second tick ({again}, {g_sure.resent})");
   expect(asked, "and the other side is asked to send again");
 
-  // The other side asks: it has up to 4, so number 5 is sent again.
+  // the other side asks: it has up to 4, so number 5 is sent again.
   header(CHASE, 0, 4, 9, 1);
   settle();
   if (hear_header(&h[0], "a message sent again when asked")) {
@@ -343,7 +343,7 @@ fn main() -> int32 {
   }
   hear_message("its message");
 
-  // The other side starts again: a run with no life. What was kept for the
+  // the other side starts again: a run with no life. what was kept for the
   // old one is dropped, and both number from the start.
   header(CHASE, 0, 0, 0, 0);
   settle();
@@ -364,8 +364,8 @@ fn main() -> int32 {
   settle();
   expect(s.notes == 4 && s.args[3] == 105, "the new run's first message arrives");
 
-  // Nine messages at once for an actor whose mailbox holds eight, with the
-  // node not running. The ninth is not said to be had, so it is not lost:
+  // nine messages at once for an actor whose mailbox holds eight, with the
+  // node not running. the ninth is not said to be had, so it is not lost:
   // sent again once there is room, it arrives.
   while (hear(&h[0]) > 0) {
   }

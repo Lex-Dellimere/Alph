@@ -1,6 +1,6 @@
-// alph/core/mailbox and alph/core/queue: several producers, one consumer. Checks that
-// nothing is lost or duplicated, that each sender's messages stay in order,
-// and that a full mailbox refuses instead of overwriting.
+// alph/core/mailbox and alph/core/queue: several producers, one consumer.
+// checks that nothing is lost or duplicated, that each sender's messages stay
+// in order, and that a full mailbox refuses instead of overwriting.
 
 import "std/io";
 import "std/thread";

@@ -1,5 +1,5 @@
-// alph_io_recv with kernel arrival stamps (alph_io_stamps) over TCP on
-// loopback. Checks, in order:
+// alph_io_recv with kernel arrival stamps (alph_io_stamps) over tcp on
+// loopback. checks, in order:
 //   1. data written at t0 and read 30 ms later reports arriving near t0
 //      (to within 3 ms), not at the read
 //   2. from <= to, and the first read's from is no later than t0
@@ -82,7 +82,7 @@ fn read_size(srv: int64, size: int64) {
   }
 }
 
-// A client socket connected to the server, from this thread.
+// a client socket connected to the server, from this thread.
 fn dial() -> int64 {
   var fd: int64 = syscall(41, 2, 1, 0);  // socket(AF_INET, SOCK_STREAM)
   var addr: uint8[16];

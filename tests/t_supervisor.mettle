@@ -1,7 +1,8 @@
-// alph/heal/supervisor: each strategy, restart types, restart intensity, ordered
-// start with acks, reverse-order shutdown with a kill after the deadline,
-// and backoff. An observer actor parents each supervisor and logs what the
-// children and supervisors do; the main thread drives and checks the log.
+// alph/heal/supervisor: each strategy, restart types, restart intensity,
+// ordered start with acks, reverse-order shutdown with a kill after the
+// deadline, and backoff. an observer actor parents each supervisor and logs
+// what the children and supervisors do; the main thread drives and checks the
+// log.
 
 import "std/io";
 import "std/mem";
@@ -56,8 +57,6 @@ fn expect(ok: bool, what: string) {
     g_failures = g_failures + 1;
   }
 }
-
-// ---- actors ----
 
 fn kid(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var k: Kid* = (Kid*)ctx->state;
@@ -121,13 +120,11 @@ fn observer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- main-thread helpers ----
-
 fn events() -> int64 {
   return alph_atomic_load(&g_event_count);
 }
 
-// Waits until the log holds n events. Returns false after 3 seconds.
+// waits until the log holds n events. returns false after 3 seconds.
 fn wait_events(n: int64) -> bool {
   for i: int64 in 0..3000 {
     if (events() >= n) {
@@ -153,7 +150,7 @@ fn kid_spec(spec: AlphSupSpec*, index: int64, mode: int64, restart: int64, shutd
   c->sync_start = true;
 }
 
-// Starts a supervisor of three children and waits until all said hello.
+// starts a supervisor of three children and waits until all said hello.
 fn start(spec: AlphSupSpec*, kids: int64) {
   var base: int64 = events();
   alph_atomic_store(&g_sup, 0);
@@ -170,7 +167,7 @@ fn hello_order_from(base: int64, a: int64, b: int64, c: int64) -> bool {
          g_events[base + 1].index == b && g_events[base + 2].index == c;
 }
 
-// Stops the current supervisor from outside and waits for its exit event.
+// stops the current supervisor from outside and waits for its exit event.
 fn shutdown_sup(extra: int64) {
   var base: int64 = events();
   alph_node_exit_signal(&g_node, g_sup, ALPH_SHUTDOWN);
@@ -189,8 +186,6 @@ fn last_sup_exit() -> int64 {
   }
   return -1;
 }
-
-// ---- scenarios ----
 
 fn check_strategy(strategy: int64, restarted: int64) {
   var spec: AlphSupSpec;
@@ -341,7 +336,7 @@ fn check_ack_timeout() {
          "a child that never acks fails the start; the next one never starts");
 }
 
-// Starts g_node with a fixed shape, so runs are comparable across machines.
+// starts g_node with a fixed shape, so runs are comparable across machines.
 fn start_node(schedulers: int64, max_actors: int64, mailbox_size: int64) {
   var cfg: AlphConfig;
   alph_config(&cfg);

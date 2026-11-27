@@ -1,8 +1,8 @@
-// Jobs with more bytes than a parcel holds (src/machine longs, gives): a
-// machine with no way to do a kind sends sixty jobs of 1 to 39,000 bytes
-// to another, with messages lost on the way, and each comes back with as
-// many bytes, all right. Then jobs too big for the other machine's long
-// buffers are refused there once and done here from then on.
+// jobs with more bytes than a parcel holds (src/machine longs, gives): a
+// machine with no way to do a kind sends sixty jobs of 1 to 39,000 bytes to
+// another, with messages lost on the way, and each comes back with as many
+// bytes, all right. then jobs too big for the other machine's long buffers
+// are refused there once and done here from then on.
 
 import "std/io";
 import "std/thread";
@@ -12,12 +12,17 @@ import "alph/batch/batch";
 import "port/sys";
 
 const GO: Word = 1;
-const FLIP: Word = 0;   // gives the job's bytes back in the other order, each turned; out is their sum
-const BOTH: Word = 1;   // the same, and both machines can do it
-const MUCH: Word = 2;   // the same again, said to give back more than the other machine's long buffers hold
+// gives the job's bytes back in the other order, each turned, and out is
+// their sum
+const FLIP: Word = 0;
+const BOTH: Word = 1;  // the same, and both machines can do it
+// the same again, said to give back more than the other machine's long
+// buffers hold
+const MUCH: Word = 2;
 const PIECES: Word = 60;
 const MOST: Word = 39000;
-const TOO_BIG: Word = 50000;  // fits this machine's long buffers and not the other's
+// fits this machine's long buffers and not the other's
+const TOO_BIG: Word = 50000;
 
 var g_m: AlphMachine[2];
 var g_batch: AlphBatch;
@@ -37,8 +42,8 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Piece n has this many bytes, and byte i of it is this. The first sizes
-// are the edges between a parcel and a long buffer, there and back.
+// piece n has this many bytes, and byte i of it is this. the first sizes are
+// the edges between a parcel and a long buffer, there and back.
 fn size_of(n: Word) -> Word {
   if (g_kind == BOTH) {
     return TOO_BIG;
@@ -144,7 +149,8 @@ fn main() -> int32 {
   g_m[0].peer(16, 3, here, port + 1);
   g_m[1].init(3, 16, false);
   g_m[1].peer(0, 2, here, port);
-  g_m[0].kind(FLIP, 0, 0);  // no way to do it here: every job goes to the other machine
+  // no way to do it here: every job goes to the other machine
+  g_m[0].kind(FLIP, 0, 0);
   g_m[1].kind(FLIP, &flip, 0);
   g_m[0].longs(&g_long_a[0], 80000, 8);
   g_m[1].longs(&g_long_b[0], 40000, 8);
@@ -169,7 +175,7 @@ fn main() -> int32 {
   }
   expect(g_m[0].seats[1].workers[FLIP] != 0, "the first machine finds the other's worker");
 
-  // Sixty jobs of every size, with messages lost on the way.
+  // sixty jobs of every size, with messages lost on the way.
   g_m[0].link.lose = 9;
   g_m[1].link.lose = 11;
   g_m[0].cores.send(pid, GO, FLIP);
@@ -186,9 +192,8 @@ fn main() -> int32 {
   }
   expect(in_use() == 0, "every long buffer is back in its pool ({in_use()} are not)");
 
-  // Jobs of 50,000 bytes fit this machine's long buffers and not the
-  // other's: the first is refused there, and from then on they are done
-  // here.
+  // jobs of 50,000 bytes fit this machine's long buffers and not the other's:
+  // the first is refused there, and from then on they are done here.
   var served: Word = g_m[1].served;
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, BOTH);
@@ -203,10 +208,10 @@ fn main() -> int32 {
   }
   expect(in_use() == 0, "with every long buffer back again ({in_use()} are not)");
 
-  // A kind said to give back 60,000 bytes: the other machine has no long
-  // buffer that holds as much, so it can never do the kind for this one.
-  // It says so once, the way is shut, and every job is done here. None
-  // goes round and round.
+  // a kind said to give back 60,000 bytes: the other machine has no long
+  // buffer that holds as much, so it can never do the kind for this one. it
+  // says so once, the way is shut, and every job is done here. none goes
+  // round and round.
   served = g_m[1].served;
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, MUCH);

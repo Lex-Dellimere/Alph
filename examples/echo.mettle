@@ -1,18 +1,18 @@
-// A TCP echo server on 127.0.0.1 with a client that checks it. An acceptor
-// owns the listening socket. For each connection it asks a dynamic supervisor
+// a tcp echo server on 127.0.0.1 with a client that checks it. an acceptor
+// owns the listening socket. for each connection it asks a dynamic supervisor
 // to start a connection actor, then gives the accepted handle to that actor,
-// which echoes through an output queue. The client sends three lines, checks
+// which echoes through an output queue. the client sends three lines, checks
 // the echoes, and shuts the node down.
 
 import "std/io";
 import "std/mem";
 import "alph/alph";
 
-const TAG_PORT: int64 = ALPH_TAG_USER;  // acceptor to boss: arg = the port it listens on
+const TAG_PORT: int64 = ALPH_TAG_USER;  // acceptor to boss: arg = its port
 const REASON_LISTEN: int64 = ALPH_REASON_USER;
 const LINES: int64 = 3;
 
-// The line the client sends as number i.
+// the line the client sends as number i.
 fn line_at(i: int64) -> string {
   if (i == 0) {
     return "alpha\n";
@@ -23,14 +23,12 @@ fn line_at(i: int64) -> string {
   return "gamma\n";
 }
 
-// ---- server ----
-
 struct Conn {
   h: int64;
   out: AlphOutq;
 }
 
-// Echoes what it reads. The handle arrives by ALPH_TAG_IO_GIVEN. Bytes go
+// echoes what it reads. the handle arrives by ALPH_TAG_IO_GIVEN. bytes go
 // through the output queue, which keeps what the socket did not take yet.
 fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var c: Conn* = (Conn*)ctx->state;
@@ -46,7 +44,8 @@ fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var buf: rawptr = alph_scratch(ctx, 4096);
   var n: int64 = alph_io_read(ctx, c->h, buf, 4096);
   if (n == 0 || (n < 0 && n != ALPH_IO_AGAIN)) {
-    return alph_stop(ctx, ALPH_NORMAL);  // closed or broken; the runtime closes the handle
+    // closed or broken; the runtime closes the handle.
+    return alph_stop(ctx, ALPH_NORMAL);
   }
   if (n > 0 && alph_outq_push(ctx, &c->out, buf, n) != ALPH_SENT) {
     return alph_stop(ctx, ALPH_NORMAL);  // the peer reads too slowly
@@ -70,8 +69,8 @@ struct Acceptor {
   waiting: int64;  // the accepted connection that request is for
 }
 
-// Takes one waiting connection, if there is one, and asks for a child to
-// serve it. With none waiting, arms the listener for the next.
+// takes one waiting connection, if there is one, and asks for a child to
+// serve it. with none waiting, arms the listener for the next.
 fn accept_next(ctx: AlphCtx*, a: Acceptor*) {
   var h: int64 = alph_tcp_accept(ctx, a->listener);
   if (h > 0) {
@@ -108,8 +107,8 @@ fn acceptor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (a->asking != 0 && m->ref == a->asking) {
-    // The start request is answered: STARTED with the new pid, or DOWN or
-    // TIMEOUT. Hand the connection over, or close it if no actor took it.
+    // the start request is answered: STARTED with the new pid, or DOWN or
+    // TIMEOUT. hand the connection over, or close it if no actor took it.
     var given: int64 = ALPH_GONE;
     if (m->tag == ALPH_TAG_STARTED && m->arg != 0) {
       given = alph_io_give(ctx, a->waiting, m->arg);
@@ -123,8 +122,6 @@ fn acceptor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   return ALPH_CONTINUE;
 }
-
-// ---- client ----
 
 struct Client {
   port: int64;
@@ -201,10 +198,9 @@ fn client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- boss ----
-
-// Starts the acceptor, then the client once the port is known. It traps exits
-// so that an actor that dies early ends the run instead of leaving it hanging.
+// starts the acceptor, then the client once the port is known. it traps
+// exits so that an actor that dies early ends the run instead of leaving it
+// hanging.
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_trap_exits(ctx, true);

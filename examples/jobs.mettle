@@ -1,6 +1,6 @@
-// A limiter and child processes: five jobs each run `sh -c "echo job N"`,
-// but a limiter with two permits lets only two run at a time. Each job asks
-// for a permit and starts its process when one is granted. It reads the
+// a limiter and child processes: five jobs each run `sh -c "echo job N"`,
+// but a limiter with two permits lets only two run at a time. each job asks
+// for a permit and starts its process when one is granted. it reads the
 // output from the process's stdout pipe, gives the permit back when the
 // process has ended, and reports to the boss, which prints the results in
 // job order.
@@ -28,7 +28,7 @@ struct Job {
   permit: int64;  // ref of the acquire
   proc: int64;    // the process handle
   out: int64;     // the stdout handle, 0 once closed
-  ended: bool;    // the process has ended
+  ended: bool;
   result: JobResult;
 }
 
@@ -91,7 +91,8 @@ struct Boss {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    alph_trap_exits(ctx, true);  // the limiter is linked: its exit must not end the boss
+    // the limiter is linked: its exit must not end the boss.
+    alph_trap_exits(ctx, true);
     b->limiter = alph_spawn_limiter(ctx, PERMITS);
     for n: int64 in 0..JOBS {
       var j: Job;

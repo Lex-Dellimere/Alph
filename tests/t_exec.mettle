@@ -1,9 +1,9 @@
-// alph/sched/exec on its own, with no node and no actors: 100000 grouped tasks
-// from the main thread, a recursive fork-join sum with alph_task_help, work
-// spreading over 8 workers, alph_exec_wait_idle, a task timer (runs once, not
-// early) and a cancelled one, alph_task_on_ready on a pipe, 4 outside threads
-// spawning at once, idle workers using almost no CPU, and stop followed by a
-// second executor.
+// alph/sched/exec on its own, with no node and no actors: 100000 grouped
+// tasks from the main thread, a recursive fork-join sum with alph_task_help,
+// work spreading over 8 workers, alph_exec_wait_idle, a task timer (runs
+// once, not early) and a cancelled one, alph_task_on_ready on a pipe, 4
+// outside threads spawning at once, idle workers using almost no cpu, and
+// stop followed by a second executor.
 
 import "std/io";
 import "std/thread";
@@ -48,11 +48,11 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Globals shared with workers are only touched with alph_atomic_ functions:
-// a plain store to a global in a function can be flushed late from a register
+// globals shared with workers are only touched with alph_atomic_ functions: a
+// plain store to a global in a function can be flushed late from a register
 // and wipe out concurrent atomic updates.
 
-// Waits up to 3 s for *flag to become non-zero.
+// waits up to 3 s for *flag to become non-zero.
 fn tex_wait_flag(flag: int64*) -> bool {
   var give_up: int64 = alph_now_ns() + (int64)3000 * TEX_MS;
   while (alph_atomic_load(flag) == 0 && alph_now_ns() < give_up) {
@@ -283,7 +283,7 @@ fn tex_threads() {
   expect(alph_group_pending(&tex_group) == 0, "group drained");
 }
 
-// 8: idle workers sleep. Process CPU (user + system) in microseconds.
+// 8: idle workers sleep. process cpu (user + system) in microseconds.
 fn tex_cpu_us() -> int64 {
   var ru: int64[18];
   for i: int64 in 0..18 {

@@ -1,10 +1,10 @@
-// Time slices: an actor's run ends after ALPH_RUN_NS (checked every 4
-// messages), so many medium-cost messages cannot hold a scheduler. A hog
-// gets 200 messages of 20 us each (4 ms of work) and, right behind them on
-// the same scheduler, a victim gets one message: the victim must run within
-// 1 ms, where a 64-message run alone would take 1.3 ms. Only between
-// messages: a single long handler is never cut (that would need
-// preemption); the watchdog bounds what waits behind one (t_rescue).
+// time slices: an actor's run ends after ALPH_RUN_NS (checked every 4
+// messages), so many medium-cost messages cannot hold a scheduler. a hog gets
+// 200 messages of 20 us each (4 ms of work) and, right behind them on the
+// same scheduler, a victim gets one message: the victim must run within 1 ms,
+// where a 64-message run alone would take 1.3 ms. only between messages: a
+// single long handler is never cut (that would need preemption); the watchdog
+// bounds what waits behind one (t_rescue).
 
 import "std/io";
 import "std/thread";
@@ -55,8 +55,8 @@ fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Spawns both, so they share its scheduler, and on KICK queues the hog's
-// work and then the victim's message, from that scheduler.
+// spawns both, so they share its scheduler, and on KICK queues the hog's work
+// and then the victim's message, from that scheduler.
 fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     g_hog = alph_spawn(ctx, 0, &hog);

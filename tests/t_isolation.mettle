@@ -1,7 +1,7 @@
-// Per-actor heaps through the node: many actors fill their own heaps at
-// once on every scheduler and find their own bytes intact; free, realloc
-// and scratch behave; the heap limit holds for allocation and for spawning;
-// and a crashed actor's heap comes back for reuse.
+// per-actor heaps through the node: many actors fill their own heaps at once
+// on every scheduler and find their own bytes intact; free, realloc and
+// scratch behave; the heap limit holds for allocation and for spawning; and a
+// crashed actor's heap comes back for reuse.
 
 import "std/io";
 import "std/mem";
@@ -33,7 +33,7 @@ struct Filler {
   sizes: int64[12];
 }
 
-// Fills blocks of many sizes with a pattern only this actor uses, keeps
+// fills blocks of many sizes with a pattern only this actor uses, keeps
 // growing one with realloc, then checks every byte is still its own.
 fn filler(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var f: Filler* = (Filler*)ctx->state;
@@ -47,7 +47,7 @@ fn filler(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     expect(f->blocks[i] != 0, "allocation succeeds");
     memset((rawptr)f->blocks[i], (int32)pattern, f->sizes[i]);
   }
-  // Free every other block and allocate again: freed space is reused.
+  // free every other block and allocate again: freed space is reused.
   for i: int64 in 0..BLOCKS {
     if (i % 2 == 0) {
       alph_free(ctx, (rawptr)f->blocks[i]);
@@ -89,7 +89,7 @@ fn crasher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// The heap limit: allocation past it returns 0 instead of growing.
+// the heap limit: allocation past it returns 0 instead of growing.
 fn hungry(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     var count: int64 = 0;
@@ -115,7 +115,7 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     if (m->tag == TAG_DONE) {
       b->done = b->done + 1;
     }
-    // Keep at most 32 fillers working so their replies fit the mailbox.
+    // keep at most 32 fillers working so their replies fit the mailbox.
     while (b->started < ACTORS && b->started - b->done < 32) {
       var f: Filler;
       memset((rawptr)&f, 0, (int64)sizeof(Filler));
@@ -140,7 +140,7 @@ fn main() -> int32 {
   cfg.heap_limit = LIMIT;
   expect(alph_node_start(&g_node, &cfg), "node started");
 
-  // A state bigger than the heap limit cannot be spawned.
+  // a state bigger than the heap limit cannot be spawned.
   var big: rawptr = malloc(LIMIT + 1);
   expect(alph_node_spawn_bytes(&g_node, 0, big, LIMIT + 1, &hungry) == 0,
          "a state over the heap limit is refused");

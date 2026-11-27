@@ -1,7 +1,7 @@
-// Threads, for src/cores: each core after the first runs on its own.
+// threads, for src/cores: each core after the first runs on its own.
 //
-// A core keeps its thread from one run to the next: the thread waits
-// between runs and is not ended. So what belongs to a thread (a GPU a
+// a core keeps its thread from one run to the next: the thread waits
+// between runs and is not ended. so what belongs to a thread (a gpu a
 // handler opened) lasts, and running again costs a wake, not a new thread.
 
 import "std/thread";
@@ -9,12 +9,13 @@ import "port/sys";
 
 const FUTEX_WAIT: int64 = 128;  // private
 const FUTEX_WAKE: int64 = 129;
-const KEPT: int32 = 64;         // threads kept: a core past these gets a new thread each run
+// threads kept: a core past these gets a new thread each run
+const KEPT: int32 = 64;
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
 extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
-// A kept thread: whose it is, what it runs next, and two words it and its
+// a kept thread: whose it is, what it runs next, and two words it and its
 // starter wait on.
 struct AlphKept {
   arg: cstring;  // what it was first started on: a core is known by it
@@ -41,8 +42,8 @@ fn alph_cpu_kept(arg: cstring) -> uint32 {
   return 0;
 }
 
-// Starts run(arg) on a thread of its own: the one that ran this arg
-// before, if there is one. Returns a handle for alph_cpu_join.
+// starts run(arg) on a thread of its own: the one that ran this arg
+// before, if there is one. returns a handle for alph_cpu_join.
 export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring) -> int64 {
   var mine: int32 = -1;
   var fresh: bool = false;
@@ -84,7 +85,7 @@ export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring)
   return (int64)(0 - mine - 2);
 }
 
-// Waits until what a thread was started on has returned.
+// waits until what a thread was started on has returned.
 export fn alph_cpu_join(handle: int64) {
   if (handle > -2) {
     thread_join_infinite(handle);
@@ -98,7 +99,7 @@ export fn alph_cpu_join(handle: int64) {
   mettle_atomic_exchange_i32(&k->busy, 0);
 }
 
-// The calling thread's id, never 0: a core knows by it that a send comes
+// the calling thread's id, never 0: a core knows by it that a send comes
 // from its own thread.
 export fn alph_cpu_self() -> int32 {
   return (int32)GetCurrentThreadId();

@@ -1,14 +1,14 @@
-// Shows what a board says on its serial line, for the first day with a real
-// board: is anything coming, is it whole, does the board answer. It opens
+// shows what a board says on its serial line, for the first day with a real
+// board: is anything coming, is it whole, does the board answer. it opens
 // the line as the computer's side, prints every message that arrives with
 // its parts, and once a second asks the board's door who does kinds 0 to 2,
 // which a board running alph's AlphBoard answers.
 //
 //   mettle --build -s --release examples/mcu/line_watch.mettle -I ports/host -o line_watch
-//   ./line_watch /dev/ttyUSB0            the board is place 8, watch for 10 seconds
-//   ./line_watch /dev/ttyUSB0 1 30       the board is place 1, watch for 30
+//   ./line_watch /dev/ttyUSB0       the board is place 8, watch 10 seconds
+//   ./line_watch /dev/ttyUSB0 1 30  the board is place 1, watch 30
 //
-// It ends with 0 when at least one whole message came. Bytes that are not
+// it ends with 0 when at least one whole message came. bytes that are not
 // a message are counted and shown: a wrong speed or swapped wires look
 // like that.
 
@@ -75,7 +75,7 @@ fn big(f: uint8*, at: int64*, end: int64) -> int64 {
   return -1;
 }
 
-// Asks the door of the board at `place` who does a kind there.
+// asks the door of the board at `place` who does a kind there.
 fn ask(place: int64, kind: int64) {
   var f: uint8[48];
   var out: uint8[100];
@@ -136,7 +136,7 @@ fn name_of(tag: int64) -> string {
   return "the program's own";
 }
 
-// One frame off the line, without its escapes.
+// one frame off the line, without its escapes.
 fn show(f: uint8*, n: int64) {
   var end: int64 = n - 2;
   var at: int64 = 0;

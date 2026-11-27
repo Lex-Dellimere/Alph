@@ -1,5 +1,5 @@
-// The other end of examples/mcu/tether.mettle: a Linux process tied to the
-// board by its serial line, here a TCP connection that QEMU makes. An actor
+// the other end of examples/mcu/tether.mettle: a linux process tied to the
+// board by its serial line, here a tcp connection that qemu makes. an actor
 // here asks the board's actor for the next number 200 times, then tells it
 // to stop. check.sh runs the two together.
 //
@@ -8,7 +8,7 @@
 //   qemu-system-riscv32 -M virt -bios none -display none -monitor none \
 //       -serial tcp:127.0.0.1:7421 -device loader,file=tether.bin,addr=0x80000000,force-raw=on
 //
-// With a real board, name its serial device in place of the port:
+// with a real board, name its serial device in place of the port:
 //
 //   ./tether_host /dev/ttyUSB0
 
@@ -72,7 +72,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
 
-  // This machine is place 0. The board is place 1, and its one actor is the
+  // this machine is place 0. the board is place 1, and its one actor is the
   // first it spawned.
   var p: Pinger;
   p.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));

@@ -1,18 +1,18 @@
-// Lanes between cores, for src/cores on Linux. Putting into another core's
-// node takes its gate, so both cores write the same lines. With lanes, a
-// handler's message for another core goes instead into a ring for that
-// pair of cores that only the sending core's thread writes and only the
-// receiving core's thread reads, with no lock, and the receiver moves it
-// into the mailbox when it runs.
+// lanes between cores, for src/cores on linux. putting into another core's
+// node takes its gate, so both cores write the same lines. with lanes, a
+// handler's message for another core goes instead into a ring for that pair
+// of cores that only the sending core's thread writes and only the receiving
+// core's thread reads, with no lock, and the receiver moves it into the
+// mailbox when it runs.
 //
-// What a sender is told changes: ALPH_OK once the message is in the lane,
-// ALPH_FULL when the lane is full, never ALPH_GONE. A message for an actor
+// with lanes a sender is told ALPH_OK once the message is in the lane,
+// ALPH_FULL when the lane is full, never ALPH_GONE. a message for an actor
 // that is gone when it arrives is dropped, and one for a full mailbox waits
-// at the head of its lane, with what is behind it, until the actor has
-// room. Sends from any other thread take the gate as before.
+// at the head of its lane, with what is behind it, until the actor has room.
+// sends from any other thread take the gate.
 //
-// A board has none: an interrupt runs on the hart it stops, so a hart
-// cannot tell a core's own sends from others.
+// a board has none: an interrupt runs on the hart it stops, so a hart cannot
+// tell a core's own sends from others.
 
 import "port/port";
 import "alph/actor/actor";
@@ -20,13 +20,13 @@ import "alph/cores/cores";
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
 
-// A message in a lane, with the pid it is for.
+// a message in a lane, with the pid it is for.
 export struct AlphLetter {
   to: Word;
   msg: AlphMsg;
 }
 
-// The sender's half and the receiver's half sit on lines of their own. The
+// the sender's half and the receiver's half sit on lines of their own. the
 // lane from a core to itself carries nothing; its tail is that core's idle:
 // set while it goes to sleep, when a sender must wake it.
 export struct AlphLane {
@@ -40,7 +40,7 @@ export struct AlphLane {
   receiver: int64[7];
 }
 
-// A read the compiler must make each time: another core writes the value.
+// a read the compiler must make each time: another core writes the value.
 fn alph_look(at: int32*) -> int32 {
   var v: volatile int32* = (volatile int32*)at;
   return *v;
@@ -51,7 +51,7 @@ fn alph_lane(c: AlphCores*, from: Word, to: Word) -> AlphLane* {
   return &lanes[from * c->count + to];
 }
 
-// The cores' cross: only the thread that runs n gets here. The exchange
+// the cores' cross: only the thread that runs n gets here. the exchange
 // that publishes tail is a full barrier, so either the receiver sees the
 // message or this sees it idle and wakes it through its gate.
 fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
@@ -81,7 +81,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return ALPH_OK;
 }
 
-// Moves what has come in one lane into the mailboxes. The letter is read
+// moves what has come in one lane into the mailboxes. the letter is read
 // through volatile words so that no read of it comes before the read of
 // tail that says it is there.
 fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
@@ -108,7 +108,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   }
 }
 
-// The gate's gather, inside the gate: the core is running, so its senders
+// the gate's gather, inside the gate: the core is running, so its senders
 // need not wake it.
 fn alph_lanes_gather(near: rawptr) {
   var n: AlphNode* = (AlphNode*)near;
@@ -125,7 +125,7 @@ fn alph_lanes_gather(near: rawptr) {
   }
 }
 
-// The gate's look: whether a lane into this core holds mail. Before a sleep
+// the gate's look: whether a lane into this core holds mail. before a sleep
 // idle is set first, with a full barrier, so a message put after this look
 // meets idle and its sender wakes the core.
 fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
@@ -149,8 +149,8 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   return found;
 }
 
-// Turns lanes on. lanes holds count * count lanes, mail count * count *
-// room letters, and a lane holds room - 1. Call it before run.
+// turns lanes on. lanes holds count * count lanes, mail count * count *
+// room letters, and a lane holds room - 1. call it before run.
 export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word) {
   for i in 0..c->count * c->count {
     lanes[i].tail = 0;

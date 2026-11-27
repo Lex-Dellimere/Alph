@@ -1,16 +1,16 @@
-// Names: a number a program chooses, for a pid it wants found. The names
-// wait in the caller's array.
+// names: a number a program chooses, for a pid it wants found. the names wait
+// in the caller's array.
 
 import "port/port";
 import "alph/actor/actor";
 
-// One name and the pid behind it.
+// one name and the pid behind it.
 export struct AlphName {
   name: Word;
   pid: Word;  // 0 while the slot is free
 }
 
-// The names of one machine.
+// the names of one machine.
 export struct AlphNames {
   gate: AlphGate;
   slots: AlphName*;
@@ -27,7 +27,7 @@ export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName*, room: Word) {
   }
 }
 
-// Gives a pid a name, or gives the name to another pid. Returns ALPH_FULL
+// gives a pid a name, or gives the name to another pid. returns ALPH_FULL
 // when every name is in use.
 export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word {
   var mine: AlphName* = 0;
@@ -53,7 +53,7 @@ export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word {
   return ALPH_OK;
 }
 
-// The pid with this name, or 0.
+// the pid with this name, or 0.
 export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word {
   var pid: Word = 0;
   var was: int32 = n->gate.enter();
@@ -67,7 +67,7 @@ export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word {
   return pid;
 }
 
-// Takes a name away. A name is not taken away when its actor ends: sends to
+// takes a name away. a name is not taken away when its actor ends: sends to
 // it are then refused as for any actor that is gone.
 export fn AlphNames_forget__ptr(n: AlphNames*, name: Word) {
   var was: int32 = n->gate.enter();

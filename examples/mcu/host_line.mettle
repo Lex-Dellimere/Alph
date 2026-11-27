@@ -1,7 +1,7 @@
-// The line to a board, as the computer's side of these examples is told on
-// its command line. A path such as /dev/ttyUSB0 is a real board's serial
-// device, opened at 115200 baud. A number, or nothing, is a TCP port to
-// wait on for 20 seconds: QEMU's serial line calls in over TCP.
+// the line to a board, as the computer's side of these examples is told on
+// its command line. a path such as /dev/ttyUSB0 is a real board's serial
+// device, opened at 115200 baud. a number, or nothing, is a tcp port to
+// wait on for 20 seconds: qemu's serial line calls in over tcp.
 
 import "std/io";
 import "std/thread";
@@ -10,7 +10,7 @@ import "port/line";
 import "port/serial";
 import "port/sys";
 
-// Opens the line and gives it to the port. Returns its descriptor, or a
+// opens the line and gives it to the port. returns its descriptor, or a
 // negative number after printing why not.
 export fn host_line(argc: int32, argv: cstring*, port: int64) -> int64 {
   var line: int64 = ALPH_LATER;

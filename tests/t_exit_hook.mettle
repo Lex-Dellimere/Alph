@@ -1,4 +1,5 @@
-// alph_on_exit: the hook an actor sets to run once when it exits. The test checks that:
+// alph_on_exit: the hook an actor sets to run once when it exits. the test
+// checks that:
 //   - it runs once on a normal stop, a crash and a shutdown signal, with the
 //     exit reason and the actor's state;
 //   - it does not run on a kill, which still ends the actor with ALPH_KILLED;
@@ -6,9 +7,9 @@
 //     the worker's own reason, and the actor is released;
 //   - a message the hook sends reaches the observer before the DOWN;
 //   - setting the hook twice keeps only the second.
-// An observer actor runs the cases one after the other, each on a fresh worker
-// it monitors. Hooks count their runs in globals; the main thread waits for the
-// observer to finish with a deadline.
+// an observer actor runs the cases one after the other, each on a fresh
+// worker it monitors. hooks count their runs in globals; the main thread
+// waits for the observer to finish with a deadline.
 
 import "std/io";
 import "std/mem";
@@ -147,7 +148,7 @@ fn reason_of(step: int64) -> int64 {
   return ALPH_NORMAL;
 }
 
-// Spawns the worker of the next case.
+// spawns the worker of the next case.
 fn start_case(ctx: AlphCtx*, o: TehObs*) {
   o->step = o->step + 1;
   g_case = o->step;
@@ -162,7 +163,7 @@ fn start_case(ctx: AlphCtx*, o: TehObs*) {
   expect(o->worker != 0, "worker spawned");
 }
 
-// The worker is ready: do what the case needs to end it.
+// the worker is ready: do what the case needs to end it.
 fn act(ctx: AlphCtx*, o: TehObs*) {
   if (o->step == 2) {
     alph_send(ctx, o->worker, TEH_CRASH, 0);
@@ -183,7 +184,7 @@ fn finish_case(ctx: AlphCtx*, o: TehObs*) {
   start_case(ctx, o);
 }
 
-// Checks what the hooks did by the time the DOWN of the current case arrived.
+// checks what the hooks did by the time the DOWN of the current case arrived.
 fn check_down(o: TehObs*, reason: int64) {
   var s: int64 = o->step;
   expect(reason == reason_of(s), "DOWN carries the worker's own reason");
@@ -223,7 +224,7 @@ fn observer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     expect(m->from == o->worker, "DOWN comes from the case's worker");
     check_down(o, m->arg);
     if (o->step == 5) {
-      // The actor's slot is released once the exit completes, which may come
+      // the actor's slot is released once the exit completes, which may come
       // just after the DOWN: poll for the live count to return.
       o->polls = 0;
       alph_send_after(ctx, 1, ctx->self, TEH_POLL, 0);
@@ -260,7 +261,7 @@ fn main() -> int32 {
     thread_sleep_ms(1);
   }
   expect(alph_atomic_load(&g_done) == 1, "every case finished before the deadline");
-  // Hooks that ran twice would show up now; nothing may have changed.
+  // hooks that ran twice would show up now; nothing may have changed.
   thread_sleep_ms(20);
   expect(alph_atomic_load(&g_a_runs) == 3, "recording hook total");
   expect(alph_atomic_load(&g_b_runs) == 1, "second hook total");

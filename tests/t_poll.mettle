@@ -1,5 +1,5 @@
-// Polls (src/poll) with the port's TCP helpers: an echo server with an actor
-// for each connection and twenty clients at once, on two cores. Every byte
+// polls (src/poll) with the port's tcp helpers: an echo server with an actor
+// for each connection and twenty clients at once, on two cores. every byte
 // comes back, a closed connection is noticed, writing to one the other side
 // closed is an error and not the end of the process, and a descriptor the
 // kernel does not know and an ear too many are refused.
@@ -33,7 +33,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// One connection of the server: sends back whatever arrives.
+// one connection of the server: sends back whatever arrives.
 struct Conn {
   fd: int64;
   have: int64;
@@ -71,14 +71,14 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
     c->have = got;
     c->sent = 0;
   }
-  // The other side closed, or the connection broke.
+  // the other side closed, or the connection broke.
   g_poll.forget(c->fd);
   alph_close(c->fd);
   atomic_inc_i32(&g_closed);
   return ALPH_END;
 }
 
-// Takes connections and gives each an actor.
+// takes connections and gives each an actor.
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   var fd: int64* = (int64*)a->state;
   while (true) {
@@ -97,7 +97,7 @@ fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// A client: sends its number and the round, 16 bytes, and checks they come
+// a client: sends its number and the round, 16 bytes, and checks they come
 // back, ROUNDS times.
 struct Client {
   id: int64;
@@ -181,7 +181,7 @@ fn main() -> int32 {
   expect(g_poll.want(-1, ALPH_READ, 1, READY) == ALPH_GONE, "a descriptor the kernel does not know is refused");
   expect(g_ears[0].fd == -1, "and takes no ear");
 
-  // Listening before any client is started, so none is turned away.
+  // listening before any client is started, so none is turned away.
   listening = alph_tcp_listen(g_port);
   expect(listening >= 0, "the server listens");
   g_cores.send(g_cores.spawn_on(0, &listener, (rawptr)&listening), GO, 0);
@@ -202,7 +202,7 @@ fn main() -> int32 {
   expect(wrong == 0, "with the bytes that were sent ({wrong} wrong)");
   expect(g_conn_count == CLIENTS, "the server took {CLIENTS} connections ({g_conn_count})");
 
-  // The clients closed: each connection's actor is told and ends.
+  // the clients closed: each connection's actor is told and ends.
   var waited: Word = 0;
   while (g_closed < (int32)CLIENTS && waited < 2000) {
     g_core[0].node.turn();
@@ -218,7 +218,7 @@ fn main() -> int32 {
   }
   expect(live_ears == 1, "only the listening socket is still asked about ({live_ears})");
 
-  // Writing to a connection whose other side has gone is an error to the
+  // writing to a connection whose other side has gone is an error to the
   // writer, not the end of the process.
   var lost: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
   var theirs: int64 = -1;
@@ -242,7 +242,7 @@ fn main() -> int32 {
   expect(broke, "writing to a connection the other side closed is refused, and the process lives");
   alph_close(lost);
 
-  // Every ear in use.
+  // every ear in use.
   var pipes: int64[2];
   var extra: int64[94];
   var taken: Word = 0;

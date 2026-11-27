@@ -1,5 +1,5 @@
-// The other harts of the chip, for src/cores: core i runs on hart i. Each
-// started hart gets a stack of 4 KiB from here.
+// the other harts of the chip, for src/cores: core i runs on hart i. each
+// started hart gets a stack of 4 kib from here.
 
 const HARTS: int32 = 4;
 const STACK: int32 = 4096;
@@ -18,7 +18,7 @@ fn alph_cpu_entry(hart: int32) {
   mettle_atomic_exchange_i32(&g_done[hart], 1);
 }
 
-// Starts run(arg) on hart `index`. Returns a handle for alph_cpu_join, or
+// starts run(arg) on hart `index`. returns a handle for alph_cpu_join, or
 // -1 when the chip has no such hart.
 export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring) -> int64 {
   if (index <= 0 || index >= HARTS || index >= mettle_board_hart_count()) {
@@ -35,7 +35,7 @@ export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring)
   return (int64)index;
 }
 
-// Waits until what a hart was started on has returned.
+// waits until what a hart was started on has returned.
 export fn alph_cpu_join(handle: int64) {
   if (handle <= 0) {
     return;

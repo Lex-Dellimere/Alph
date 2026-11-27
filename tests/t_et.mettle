@@ -1,4 +1,4 @@
-// Edge-triggered handles behind alph_io_arm's one-shot contract. Each case
+// edge-triggered handles behind alph_io_arm's one-shot contract. each case
 // uses a socket pair: the actor owns one end, this thread the other.
 //   1. an edge arriving while the owner reads: a burst written in small
 //      pieces while the owner drains to EAGAIN and arms, many rounds; every
@@ -15,7 +15,7 @@
 //   7. a write that stops at EAGAIN finishes once the peer reads
 //   8. the peer closes; an owner that ignores ALPH_TAG_IO and does not arm
 //      again is told once, not over and over: the runtime never re-posts
-//      by itself. One that does arm again is told each time, which
+//      by itself. one that does arm again is told each time, which
 //      io_hup_rearms counts
 
 import "std/io";
@@ -36,9 +36,11 @@ var g_bytes: int64 = 0;        // bytes the owner read
 var g_eof: int64 = 0;          // the owner saw the end of the stream
 var g_ios: int64 = 0;          // ALPH_TAG_IO messages the owner got
 var g_h: int64 = 0;
-var g_wrote: int64 = 0;        // case 7: bytes the owner's queue still holds after its first flush
+// case 7: bytes the owner's queue still holds after its first flush
+var g_wrote: int64 = 0;
 var g_sent_all: int64 = 0;     // case 7: the owner's queue emptied
-var g_owner: int64 = 0;        // the current case's owner and hog, killed before the next case
+// the current case's owner and hog, killed before the next case
+var g_owner: int64 = 0;
 var g_hog: int64 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -71,7 +73,7 @@ fn owner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     alph_atomic_store(&g_h, o->h);
     alph_io_arm(ctx, o->h, ALPH_IO_IN);
   } else if (m->tag == SEND) {
-    // Case 7: 4 MB through the queue; the socket takes far less at once.
+    // case 7: 4 MB through the queue; the socket takes far less at once.
     var chunk: uint8[4096];
     for i: int64 in 0..4096 {
       chunk[i] = (uint8)(i & 255);
@@ -94,7 +96,7 @@ fn owner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       }
     }
     if (mode == 0) {
-      // Drain to EAGAIN, then arm: the next edge must not be lost.
+      // drain to EAGAIN, then arm: the next edge must not be lost.
       while (true) {
         var n: int64 = alph_io_read(ctx, o->h, (rawptr)&buf[0], 4096);
         if (n > 0) {
@@ -108,7 +110,7 @@ fn owner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
         }
       }
     } else if (mode == 1 || mode == 4) {
-      // Part of what is there each time (10 bytes, or 1).
+      // part of what is there each time (10 bytes, or 1).
       var want: int64 = 10;
       if (mode == 4) {
         want = 1;
@@ -121,14 +123,14 @@ fn owner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
         return ALPH_CONTINUE;
       }
     } else if (mode == 2) {
-      // Raw reads of 1 byte through the descriptor.
+      // raw reads of 1 byte through the descriptor.
       var fd: int64 = alph_io_fd(ctx, o->h);
       var n3: int64 = syscall(0, fd, (int64)&buf[0], 1);
       if (n3 > 0) {
         alph_atomic_add(&g_bytes, n3);
       }
     } else if (mode == 3 || mode == 5) {
-      // Ignore it.
+      // ignore it.
     }
     if (mode == 5) {
       return ALPH_CONTINUE;  // and do not arm again
@@ -149,7 +151,7 @@ fn hog(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Spawns the owner and the hog side by side, on one scheduler.
+// spawns the owner and the hog side by side, on one scheduler.
 fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var ids: int64* = (int64*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -180,10 +182,10 @@ fn wait_bytes(want: int64, ms: int64) {
   }
 }
 
-// A fresh pair, its far end non-blocking for this thread, and a fresh
-// owner holding the near one. Returns the far end.
+// a fresh pair, its far end non-blocking for this thread, and a fresh owner
+// holding the near one. returns the far end.
 fn setup(p: int64*, mode: int64) -> int64 {
-  // The last case's actors go first, their handles with them.
+  // the last case's actors go first, their handles with them.
   if (alph_atomic_load(&g_owner) != 0) {
     alph_node_exit_signal(&g_node, alph_atomic_load(&g_owner), ALPH_KILL);
     alph_node_exit_signal(&g_node, alph_atomic_load(&g_hog), ALPH_KILL);
@@ -192,8 +194,8 @@ fn setup(p: int64*, mode: int64) -> int64 {
     thread_sleep_ms(20);
   }
   var fds: int32[2];
-  syscall(53, 1, 1, 0, (int64)&fds[0]);       // socketpair(AF_UNIX, SOCK_STREAM)
-  syscall(72, (int64)fds[1], 4, 2048);         // fcntl(F_SETFL, O_NONBLOCK)
+  syscall(53, 1, 1, 0, (int64)&fds[0]);  // socketpair(AF_UNIX, SOCK_STREAM)
+  syscall(72, (int64)fds[1], 4, 2048);  // fcntl(F_SETFL, O_NONBLOCK)
   g_fd = (int64)fds[0];
   g_mode = mode;
   alph_atomic_store(&g_bytes, 0);
@@ -220,7 +222,7 @@ fn setup(p: int64*, mode: int64) -> int64 {
   return (int64)fds[1];
 }
 
-// Writes size bytes in pieces of piece, as fast as the socket takes them.
+// writes size bytes in pieces of piece, as fast as the socket takes them.
 fn write_out(fd: int64, size: int64, piece: int64) {
   var buf: uint8[4096];
   for i: int64 in 0..4096 {
@@ -264,7 +266,8 @@ fn main() -> int32 {
 
   // 2
   var far2: int64 = setup(&p, 0);
-  alph_node_send(&g_node, p, HOG, 20);   // 60 ms of 3 ms handlers on the owner's scheduler
+  // 60 ms of 3 ms handlers on the owner's scheduler
+  alph_node_send(&g_node, p, HOG, 20);
   thread_sleep_ms(2);
   write_out(far2, 100000, 100);
   wait_bytes(100000, 3000);

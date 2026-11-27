@@ -1,6 +1,6 @@
 // alph/core/node on one node: spawn, send, ping-pong across schedulers, links
-// and exit signals, monitors, requests with reply, death and timeout, a
-// crash inside a handler, a full mailbox, slot reuse, and halt.
+// and exit signals, monitors, requests with reply, death and timeout, a crash
+// inside a handler, a full mailbox, slot reuse, and halt.
 
 import "std/io";
 import "std/mem";
@@ -32,8 +32,6 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// ---- ping-pong ----
-
 struct Pinger {
   peer: int64;
   left: int64;
@@ -60,8 +58,6 @@ fn pinger(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- the test driver, itself an actor ----
-
 struct Boss {
   step: int64;
   pinger: int64;
@@ -84,7 +80,7 @@ fn crasher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A payload larger than ALPH_INLINE, so it travels in its own allocation.
+// a payload larger than ALPH_INLINE, so it travels in its own allocation.
 struct Pair {
   a: int64;
   b: int64;
@@ -121,9 +117,9 @@ fn worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 var g_release: int64 = 0;
 
-// Blocks its own thread on its first message until released, so its
-// mailbox is really not read. A handler that returned would be stolen by an
-// idle scheduler and drain its mailbox.
+// blocks its own thread on its first message until released, so its mailbox
+// is not read. a handler that returned would be stolen by an idle scheduler
+// and drain its mailbox.
 fn sleeper(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var waited: int64 = 0;
   while (alph_atomic_load(&g_release) == 0 && waited < 10000) {
@@ -260,7 +256,7 @@ fn alph_now_ms_for_test() -> int64 {
   return alph_now_ms();
 }
 
-// Starts g_node with a fixed shape, so runs are comparable across machines.
+// starts g_node with a fixed shape, so runs are comparable across machines.
 fn start_node(schedulers: int64, max_actors: int64, mailbox_size: int64) {
   var cfg: AlphConfig;
   alph_config(&cfg);

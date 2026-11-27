@@ -1,16 +1,16 @@
-// Tasks, agents and alph_continue. One coordinator actor runs the cases in
-// turn and checks each answer. The test checks that:
+// tasks, agents and alph_continue. one coordinator actor runs the cases in
+// turn and checks each answer. checks that:
 //   - alph_task answers ALPH_TAG_TASK_DONE with the ref it returned and the
 //     function's result; a task that crashes answers ALPH_TAG_DOWN; one that
 //     runs past its timeout answers ALPH_TAG_TIMEOUT and its late answer is
 //     dropped;
 //   - alph_task_map runs 1000 items with at most 8 tasks at once and answers
-//     once, with a result per item in order and a count of the failed ones;
-//     a map over no items answers at once;
+//     once, with a result per item in order and a count of the failed ones; a
+//     map over no items answers at once;
 //   - an agent holds state: update answers with the function's result, cast
 //     then get sees the change, and an update that crashes answers DOWN;
 //   - alph_continue's message is handled before one already in the mailbox.
-// A watchdog timer ends the run if an answer never comes.
+// a watchdog timer ends the run if an answer never comes.
 
 import "std/io";
 import "std/mem";
@@ -22,7 +22,8 @@ const TT_TICK: int64 = ALPH_TAG_USER;
 const TT_WATCHDOG: int64 = ALPH_TAG_USER + 1;
 const TT_M1: int64 = ALPH_TAG_USER + 2;   // the cont actor's normal message
 const TT_C: int64 = ALPH_TAG_USER + 3;    // its continue message
-const TT_SEQ: int64 = ALPH_TAG_USER + 4;  // cont to coordinator, arg: 1 for TT_C, 2 for TT_M1
+// cont to coordinator, arg: 1 for TT_C, 2 for TT_M1
+const TT_SEQ: int64 = ALPH_TAG_USER + 4;
 const ITEMS: int64 = 1000;
 const MAX_TASKS: int64 = 8;
 
@@ -52,20 +53,18 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// ---- work functions ----
-
 fn tt_square(ctx: AlphCtx*, data: rawptr, size: int64) -> int64 {
   var x: int64 = *(int64*)data;
   return x * x;
 }
 
-// Divides by the item, so item 0 crashes it.
+// divides by the item, so item 0 crashes it.
 fn tt_div(ctx: AlphCtx*, data: rawptr, size: int64) -> int64 {
   var z: int64 = *(int64*)data;
   return 100 / z;
 }
 
-// Runs 200 ms without yielding, well past a 50 ms timeout.
+// runs 200 ms without yielding, well past a 50 ms timeout.
 fn tt_slow(ctx: AlphCtx*, data: rawptr, size: int64) -> int64 {
   var end: int64 = alph_now_ms() + 200;
   while (alph_now_ms() < end) {
@@ -74,7 +73,7 @@ fn tt_slow(ctx: AlphCtx*, data: rawptr, size: int64) -> int64 {
   return 1;
 }
 
-// Doubles the item; crashes on x % 100 == 7. Counts how many run at once.
+// doubles the item; crashes on x % 100 == 7. counts how many run at once.
 fn tt_map_work(ctx: AlphCtx*, data: rawptr, size: int64) -> int64 {
   var x: int64 = *(int64*)data;
   var now: int64 = alph_atomic_add(&tt_running, 1) + 1;
@@ -108,8 +107,6 @@ fn tt_agent_div(state: rawptr, size: int64, arg: int64) -> int64 {
   return 100 / arg;
 }
 
-// ---- the continue actor ----
-
 fn tt_cont(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var c: TtCont* = (TtCont*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -124,14 +121,12 @@ fn tt_cont(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- the coordinator ----
-
 fn tt_halt(ctx: AlphCtx*) -> int64 {
   alph_halt(ctx, 0);
   return ALPH_CONTINUE;
 }
 
-// Waits for the answer to ref, which should have tag want, and moves to step.
+// waits for the answer to ref, which should have tag want, and moves to step.
 fn tt_ask(co: TtCo*, ref: int64, want: int64, step: int64) {
   expect(ref > 0, "the request was sent");
   co->ref = ref;
@@ -161,7 +156,7 @@ fn tt_check_map(m: AlphMsg*) {
   expect(alph_atomic_load(&tt_peak) <= MAX_TASKS && alph_atomic_load(&tt_peak) >= 2, "up to 8 tasks ran at once, never more");
 }
 
-// Handles the answer to co->ref, then asks the next question.
+// handles the answer to co->ref, then asks the next question.
 fn tt_next(ctx: AlphCtx*, co: TtCo*, m: AlphMsg*) -> int64 {
   var one: int64 = 12;
   var zero: int64 = 0;

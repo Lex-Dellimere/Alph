@@ -1,9 +1,9 @@
-// Lives (src/life): a watcher is told when an actor ends and why, on its own
+// lives (src/life): a watcher is told when an actor ends and why, on its own
 // core or another; watching one already gone says so; an unwatched end tells
 // nobody; a kept actor that fails goes on with the same pid and its mail,
-// until its restarts run out; a watcher with a full mailbox is told late,
-// not never; a handler that crashes ends its actor and nothing else, and a
-// kept one goes on; and a lost machine ends every actor watched on it.
+// until its restarts run out; a watcher with a full mailbox is told late, not
+// never; a handler that crashes ends its actor and nothing else, and a kept
+// one goes on; and a lost machine ends every actor watched on it.
 
 import "std/io";
 import "alph/actor/actor";
@@ -13,7 +13,8 @@ import "alph/life/life";
 const NOTE: Word = 1;
 const DIE: Word = 2;     // arg: the reason to end with
 const SETTLE: Word = 3;
-const CRASH: Word = 4;   // arg: 0 a null pointer, 1 a division by zero, 2 an index past the end
+// arg: 0 a null pointer, 1 a division by zero, 2 an index past the end
+const CRASH: Word = 4;
 
 var g_cores: AlphCores;
 var g_core: AlphCore[2];
@@ -31,7 +32,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Ends when told to, with the reason it is given. Counts its notes.
+// ends when told to, with the reason it is given. counts its notes.
 struct Mortal {
   notes: Word;
   resets: Word;
@@ -66,7 +67,7 @@ fn mortal_reset(state: rawptr) {
   s->resets = s->resets + 1;
 }
 
-// Records every ALPH_ENDED and stops the cores at the one it waits for.
+// records every ALPH_ENDED and stops the cores at the one it waits for.
 struct Probe {
   want: Word;
   ended: Word;
@@ -110,7 +111,7 @@ fn main() -> int32 {
     s[i].resets = 0;
   }
 
-  // Told when it ends, and why, across cores.
+  // told when it ends, and why, across cores.
   var far: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   var ref: Word = g_life.watch(watcher, far);
   expect(ref > 0, "watch gives a ref");
@@ -120,7 +121,8 @@ fn main() -> int32 {
   expect(g_life.watch(watcher, far) == ALPH_GONE, "watching an actor that is gone says so");
   expect(g_life.unwatch(ref) == ALPH_GONE, "a watch is over once it has told");
 
-  // An actor that is finished ends with ALPH_END. An unwatched end tells nobody.
+  // an actor that is finished ends with ALPH_END. an unwatched end tells
+  // nobody.
   var near: Word = g_cores.spawn_on(0, &mortal, (rawptr)&s[1]);
   var quiet: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
   var dropped: Word = g_life.watch(watcher, quiet);
@@ -133,10 +135,11 @@ fn main() -> int32 {
   p.want = 2;
   g_cores.run();
   expect(p.ended == 2 && p.from == near && p.reason == ALPH_END, "only the watched end is told ({p.ended - 1} more)");
-  g_core[1].node.turn();  // the cores may have stopped before the quiet one read its mail
+  // the cores may have stopped before the quiet one read its mail
+  g_core[1].node.turn();
   expect(!g_cores.alive(quiet) && !g_cores.alive(near), "both are gone");
 
-  // A kept actor that fails goes on: same pid, state set up again, and the
+  // a kept actor that fails goes on: same pid, state set up again, and the
   // mail behind the failure still arrives.
   var kept: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[3]);
   expect(g_life.keep(kept, &mortal_reset, 2) == ALPH_OK, "an actor can be kept");
@@ -149,7 +152,8 @@ fn main() -> int32 {
   g_cores.send(kept, NOTE, 0);
   g_cores.send(kept, NOTE, 0);
   p.want = 3;
-  // Nothing ends here, so core 1 is run from this thread until the mail is in.
+  // nothing ends here, so core 1 is run from this thread until the mail is
+  // in.
   while (s[3].resets < 1 || s[3].notes < 2) {
     g_core[1].node.turn();
   }
@@ -157,7 +161,7 @@ fn main() -> int32 {
   expect(s[3].resets == 1 && s[3].notes == 2, "its state was set up again and its later mail arrived ({s[3].notes} notes)");
   expect(p.ended == 2, "nobody was told it ended");
 
-  // Its second failure is forgiven too, its third is not.
+  // its second failure is forgiven too, its third is not.
   g_cores.send(kept, DIE, 9);
   g_cores.send(kept, DIE, 9);
   g_cores.run();
@@ -165,7 +169,7 @@ fn main() -> int32 {
   expect(s[3].resets == 2, "it was set up again twice in all ({s[3].resets})");
   expect(!g_cores.alive(kept), "then it is gone");
 
-  // A watcher whose mailbox is full is told late, not never.
+  // a watcher whose mailbox is full is told late, not never.
   var late: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   ref = g_life.watch(watcher, late);
   p.notes = 0;
@@ -181,7 +185,7 @@ fn main() -> int32 {
   g_cores.run();
   expect(p.ended == 4 && p.from == late && p.reason == 3, "a watcher with a full mailbox is still told");
 
-  // Every watch in use.
+  // every watch in use.
   var a1: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   for i in 0..4 {
     expect(g_life.watch(watcher, a1) > 0, "four watches fit");
@@ -192,7 +196,7 @@ fn main() -> int32 {
   g_cores.run();
   expect(p.ended == 8, "each watch of one actor is told ({p.ended - 4} of 4)");
 
-  // A handler that crashes ends its actor, not the node: a null pointer, a
+  // a handler that crashes ends its actor, not the node: a null pointer, a
   // division by zero, an index past the end.
   for how in 0..3 {
     var doomed: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
@@ -204,7 +208,7 @@ fn main() -> int32 {
     expect(!g_cores.alive(doomed), "the actor that crashed is gone (crash {how})");
   }
 
-  // A kept actor that crashes is set up again and goes on, and so does
+  // a kept actor that crashes is set up again and goes on, and so does
   // everything else on its core.
   s[1].notes = 0;
   s[1].resets = 0;
@@ -226,7 +230,7 @@ fn main() -> int32 {
   expect(s[2].notes == 3, "the actor beside it never noticed ({s[2].notes} notes)");
   var crashes: Word = p.ended;
 
-  // A lost machine ends every actor watched on its places.
+  // a lost machine ends every actor watched on its places.
   var remote: Word = (Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 3);
   ref = g_life.watch(watcher, remote);
   expect(ref > 0, "an actor on another machine can be watched");

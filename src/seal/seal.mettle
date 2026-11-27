@@ -1,19 +1,19 @@
-// Seals: a link only the holders of one key can read or speak on.
+// seals: a link only the holders of one key can read or speak on.
 //
-// Every machine of the network is given the same 32-byte key. Each datagram
-// is encrypted and signed with it (XChaCha20-Poly1305), under a number used
+// every machine of the network is given the same 32-byte key. each datagram
+// is encrypted and signed with it (xchacha20-poly1305), under a number used
 // once: the sender's first place, when the sender's run began, a count that
-// goes up with every datagram, and four random bytes drawn when it began.
-// A datagram made without the key, changed on the way, or played again is
+// goes up with every datagram, and four random bytes drawn when it began. a
+// datagram made without the key, changed on the way, or played again is
 // dropped, and so is everything from a run earlier than the latest heard.
 //
-// What it does not give: one key for all means any holder can speak as any
+// what it does not give: one key for all means any holder can speak as any
 // machine, and someone who gets the key later can read what they recorded
-// before. A machine whose clock was set back before a restart is taken for
-// an earlier run and not heard until its clock has passed its last start.
-// Sizes, timing and who talks to whom are not hidden.
+// before. a machine whose clock was set back before a restart is taken for an
+// earlier run and not heard until its clock has passed its last start. sizes,
+// timing and who talks to whom are not hidden.
 //
-// This is its own layer so that a program that does not seal its link does
+// this is its own layer so that a program that does not seal its link does
 // not need the crypto package.
 
 import "cryptex/cryptex";
@@ -22,10 +22,12 @@ import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/link/link";
 
-const HEAD: int64 = 24;  // place 4, run 8, count 8, salt 4: sent in the clear, and the number used once
+// place 4, run 8, count 8, salt 4: sent in the clear, and the number used
+// once.
+const HEAD: int64 = 24;
 const TAG: int64 = 16;
 
-// A sealed link's key and its count of datagrams sent.
+// a sealed link's key and its count of datagrams sent.
 export struct AlphSeal {
   key: CrKey32;
   salt: uint8[4];
@@ -51,7 +53,7 @@ fn alph_seal_get(from: uint8*, bytes: int64) -> int64 {
   return value;
 }
 
-// Returns the sealed length, 0 when it could not be sealed.
+// returns the sealed length, 0 when it could not be sealed.
 fn alph_seal_seal(ctx: rawptr, out: uint8*, plain: uint8*, count: int64) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
   var nonce: CrNonce24;
@@ -76,7 +78,7 @@ fn alph_seal_seal(ctx: rawptr, out: uint8*, plain: uint8*, count: int64) -> int6
   return HEAD + sealed;
 }
 
-// Returns the plain length, 0 when the datagram was not sealed with the key.
+// returns the plain length, 0 when the datagram was not sealed with the key.
 fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*, born: Word*,
                   which: Word*) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
@@ -100,9 +102,9 @@ fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place:
   return plain;
 }
 
-// Seals a link with a key of 32 bytes. Call it once, after the link's init
-// and before its start. Returns ALPH_GONE when the link is sealed already
-// or the system gave no random bytes.
+// seals a link with a key of 32 bytes. call it once, after the link's init
+// and before its start. returns ALPH_GONE when the link is sealed already or
+// the system gave no random bytes.
 export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word {
   if (link->sealer != 0) {
     return ALPH_GONE;
@@ -122,7 +124,7 @@ export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word
   return ALPH_OK;
 }
 
-// A datagram sealed as this machine would seal it: for tests.
+// a datagram sealed as this machine would seal it: for tests.
 export fn AlphSeal_make__ptr(s: AlphSeal*, out: uint8*, plain: uint8*, count: int64) -> int64 {
   return alph_seal_seal((rawptr)s, out, plain, count);
 }

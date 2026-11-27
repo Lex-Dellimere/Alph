@@ -1,4 +1,4 @@
-// Requests: a client asks a server, gets the reply matched by ref, and then
+// requests: a client asks a server, gets the reply matched by ref, and then
 // sees how a request to a server that is gone ends: with DOWN, not a hang.
 
 import "std/io";
@@ -31,7 +31,7 @@ fn client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (m->tag == TAG_RESULT && m->ref == c->asking) {
     println("12 squared is {m->arg}");
-    // Stop the server, then ask again: the answer is a DOWN.
+    // stop the server, then ask again: the answer is a DOWN.
     alph_send(ctx, c->server, TAG_QUIT, 0);
     c->asking = alph_request(ctx, c->server, TAG_SQUARE, 3, 1000);
     return ALPH_CONTINUE;

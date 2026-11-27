@@ -1,5 +1,5 @@
-// A server that answers a request drops the requester's monitor itself, and
-// the requester sends no DEMONITOR for it. Checks, in order:
+// a server that answers a request drops the requester's monitor itself, and
+// the requester sends no DEMONITOR for it. checks, in order:
 //   1. 500 requests answered by the server: afterwards it holds no monitor
 //      (alph_monitors_held reads 0), and when it exits, no DOWN reaches the
 //      requester for any of them
@@ -50,7 +50,7 @@ fn server(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ASK) {
     alph_reply(ctx, m, ANS, 1);
   } else if (m->tag == FWD) {
-    // Pass the request itself on: the worker answers the requester.
+    // pass the request itself on: the worker answers the requester.
     alph_node_forward(ctx->node, g_worker, m->from, FWD, m->arg, m->ref, m->flags, (rawptr)0, 0);
   } else if (m->tag == SLOW) {
     thread_sleep_ms(30);

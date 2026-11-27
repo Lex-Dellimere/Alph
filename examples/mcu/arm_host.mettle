@@ -1,5 +1,5 @@
-// A computer with a board on its serial line, working as one machine. The
-// board is examples/mcu/arm.mettle. The computer asks for three kinds of
+// a computer with a board on its serial line, working as one machine. the
+// board is examples/mcu/arm.mettle. the computer asks for three kinds of
 // work and never says where any is done:
 //
 //   - six joint angles, which only the board can read, so all six go there
@@ -9,14 +9,14 @@
 //     alph sends each chunk to a core here or to the board, wherever it
 //     should be done first
 //
-// check.sh runs the two together, the board in QEMU.
+// check.sh runs the two together, the board in qemu.
 //
 //   mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_host
 //   ./arm_host 7461 &
 //   qemu-system-riscv32 -M virt -bios none -display none -monitor none \
 //       -serial tcp:127.0.0.1:7461 -device loader,file=arm.bin,addr=0x80000000,force-raw=on
 //
-// With a real board, name its serial device in place of the port:
+// with a real board, name its serial device in place of the port:
 //
 //   ./arm_host /dev/ttyUSB0
 
@@ -76,7 +76,7 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   }
 }
 
-// Begins when the board is heard: the angles, then the moves, then the
+// begins when the board is heard: the angles, then the moves, then the
 // primes.
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == LATE) {
@@ -91,7 +91,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       g_batch.begin(a, PRIMES, CHUNKS, &each, &answered, 0);
     } else {
       g_on_board = g_batch.by_way[ALPH_FAR];
-      // The board's second actor is the one that stops it.
+      // the board's second actor is the one that stops it.
       a->send((Word)((BOARD << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1), QUIT, 0);
       a->cores()->stop();
     }

@@ -1,22 +1,7 @@
-// A relay: a machine on the link that has a board on its serial line and
+// a relay: a machine on the link that has a board on its serial line and
 // passes mail both ways, so any machine of the network reaches the board's
-// actors by pid and the board reaches theirs. The other machines are told
+// actors by pid and the board reaches theirs. the other machines are told
 // the board's places are reached through this one (AlphLink_through).
-//
-// Mail for the board waits in a short queue that a thread of its own writes
-// to the line. So a slow line holds up neither the link, which must go on
-// saying this machine is alive, nor the actors that send. When 64 messages
-// are waiting, a sender gets ALPH_FULL and mail passed on from another
-// machine is dropped.
-//
-// Made sure after relay (AlphTether_sure), the line is ticked by that
-// thread, so the program has nothing more to do.
-//
-// The board has no door: its actors are reached by pid, not found by name
-// or watched from other machines.
-//
-// Linux only, since the link is. A process has up to four relays, one for
-// each of its lines: open a line, then relay its board, then the next.
 
 import "std/thread";
 import "port/port";
@@ -41,21 +26,22 @@ struct Waiting {
   m: AlphMsg;
 }
 
-// One board's way out: its tether and the mail waiting to be written.
+// one board's way out: its tether and the mail waiting to be written.
 struct Relay {
   tether: AlphTether*;
   first: int32;
   count: int32;
   lock: int32;
-  news: int32;  // goes up with every message queued, so the writer looks again
+  // goes up with every message queued, so the writer looks again
+  news: int32;
   waiting: Waiting[64];
 }
 
 var g_relays: Relay[4];
 var g_relay_count: int32 = 0;
 
-// Writes one board's queue to its line, and sleeps when it is empty. It
-// also ticks the tether, which does nothing unless the line is sure. A
+// writes one board's queue to its line, and sleeps when it is empty. it
+// also ticks the tether, which does nothing unless the line is sure. a
 // message a sure line cannot keep yet waits here until it can.
 fn alph_relay_main(arg: cstring) -> uint32 {
   var r: Relay* = (Relay*)arg;
@@ -94,7 +80,8 @@ fn alph_relay_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// Mail for a place the link does not know: the board that has it, if one does.
+// mail for a place the link does not know: the board that has it, if one
+// does.
 fn alph_relay_beyond(l: AlphLink*, to: Word, m: AlphMsg*) -> Word {
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var out: Word = ALPH_FULL;
@@ -127,10 +114,21 @@ fn alph_relay_beyond(l: AlphLink*, to: Word, m: AlphMsg*) -> Word {
   return out;
 }
 
-// Puts a board on this machine's line behind its link. The board's places
-// are first, first + 1, ... Call it after the link's init and before its
-// start, with the line's descriptor just given to the port (alph_line_open):
-// the board is on the line opened last. A fifth board is not taken.
+// puts a board on this machine's line behind its link. the board's places are
+// first, first + 1, ... call it after the link's init and before its start,
+// with the line's descriptor just given to the port (alph_line_open): the
+// board is on the line opened last. linux only, since the link is. a process
+// has up to four relays, one for each of its lines: open a line, then relay
+// its board, then the next. a fifth board is not taken.
+//
+// mail for the board waits in a short queue that a thread of its own writes
+// to the line, so a slow line holds up neither the link, which must go on
+// saying this machine is alive, nor the actors that send. when 64 messages
+// are waiting, a sender gets ALPH_FULL and mail passed on from another
+// machine is dropped. made sure after relay (AlphTether_sure), the line is
+// ticked by that thread, so the program has nothing more to do. the board has
+// no door: its actors are reached by pid, not found by name or watched from
+// other machines.
 export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, count: Word) {
   if (g_relay_count >= 4) {
     return;
@@ -141,7 +139,7 @@ export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, co
   r->count = 0;
   r->lock = 0;
   r->news = 0;
-  // Set before the line is opened: its thread may take a message at once.
+  // set before the line is opened: its thread may take a message at once.
   t->relay = 1;
   link->beyond = &alph_relay_beyond;
   link->beyond_ctx = 0;

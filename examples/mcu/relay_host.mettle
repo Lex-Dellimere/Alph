@@ -1,8 +1,8 @@
-// Three machines: a board, the machine on its serial line, and a third
-// machine on the network that asks the board for numbers. The middle one
+// three machines: a board, the machine on its serial line, and a third
+// machine on the network that asks the board for numbers. the middle one
 // passes the mail on both ways, so the asker reaches the board's actor by
-// its pid as it would reach any other. Here the two Linux machines run in
-// one process. The board is examples/mcu/tether.mettle, unchanged.
+// its pid as it would reach any other. here the two linux machines run in
+// one process. the board is examples/mcu/tether.mettle, unchanged.
 // check.sh runs them together.
 //
 //   mettle --build -s --release examples/mcu/relay_host.mettle -I ports/host -o relay_host
@@ -29,7 +29,7 @@ const QUIT: Word = 3;
 const LATE: Word = 4;
 const ROUNDS: Word = 100;
 
-// The middle machine is place 0, the board is place 1, the asker is place 2.
+// the middle machine is place 0, the board is place 1, the asker is place 2.
 var g_mid: AlphCores;
 var g_mid_core: AlphCore[1];
 var g_mid_actors: AlphActor[2];
@@ -76,7 +76,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
   }
-  // The middle machine is up, or an answer came: ask for the next number.
+  // the middle machine is up, or an answer came: ask for the next number.
   p->ref = a->ask(p->board, PING, p->rounds);
   return 0;
 }
@@ -116,13 +116,13 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   syscall(ALPH_NR_FCNTL, line, 4, 0);  // the line's thread reads it and waits
   alph_line_open(line);
 
-  // The middle machine: on the link, with the board behind it.
+  // the middle machine: on the link, with the board behind it.
   g_mid.init(&g_mid_core[0], 1, &g_mid_actors[0], 2, &g_mid_mail[0], 8);
   g_mid_link.init(&g_mid, 0, &g_mid_peers[0], 1);
   g_mid_link.peer(2, 1, here, port + 2);
   g_tether.relay(&g_mid_link, 1, 1);
 
-  // The asking machine: it knows the board is reached through the middle one.
+  // the asking machine: it knows the board is reached through the middle one.
   var p: Asker;
   p.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   p.rounds = 0;

@@ -1,14 +1,13 @@
-// Names, registry keys and group memberships are gone before anyone is told
-// that an actor exited. alph_proc_exit used to send EXIT and DOWN first and
-// drop the dead actor's names, keys and groups afterwards, so an actor
-// handling the DOWN or EXIT could still find the dead one under its name,
-// and could fail to register the name again. As on BEAM, it must not.
+// names, registry keys and group memberships are gone before anyone is told
+// that an actor exited. as on beam, an actor handling the DOWN or EXIT must
+// not find the dead one under its name, and must be able to register the name
+// again.
 //
-// A round: a victim registers a name that is unique to the round, joins a
+// a round: a victim registers a name that is unique to the round, joins a
 // group, and takes a key in a unique and in a duplicate registry; a watcher
-// monitors it (case 1) or is linked to it and traps exits (case 2). The
+// monitors it (case 1) or is linked to it and traps exits (case 2). the
 // victim then exits, a normal exit (alph_stop) in even rounds and a crash (a
-// null write) in odd ones. In the watcher's DOWN or EXIT handler it checks,
+// null write) in odd ones. in the watcher's DOWN or EXIT handler it checks,
 // in this order:
 //   1. the victim was seen under its name before it exited (set up worked)
 //   2. the message is the right one: from the victim, with its reason
@@ -21,13 +20,13 @@
 //   7. the group has no member
 //   8. the watcher can register the name at once, and find itself under it
 //   9. the watcher can take the unique key at once
-// then the watcher drops both and exits. The watcher also monitors the
-// victim EXTRA more times, so the victim has many signals to send; only the
-// first DOWN or EXIT is looked at. Rounds run LANES at a time on 4
-// schedulers so that watcher and dying victim run on different threads.
-// Case 1 runs ROUNDS rounds and case 2 runs ROUNDS more; any failed check
-// fails the test, and the failures are counted per case and check. A
-// watchdog ends a run that stops making progress.
+// then the watcher drops both and exits. the watcher also monitors the victim
+// EXTRA more times, so the victim has many signals to send; only the first
+// DOWN or EXIT is looked at. rounds run LANES at a time on 4 schedulers so
+// that watcher and dying victim run on different threads. case 1 runs ROUNDS
+// rounds and case 2 runs ROUNDS more; any failed check fails the test, and
+// the failures are counted per case and check. a watchdog ends a run that
+// stops making progress.
 
 import "std/io";
 import "std/mem";
@@ -39,9 +38,11 @@ const ROUNDS: int64 = 300;           // per case
 const LANES: int64 = 12;             // rounds in flight
 const WATCHDOG_MS: int64 = 20000;
 const CHECKS: int64 = 9;
-const EXTRA: int64 = 40;             // monitors the watcher adds, for the victim to answer
+// monitors the watcher adds, for the victim to answer
+const EXTRA: int64 = 40;
 
-const TEN_READY: int64 = ALPH_TAG_USER;      // victim -> watcher: arg 1 when it set everything up
+// victim -> watcher: arg 1 when it set everything up
+const TEN_READY: int64 = ALPH_TAG_USER;
 const TEN_STOP: int64 = ALPH_TAG_USER + 1;   // watcher -> victim
 const TEN_CRASH: int64 = ALPH_TAG_USER + 2;  // watcher -> victim
 const TEN_DONE: int64 = ALPH_TAG_USER + 3;   // watcher -> driver
@@ -61,7 +62,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// One failed check, counted by case (0 or 1) and check number (1 to CHECKS).
+// one failed check, counted by case (0 or 1) and check number (1 to CHECKS).
 fn ten_check(ok: bool, kase: int64, check: int64) {
   if (!ok) {
     alph_atomic_add(&g_bad[kase * CHECKS + check - 1], 1);
@@ -74,8 +75,6 @@ fn ten_str(buf: uint8*, prefix: int64, r: int64) -> string {
   var n: int64 = (int64)int_to_dec(&buf[1], r);
   return str_from_bytes((cstring)buf, n + 1);
 }
-
-// ---- victim ------------------------------------------------------------------
 
 struct TenVictim {
   round: int64;
@@ -108,8 +107,6 @@ fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   return ALPH_CONTINUE;
 }
-
-// ---- watcher -----------------------------------------------------------------
 
 struct TenWatcher {
   round: int64;
@@ -171,9 +168,9 @@ fn watcher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     v.priv = w->priv;
     w->victim = alph_spawn_value<TenVictim>(ctx, flags, &v, &victim);
     expect(w->victim != 0, "a victim could be spawned");
-    // The first DOWN or EXIT is the one checked. The victim answers these
-    // monitors after it, which makes the time between telling the watcher
-    // and the rest of its exit longer, as a victim with many watchers has.
+    // the first DOWN or EXIT is the one checked. the victim answers these
+    // monitors after it, which makes the time between telling the watcher and
+    // the rest of its exit longer, as a victim with many watchers has.
     for i: int64 in 0..EXTRA {
       alph_monitor(ctx, w->victim);
     }
@@ -193,8 +190,6 @@ fn watcher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   return ALPH_CONTINUE;
 }
-
-// ---- driver ------------------------------------------------------------------
 
 struct TenDriver {
   started: int64;

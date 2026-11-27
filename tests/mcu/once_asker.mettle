@@ -1,9 +1,9 @@
-// A board asks another board for work that must be done at most once
+// a board asks another board for work that must be done at most once
 // (alph/board/asks), with everything going wrong that can: every third
 // answer is thrown away as if the line had lost it, the worker forgets
 // what it did in the middle (once_worker.mettle), and this board forgets
-// everything once too, as a restart would make it. Every job must end as
-// done with the right answer, or as lost. The worker checks that none was
+// everything once too, as a restart would make it. every job must end as
+// done with the right answer, or as lost. the worker checks that none was
 // done twice.
 
 import "port/port";
@@ -43,7 +43,7 @@ var g_test: Test;
   mettle_board_exit(99);
 }
 
-// Asks for as many of the jobs not yet asked for as can go out.
+// asks for as many of the jobs not yet asked for as can go out.
 fn pump(a: AlphActor*, t: Test*) {
   while (t->next < JOBS) {
     var ref: Word = g_asks.ask(a, t->next);
@@ -108,7 +108,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
     }
   }
   if (t->restarted == 0 && t->done >= 8) {
-    // This board's own restart: it forgets all, and is away for a while.
+    // this board's own restart: it forgets all, and is away for a while.
     t->restarted = 1;
     t->down = 3;
     for i in 0..4 {
@@ -138,7 +138,7 @@ fn main() -> int32 {
     return 1;
   }
   if (g_test.lost == 0) {
-    return 2;  // the worker forgot everything once: some job must have been lost
+    return 2;  // the worker forgot everything once: some job must be lost
   }
   if (g_test.dropped == 0 || g_test.restarted == 0) {
     return 3;

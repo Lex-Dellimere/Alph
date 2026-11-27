@@ -1,20 +1,13 @@
-// alph/net/port: wait until a TCP port accepts connections.
-//
-// After starting a server as a child process, a caller often has to wait
-// until it listens. alph_spawn_port_wait starts an actor that tries to
-// connect every interval_ms and tells its parent once:
-//
-//   ALPH_TAG_PORT_READY  from = the waiter, arg = 1 when a connection was
-//                        accepted, 0 after tries failed attempts
-//
-// The waiter closes its test connection and exits after telling. To stop it
-// early, send it an exit signal.
+// alph/net/port: wait until a tcp port accepts connections, such as a server
+// newly started as a child process. the waiter closes its test connection and
+// exits after telling its parent; to stop it early, send it an exit signal.
 
 import "std/mem";
 import "alph/core/mailbox";
 import "alph/core/node";
 
-// The waiter's answer, described at the top of this module.
+// the waiter's answer to its parent: from is the waiter, arg is 1 when a
+// connection was accepted, 0 after tries failed attempts.
 export const ALPH_TAG_PORT_READY: int64 = 24;
 
 const ALPH_TAG_PORT_RETRY: int64 = 25;
@@ -27,7 +20,7 @@ struct AlphPortWait {
   h: int64;          // the connection being tried, or 0
 }
 
-// One more attempt, or the answer 0 when none are left.
+// one more attempt, or the answer 0 when none are left.
 fn alph_port_try(ctx: AlphCtx*, w: AlphPortWait*) -> int64 {
   if (w->tries <= 0) {
     alph_send(ctx, alph_parent(ctx), ALPH_TAG_PORT_READY, 0);
@@ -50,7 +43,7 @@ fn alph_port_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return alph_port_try(ctx, w);
   }
   if (m->tag == ALPH_TAG_IO && m->ref == w->h) {
-    // The connect finished: no error means the port accepted it.
+    // the connect finished: no error means the port accepted it.
     var err: int64 = alph_io_error(ctx, w->h);
     alph_io_close(ctx, w->h);
     w->h = 0;
@@ -63,14 +56,12 @@ fn alph_port_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Spawns an actor that waits for ip4:port (alph_ip4) to accept TCP
+// spawns an actor that waits for ip4:port (alph_ip4) to accept tcp
 // connections, trying every interval_ms at most tries times (each at least
-// 1), and answers the caller with ALPH_TAG_PORT_READY. It is linked to the
-// caller, so it stops if the caller exits; its own normal exit does not
-// reach the caller.
-//
-// Returns its pid, or 0 when an argument is out of range or the node is
-// full. Thread: a handler.
+// 1), and answers the caller once with ALPH_TAG_PORT_READY. it is linked to
+// the caller, so it stops if the caller exits; its own normal exit does not
+// reach the caller. returns its pid, or 0 when an argument is out of range or
+// the node is full. thread: a handler.
 export fn alph_spawn_port_wait(ctx: AlphCtx*, ip4: int64, port: int64, interval_ms: int64,
                                tries: int64) -> int64 {
   if (interval_ms < 1 || tries < 1 || port < 1 || port > 65535) {

@@ -1,38 +1,25 @@
-// alph/work/task: one-shot tasks and a bounded parallel map, like Elixir's
-// Task and Task.async_stream.
-//
-// A task is a short-lived actor that runs one function and answers. The
-// caller does not block: it gets a ref, and the answer arrives as a message
-// with that ref, so "await" is handling ALPH_TAG_TASK_DONE. A task that
-// crashes answers with ALPH_TAG_DOWN, and one that runs too long with
-// ALPH_TAG_TIMEOUT, as for any alph_request; its late answer is dropped.
-//
-//   fn square(ctx: AlphCtx*, data: rawptr, size: int64) -> int64 ... {
-//     return *(int64*)data * *(int64*)data;
-//   }
-//   var ref: int64 = alph_task(ctx, (rawptr)&n, 8, 1000, &square);
-//   ... ALPH_TAG_TASK_DONE with m->ref == ref: m->arg is the square
-//
-// alph_task_map runs one function over many items with at most a given
-// number running at once, and answers once with every result in order.
+// alph/work/task: one-shot tasks and a bounded parallel map, like elixir's
+// task and task.async_stream. a task is a short-lived actor that runs one
+// function and answers with a message carrying the caller's ref, so the
+// caller never blocks; a late answer after ALPH_TAG_TIMEOUT is dropped.
 
 import "std/mem";
 import "alph/core/mailbox";
 import "alph/core/node";
 
-// The answer to alph_task: arg = what the function returned; ref = the ref
-// alph_task returned.
+// the answer to alph_task: arg is what the function returned and ref is the
+// ref alph_task returned.
 export const ALPH_TAG_TASK_DONE: int64 = 51;
 
-// The answer to alph_task_map: arg = how many items failed; the payload is
-// one AlphTaskResult per item, in item order. ref = the ref alph_task_map
+// the answer to alph_task_map: arg is how many items failed, the payload is
+// one AlphTaskResult per item in item order, and ref is the ref alph_task_map
 // returned.
 export const ALPH_TAG_TASK_ALL: int64 = 52;
 
 const ALPH_TAG_TASK_GO: int64 = 53;
 const ALPH_TAG_TASK_MAP_GO: int64 = 54;
 
-// One item's outcome in an ALPH_TAG_TASK_ALL answer.
+// one item's outcome in an ALPH_TAG_TASK_ALL answer.
 //
 //   ok     1 when the function returned, 0 when it crashed or timed out
 //   value  what it returned, 0 when it failed
@@ -41,7 +28,6 @@ export struct AlphTaskResult {
   value: int64;
 }
 
-// A task actor's state: the function it runs on the request's payload.
 struct AlphTask {
   work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm;
 }
@@ -58,13 +44,12 @@ fn alph_task_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return alph_stop(ctx, ALPH_NORMAL);
 }
 
-// Starts a task running work on a copy of size bytes at data, with
-// timeout_ms to answer (0 waits for ever). work gets the task's own ctx, so
-// it may allocate, send and spawn like any handler; it must not block.
-//
-// Returns the ref the answer carries (ALPH_TAG_TASK_DONE, or ALPH_TAG_DOWN
-// when the task crashed, or ALPH_TAG_TIMEOUT), or 0 when the node is full,
-// or ALPH_FULL or ALPH_NOMEM as alph_request. Thread: a handler.
+// starts a task running work on a copy of size bytes at data, with timeout_ms
+// to answer (0 waits for ever). work gets the task's own ctx, so it may
+// allocate, send and spawn like any handler; it must not block. returns the
+// ref the answer carries (ALPH_TAG_TASK_DONE, or ALPH_TAG_DOWN when the task
+// crashed, or ALPH_TAG_TIMEOUT), or 0 when the node is full, or ALPH_FULL or
+// ALPH_NOMEM as alph_request. thread: a handler.
 export fn alph_task(ctx: AlphCtx*, data: rawptr, size: int64, timeout_ms: int64,
                     work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var t: AlphTask;
@@ -76,7 +61,7 @@ export fn alph_task(ctx: AlphCtx*, data: rawptr, size: int64, timeout_ms: int64,
   return alph_request_bytes(ctx, pid, ALPH_TAG_TASK_GO, data, size, timeout_ms);
 }
 
-// A map's coordinator. The items follow it in its state; results and the
+// a map's coordinator. the items follow it in its state; results and the
 // running tasks live in its heap once it starts.
 struct AlphTaskMap {
   work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm;
@@ -89,7 +74,8 @@ struct AlphTaskMap {
   finished: int64;
   failed: int64;
   results: int64;        // AlphTaskResult[count]
-  slots: int64;          // int64[max * 2]: ref and item of each running task; ref 0 is free
+  // int64[max * 2]: ref and item of each running task; ref 0 is free.
+  slots: int64;
   owner: int64;          // who asked, and the request's ref
   owner_ref: int64;
 }
@@ -98,8 +84,8 @@ fn alph_map_item(mp: AlphTaskMap*, ctx: AlphCtx*, i: int64) -> rawptr {
   return (rawptr)((int64)ctx->state + (int64)sizeof(AlphTaskMap) + i * mp->item_size);
 }
 
-// Starts tasks until max run or no items are left. An item whose task
-// cannot start counts as failed.
+// starts tasks until max run or no items are left. an item whose task cannot
+// start counts as failed.
 fn alph_map_fill(ctx: AlphCtx*, mp: AlphTaskMap*) {
   while (mp->running < mp->max && mp->next < mp->count) {
     var i: int64 = mp->next;
@@ -122,7 +108,7 @@ fn alph_map_fill(ctx: AlphCtx*, mp: AlphTaskMap*) {
   }
 }
 
-// Answers the owner once every item is done. Returns ALPH_STOP when it did.
+// answers the owner once every item is done. returns ALPH_STOP when it did.
 fn alph_map_finish(ctx: AlphCtx*, mp: AlphTaskMap*) -> int64 {
   if (mp->finished < mp->count) {
     return ALPH_CONTINUE;
@@ -144,7 +130,8 @@ fn alph_map_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     mp->results = (int64)alph_alloc(ctx, mp->count * (int64)sizeof(AlphTaskResult) + 8);
     mp->slots = (int64)alph_alloc(ctx, mp->max * 16);
     if (mp->results == 0 || mp->slots == 0) {
-      alph_reply(ctx, m, ALPH_TAG_TASK_ALL, mp->count);  // no memory: every item failed, no payload
+      // no memory: every item failed, with no payload.
+      alph_reply(ctx, m, ALPH_TAG_TASK_ALL, mp->count);
       return alph_stop(ctx, ALPH_NORMAL);
     }
     memset((rawptr)mp->results, 0, mp->count * (int64)sizeof(AlphTaskResult));
@@ -176,16 +163,13 @@ fn alph_map_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Runs work over count items of item_size bytes each, at items, with at
-// most max_tasks tasks at once, each given item_timeout_ms (0: no limit).
-// The items are copied. The answer, once every item is done, is
-// ALPH_TAG_TASK_ALL: arg = how many failed, payload = an AlphTaskResult per
-// item in order. A coordinator actor does the work, so the caller stays
-// free; if it crashes the answer is ALPH_TAG_DOWN, and timeout_ms bounds
-// the whole map (0: no limit).
-//
-// Returns the ref the answer carries, 0 when the node is full or out of
-// memory, or as alph_request. Thread: a handler.
+// runs work over count items of item_size bytes each, at items, with at most
+// max_tasks tasks at once, each given item_timeout_ms (0: no limit). the
+// items are copied. the answer, once every item is done, is
+// ALPH_TAG_TASK_ALL. a coordinator actor does the work, so the caller stays
+// free; if it crashes the answer is ALPH_TAG_DOWN, and timeout_ms bounds the
+// whole map (0: no limit). returns the ref the answer carries, 0 when the
+// node is full or out of memory, or as alph_request. thread: a handler.
 export fn alph_task_map(ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
                         item_timeout_ms: int64, timeout_ms: int64,
                         work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {

@@ -1,11 +1,11 @@
-// A board on a sure line that loses and damages frames: the board's side
-// of tests/mcu/sure_host.mettle. One actor answers each number with the
-// next. About a frame in four that the board sends is not sent, and one
-// in nine has a byte changed. The board does not tick: the machine on the
+// a board on a sure line that loses and damages frames: the board's side
+// of tests/mcu/sure_host.mettle. one actor answers each number with the
+// next. about a frame in four that the board sends is not sent, and one
+// in nine has a byte changed. the board does not tick: the machine on the
 // line does, and the board sends again when it is asked.
 //
-// The numbers it is asked must come once each and in order, from 0 again
-// when the other side has started again. It exits 0 when told to stop and
+// the numbers it is asked must come once each and in order, from 0 again
+// when the other side has started again. it exits 0 when told to stop and
 // they did, 1 when they did not.
 //
 //   mettle --release tests/mcu/sure_board.mettle --target riscv32-none \
@@ -35,7 +35,7 @@ var g_wrong: Word = 0;
 
 fn answerer(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == QUIT) {
-    // The answer's header says the word to stop was had. The line's helper
+    // the answer's header says the word to stop was had. the line's helper
     // writes it, and runs before the STOP sent after it.
     a->reply(m, QUIT, 0);
     a->send(a->pid, STOP, 0);

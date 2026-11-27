@@ -1,5 +1,5 @@
-// An echo server and a client over TCP, in one process. The server has an
-// actor for each connection. No handler ever waits: it reads and writes
+// an echo server and a client over tcp, in one process. the server has an
+// actor for each connection. no handler ever waits: it reads and writes
 // what can be done now, and asks the poll to tell it when there is more.
 //
 //   mettle --build -s --release examples/talk.mettle -I ports/host -o talk
@@ -23,7 +23,7 @@ var g_mail: AlphMsg[64];
 var g_poll: AlphPoll;
 var g_ears: AlphEar[4];
 
-// One connection: what was read and how much of it has been sent back.
+// one connection: what was read and how much of it has been sent back.
 struct Conn {
   fd: int64;
   have: int64;
@@ -65,7 +65,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
   return ALPH_END;
 }
 
-// Takes the one connection this example makes and gives it an actor.
+// takes the one connection this example makes and gives it an actor.
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   var fd: int64* = (int64*)a->state;
   var conn: int64 = alph_tcp_accept(*fd);
@@ -82,7 +82,7 @@ fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   return ALPH_END;
 }
 
-// Sends a number, waits for it to come back, and goes on to the next.
+// sends a number, waits for it to come back, and goes on to the next.
 struct Client {
   fd: int64;
   line: int64;

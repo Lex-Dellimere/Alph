@@ -1,7 +1,7 @@
-// Timer lanes: timers of one span fall due in start order from a FIFO per
+// timer lanes: timers of one span fall due in start order from a fifo per
 // span, a ninth span goes to the heap, and stopped timers leave no trace.
-// Part A runs on one scheduler, so the timing is deterministic; part B on
-// four. Checks, in order:
+// part A runs on one scheduler, so the timing is deterministic; part B on
+// four. checks, in order:
 //   A1. 300 requests (timeout 40 ms) to a server that never answers, sent in
 //       one handler: exactly 300 TIMEOUTs, in ref order, the first no earlier
 //       than 40 ms after the sends began, the last within 100 ms more
@@ -23,8 +23,8 @@
 //   A7. an actor that exits with 500 requests and 50 timers pending, and its
 //       slot reused by new actors: the new actors get none of the old
 //       timeouts or timers, and the node still answers requests
-//   B.  8 clients send 2000 requests each (timeout 100 ms) over 4 servers on 4
-//       schedulers, each server ignoring every 7th request: per client,
+//   B.  8 clients send 2000 requests each (timeout 100 ms) over 4 servers on
+//       4 schedulers, each server ignoring every 7th request: per client,
 //       answers + TIMEOUTs == 2000 exactly, and the TIMEOUTs in all equal the
 //       requests the servers ignored
 
@@ -98,8 +98,6 @@ fn wait_for(v: int64*, want: int64, ms: int64) {
   }
 }
 
-// ---- part A actors ----------------------------------------------------------
-
 fn mute(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
@@ -135,7 +133,7 @@ fn a1_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A2, and the check after A7: GO sends arg requests to the echo server
+// A2, and the check after A7: GO sends arg requests to the echo server.
 fn a2_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     for i: int64 in 0..m->arg {
@@ -180,7 +178,7 @@ fn a3_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 }
 
 // A4: GO 1 starts a timer and cancels it at once; GO 2 lets one fall due
-// while the handler sleeps, then cancels it. Both start a control.
+// while the handler sleeps, then cancels it. both start a control.
 fn a4_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     if (m->arg == 1) {
@@ -201,8 +199,8 @@ fn a4_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A5: GO 1 claims every lane with a 500 ms span and cancels all; GO 2 and
-// GO 3 start one timer of a new span each (arg = ms) and time it.
+// A5: GO 1 claims every lane with a 500 ms span and cancels all; GO 2 and GO
+// 3 start one timer of a new span each (arg = ms) and time it.
 fn a5_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     if (m->arg == 1) {
@@ -258,8 +256,6 @@ fn a7_probe(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   return ALPH_CONTINUE;
 }
-
-// ---- part B actors ----------------------------------------------------------
 
 struct BServer {
   idx: int64;
@@ -324,7 +320,7 @@ fn config(schedulers: int64, max_actors: int64) -> AlphConfig {
 }
 
 fn main() -> int32 {
-  // ---- part A: one scheduler
+  // part A: one scheduler
   var cfg: AlphConfig = config(1, 16);
   expect(alph_node_start(&g_node, &cfg), "node started");
   g_mute = alph_node_spawn(&g_node, 0, &mute);
@@ -454,7 +450,7 @@ fn main() -> int32 {
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
 
-  // ---- part B: four schedulers
+  // part B: four schedulers
   cfg = config(4, 64);
   expect(alph_node_start(&g_node, &cfg), "second node started");
   for s: int64 in 0..4 {

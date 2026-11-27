@@ -25,7 +25,7 @@ fn hex_digit(c: int64) -> int64 {
   return c - 87;
 }
 
-// True when len bytes at data spell hex.
+// true when len bytes at data spell hex.
 fn same_hex(data: uint8*, len: int64, hex: string) -> bool {
   if ((int64)hex.length != len * 2) {
     return false;
@@ -46,8 +46,8 @@ fn fill(k: CrX25519Secret*, v: int64) {
   }
 }
 
-// Runs a handshake between two fresh states. With fixed, the reference keys
-// are used and the messages compared. Returns true when it completed.
+// runs a handshake between two fresh states. with fixed, the reference keys
+// are used and the messages compared. returns true when it completed.
 fn handshake(i: AlphNoise*, r: AlphNoise*, psk_i: uint8*, psk_r: uint8*, fixed: bool,
              tamper: int64) -> bool {
   var si: CrX25519Secret;

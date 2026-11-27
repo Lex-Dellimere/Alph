@@ -1,4 +1,4 @@
-// Limiter: a counting semaphore as an actor. Permits are granted first come
+// limiter: a counting semaphore as an actor. permits are granted first come
 // first served; a holder that releases, crashes or is killed gives its permit
 // back; a waiter that gives up is never granted and its place goes to the
 // next one.
@@ -8,10 +8,14 @@ import "std/mem";
 import "alph/sys/atomic";
 import "alph/alph";
 
-const TAG_ASKED: int64 = ALPH_TAG_USER;        // holder -> boss: request sent; arg: its number
-const TAG_HELD: int64 = ALPH_TAG_USER + 1;     // holder -> boss: granted; arg: its number
-const TAG_RELEASE: int64 = ALPH_TAG_USER + 2;  // boss -> holder: give the permit back
-const TAG_RELEASED: int64 = ALPH_TAG_USER + 3; // holder -> boss: release sent; arg: its number
+// holder -> boss: request sent; arg: its number
+const TAG_ASKED: int64 = ALPH_TAG_USER;
+// holder -> boss: granted; arg: its number
+const TAG_HELD: int64 = ALPH_TAG_USER + 1;
+// boss -> holder: give the permit back
+const TAG_RELEASE: int64 = ALPH_TAG_USER + 2;
+// holder -> boss: release sent; arg: its number
+const TAG_RELEASED: int64 = ALPH_TAG_USER + 3;
 const TAG_CRASH: int64 = ALPH_TAG_USER + 4;
 const TAG_CHECK: int64 = ALPH_TAG_USER + 5;
 const PERMITS: int64 = 2;
@@ -33,7 +37,7 @@ struct Holder {
   ref: int64;
 }
 
-// Asks for a permit in INIT and reports each stage to the boss.
+// asks for a permit in INIT and reports each stage to the boss.
 fn holder(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var h: Holder* = (Holder*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -78,7 +82,8 @@ fn spawn_holder(ctx: AlphCtx*, b: Boss*) {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    alph_trap_exits(ctx, true);  // the limiter is linked; its exit must not end the boss
+    // the limiter is linked; its exit must not end the boss
+    alph_trap_exits(ctx, true);
     b->limiter = alph_spawn_limiter(ctx, PERMITS);
     expect(b->limiter != 0, "limiter spawned");
     spawn_holder(ctx, b);

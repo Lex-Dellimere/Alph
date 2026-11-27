@@ -1,5 +1,5 @@
-// Messages and exits between two actors arrive in the order they were sent:
-// a worker that sends its result and then exits is seen sending the result
+// messages and exits between two actors arrive in the order they were sent: a
+// worker that sends its result and then exits is seen sending the result
 // first, through a link (EXIT) and through a monitor (DOWN).
 
 import "std/io";
@@ -69,7 +69,7 @@ fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Starts g_node with a fixed shape, so runs are comparable across machines.
+// starts g_node with a fixed shape, so runs are comparable across machines.
 fn start_node(schedulers: int64, max_actors: int64, mailbox_size: int64) {
   var cfg: AlphConfig;
   alph_config(&cfg);

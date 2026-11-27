@@ -1,6 +1,6 @@
-// A slow machine and a quick one that do the same kind of work
-// (src/machine): the machine that asks keeps a time for each, so jobs
-// asked for one at a time go to the quick one once both have been tried.
+// a slow machine and a quick one that do the same kind of work (src/machine):
+// the machine that asks keeps a time for each, so jobs asked for one at a
+// time go to the quick one once both have been tried.
 
 import "std/io";
 import "std/thread";
@@ -9,7 +9,8 @@ import "alph/machine/machine";
 import "port/sys";
 
 const GO: Word = 1;
-const WORK: Word = 0;  // out is in plus one: after 8 ms on the slow machine, 1 ms on the quick one
+// out is in plus one: after 8 ms on the slow machine, 1 ms on the quick one
+const WORK: Word = 0;
 const JOBS: Word = 80;
 
 var g_m: AlphMachine[3];  // the one that asks, the slow one, the quick one
@@ -33,7 +34,7 @@ fn now_ns() -> Word {
 }
 
 fn work(job: AlphJob*, ns: Word) -> Word {
-  // Sleeps where real work would compute: a busy machine cannot stretch it.
+  // sleeps where real work would compute: a busy machine cannot stretch it.
   var rest: int64[2];
   rest[0] = (int64)ns / 1000000000;
   rest[1] = (int64)ns % 1000000000;
@@ -50,7 +51,7 @@ fn quick(job: AlphJob*) -> Word {
   return work(job, 1000000);
 }
 
-// Asks for one job at a time.
+// asks for one job at a time.
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_DONE) {
     g_back = g_back + 1;
@@ -86,9 +87,9 @@ fn helper_main(arg: cstring) -> uint32 {
 fn main() -> int32 {
   var port: int64 = 21000 + (syscall(ALPH_NR_GETPID) % 2000) * 3;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
-  // Machine i has places 2 * i and 2 * i + 1 and listens on port + i. The
-  // slow one is the first peer, so with one time for both it would be
-  // picked every time.
+  // machine i has places 2 * i and 2 * i + 1 and listens on port + i. the
+  // slow one is the first peer, so with one time for both it would be picked
+  // every time.
   for i in 0..3 {
     g_m[i].init(2, (Word)(i * 2), false);
     for other in 0..3 {
@@ -108,7 +109,7 @@ fn main() -> int32 {
   var helper1: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[1], 0, 0);
   var helper2: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[2], 0, 0);
 
-  // The asking machine's one core takes the work, so its first place is a
+  // the asking machine's one core takes the work, so its first place is a
   // core's and the next two are the other machines'.
   var waited: int32 = 0;
   while ((g_m[0].seats[1].workers[WORK] == 0 || g_m[0].seats[2].workers[WORK] == 0) && waited < 3000) {

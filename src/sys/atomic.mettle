@@ -1,14 +1,10 @@
-// alph/sys/atomic: 64-bit atomics on x86-64.
-//
-// Each operation is a @naked export function, so it runs exactly the
-// instructions written here, and the optimizer sees an opaque call that it
-// cannot move memory accesses across. x86-64 is TSO: a plain load already has
-// acquire order and a plain store has release order. Sequential consistency
-// needs a locked instruction or mfence, which store_sc, swap, cas and add use.
-// Pointers are passed as int64.
+// alph/sys/atomic: 64-bit atomics on x86-64, each a @naked export function so
+// it runs exactly these instructions and the optimizer cannot move memory
+// accesses across the call. x86-64 is tso: plain loads acquire and plain
+// stores release; store_sc, swap, cas and add use a locked instruction.
 
-// Reads *p. Acquire order: later reads and writes stay after it.
-// Thread: any.
+// reads *p with acquire order: later reads and writes stay after it. thread:
+// any.
 @naked export fn alph_atomic_load(p: int64*) -> int64 {
   asm {
     mov rax, [rdi]
@@ -16,9 +12,9 @@
   }
 }
 
-// Writes v to *p. Release order: earlier reads and writes stay before it.
-// A later load may still pass it; use alph_atomic_store_sc when that matters.
-// Thread: any.
+// writes v to *p with release order: earlier reads and writes stay before it.
+// a later load may still pass it; use alph_atomic_store_sc when that matters.
+// thread: any.
 @naked export fn alph_atomic_store(p: int64*, v: int64) {
   asm {
     mov [rdi], rsi
@@ -26,8 +22,8 @@
   }
 }
 
-// Writes v to *p, sequentially consistent: no later load can be reordered
-// before it. Thread: any.
+// writes v to *p, sequentially consistent: no later load can be reordered
+// before it. thread: any.
 @naked export fn alph_atomic_store_sc(p: int64*, v: int64) {
   asm {
     xchg [rdi], rsi
@@ -35,8 +31,8 @@
   }
 }
 
-// Stores v in *p and returns the value it replaced. Sequentially consistent.
-// Thread: any.
+// stores v in *p and returns the value it replaced. sequentially consistent.
+// thread: any.
 @naked export fn alph_atomic_swap(p: int64*, v: int64) -> int64 {
   asm {
     mov rax, rsi
@@ -45,9 +41,9 @@
   }
 }
 
-// Compare and swap: stores desired in *p if *p equals expected. Returns the
+// compare and swap: stores desired in *p if *p equals expected. returns the
 // value *p held before, so the swap happened exactly when the result equals
-// expected. Sequentially consistent. Thread: any.
+// expected. sequentially consistent. thread: any.
 @naked export fn alph_atomic_cas(p: int64*, expected: int64, desired: int64) -> int64 {
   asm {
     mov rax, rsi
@@ -56,8 +52,8 @@
   }
 }
 
-// Adds delta to *p and returns the value from before the add. Sequentially
-// consistent. Thread: any.
+// adds delta to *p and returns the value from before the add. sequentially
+// consistent. thread: any.
 @naked export fn alph_atomic_add(p: int64*, delta: int64) -> int64 {
   asm {
     mov rax, rsi
@@ -66,13 +62,12 @@
   }
 }
 
-// A full barrier: no load or store moves across it in either direction.
-// A locked no-op on the stack, as Linux's smp_mb() and the JVM use: on x86
-// any locked instruction is a full barrier for ordinary memory, and costs
-// about 1.5 ns here against 13 ns for mfence (Zen 4), which also orders
-// non-temporal and write-combining stores alph never makes. It writes the
-// red zone below the stack pointer, which a leaf may use, so nothing live
-// is touched. Thread: any.
+// a full barrier: no load or store moves across it in either direction. it is
+// a locked no-op on the stack, as linux's smp_mb() and the jvm use: on x86
+// any locked instruction is a full barrier for ordinary memory and costs far
+// less than mfence, which also orders non-temporal and write-combining stores
+// alph never makes. it writes the red zone below the stack pointer, which a
+// leaf may use, so nothing live is touched. thread: any.
 @naked export fn alph_atomic_fence() {
   asm {
     lock or qword [rsp - 8], 0
@@ -80,8 +75,8 @@
   }
 }
 
-// A hint inside spin loops: lets the sibling hyperthread run and saves
-// power. It has no effect on memory. Thread: any.
+// a hint inside spin loops: lets the sibling hyperthread run and saves power.
+// it has no effect on memory. thread: any.
 @naked export fn alph_cpu_relax() {
   asm {
     pause

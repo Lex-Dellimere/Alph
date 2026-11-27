@@ -1,9 +1,9 @@
-// The Linux end of tests/mcu/sure_board.mettle, on a sure line that loses
+// the linux end of tests/mcu/sure_board.mettle, on a sure line that loses
 // and damages frames both ways: about a frame in four that this side sends is
-// not sent, and one in seven has a byte changed. The board does the same.
-// An actor here asks the board for the next number, six questions ahead
+// not sent, and one in seven has a byte changed. the board does the same.
+// an actor here asks the board for the next number, six questions ahead
 // while the line keeps four, so some sends are refused with ALPH_FULL and
-// asked again later. Every answer must come once and in order.
+// asked again later. every answer must come once and in order.
 //
 //   sure_host <port> lossy    the board calls in; 300 answers, then stop it
 //   sure_host <port> first    call the board; leave after 150 answers with
@@ -11,7 +11,7 @@
 //   sure_host <port> second   call it again: a new run; 150 answers, then
 //                             stop it
 //
-// This side ticks the line every 50 ms from a timer. The board does not.
+// this side ticks the line every 50 ms from a timer. the board does not.
 
 import "std/io";
 import "port/sys";
@@ -94,7 +94,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
     if (!s->told && a->send(s->board, QUIT, 0) == ALPH_OK) {
       s->told = true;
     }
-    // Stop once the board has the word to stop, or after three seconds:
+    // stop once the board has the word to stop, or after three seconds:
     // the board may stop before its word that it has it gets through.
     if (s->told && (g_sure.held == 0 || s->done > 60)) {
       a->node->stop();
@@ -115,8 +115,8 @@ fn number(text: cstring) -> int64 {
   return n;
 }
 
-// Calls the board's serial port, which QEMU serves on a TCP port, waiting
-// for it 20 seconds at most. The line waits when read.
+// calls the board's serial port, which qemu serves on a tcp port, waiting
+// for it 20 seconds at most. the line waits when read.
 fn call(port: int64) -> int64 {
   var address: uint8[16];
   for i in 0..16 {
@@ -166,7 +166,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       Sleep(10);
     }
     if (line >= 0) {
-      syscall(ALPH_NR_FCNTL, line, 4, 0);  // the line's thread reads it and waits
+      // the line's thread reads it and waits.
+      syscall(ALPH_NR_FCNTL, line, 4, 0);
     }
   } else {
     line = call(port);
@@ -177,13 +178,14 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   alph_line_open(line);
 
-  // This machine is place 0. The board is place 1, and its actor is the
+  // this machine is place 0. the board is place 1, and its actor is the
   // first it spawned.
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, &g_timers[0], 4);
   var me: Word = g_node.spawn(&asker, (rawptr)&s);
-  if (argc < 4) {  // a fourth word keeps the line whole, to look at the rest alone
+  // a fourth word keeps the line whole, to look at the rest alone.
+  if (argc < 4) {
     g_sure.lose = 4;
     g_sure.damage = 7;
   }

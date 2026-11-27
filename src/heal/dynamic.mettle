@@ -1,29 +1,7 @@
-// alph/heal/dynamic: supervisors whose children are added at run time.
-//
-// A dynamic supervisor starts with no children. Every child runs the same
-// handler and is started on request with its own initial state, as OTP's
-// DynamicSupervisor: one connection or session per child. There is no
-// fixed limit on children; max_children sets one.
-//
-// Each child is restarted alone (one for one) by the spec's restart type:
-//
-//   ALPH_PERMANENT  always restarted, from the initial state it was started with
-//   ALPH_TRANSIENT  restarted unless it exited with ALPH_NORMAL or ALPH_SHUTDOWN
-//   ALPH_TEMPORARY  never restarted; the usual choice for connections
-//
-// More than max_restarts restarts within period_ms and the supervisor gives
-// up: it stops every child and exits with ALPH_SHUTDOWN. When it stops,
-// for that reason or because its parent exited or sent it an exit signal,
-// every child gets an ALPH_SHUTDOWN exit signal at once, and ALPH_KILL
-// after shutdown_ms.
-//
-//   var spec: AlphDynSpec;
-//   alph_dyn_init(&spec, &conn_handler);
-//   spec.restart = ALPH_TEMPORARY;
-//   var sup: int64 = alph_spawn_dyn(ctx, &spec);
-//   ...
-//   var ref: int64 = alph_dyn_start_value<Conn>(ctx, sup, &conn, 1000);
-//   // later: ALPH_TAG_STARTED with m->ref == ref and m->arg = the child's pid
+// alph/heal/dynamic: supervisors whose children are added at run time, as
+// otp's DynamicSupervisor: one connection or session per child. every child
+// runs the same handler unless started with its own, starts from its own
+// initial state, and is restarted alone.
 
 import "std/mem";
 import "alph/sys/clock";
@@ -31,23 +9,25 @@ import "alph/core/mailbox";
 import "alph/core/node";
 import "alph/heal/supervisor";
 
-// The reply to a start request: m->ref is the request, m->arg the new
-// child's pid, or 0 when it was not started (the supervisor is full,
-// stopping, or out of memory, or the node is full).
+// the reply to a start request: m->ref is the request, m->arg the new child's
+// pid, or 0 when it was not started (the supervisor is full, stopping, or out
+// of memory, or the node is full).
 export const ALPH_TAG_STARTED: int64 = 12;
 
 const ALPH_TAG_DYN_START: int64 = 13;
 const ALPH_TAG_DYN_TIMER: int64 = 14;
-const ALPH_TAG_DYN_START_WITH: int64 = 43;  // payload: an AlphDynWith, then the state
-const ALPH_TAG_DYN_RESTART: int64 = 50;     // to self: a backed-off child may restart; arg = its id
+// payload: an AlphDynWith, then the state.
+const ALPH_TAG_DYN_START_WITH: int64 = 43;
+// to self: a backed-off child may restart; arg is its id.
+const ALPH_TAG_DYN_RESTART: int64 = 50;
 const ALPH_DYN_RING: int64 = 64;
 
-// A dynamic supervisor's definition. Start it with alph_dyn_init, change
+// a dynamic supervisor's definition. start it with alph_dyn_init, change
 // these if needed, then spawn it with alph_spawn_dyn:
 //
-//   restart       restart type of every child; default ALPH_PERMANENT, as OTP
+//   restart       restart type of every child; default ALPH_PERMANENT, as otp
 //   shutdown_ms   how long children get to stop before they are killed; 0
-//                 kills them at once. Default 5000
+//                 kills them at once. default 5000
 //   max_restarts  restarts allowed within period_ms before giving up;
 //                 default 3 (at most 63)
 //   period_ms     default 5000; 0 means no limit: no restart ever counts as
@@ -61,8 +41,19 @@ const ALPH_DYN_RING: int64 = 64;
 //                 percent; 0 (default) is none
 //   handler       the children's handler, set by alph_dyn_init
 //
+// the restart types:
+//
+//   ALPH_PERMANENT  always restarted, from the initial state it was
+//                   started with
+//   ALPH_TRANSIENT  restarted unless it exited with ALPH_NORMAL or
+//                   ALPH_SHUTDOWN
+//   ALPH_TEMPORARY  never restarted; the usual choice for connections
+//
 // restart and shutdown_ms are defaults: a child started with
-// alph_dyn_start_opts has its own.
+// alph_dyn_start_opts has its own. past max_restarts the supervisor gives up
+// and exits with ALPH_SHUTDOWN. when it stops, for that reason or because its
+// parent exited or sent it an exit signal, every child gets an ALPH_SHUTDOWN
+// exit signal at once, and ALPH_KILL after its shutdown_ms.
 export struct AlphDynSpec {
   restart: int64;
   shutdown_ms: int64;
@@ -75,13 +66,13 @@ export struct AlphDynSpec {
   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm;
 }
 
-// One running child. state is the supervisor's copy of its initial state,
+// one running child. state is the supervisor's copy of its initial state,
 // kept only when the child may be restarted.
 struct AlphDynChild {
   pid: int64;       // 0 while it waits out a backoff
   state: rawptr;
   size: int64;
-  starts: int64;    // times started, passed in INIT's arg
+  starts: int64;    // times started, passed in ALPH_TAG_INIT's arg
   id: int64;        // stable while indexes shift, for the backoff timer
   restart: int64;
   shutdown_ms: int64;
@@ -93,7 +84,7 @@ struct AlphDynChild {
   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm;
 }
 
-// Leads the payload of a start with its own handler and options.
+// leads the payload of a start with its own handler and options.
 struct AlphDynWith {
   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm;
   own: int64;  // 1: the fields below replace the spec's
@@ -102,20 +93,20 @@ struct AlphDynWith {
   flags: int64;
 }
 
-// Options for one child, for alph_dyn_start_opts. Fill with alph_dyn_opts,
+// options for one child, for alph_dyn_start_opts. fill with alph_dyn_opts,
 // then change what you need:
 //
 //   restart      ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
 //   shutdown_ms  how long it gets to stop; 0 kills at once; ALPH_SUP_WAIT
-//                waits as long as it takes. Default 5000
-//   flags        spawn flags besides ALPH_LINK, such as ALPH_BOUND. Default 0
+//                waits as long as it takes. default 5000
+//   flags        spawn flags besides ALPH_LINK, such as ALPH_BOUND. default 0
 export struct AlphDynOpts {
   restart: int64;
   shutdown_ms: int64;
   flags: int64;
 }
 
-// A dynamic supervisor's state, for alph_sup_add_dyn. Its fields are the
+// a dynamic supervisor's state, for alph_sup_add_dyn. its fields are the
 // runtime's own.
 export struct AlphDyn {
   spec: AlphDynSpec;
@@ -131,8 +122,8 @@ export struct AlphDyn {
   rng: int64;           // random state for jitter
 }
 
-// Starts a dynamic supervisor definition for children that run handler,
-// with the defaults listed at AlphDynSpec. Thread: any.
+// starts a dynamic supervisor definition for children that run handler, with
+// the defaults listed at AlphDynSpec. thread: any.
 export fn alph_dyn_init(spec: AlphDynSpec*, handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) {
   memset((rawptr)spec, 0, (int64)sizeof(AlphDynSpec));
   spec->restart = ALPH_PERMANENT;
@@ -159,7 +150,7 @@ fn alph_dyn_find(d: AlphDyn*, pid: int64) -> int64 {
   return -1;
 }
 
-// Forgets child i, moving the last child into its place.
+// forgets child i, moving the last child into its place.
 fn alph_dyn_remove(ctx: AlphCtx*, d: AlphDyn*, i: int64) {
   var c: AlphDynChild* = alph_dyn_at(d, i);
   if (c->state != 0) {
@@ -171,7 +162,7 @@ fn alph_dyn_remove(ctx: AlphCtx*, d: AlphDyn*, i: int64) {
   }
 }
 
-// Records a restart. Returns false when it breaks the restart intensity.
+// records a restart. returns false when it breaks the restart intensity.
 fn alph_dyn_note_restart(d: AlphDyn*) -> bool {
   var now: int64 = alph_now_ms();
   d->restarts[d->restart_count % ALPH_DYN_RING] = now;
@@ -189,12 +180,11 @@ fn alph_dyn_note_restart(d: AlphDyn*) -> bool {
   return recent <= d->spec.max_restarts;
 }
 
-// Stops every child, then exits with reason.
 fn alph_dyn_shutdown(ctx: AlphCtx*, d: AlphDyn*, reason: int64) -> int64 {
   if (d->stopping == 0) {
     d->stopping = 1;
     d->exit_reason = reason;
-    // Children waiting out a backoff are not running: forget them.
+    // children waiting out a backoff are not running: forget them.
     var i: int64 = d->count;
     while (i > 0) {
       i = i - 1;
@@ -281,8 +271,8 @@ fn alph_dyn_start_child(ctx: AlphCtx*, d: AlphDyn*, m: AlphMsg*, state: rawptr, 
   return ALPH_CONTINUE;
 }
 
-// Starts child c again, after a crash or its backoff. Returns false when
-// the node is full.
+// starts child c again, after a crash or its backoff. returns false when the
+// node is full.
 fn alph_dyn_respawn(ctx: AlphCtx*, c: AlphDynChild*) -> bool {
   c->pid = alph_spawn_bytes_arg(ctx, ALPH_LINK | c->flags, c->state, c->size, c->starts, c->handler);
   c->starts = c->starts + 1;
@@ -301,8 +291,8 @@ fn alph_dyn_answer(ctx: AlphCtx*, to: int64, ref: int64, tag: int64, arg: int64)
 fn alph_dyn_exited(ctx: AlphCtx*, d: AlphDyn*, from: int64, reason: int64) -> int64 {
   var i: int64 = alph_dyn_find(d, from);
   if (i < 0) {
-    // The parent, or an exit signal from outside: shut down. Other exits
-    // (an actor linked by hand) are ignored, as in OTP.
+    // the parent, or an exit signal from outside: shut down. other exits (an
+    // actor linked by hand) are ignored, as in otp.
     if (from == alph_parent(ctx) || from == 0) {
       return alph_dyn_shutdown(ctx, d, reason);
     }
@@ -310,7 +300,7 @@ fn alph_dyn_exited(ctx: AlphCtx*, d: AlphDyn*, from: int64, reason: int64) -> in
   }
   var c: AlphDynChild* = alph_dyn_at(d, i);
   if (c->stop_to != 0) {
-    // Stopped by alph_sup_terminate: answer, and forget it.
+    // stopped by alph_sup_terminate: answer, and forget it.
     alph_dyn_answer(ctx, c->stop_to, c->stop_ref, ALPH_TAG_SUP_ANSWER, 1);
     alph_dyn_remove(ctx, d, i);
     if (d->stopping != 0 && d->count == 0) {
@@ -360,8 +350,8 @@ fn alph_dyn_exited(ctx: AlphCtx*, d: AlphDyn*, from: int64, reason: int64) -> in
   return ALPH_CONTINUE;
 }
 
-// A dynamic supervisor's handler, for starting one where a handler is asked
-// for; alph_sup_add_dyn uses it. Thread: the runtime calls it.
+// a dynamic supervisor's handler, for starting one where a handler is asked
+// for; alph_sup_add_dyn uses it. thread: the runtime calls it.
 export fn alph_dyn_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var d: AlphDyn* = (AlphDyn*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -447,7 +437,8 @@ export fn alph_dyn_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (m->tag == ALPH_TAG_SUP_RESTART) {
-    alph_reply(ctx, m, ALPH_TAG_SUP_ANSWER, 0);  // a dynamic supervisor forgets stopped children
+    // a dynamic supervisor forgets stopped children.
+    alph_reply(ctx, m, ALPH_TAG_SUP_ANSWER, 0);
     return ALPH_CONTINUE;
   }
   if (m->tag == ALPH_TAG_SUP_KILL) {
@@ -458,7 +449,8 @@ export fn alph_dyn_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (m->tag == ALPH_TAG_DYN_TIMER && m->ref == d->timer) {
-    // Children that ignored the shutdown; their EXITs follow the kill.
+    // children that ignored the shutdown; their ALPH_TAG_EXIT messages follow
+    // the kill.
     d->timer = 0;
     for i: int64 in 0..d->count {
       var c: AlphDynChild* = alph_dyn_at(d, i);
@@ -475,87 +467,87 @@ fn alph_dyn_state(spec: AlphDynSpec*, d: AlphDyn*) {
   d->spec = *spec;
 }
 
-// Spawns a dynamic supervisor linked to the calling actor, which becomes
-// its parent: if the parent exits, the supervisor stops its children and
-// exits too.
+// spawns a dynamic supervisor linked to the calling actor, which becomes its
+// parent: if the parent exits, the supervisor stops its children and exits
+// too.
 //
 //   spec  the definition; copied
 //
-// Returns the supervisor's pid, or 0 when the node is full or out of
-// memory. Thread: a handler. Outside the node, use alph_node_spawn_dyn.
+// returns the supervisor's pid, or 0 when the node is full or out of memory.
+// thread: a handler. outside the node, use alph_node_spawn_dyn.
 export fn alph_spawn_dyn(ctx: AlphCtx*, spec: AlphDynSpec*) -> int64 {
   var d: AlphDyn;
   alph_dyn_state(spec, &d);
   return alph_spawn_value<AlphDyn>(ctx, ALPH_LINK, &d, &alph_dyn_handle);
 }
 
-// Spawns a top-level dynamic supervisor with no parent. Stop it with
-// alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). Otherwise as
-// alph_spawn_dyn. Thread: any.
+// spawns a top-level dynamic supervisor with no parent. stop it with
+// alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). otherwise as
+// alph_spawn_dyn. thread: any.
 export fn alph_node_spawn_dyn(node: AlphNode*, spec: AlphDynSpec*) -> int64 {
   var d: AlphDyn;
   alph_dyn_state(spec, &d);
   return alph_node_spawn_value<AlphDyn>(node, 0, &d, &alph_dyn_handle);
 }
 
-// Asks dynamic supervisor sup to start a child whose state is size bytes
-// at data, copied. The answer is ALPH_TAG_STARTED (arg = the new pid, or 0)
-// or, as for any request, ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT; each carries
-// the returned ref. Returns as alph_request. Thread: a handler.
+// asks dynamic supervisor sup to start a child whose state is size bytes at
+// data, copied. the answer is ALPH_TAG_STARTED (arg is the new pid, or 0) or,
+// as for any request, ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT; each carries the
+// returned ref. returns as alph_request. thread: a handler.
 export fn alph_dyn_start_bytes(ctx: AlphCtx*, sup: int64, data: rawptr, size: int64,
                                timeout_ms: int64) -> int64 {
   return alph_request_bytes(ctx, sup, ALPH_TAG_DYN_START, data, size, timeout_ms);
 }
 
-// Asks sup to start a child whose state is one T, copied. Otherwise as
-// alph_dyn_start_bytes. Thread: a handler.
+// asks sup to start a child whose state is one T, copied. otherwise as
+// alph_dyn_start_bytes. thread: a handler.
 export fn alph_dyn_start_value<T>(ctx: AlphCtx*, sup: int64, state: T*, timeout_ms: int64) -> int64 {
   return alph_request_bytes(ctx, sup, ALPH_TAG_DYN_START, (rawptr)state, (int64)sizeof(T), timeout_ms);
 }
 
-// Asks sup to start a child whose state is one int64 holding arg (a
-// handle, an index). Otherwise as alph_dyn_start_bytes. Thread: a handler.
+// asks sup to start a child whose state is one int64 holding arg (a handle,
+// an index). otherwise as alph_dyn_start_bytes. thread: a handler.
 export fn alph_dyn_start(ctx: AlphCtx*, sup: int64, arg: int64, timeout_ms: int64) -> int64 {
   var word: int64 = arg;
   return alph_request_bytes(ctx, sup, ALPH_TAG_DYN_START, (rawptr)&word, 8, timeout_ms);
 }
 
-// Asks sup to start a child that runs handler instead of the one in its
-// AlphDynSpec, with size bytes at data as its state, copied. A restart
-// runs the same handler. Starting a supervisor under sup:
+// asks sup to start a child that runs handler instead of the one in its
+// AlphDynSpec, with size bytes at data as its state, copied. a restart runs
+// the same handler. starting a supervisor under sup:
 //
 //   var size: int64 = 0;
 //   var st: rawptr = alph_sup_bytes(&child_spec, &size);
 //   alph_dyn_start_with(ctx, sup, st, size, &alph_sup_handle, 1000);
 //   free(st);
 //
-// Otherwise as alph_dyn_start_bytes. Thread: a handler.
+// otherwise as alph_dyn_start_bytes. thread: a handler.
 export fn alph_dyn_start_with(ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, timeout_ms: int64,
                               handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   return alph_dyn_start_full(ctx, sup, data, size, (AlphDynOpts*)0, timeout_ms, handler);
 }
 
-// Fills opts with the defaults listed at AlphDynOpts. Thread: any.
+// fills opts with the defaults listed at AlphDynOpts. thread: any.
 export fn alph_dyn_opts(opts: AlphDynOpts*) {
   opts->restart = ALPH_PERMANENT;
   opts->shutdown_ms = 5000;
   opts->flags = 0;
 }
 
-// Asks sup to start a child that runs handler, with its own restart type,
-// shutdown_ms and spawn flags from opts instead of the spec's: one
-// supervisor can then hold permanent workers and temporary jobs, or
-// children on their own thread (ALPH_BOUND). Otherwise as
-// alph_dyn_start_with. Thread: a handler.
+// asks sup to start a child that runs handler, with its own restart type,
+// shutdown_ms and spawn flags from opts instead of the spec's, so one
+// supervisor can hold permanent workers and temporary jobs, or children on
+// their own thread (ALPH_BOUND). otherwise as alph_dyn_start_with. thread: a
+// handler.
 export fn alph_dyn_start_opts(ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, opts: AlphDynOpts*,
                               timeout_ms: int64,
                               handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   return alph_dyn_start_full(ctx, sup, data, size, opts, timeout_ms, handler);
 }
 
-// Starts a child from outside the node: as alph_dyn_start_bytes with the
-// spec's handler, but nobody hears the answer. Returns ALPH_SENT, or as
-// alph_node_send. Thread: any.
+// starts a child from outside the node: as alph_dyn_start_bytes with the
+// spec's handler, but nobody hears the answer. returns ALPH_SENT, or as
+// alph_node_send. thread: any.
 export fn alph_node_dyn_start_bytes(node: AlphNode*, sup: int64, data: rawptr, size: int64) -> int64 {
   return alph_node_send_bytes(node, sup, ALPH_TAG_DYN_START, data, size);
 }
@@ -584,11 +576,11 @@ fn alph_dyn_start_full(ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, opt
   return alph_request_bytes(ctx, sup, ALPH_TAG_DYN_START_WITH, buf, head + size, timeout_ms);
 }
 
-// Adds a dynamic supervisor as a child of the static supervisor spec. dyn
+// adds a dynamic supervisor as a child of the static supervisor spec. dyn
 // receives its initial state, built from dyn_spec; like any child's initial
 // state it is copied when the parent is spawned, so keep dyn alive until
-// then. Its shutdown_ms is ALPH_SUP_WAIT, so it stops its own children
-// first. Returns the child spec, or 0 when spec is full. Thread: any.
+// then. its shutdown_ms is ALPH_SUP_WAIT, so it stops its own children first.
+// returns the child spec, or 0 when spec is full. thread: any.
 export fn alph_sup_add_dyn(spec: AlphSupSpec*, dyn: AlphDyn*, dyn_spec: AlphDynSpec*) -> AlphChildSpec* {
   alph_dyn_state(dyn_spec, dyn);
   var c: AlphChildSpec* = alph_sup_add_value<AlphDyn>(spec, dyn, &alph_dyn_handle);

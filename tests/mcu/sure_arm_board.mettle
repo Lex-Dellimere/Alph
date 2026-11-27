@@ -25,7 +25,7 @@ fn angle(joint: Word) -> Word {
   return (Word)(joint * 3) + 1;
 }
 
-// Stops once the line's helper has said the word to stop was had: the
+// stops once the line's helper has said the word to stop was had: the
 // helper was woken before the STOP sent here.
 fn quitter(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == QUIT) {

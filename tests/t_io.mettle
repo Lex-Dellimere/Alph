@@ -1,8 +1,8 @@
-// The IO layer over real TCP sockets: an acceptor hands each connection to
-// its own echo actor; many clients make round trips at once; one client
-// pushes 1 MB through output queues (partial writes on both sides); a
-// connection actor that crashes has its socket closed by the runtime, so its
-// client sees the end of the stream instead of hanging.
+// the io layer over tcp sockets: an acceptor hands each connection to its own
+// echo actor; many clients make round trips at once; one client pushes 1 MB
+// through output queues (partial writes on both sides); a connection actor
+// that crashes has its socket closed by the runtime, so its client sees the
+// end of the stream instead of hanging.
 
 import "std/io";
 import "std/mem";
@@ -31,8 +31,6 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// ---- server ----
-
 struct Conn {
   h: int64;
   out: AlphOutq;
@@ -56,7 +54,8 @@ fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       break;
     }
     if (n <= 0) {
-      return alph_stop(ctx, ALPH_NORMAL);  // the client closed; the runtime closes h
+      // the client closed; the runtime closes h
+      return alph_stop(ctx, ALPH_NORMAL);
     }
     if (buf[0] == (uint8)88) {  // 'X': crash with the socket open
       var zero: int64 = (int64)buf[1] - 88;
@@ -115,8 +114,6 @@ fn acceptor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   return ALPH_CONTINUE;
 }
-
-// ---- clients ----
 
 struct Client {
   kind: int64;
@@ -214,8 +211,6 @@ fn client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   alph_io_arm(ctx, c->h, events);
   return ALPH_CONTINUE;
 }
-
-// ---- driver ----
 
 struct Boss {
   done: int64;

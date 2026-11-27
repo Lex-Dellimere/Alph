@@ -1,4 +1,4 @@
-// Names and process groups: a name is unique while its holder lives and is
+// names and process groups: a name is unique while its holder lives and is
 // dropped when the holder exits; groups count and reach their members, and
 // lose a member that leaves or crashes.
 
@@ -26,7 +26,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Tries to take the name "store" and tells its parent whether it did.
+// tries to take the name "store" and tells its parent whether it did.
 fn namer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT || m->tag == TAG_REG) {
     var took: int64 = 0;

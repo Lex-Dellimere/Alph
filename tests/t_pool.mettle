@@ -1,8 +1,8 @@
-// Worker pool: a job runs on a thread of its own and may block while the
+// worker pool: a job runs on a thread of its own and may block while the
 // shared scheduler keeps running; the answer carries the job's ref, result
-// and bytes; two jobs run in parallel; a full queue answers ALPH_FULL; a
-// trap or alph_exit_now in a job is answered and the worker replaced; a job
-// that times out gets no result afterwards.
+// and bytes; two jobs run in parallel; a full queue answers ALPH_FULL; a trap
+// or alph_exit_now in a job is answered and the worker replaced; a job that
+// times out gets no result afterwards.
 
 import "std/io";
 import "std/mem";
@@ -26,7 +26,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Runs on the shared scheduler and counts while the workers block.
+// runs on the shared scheduler and counts while the workers block.
 fn ticker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT || m->tag == TAG_TICK) {
     alph_atomic_add(&g_ticks, 1);
@@ -35,7 +35,7 @@ fn ticker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Blocks this thread for about ms milliseconds.
+// blocks this thread for about ms milliseconds.
 fn nap_ms(ms: int64) {
   var word: int64 = 0;
   var end: int64 = alph_now_ms() + ms;
@@ -48,7 +48,7 @@ fn nap_ms(ms: int64) {
   }
 }
 
-// Puts its input back reversed and returns 7.
+// puts its input back reversed and returns 7.
 fn reverse(input: rawptr, size: int64, out: AlphOut*) -> int64 {
   var src: uint8* = (uint8*)input;
   var tmp: uint8[32];
@@ -59,7 +59,7 @@ fn reverse(input: rawptr, size: int64, out: AlphOut*) -> int64 {
   return 7;
 }
 
-// Input: an int64, the milliseconds to block. Returns it.
+// input: an int64, the milliseconds to block. returns it.
 fn sleeper(input: rawptr, size: int64, out: AlphOut*) -> int64 {
   var ms: int64 = *(int64*)input;
   nap_ms(ms);
@@ -88,7 +88,7 @@ struct Boss {
   seen: int64[8];
 }
 
-// The slot in b->refs that holds ref, or -1.
+// the slot in b->refs that holds ref, or -1.
 fn slot_of(b: Boss*, ref: int64, count: int64) -> int64 {
   for i: int64 in 0..count {
     if (b->refs[i] == ref) {
@@ -101,7 +101,8 @@ fn slot_of(b: Boss*, ref: int64, count: int64) -> int64 {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    alph_trap_exits(ctx, true);  // the pool is linked; its exit must not end the boss
+    // the pool is linked; its exit must not end the boss
+    alph_trap_exits(ctx, true);
     b->pool = alph_spawn_pool(ctx, 2, 4);
     expect(b->pool != 0, "pool spawned");
     alph_spawn(ctx, 0, &ticker);
@@ -136,7 +137,8 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       expect(same, "the bytes are the input reversed");
     }
     b->step = 1;
-    alph_send_after(ctx, 30, ctx->self, TAG_GO, 0);  // let the worker report idle
+    // let the worker report idle
+    alph_send_after(ctx, 30, ctx->self, TAG_GO, 0);
     return ALPH_CONTINUE;
   }
 

@@ -1,17 +1,6 @@
 // alph_outq_send: answers queued for a handle go out together when the
-// actor's run ends. Each case writes to one end of a socket pair and the
-// test reads the other end. Checks, in order:
-//   1. 20 sends in one handler reach the peer, in order, in exactly one
-//      write (a SOCK_SEQPACKET pair: each write arrives as one packet)
-//   2. 40 sends in one handler: exactly two writes, an early one at
-//      ALPH_OUTQ_HOLD_SENDS and the rest at the end of the run
-//   3. sends then alph_io_close in one handler: the peer reads every byte,
-//      then the end of the stream
-//   4. one handler queues 3 and returns, the next one in the same run queues
-//      2 and crashes: exactly the 3 arrive (a crashing handler's bytes are
-//      not trusted)
-//   5. sends then alph_io_give to another actor: the bytes arrive before the
-//      new owner's
+// actor's run ends. each case writes to one end of a socket pair and the test
+// reads the other end.
 
 import "std/io";
 import "std/thread";
@@ -26,7 +15,8 @@ var g_node: AlphNode;
 var g_failures: int64 = 0;
 var g_done: int64 = 0;
 var g_taker: int64 = 0;
-var g_reads: int64 = 0;   // reads that returned data in the last read_frames: packets, for SEQPACKET
+// reads that returned data in the last read_frames: packets, for SEQPACKET
+var g_reads: int64 = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -41,7 +31,7 @@ struct Writer {
   q: AlphOutq;
 }
 
-// What each case does on GO; arg = how many frames, mode in the state.
+// what each case does on GO; arg = how many frames, mode in the state.
 var g_mode: int64 = 0;   // 0 plain, 1 then close, 2 then crash, 3 then give
 
 fn crash() {
@@ -64,7 +54,7 @@ fn writer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     if (g_mode == 1) {
       alph_io_close(ctx, w->h);
     } else if (g_mode == 2) {
-      // The next handler of this same run sends more, then crashes.
+      // the next handler of this same run sends more, then crashes.
       alph_send(ctx, ctx->self, CRASHGO, 2);
       return ALPH_CONTINUE;
     } else if (g_mode == 3) {
@@ -84,7 +74,7 @@ fn writer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Gets the handle and writes one marker frame (id -1) of its own.
+// gets the handle and writes one marker frame (id -1) of its own.
 fn taker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_IO_GIVEN) {
     var frame: int64[2];
@@ -95,8 +85,8 @@ fn taker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Reads frames from fd until want arrived, the stream ended, or 2 s passed.
-// Returns the frames read; *eof is set at the end of the stream; *order is
+// reads frames from fd until want arrived, the stream ended, or 2 s passed.
+// returns the frames read; *eof is set at the end of the stream; *order is
 // false when ids came out of order (marker frames, id -1, excepted).
 fn read_frames(fd: int64, want: int64, eof: bool*, order: bool*, last_marker: bool*) -> int64 {
   var buf: uint8[4096];
@@ -151,7 +141,8 @@ fn pair_of(fds: int32*, kind: int64) {
   fds[0] = -1;
   fds[1] = -1;
   syscall(53, 1, kind, 0, (int64)fds);        // socketpair(AF_UNIX, kind)
-  syscall(72, (int64)fds[1], 4, 2048);         // fcntl(F_SETFL, O_NONBLOCK) on the test's end
+  // fcntl(F_SETFL, O_NONBLOCK) on the test's end
+  syscall(72, (int64)fds[1], 4, 2048);
 }
 
 fn start(fds: int32*) -> int64 {
@@ -185,7 +176,9 @@ fn main() -> int32 {
   var order: bool = true;
   var marker: bool = false;
 
-  // 1: a packet per write, so the packets read are the writes made
+  // 20 sends in one handler reach the peer, in order, in exactly one write: a
+  // SOCK_SEQPACKET pair gives a packet per write, so the packets read are the
+  // writes made.
   pair_of(&fds[0], 5);  // SOCK_SEQPACKET
   var w1: int64 = start(&fds[0]);
   g_mode = 0;
@@ -196,14 +189,16 @@ fn main() -> int32 {
   expect(got == 20 && order, "20 sends arrived in order ({got})");
   expect(writes1 == 1, "20 sends went out in one write ({writes1})");
 
-  // 2
+  // 40 sends in one handler: exactly two writes, an early one at
+  // ALPH_OUTQ_HOLD_SENDS and the rest at the end of the run.
   go(w1, 40);
   thread_sleep_ms(20);
   got = read_frames((int64)fds[1], 40, &eof, &order, &marker);
   expect(got == 40 && order, "40 sends arrived in order ({got})");
   expect(g_reads == 2, "40 sends went out in two writes, one early at 32 ({g_reads})");
 
-  // 3
+  // sends then alph_io_close in one handler: the peer reads every byte, then
+  // the end of the stream.
   pair(&fds[0]);
   var w3: int64 = start(&fds[0]);
   g_mode = 1;
@@ -214,7 +209,9 @@ fn main() -> int32 {
   got = read_frames((int64)fds[1], 0, &eof, &order, &marker);
   expect(eof, "then the stream ended");
 
-  // 4
+  // one handler queues 3 and returns, the next one in the same run queues 2
+  // and crashes: exactly the 3 arrive, since a crashing handler's bytes are
+  // not trusted.
   pair(&fds[0]);
   var w4: int64 = start(&fds[0]);
   g_mode = 2;
@@ -223,7 +220,8 @@ fn main() -> int32 {
   got = read_frames((int64)fds[1], 5, &eof, &order, &marker);
   expect(got == 3 && order, "the 3 frames of the handler that returned arrived, not the crashing one's 2 ({got})");
 
-  // 5
+  // sends then alph_io_give to another actor: the bytes arrive before the new
+  // owner's.
   pair(&fds[0]);
   g_taker = alph_node_spawn(&g_node, 0, &taker);
   var w5: int64 = start(&fds[0]);

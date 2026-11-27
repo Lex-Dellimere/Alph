@@ -1,18 +1,19 @@
-// Timers: a message sent later. Time stays out of the core, because a timer
+// timers: a message sent later. time stays out of the core, because a timer
 // is one more thing that sends messages.
 //
-// The timers wait in the caller's array. The port's alarm rings when the
+// the timers wait in the caller's array. the port's alarm rings when the
 // soonest is due: the board's timer interrupt on a microcontroller, a
-// sleeping thread on Linux.
+// sleeping thread on linux.
 //
-// Setting, cancelling and sending a timer each look at every slot. That is
-// the smallest code and right for tens of timers, not for thousands.
+// setting, cancelling and sending a timer each look at every slot. that is
+// the smallest code, and suits tens of timers. for thousands, use the wheel
+// (src/time/wheel).
 
 import "port/port";
 import "port/alarm";
 import "alph/actor/actor";
 
-// One timer: the message it will send and when.
+// one timer: the message it will send and when.
 export struct AlphTimer {
   at: Word;   // in the port's ticks
   to: Word;
@@ -21,7 +22,7 @@ export struct AlphTimer {
   ref: Word;  // 0 while the slot is free
 }
 
-// The timers of one node.
+// the timers of one node.
 export struct AlphTime {
   gate: AlphGate;
   alarm: AlphAlarm;
@@ -31,7 +32,7 @@ export struct AlphTime {
   refs: Word;
 }
 
-// The waiting timer due first, the one set first among equals. Times are
+// the waiting timer due first, the one set first among equals. times are
 // compared by their difference, so a clock that goes round is fine while no
 // timer waits longer than half its range (25 days in 32 bits).
 fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
@@ -52,8 +53,9 @@ fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
   return best;
 }
 
-// The alarm rang: sends what is due, soonest first, then sets the alarm for
-// the next. A timer whose actor's mailbox is full is tried again a tick later.
+// the alarm rang: sends what is due, soonest first, then sets the alarm for
+// the next. a timer whose actor's mailbox is full is tried again a tick
+// later.
 fn alph_time_ring(ctx: rawptr) {
   var t: AlphTime* = (AlphTime*)ctx;
   while (true) {
@@ -80,7 +82,7 @@ fn alph_time_ring(ctx: rawptr) {
   }
 }
 
-// timers holds room timers. Messages go out through node.
+// timers holds room timers. messages go out through node.
 export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, room: Word) {
   t->gate.init();
   t->node = node;
@@ -93,10 +95,9 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
   t->alarm.start(&alph_time_ring, (rawptr)t);
 }
 
-// Sends tag and arg to an actor ms milliseconds from now: never sooner, and
-// up to a tick later. The message
-// carries the ref this returns (above 0) and comes from pid 0. Returns
-// ALPH_FULL when every timer is in use.
+// sends tag and arg to an actor ms milliseconds from now: never sooner, and
+// up to a tick later. the message carries the ref this returns (above 0) and
+// comes from pid 0. returns ALPH_FULL when every timer is in use.
 export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
   var out: Word = ALPH_FULL;
   var was: int32 = t->gate.enter();
@@ -126,7 +127,7 @@ export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: 
   return out;
 }
 
-// Takes a timer back. ALPH_GONE when its message was already sent.
+// takes a timer back. ALPH_GONE when its message was already sent.
 export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word {
   var out: Word = ALPH_GONE;
   if (ref <= 0) {
@@ -144,7 +145,7 @@ export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word {
   return out;
 }
 
-// No timer's message is sent after this returns. Waiting timers are dropped.
+// no timer's message is sent after this returns. waiting timers are dropped.
 export fn AlphTime_stop__ptr(t: AlphTime*) {
   t->alarm.stop();
   for i in 0..t->room {

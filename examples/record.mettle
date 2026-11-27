@@ -1,14 +1,14 @@
-// A program that is killed while it works, and what its record says
+// a program that is killed while it works, and what its record says
 // afterwards.
 //
-// The program keeps a record of the last messages each core ran
-// (src/record), in a file. One actor sends orders to another on a second
-// core, and gets each back done. At order 300 the program is killed: no
+// the program keeps a record of the last messages each core ran
+// (src/record), in a file. one actor sends orders to another on a second
+// core, and gets each back done. at order 300 the program is killed: no
 // handler finishes, nothing is written out, nothing is said.
 //
-// The record is still in the file. This example reads it and prints the
+// the record is still in the file. this example reads it and prints the
 // last eight messages, both cores as one, each with how long before the
-// end it ran. The last line is the order the program died on.
+// end it ran. the last line is the order the program died on.
 //
 //   mettle --build -s --release examples/record.mettle -I ports/host -o record
 //   ./record
@@ -44,7 +44,7 @@ fn packer(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// The program that is killed.
+// the program that is killed.
 fn work(file: cstring) {
   var length: Word = 0;
   var memory: uint8* = alph_record_file(file, BYTES, &length);
@@ -79,7 +79,7 @@ fn main() -> int32 {
   alph_record_show(&records[0], count, 8);
   alph_sys_unlink(file);
 
-  // The packer's core is the third: the last message it ran is the order
+  // the packer's core is the third: the last message it ran is the order
   // that killed the program.
   if (ended != 128 + SIGKILL || count != 3 || records[2].held() == 0) {
     return 1;

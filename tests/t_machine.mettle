@@ -1,8 +1,8 @@
-// The machine (src/machine) with sharing: two machines in one process run
-// the same setup, and both hand out a batch at the same moment. Every
-// piece is answered rightly on both, work crosses in both directions, a
-// job taken for another machine is not sent on again, and a kind whose
-// jobs carry bytes is shared the same way.
+// the machine (src/machine) with sharing: two machines in one process run the
+// same setup, and both hand out a batch at the same moment. every piece is
+// answered rightly on both, work crosses in both directions, a job taken for
+// another machine is not sent on again, and a kind whose jobs carry bytes is
+// shared the same way.
 
 import "std/io";
 import "std/thread";
@@ -34,7 +34,7 @@ fn now_ns() -> Word {
 }
 
 fn square(job: AlphJob*) -> Word {
-  // Sleeps where real work would compute: a busy machine cannot stretch it.
+  // sleeps where real work would compute: a busy machine cannot stretch it.
   var rest: int64[2];
   rest[0] = (int64)500000 / 1000000000;
   rest[1] = (int64)500000 % 1000000000;
@@ -52,7 +52,7 @@ fn sum_bytes(job: AlphJob*) -> Word {
   return 0;
 }
 
-// One machine's boss: its batch, and what came back.
+// one machine's boss: its batch, and what came back.
 struct Side {
   machine: AlphMachine*;
   batch: AlphBatch;
@@ -88,8 +88,8 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   var s: Side* = (Side*)a->state;
-  // A machine goes on running when its own batch is over: the other may
-  // still have work here.
+  // a machine goes on running when its own batch is over: the other may still
+  // have work here.
   if (m->tag == GO) {
     s->batch.begin(a, s->kind, PIECES, &fill, &took, (rawptr)s);
   } else {
@@ -116,7 +116,7 @@ fn b_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// Both machines hand out a batch at once, and both run until both are over.
+// both machines hand out a batch at once, and both run until both are over.
 fn both(kind: Word, pid_a: Word, pid_b: Word) {
   for i in 0..2 {
     g_sides[i].kind = kind;
@@ -157,7 +157,7 @@ fn main() -> int32 {
   var pid_b: Word = g_b.cores.spawn_on(0, &boss, (rawptr)&g_sides[1]);
   expect(g_a.start(port_a) == ALPH_OK && g_b.start(port_b) == ALPH_OK, "both machines listen");
 
-  // Let each find the other's workers before the work begins.
+  // let each find the other's workers before the work begins.
   var waited: int32 = 0;
   while ((g_a.kinds[SQUARE].far == 0 || g_b.kinds[SQUARE].far == 0 || g_a.kinds[LENGTH].far == 0 || g_b.kinds[LENGTH].far == 0) && waited < 3000) {
     g_a.core[0].node.turn();
@@ -167,7 +167,6 @@ fn main() -> int32 {
   }
   expect(g_a.kinds[SQUARE].far != 0 && g_b.kinds[SQUARE].far != 0, "each machine finds the other's worker for a shared kind");
 
-  // Both hand out two hundred pieces at once.
   both(SQUARE, pid_a, pid_b);
   var a_far: Word = g_sides[0].batch.by_way[ALPH_FAR];
   var b_far: Word = g_sides[1].batch.by_way[ALPH_FAR];
@@ -175,11 +174,10 @@ fn main() -> int32 {
   expect(g_sides[0].wrong == 0 && g_sides[1].wrong == 0, "every answer is right ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)");
   expect(a_far + g_sides[0].batch.by_way[ALPH_CPU] == PIECES, "each piece was done once, here or there");
 
-  // The same with jobs that carry bytes.
   both(LENGTH, pid_a, pid_b);
   expect(g_sides[0].batch.over() && g_sides[1].batch.over(), "batches of jobs with bytes are answered in full");
   expect(g_sides[0].wrong == 0 && g_sides[1].wrong == 0, "and rightly ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)");
-  // A machine keeps a parcel until the other says it has it, and that word
+  // a machine keeps a parcel until the other says it has it, and that word
   // can come a moment after the answer: wait for it.
   var used: Word = 1;
   var settled: int32 = 0;

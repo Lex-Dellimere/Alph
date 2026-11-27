@@ -1,7 +1,7 @@
-// A record of what a node ran (src/record): the last messages in order,
-// the oldest forgotten, the message that crashed an actor, a record read
-// again from its memory and from a file, entries with times, and the
-// records of a machine's cores read as one.
+// a record of what a node ran (src/record): the last messages in order, the
+// oldest forgotten, the message that crashed an actor, a record read again
+// from its memory and from a file, entries with times, and the records of a
+// machine's cores read as one.
 
 import "std/io";
 import "port/sys";
@@ -64,7 +64,7 @@ fn ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
   return 0;
 }
 
-// The ball goes between two cores, its arg one more each time.
+// the ball goes between two cores, its arg one more each time.
 fn player(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->arg == HOPS) {
     a->cores()->stop();
@@ -96,7 +96,7 @@ fn path(to: uint8*) {
 }
 
 fn main() -> int32 {
-  // Room for eight: 64 bytes, then 48 a message.
+  // room for eight: 64 bytes, then 48 a message.
   g_node.init(&g_actors[0], 4, &g_mail[0], 16);
   var who: Word = g_node.spawn(&taker, 0);
   expect(g_record.init(&g_memory[0], 500) == 8, "500 bytes hold eight messages");
@@ -112,7 +112,7 @@ fn main() -> int32 {
   expect(g_record.back(0)->arg == 2 && g_record.back(2)->arg == 0 && g_record.back(0)->to == who && g_record.back(0)->tag == NOTE && g_record.back(0)->from == 0,
          "the last one is first, and each says who it was for");
 
-  // The oldest are forgotten.
+  // the oldest are forgotten.
   for i in 3..23 {
     g_node.send(who, NOTE, (Word)i);
     g_node.turn();
@@ -125,7 +125,7 @@ fn main() -> int32 {
   }
   expect(in_order, "after 23 messages the record holds the last eight in order");
 
-  // The message that crashes an actor is the last one in the record.
+  // the message that crashes an actor is the last one in the record.
   g_node.on_end(&ended, 0);
   g_node.send(who, NOTE, 100);
   g_node.send(who, CRASH, 77);
@@ -133,12 +133,12 @@ fn main() -> int32 {
   expect(g_ended == ALPH_CRASHED && g_record.back(0)->tag == CRASH && g_record.back(0)->arg == 77 && g_record.back(1)->arg == 100,
          "the message that crashed the actor is the last one held");
 
-  // The memory says how to read itself.
+  // the memory says how to read itself.
   expect(g_again.open(&g_memory[0], 500) == 8 && g_again.back(0)->arg == 77 && g_again.count() == 25, "a record is read again from its memory");
   expect(g_again.open(&g_three_memory[0], 1024) == -1, "memory that is no record is not read as one");
   expect(g_again.open(&g_memory[0], 400) == -1, "nor a record cut short");
 
-  // Times: this clock goes 1,000 a message and 1,000 a millisecond.
+  // times: this clock goes 1,000 a message and 1,000 a millisecond.
   g_node.on_end(0, 0);
   who = g_node.spawn(&taker, 0);
   g_record.init(&g_memory[0], 500);
@@ -151,11 +151,11 @@ fn main() -> int32 {
   g_node.turn();
   expect(g_record.when(g_record.back(0)) == 9000000 && g_record.when(g_record.back(3)) == 6000000, "each message says when it ran");
 
-  // Several records one after another.
+  // several records one after another.
   expect(alph_records_init(&g_three[0], 3, &g_three_memory[0], 1024) == 4 && g_three[0].bytes() == 256, "three records share 1,024 bytes, four messages each");
   expect(alph_records_open(&g_read[0], 4, &g_three_memory[0], 1024) == 3, "and are found there again");
 
-  // A file keeps the record.
+  // a file keeps the record.
   var name: uint8[64];
   path(&name[0]);
   var length: Word = 0;
@@ -174,8 +174,8 @@ fn main() -> int32 {
     alph_sys_unlink((cstring)&name[0]);
   }
 
-  // A machine: the ball goes between two cores, and the two records read
-  // as one have every hop after the one before.
+  // a machine: the ball goes between two cores, and the two records read as
+  // one have every hop after the one before.
   g_m.init(3, 0, false);
   expect(g_m.record(&g_m_memory[0], 147648) == 1024, "a machine keeps 1,024 messages a core in 147,648 bytes");
   var one: Word = g_m.cores.spawn_on(1, &player, 0);

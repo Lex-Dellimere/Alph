@@ -1,5 +1,5 @@
-// The short way, as short as it gets: one kind of work, done in pieces on
-// every core of this machine. The program says how one piece is done, a
+// the short way, as short as it gets: one kind of work, done in pieces on
+// every core of this machine. the program says how one piece is done, a
 // number in and a number out, and what to do with each answer. alph hands
 // the pieces out and comes back when all are answered.
 //
@@ -16,7 +16,7 @@ const CHUNK: Word = 5000;  // numbers in a chunk
 var g_m: AlphMachine;
 var g_primes: Word = 0;
 
-// One piece: the primes in one chunk.
+// one piece: the primes in one chunk.
 fn primes_in(chunk: Word) -> Word {
   var found: Word = 0;
   var n: Word = (Word)(chunk * CHUNK);
@@ -38,14 +38,14 @@ fn primes_in(chunk: Word) -> Word {
   return found;
 }
 
-// Called with each answer.
+// called with each answer.
 fn counted(chunk: Word, found: Word, ctx: rawptr) {
   g_primes = g_primes + found;
 }
 
 fn main() -> int32 {
-  g_m.init(4, 0, false);               // four cores: one hands out, three work
-  g_m.piece(PRIMES, &primes_in);       // how one piece of the work is done
+  g_m.init(4, 0, false);          // four cores: one hands out, three work
+  g_m.piece(PRIMES, &primes_in);  // how one piece of the work is done
   var undone: Word = g_m.pieces(PRIMES, CHUNKS, &counted, 0);
   g_m.shut();
   println("{g_primes} primes below {CHUNKS * CHUNK}, counted in {CHUNKS} chunks on this machine's cores");

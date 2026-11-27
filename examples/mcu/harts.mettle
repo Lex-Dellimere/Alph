@@ -1,7 +1,7 @@
-// Both cores of one chip. The same AlphCores that runs a node on each
-// thread of a Linux process runs one on each hart here: a worker on each
+// both cores of one chip. the same AlphCores that runs a node on each
+// thread of a linux process runs one on each hart here: a worker on each
 // counts primes, and the boss hands out the range in chunks, so the hart
-// that is free takes the next one. It prints how many chunks each hart
+// that is free takes the next one. it prints how many chunks each hart
 // counted and the primes below 20,000.
 //
 //   mettle --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt \

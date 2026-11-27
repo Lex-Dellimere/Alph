@@ -1,8 +1,8 @@
-// Short messages to another machine go several to a datagram (src/link):
-// an actor's burst of twenty thousand arrives whole and in order, most of
-// them sharing a datagram; with messages lost on the way they still do; a
-// message from an actor that then works for a long time is not kept back
-// until it is done; and flush sends at once.
+// short messages to another machine go several to a datagram (src/link): an
+// actor's burst of twenty thousand arrives whole and in order, most of them
+// sharing a datagram; with messages lost on the way they still do; a message
+// from an actor that then works for a long time is not kept back until it is
+// done; and flush sends at once.
 
 import "std/io";
 import "std/thread";
@@ -44,7 +44,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// On machine B: counts what arrives and checks its order.
+// on machine b: counts what arrives and checks its order.
 struct Sink {
   next: Word;
   bad: Word;
@@ -69,7 +69,7 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// On machine A: sends the burst as fast as the link takes it.
+// on machine a: sends the burst as fast as the link takes it.
 struct Source {
   sent: Word;
   total: Word;
@@ -145,14 +145,14 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
-  // A burst from one actor: all of it arrives in order, most of it several
-  // to a datagram.
+  // a burst from one actor: all of it arrives in order, most of it several to
+  // a datagram.
   burst(BURST);
   var shared: Word = g_a_link.shared;
   expect(g_s.next == BURST && g_s.bad == 0, "a burst of short messages arrives whole and in order ({g_s.next} of {BURST}, {g_s.bad} out of place)");
   expect(shared > BURST / 2, "most of them sharing a datagram ({shared} of {BURST})");
 
-  // The same with one message in nine lost each way.
+  // the same with one message in nine lost each way.
   g_a_link.lose = 9;
   g_b_link.lose = 9;
   burst(BURST);
@@ -160,9 +160,9 @@ fn main() -> int32 {
   g_b_link.lose = 0;
   expect(g_s.next == BURST && g_s.bad == 0, "and with messages lost on the way ({g_s.next} of {BURST}, {g_s.bad} out of place, {g_a_link.resent} sent again)");
 
-  // An actor sends one message and then works for 300 ms. The message is
-  // held back for the node's next look, which is far off: the link's own
-  // thread sends it within a few milliseconds.
+  // an actor sends one message and then works for 300 ms. the message is held
+  // back for the node's next look, which is far off: the link's own thread
+  // sends it within a few milliseconds.
   g_src.flush = 0;
   g_s.note_at = 0;
   g_a.send(g_source, SLOW, 0);
@@ -175,7 +175,7 @@ fn main() -> int32 {
   var kept: Word = g_s.note_at - g_src.sent_at;
   expect(g_s.note_at != 0 && g_s.note_at < g_src.ended_at && kept < 150, "a message from an actor that then works for long is not kept back until it is done ({kept} ms)");
 
-  // With flush it leaves at once.
+  // with flush it leaves at once.
   g_src.flush = 1;
   g_s.note_at = 0;
   g_a.send(g_source, SLOW, 0);

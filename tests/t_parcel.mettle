@@ -1,9 +1,9 @@
-// Bytes with a message (src/link parcels), between two machines in one
-// process: three hundred parcels of every size cross with messages being
-// lost on the way, each arrives once, whole and in order; a machine with no
-// parcel free takes no more until one is given back, and nothing is lost;
-// bytes for an actor on the same machine arrive the same way; too many
-// bytes are refused.
+// bytes with a message (src/link parcels), between two machines in one
+// process: three hundred parcels of every size cross with messages being lost
+// on the way, each arrives once, whole and in order; a machine with no parcel
+// free takes no more until one is given back, and nothing is lost; bytes for
+// an actor on the same machine arrive the same way; too many bytes are
+// refused.
 
 import "std/io";
 import "std/thread";
@@ -14,7 +14,8 @@ import "port/sys";
 
 const GO: Word = 1;
 const DATA: Word = 2;   // with a parcel: ref is its number
-const SUM: Word = 3;    // the answer: arg is the sum of its bytes, ref its number
+// the answer: arg is the sum of its bytes, ref its number
+const SUM: Word = 3;
 const MORE: Word = 4;
 const GIVE_BACK: Word = 5;
 const TOTAL: Word = 300;
@@ -45,7 +46,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// Parcel n has this many bytes, and byte i of it is this.
+// parcel n has this many bytes, and byte i of it is this.
 fn size_of(n: Word) -> Word {
   return (Word)(1 + (n * 37) % 1024);
 }
@@ -54,8 +55,8 @@ fn byte_of(n: Word, i: Word) -> uint8 {
   return (uint8)((n * 7 + i * 3) & 255);
 }
 
-// On machine B: checks each parcel, gives it back and answers with its sum.
-// While it hoards, it keeps the parcels.
+// on machine B: checks each parcel, gives it back and answers with its sum.
+// while it hoards, it keeps the parcels.
 struct Checker {
   link: AlphLink*;  // its machine's link, which its parcels go back to
   next: Word;
@@ -102,8 +103,8 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// On machine A: sends the parcels, at most four not yet answered, and
-// checks the answers.
+// on machine A: sends the parcels, at most four not yet answered, and checks
+// the answers.
 struct Sender {
   to: Word;
   total: Word;
@@ -190,7 +191,7 @@ fn main() -> int32 {
   g_b_link.parcels(&g_b_parcels[0], 4);
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
-  // No parcels given to A's link yet, and too many bytes.
+  // no parcels given to A's link yet, and too many bytes.
   var few: uint8[8];
   expect(g_a_link.send_bytes(0, g_checker, DATA, 0, &few[0], 8) == ALPH_GONE, "bytes for a machine not yet heard are refused");
   g_a_link.parcels(&g_a_parcels[0], 8);
@@ -206,7 +207,7 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
-  // Three hundred parcels of every size, with messages lost on the way.
+  // three hundred parcels of every size, with messages lost on the way.
   g_a_link.lose = 4;
   g_b_link.lose = 5;
   s.to = g_checker;
@@ -218,8 +219,8 @@ fn main() -> int32 {
   expect(s.back == TOTAL && s.bad == 0, "every parcel is answered with the right sum, in order ({s.back} of {TOTAL}, {s.bad} bad)");
   expect(c.bad == 0, "each arrived once, whole and in its turn ({c.bad} did not)");
   expect(g_a_link.resent > 0, "though some were sent again ({g_a_link.resent})");
-  // A parcel is kept until the other machine says it has it, and that
-  // word can come a moment after the answer: wait for it.
+  // a parcel is kept until the other machine says it has it, and that word
+  // can come a moment after the answer: wait for it.
   var used: Word = 1;
   waited = 0;
   while (used != 0 && waited < 2000) {
@@ -236,7 +237,7 @@ fn main() -> int32 {
   expect(used == 0, "every parcel is back in its pool ({used} are not)");
 
   // B keeps the next four parcels: it has no more, so it takes no more, and
-  // the fifth waits on A until B gives one back. Nothing is lost.
+  // the fifth waits on A until B gives one back. nothing is lost.
   c.hoard = 1;
   s.sent = TOTAL;
   s.back = TOTAL;
@@ -257,8 +258,8 @@ fn main() -> int32 {
   g_a.run();
   expect(s.back == TOTAL + 6 && s.bad == 0 && c.bad == 0, "once B gives them back the rest arrive, none lost ({s.back - TOTAL} of 6)");
 
-  // B's word that it has the last parcel can come a moment after its
-  // answer to it: until then A keeps that parcel.
+  // B's word that it has the last parcel can come a moment after its answer
+  // to it: until then A keeps that parcel.
   waited = 0;
   used = 1;
   while (used != 0 && waited < 2000) {
@@ -270,7 +271,7 @@ fn main() -> int32 {
     waited = waited + 1;
   }
 
-  // Bytes for an actor on the same machine.
+  // bytes for an actor on the same machine.
   var near: Word = g_a.spawn_on(1, &checker, (rawptr)&local);
   var bytes: uint8[1024];
   for i in 0..size_of(0) {
@@ -292,7 +293,7 @@ fn main() -> int32 {
   g_a_core[1].node.turn();
   expect(local.next == 2 && local.bad == 0 && local.word == 777, "and the word arrives with them ({local.word})");
 
-  // Half the pool is kept for what arrives: with eight parcels and B not
+  // half the pool is kept for what arrives: with eight parcels and B not
   // answering, the fifth is refused.
   var taken: Word = 0;
   g_b_link.deaf = 1;

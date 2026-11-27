@@ -1,20 +1,8 @@
-// Managing running supervisors: alph_sup_which, alph_sup_terminate and
-// alph_sup_restart, and the per-child options of a dynamic supervisor. The
-// test checks that:
-//   - a static supervisor lists its children (pid, index, starts); a child
-//     stopped with alph_sup_terminate answers only after it exited, stays
-//     stopped while its siblings restart, and alph_sup_restart starts it
-//     again; a stranger's pid and a running index answer 0;
-//   - a child that ignores the shutdown is killed after shutdown_ms and the
-//     terminate still answers 1;
-//   - a dynamic supervisor lists its children with index -1, forgets a
-//     terminated one, and answers 0 to alph_sup_restart;
-//   - a temporary child (alph_dyn_start_opts) is not restarted while a
-//     permanent one is, and an ALPH_BOUND child may block;
-//   - consecutive restarts back off, doubling: backoff_ms, then twice that;
-//   - alph_node_dyn_start_bytes starts a child from the main thread.
-// Each scenario has a coordinator actor that sends one request at a time
-// and checks each answer; the main thread waits for it with a deadline.
+// managing running supervisors: alph_sup_which, alph_sup_terminate,
+// alph_sup_restart, the per-child options of a dynamic supervisor, and
+// alph_node_dyn_start_bytes from the main thread. each scenario has a
+// coordinator actor that sends one request at a time and checks each answer;
+// the main thread waits for it with a deadline.
 
 import "std/io";
 import "std/mem";
@@ -24,12 +12,14 @@ import "alph/sys/clock";
 import "alph/alph";
 
 const TM_CRASH: int64 = ALPH_TAG_USER;
-const TM_HELLO: int64 = ALPH_TAG_USER + 1;  // child to boss on INIT, arg: starts before
-const TM_PING: int64 = ALPH_TAG_USER + 2;   // the bound child blocks, then answers
+// child to boss on INIT, arg: starts before
+const TM_HELLO: int64 = ALPH_TAG_USER + 1;
+// the bound child blocks, then answers
+const TM_PING: int64 = ALPH_TAG_USER + 2;
 const TM_PONG: int64 = ALPH_TAG_USER + 3;
 const TM_TICK: int64 = ALPH_TAG_USER + 4;   // a coordinator's note to itself
 
-// Worker kinds, the index into tm_starts and tm_exits.
+// worker kinds, the index into tm_starts and tm_exits.
 const K_STATIC: int64 = 0;    // 0..2
 const K_STUBBORN: int64 = 3;
 const K_DYN: int64 = 4;
@@ -61,7 +51,8 @@ var g_failures: int64 = 0;
 var tm_done: int64 = 0;
 var tm_starts: int64[16];
 var tm_exits: int64[16];
-var tm_init_at: int64[4];   // K_BACKOFF: time of each start, by starts before it
+// K_BACKOFF: time of each start, by starts before it
+var tm_init_at: int64[4];
 var tm_crash_at: int64[4];  // K_BACKOFF: time of each exit
 
 fn expect(ok: bool, what: string) {
@@ -70,8 +61,6 @@ fn expect(ok: bool, what: string) {
     alph_atomic_add(&g_failures, 1);
   }
 }
-
-// ---- children ----
 
 fn tm_exit_hook(ctx: AlphCtx*, reason: int64) -> int64 {
   var k: TmKid* = (TmKid*)ctx->state;
@@ -83,7 +72,7 @@ fn tm_exit_hook(ctx: AlphCtx*, reason: int64) -> int64 {
   return 0;
 }
 
-// Counts its starts and exits, says hello to its boss, crashes on TM_CRASH
+// counts its starts and exits, says hello to its boss, crashes on TM_CRASH
 // and blocks for 30 ms on TM_PING.
 fn tm_work(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var k: TmKid* = (TmKid*)ctx->state;
@@ -106,7 +95,7 @@ fn tm_work(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Ignores the shutdown, so it has to be killed.
+// ignores the shutdown, so it has to be killed.
 fn tm_stubborn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_trap_exits(ctx, true);
@@ -115,15 +104,13 @@ fn tm_stubborn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- coordinator helpers ----
-
 fn tm_finish(ctx: AlphCtx*) -> int64 {
   alph_atomic_store(&tm_done, 1);
   return alph_stop(ctx, ALPH_NORMAL);
 }
 
-// True at this step when m is the answer to the outstanding request, with
-// the tag wanted. Any other answer with that ref ends the scenario.
+// true at this step when m is the answer to the outstanding request, with the
+// tag wanted. any other answer with that ref ends the scenario.
 fn tm_is(co: TmCo*, m: AlphMsg*, step: int64, tag: int64) -> bool {
   if (co->step != step || m->ref == 0 || m->ref != co->ref) {
     return false;
@@ -137,8 +124,9 @@ fn tm_is(co: TmCo*, m: AlphMsg*, step: int64, tag: int64) -> bool {
   return true;
 }
 
-// As tm_is for a which answer that lists n children (all of them dynamic, with
-// index -1, or static, with their spec index); copies their pids and starts.
+// as tm_is for a which answer that lists n children (all of them dynamic,
+// with index -1, or static, with their spec index); copies their pids and
+// starts.
 fn tm_list(co: TmCo*, m: AlphMsg*, step: int64, n: int64, dyn: bool) -> bool {
   if (!tm_is(co, m, step, ALPH_TAG_CHILDREN)) {
     return false;
@@ -182,9 +170,10 @@ fn exits(idx: int64) -> int64 {
   return alph_atomic_load(&tm_exits[idx]);
 }
 
-// ---- coordinators ----
-
-// Static supervisor with three workers: stop one, crash another, restart.
+// static supervisor with three workers: it lists its children (pid, index,
+// starts); a child stopped with alph_sup_terminate answers only after it
+// exited, stays stopped while its siblings restart, and alph_sup_restart
+// starts it again; a stranger's pid and a running index answer 0.
 fn tm_static(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -198,7 +187,8 @@ fn tm_static(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   } else if (tm_is(co, m, 2, ALPH_TAG_SUP_ANSWER)) {
     expect(m->arg == 1, "terminate answers 1");
     expect(exits(K_STATIC + 1) == 1, "terminate answers after the child exited");
-    alph_send_after(ctx, 100, ctx->self, TM_TICK, 0);  // long enough for a wrong restart
+    // long enough for a wrong restart
+    alph_send_after(ctx, 100, ctx->self, TM_TICK, 0);
     co->step = 3;
   } else if (co->step == 3 && m->tag == TM_TICK) {
     tm_ask(co, alph_sup_which(ctx, co->sup, 1000), 5);
@@ -231,7 +221,8 @@ fn tm_static(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A child that ignores the shutdown is killed after shutdown_ms.
+// a child that ignores the shutdown is killed after shutdown_ms, and the
+// terminate still answers 1.
 fn tm_kill(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -252,8 +243,8 @@ fn tm_kill(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Collects the pids of the three STARTED answers into co->keep, by ref.
-// True once all three are in.
+// collects the pids of the three STARTED answers into co->keep, by ref. true
+// once all three are in.
 fn tm_started(co: TmCo*, m: AlphMsg*) -> bool {
   if (co->step != 1 || m->tag != ALPH_TAG_STARTED) {
     return false;
@@ -267,7 +258,8 @@ fn tm_started(co: TmCo*, m: AlphMsg*) -> bool {
   return co->n == 3;
 }
 
-// Dynamic supervisor: three children, terminate one, restart is refused.
+// dynamic supervisor: it lists its three children with index -1, forgets a
+// terminated one and answers 0 to alph_sup_restart.
 fn tm_dynamic(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -299,7 +291,8 @@ fn tm_dynamic(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A temporary child is not restarted, a permanent one is; a bound one blocks.
+// a temporary child (alph_dyn_start_opts) is not restarted, a permanent one
+// is, and an ALPH_BOUND child may block.
 fn tm_opts(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -339,7 +332,8 @@ fn tm_opts(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Crashes its child twice in a row and reads the gaps before each restart.
+// crashes its child twice in a row and reads the gaps before each restart:
+// backoff_ms, then twice that.
 fn tm_backoff(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -358,8 +352,6 @@ fn tm_backoff(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   return ALPH_CONTINUE;
 }
-
-// ---- main thread ----
 
 fn wait_for(flag: int64*, what: string) -> bool {
   for i: int64 in 0..10000 {
@@ -385,7 +377,7 @@ fn wait_live(n: int64) -> bool {
   return false;
 }
 
-// Runs the coordinator h against supervisor sup, then stops both.
+// runs the coordinator h against supervisor sup, then stops both.
 fn tm_run(name: string, sup: int64, h: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) {
   expect(sup != 0, "{name}: the supervisor started");
   var co: TmCo;
@@ -395,7 +387,8 @@ fn tm_run(name: string, sup: int64, h: fn(AlphCtx*, AlphMsg*) -> int64 with allo
   var boss: int64 = alph_node_spawn_value<TmCo>(&g_node, 0, &co, h);
   expect(boss != 0, "{name}: the coordinator started");
   expect(wait_for(&tm_done, name), "{name}: the coordinator finished");
-  alph_node_exit_signal(&g_node, boss, ALPH_KILL);  // still there if a check failed
+  // still there if a check failed
+  alph_node_exit_signal(&g_node, boss, ALPH_KILL);
   alph_node_exit_signal(&g_node, sup, ALPH_SHUTDOWN);
   expect(wait_live(0), "{name}: everything stopped");
 }

@@ -1,20 +1,8 @@
-// Nested supervision trees. A top supervisor (one for one) holds a worker, a
+// nested supervision trees. a top supervisor (one for one) holds a worker, a
 // static supervisor (one for all, intensity 1) with two workers, a worker
-// started with the ALPH_BOUND flag, and a dynamic supervisor added as a
-// static child. The test checks that:
-//   - a crash inside the nested supervisor restarts only that subtree;
-//   - a nested supervisor that exceeds its restart intensity exits and is
-//     restarted, with all its children, by the top supervisor;
-//   - a dynamic supervisor starts children with a handler of their own
-//     (alph_dyn_start_with) next to ones with the handler of its spec, and
-//     restarts a child with the handler it was started with;
-//   - a static supervisor can be started under a dynamic one, using
-//     alph_sup_bytes and alph_sup_handle;
-//   - a supervisor holds 64 children and refuses the 65th;
-//   - shutting down the top supervisor stops the whole tree, every name
-//     included.
-// Workers count their starts in globals; the main thread waits for the
-// counts with deadlines and sends commands by registered name.
+// started with ALPH_BOUND, and a dynamic supervisor added as a static child.
+// workers count their starts in globals; the main thread waits for the counts
+// with deadlines and sends commands by registered name.
 
 import "std/io";
 import "std/mem";
@@ -23,11 +11,14 @@ import "alph/sys/atomic";
 import "alph/alph";
 
 const TN_CRASH: int64 = ALPH_TAG_USER;
-const TN_START_E: int64 = ALPH_TAG_USER + 1;    // driver: dyn starts "e" with its own handler
-const TN_START_D: int64 = ALPH_TAG_USER + 2;    // driver: dyn starts "d" with the spec handler
-const TN_START_SUP: int64 = ALPH_TAG_USER + 3;  // driver: dyn starts a static supervisor
+// driver: dyn starts "e" with its own handler
+const TN_START_E: int64 = ALPH_TAG_USER + 1;
+// driver: dyn starts "d" with the spec handler
+const TN_START_D: int64 = ALPH_TAG_USER + 2;
+// driver: dyn starts a static supervisor
+const TN_START_SUP: int64 = ALPH_TAG_USER + 3;
 
-// Worker kinds, the index into tn_starts and the key of tn_name.
+// worker kinds, the index into tn_starts and the key of tn_name.
 const W_A: int64 = 0;
 const W_B1: int64 = 1;
 const W_B2: int64 = 2;
@@ -45,8 +36,9 @@ var g_node: AlphNode;
 var g_failures: int64 = 0;
 var tn_starts: int64[8];
 var tn_workers: Worker[8];
-var tn_last_init: int64[8];  // the arg of each kind's latest INIT: starts before it
-var tn_replies: int64 = 0;      // ALPH_TAG_STARTED answers the driver has seen
+// the arg of each kind's latest INIT: starts before it
+var tn_last_init: int64[8];
+var tn_replies: int64 = 0;  // ALPH_TAG_STARTED answers the driver has seen
 var tn_started_pid: int64 = 0;  // the pid in the latest one
 
 fn expect(ok: bool, what: string) {
@@ -78,11 +70,9 @@ fn tn_name(idx: int64) -> string {
   return "f";
 }
 
-// ---- actors ----
-
-// Registers its name, records INIT's arg, counts the start (last, so a
-// waiter that sees the count sees the rest), traps exits (so it stops, rather than
-// is killed, when its supervisor shuts it down) and crashes on TN_CRASH.
+// registers its name, records INIT's arg, counts the start (last, so a waiter
+// that sees the count sees the rest), traps exits (so it stops instead of
+// being killed when its supervisor shuts it down) and crashes on TN_CRASH.
 fn tn_work(ctx: AlphCtx*, m: AlphMsg*, idx: int64) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_trap_exits(ctx, true);
@@ -101,13 +91,13 @@ fn tn_work(ctx: AlphCtx*, m: AlphMsg*, idx: int64) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// The static workers take their kind from their state.
+// the static workers take their kind from their state.
 fn tn_worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var w: Worker* = (Worker*)ctx->state;
   return tn_work(ctx, m, w->idx);
 }
 
-// The dynamic supervisor's two kinds of child differ only in their handler.
+// the dynamic supervisor's two kinds of child differ only in their handler.
 fn tn_handler_d(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return tn_work(ctx, m, W_D);
 }
@@ -116,7 +106,7 @@ fn tn_handler_e(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return tn_work(ctx, m, W_E);
 }
 
-// The dynamic supervisor's own handler, wrapped so it can be found by name.
+// the dynamic supervisor's own handler, wrapped so it can be found by name.
 fn tn_dyn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     expect(alph_register(ctx, "dyn"), "the dynamic supervisor registers");
@@ -124,7 +114,7 @@ fn tn_dyn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return alph_dyn_handle(ctx, m);
 }
 
-// Asks the dynamic supervisor for children on the main thread's behalf.
+// asks the dynamic supervisor for children on the main thread's behalf.
 fn tn_driver(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_STARTED) {
     alph_atomic_store(&tn_started_pid, m->arg);
@@ -157,8 +147,6 @@ fn tn_driver(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// ---- main-thread helpers ----
-
 fn starts(idx: int64) -> int64 {
   return alph_atomic_load(&tn_starts[idx]);
 }
@@ -167,7 +155,7 @@ fn last_init(idx: int64) -> int64 {
   return alph_atomic_load(&tn_last_init[idx]);
 }
 
-// Waits until worker idx has started n times. False after 3 seconds.
+// waits until worker idx has started n times. false after 3 seconds.
 fn wait_starts(idx: int64, n: int64) -> bool {
   for i: int64 in 0..3000 {
     if (starts(idx) >= n) {
@@ -179,7 +167,7 @@ fn wait_starts(idx: int64, n: int64) -> bool {
   return false;
 }
 
-// Waits until name is registered to a pid other than old. Returns it, or 0.
+// waits until name is registered to a pid other than old. returns it, or 0.
 fn wait_new_pid(name: string, old: int64) -> int64 {
   for i: int64 in 0..3000 {
     var pid: int64 = alph_node_whereis(&g_node, name);
@@ -220,7 +208,7 @@ fn quiet(ms: int64) {
   thread_sleep_ms((uint32)ms);
 }
 
-// Sends TN_CRASH to the actor registered as name. Returns its pid.
+// sends TN_CRASH to the actor registered as name. returns its pid.
 fn crash(name: string) -> int64 {
   var pid: int64 = alph_node_whereis(&g_node, name);
   expect(pid != 0, "the worker to crash is registered");
@@ -238,9 +226,8 @@ fn counts_are(a: int64, b1: int64, b2: int64, k: int64) -> bool {
   return starts(W_A) == a && starts(W_B1) == b1 && starts(W_B2) == b2 && starts(W_K) == k;
 }
 
-// ---- scenarios ----
-
-// The state is read when the top supervisor is spawned, so it lives in a global.
+// the state is read when the top supervisor is spawned, so it lives in a
+// global.
 fn static_worker(spec: AlphSupSpec*, idx: int64) -> AlphChildSpec* {
   tn_workers[idx].idx = idx;
   return alph_sup_add_value<Worker>(spec, &tn_workers[idx], &tn_worker);
@@ -285,7 +272,7 @@ fn check_start() {
   expect(alph_node_whereis(&g_node, "dyn") != 0, "the dynamic supervisor is registered");
 }
 
-// One for all inside the nested supervisor: b1's crash takes b2 along, and
+// one for all inside the nested supervisor: b1's crash takes b2 along, and
 // the siblings above it do not notice.
 fn check_inner_restart() {
   var b2: int64 = alph_node_whereis(&g_node, "b2");
@@ -298,8 +285,8 @@ fn check_inner_restart() {
   expect(wait_new_pid("b2", b2) != 0, "b2 is a new actor");
 }
 
-// The crash comes within 5000 ms of the previous one, so the nested
-// supervisor (one restart allowed) gives up. It exits with SHUTDOWN and the
+// the crash comes within 5000 ms of the previous one, so the nested
+// supervisor (one restart allowed) gives up. it exits with SHUTDOWN and the
 // top supervisor restarts it, which starts both workers again.
 fn check_inner_gives_up() {
   var b1: int64 = alph_node_whereis(&g_node, "b1");
@@ -312,7 +299,7 @@ fn check_inner_gives_up() {
   expect(last_init(W_B1) == 0 && last_init(W_B2) == 0, "a restarted nested supervisor counts from zero");
 }
 
-// A worker started with ALPH_BOUND restarts as any other.
+// a worker started with ALPH_BOUND restarts as any other.
 fn check_bound() {
   var k: int64 = crash("k");
   expect(wait_starts(W_K, 2), "the bound worker restarts");

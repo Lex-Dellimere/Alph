@@ -1,21 +1,18 @@
-// Placement damping (alph_place): an actor moved over and over for optional
-// reasons is held still. A hog gets a steady stream of 20 us messages for
-// 1.2 s, and wakes a plain actor after each: a woken actor whose home
-// sleeps moves to its waker's scheduler (rehome), so wherever the hog goes
-// it soon has company, which made move-isolation move it about 2000 times
-// a second before damping. Checks:
-//   1. damping engaged: some optional move was held back (moves_held).
-//      Every move, steals included, adds to an actor's penalty, and steals
-//      are never damped: they can leave the hog alone from the start, with
-//      nothing to isolate it from, or move actors too rarely for any to
-//      pass the cut (about 1 run in 8). Then the scenario runs again on a
-//      fresh node, up to 4 times. Damping that never holds anything fails
-//      all 4: with the cut disabled, runs made 3 to 159 isolations and held
-//      none
-//   2. once it engaged, the hog was held still: in the last 600 ms it is
-//      isolated at most a few times
-//   3. the plain actors' messages still all run
-// Steals are never damped, so work behind a busy scheduler is still taken
+// placement damping (alph_place): an actor moved over and over for optional
+// reasons is held still. a hog gets a steady stream of 20 us messages for
+// 1.2 s and wakes a plain actor after each; a woken actor whose home sleeps
+// moves to its waker's scheduler (rehome), so wherever the hog goes it soon
+// has company and move-isolation would move it again and again. checks:
+//   - damping engaged: some optional move was held back (moves_held). every
+//     move, steals included, adds to an actor's penalty. steals can leave the
+//     hog alone from the start, with nothing to isolate it from, or move
+//     actors too rarely for any to pass the cut (about 1 run in 8), so the
+//     scenario runs again on a fresh node, up to 4 times. damping that never
+//     holds anything fails all 4.
+//   - once it engaged, the hog was held still: in the last 600 ms it is
+//     isolated at most a few times.
+//   - the plain actors' messages still all run.
+// steals are never damped, so work behind a busy scheduler is still taken
 // (t_rescue, t_fair).
 
 import "std/io";
@@ -66,8 +63,8 @@ fn plain(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// Every 1 ms: 60 messages for the hog (1.2 ms of work, so it never runs
-// dry), each naming a plain actor for it to wake.
+// every 1 ms: 60 messages for the hog (1.2 ms of work, so it never runs dry),
+// each naming a plain actor for it to wake.
 fn feeder(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var ids: int64* = (int64*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -94,8 +91,8 @@ fn stats() -> AlphStats {
   return st;
 }
 
-// Runs the scenario once on a fresh node. Returns whether damping engaged;
-// if it did, the checks ran.
+// runs the scenario once on a fresh node. returns whether damping engaged; if
+// it did, the checks ran.
 fn scenario(attempt: int64) -> bool {
   var cfg: AlphConfig;
   alph_config(&cfg);
