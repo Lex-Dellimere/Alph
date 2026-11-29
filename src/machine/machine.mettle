@@ -168,6 +168,12 @@ export struct AlphMachine {
   rows_from: Word[128];
   rows_len: Word[128];
   rows_half: Word[128];
+  // by slot: the long buffer that holds a far job's answers, 0 for none.
+  rows_long: AlphLong*[128];
+  // by other machine: how many pieces its big jobs hold, and how many of them
+  // are out.
+  far_run: Word[8];
+  far_big: Word[8];
   rows_again: Word;
   rows_again_from: Word[130];
   rows_again_len: Word[130];
@@ -502,15 +508,30 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     why = ALPH_GONE;
     room = false;
   }
+  var in: Word = msg->arg;
+  if (parcel != 0) {
+    in = parcel->word;
+  }
   if (msg->tag == ALPH_WORK_LONG || msg->tag == ALPH_WORK_ONCE_LONG) {
     whole = (AlphLong*)msg->arg;
     if (whole == 0) {
       why = ALPH_BIG;  // its bytes did not fit a long buffer here
       room = false;
+    } else {
+      in = whole->word;
     }
   }
-  if (room && m->gives[s->kind] > ALPH_BACK_BYTES) {
-    if (m->link.long_room == 0 || m->gives[s->kind] + 8 > m->longs[0].room) {
+  // a run of pieces gives back 8 bytes a piece
+  var pieces: Word = 0;
+  var back: Word = m->gives[s->kind];
+  if (g_piece[s->kind].run != 0 || g_piece[s->kind].with != 0) {
+    pieces = (Word)(in >> RUN_SHIFT);
+  }
+  if ((Word)(pieces * 8) > back) {
+    back = (Word)(pieces * 8);
+  }
+  if (room && back > ALPH_BACK_BYTES) {
+    if (m->link.long_room == 0 || back + 8 > m->longs[0].room) {
       why = ALPH_GONE;
       room = false;
     } else {
@@ -526,6 +547,9 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     if (t->busy == 0) {
       t->job.kind = s->kind;
       t->job.size = 1;
+      if (pieces > 0) {
+        t->job.size = pieces;
+      }
       t->job.home = ALPH_NOWHERE;
       t->job.stay = 1;  // it came from another machine: it is not sent on
       if (from_board) {
@@ -555,7 +579,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       }
       if (whole_back != 0) {
         t->job.back = whole_back->bytes + 8;
-        t->job.back_room = m->gives[s->kind];
+        t->job.back_room = back;
       }
       t->whole = 0;
       t->whole_back = 0;
@@ -1188,6 +1212,7 @@ export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> W
     g_piece[kind].with = 0;
     g_piece[kind].gpu = 0;
     m->places.kind(kind, &alph_machine_pieces, 0);
+    m->places.fit(kind, &alph_machine_rows_fit, (rawptr)m);
   }
 }
 
@@ -1201,6 +1226,7 @@ export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word, run: fn(Word, u
     g_piece[kind].with = run;
     g_piece[kind].gpu = 0;
     m->places.kind(kind, &alph_machine_pieces, 0);
+    m->places.fit(kind, &alph_machine_rows_fit, (rawptr)m);
   }
 }
 
@@ -1223,15 +1249,99 @@ export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word, run: fn(Word, 
   }
 }
 
-// when the gpu is picked, the job takes the pieces after its own too, as many
-// as the gpu's jobs hold.
+// when the gpu or another machine is picked, the job takes the pieces after its
+// own too, as many as its jobs there hold.
 fn alph_machine_rows_fit(job: AlphJob*, way: Word, ctx: rawptr) {
   var m: AlphMachine* = (AlphMachine*)ctx;
   var off: int64 = (int64)job - (int64)m->worked.slots;
-  if (way != ALPH_GPU || m->rows_on == 0 || off < 0 || off >= (int64)m->worked.room * (int64)sizeof(AlphBatchSlot)) {
+  if (m->rows_on == 0 || off < 0 || off >= (int64)m->worked.room * (int64)sizeof(AlphBatchSlot)) {
     return;
   }
   var slot: Word = (Word)(off / (int64)sizeof(AlphBatchSlot));
+  if (way == ALPH_GPU) {
+    alph_machine_rows_gpu(m, job, slot);
+  } else if (way == ALPH_FAR) {
+    alph_machine_rows_far(m, job, slot);
+  }
+}
+
+// which other machine a far place is, -1 for none.
+fn alph_machine_far_of(m: AlphMachine*, x: AlphPlace*) -> Word {
+  if (x == 0) {
+    return -1;
+  }
+  for i in 0..m->peer_count {
+    if (m->far_places[i] == x->pid) {
+      return (Word)i;
+    }
+  }
+  return -1;
+}
+
+// the most pieces whose answers, and bytes, fit one long buffer.
+fn alph_machine_far_most(m: AlphMachine*) -> Word {
+  if (m->link.long_room == 0) {
+    return 0;
+  }
+  return (Word)((m->longs[0].room - 8) / (8 + m->run_each));
+}
+
+// two jobs for each other machine are big, so a gpu there gets runs as long as
+// its own would, and the rest stay the size its cores take.
+fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
+  var peer: Word = alph_machine_far_of(m, job->to);
+  var from: Word = m->rows_from[slot];
+  var len: Word = m->rows_len[slot];
+  if (peer < 0 || m->run <= 1 || from + len != m->run_first || m->far_big[peer] >= 2) {
+    return;
+  }
+  var want: Word = m->far_run[peer];
+  if (want > alph_machine_far_most(m)) {
+    want = alph_machine_far_most(m);
+  }
+  // half of what is left at most, so the last pieces are shared out
+  if (want > (Word)((m->run_total - from) / 2)) {
+    want = (Word)((m->run_total - from) / 2);
+  }
+  if (want <= len) {
+    return;
+  }
+  var back: AlphLong* = m->link.long();
+  if (back == 0) {
+    return;
+  }
+  m->run_first = from + want;
+  m->rows_len[slot] = want;
+  m->rows_long[slot] = back;
+  m->far_big[peer] = m->far_big[peer] + 1;
+  job->in = (Word)(from + (want << RUN_SHIFT));
+  if (m->run_bytes != 0) {
+    job->count = (Word)(want * m->run_each);
+  }
+  job->back = back->bytes;
+  job->back_room = (Word)(want * 8);
+}
+
+// a big job gives its long buffer back, and the next one is twice as big when
+// it was done in less than GPU_NS.
+fn alph_machine_far_done(m: AlphMachine*, job: AlphJob*, slot: Word, grow: bool) {
+  var peer: Word = alph_machine_far_of(m, job->to);
+  if (m->rows_long[slot] == 0) {
+    return;
+  }
+  m->link.free(m->rows_long[slot]);
+  m->rows_long[slot] = 0;
+  if (peer < 0) {
+    return;
+  }
+  m->far_big[peer] = m->far_big[peer] - 1;
+  if (grow && m->rows_len[slot] >= m->far_run[peer] && job->ns < GPU_NS &&
+      m->far_run[peer] < alph_machine_far_most(m)) {
+    m->far_run[peer] = m->far_run[peer] * 2;
+  }
+}
+
+fn alph_machine_rows_gpu(m: AlphMachine*, job: AlphJob*, slot: Word) {
   var room: Word = (Word)(m->gpu_room[job->kind] / 2);
   var from: Word = m->rows_from[slot];
   var len: Word = m->rows_len[slot];
@@ -1315,6 +1425,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     m->rows_from[slot] = from;
     m->rows_len[slot] = len;
     m->rows_half[slot] = 0;
+    m->rows_long[slot] = 0;
     var asked: Word = m->places.offer(a, job);
     if (asked > 0) {
       m->rows_free = m->rows_free - 1;
@@ -1324,6 +1435,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     if (m->rows_half[slot] != 0) {
       m->gpu_used[m->rows_half[slot] - 1] = 0;
     }
+    alph_machine_far_done(m, job, slot, false);
     if (asked == ALPH_GONE) {
       m->run_undone = m->run_undone + m->rows_len[slot];
       b->gone = b->gone + 1;
@@ -1384,6 +1496,7 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
     m->gpu_used[m->rows_half[slot] - 1] = 0;
     m->rows_half[slot] = 0;
   }
+  alph_machine_far_done(m, job, slot, job->status == ALPH_OK);
 }
 
 fn alph_machine_rows(a: AlphActor*, msg: AlphMsg*) -> Word {
@@ -1469,7 +1582,8 @@ fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
 // are answered. took is called with each piece's number, what it gave, and ctx.
 // pieces of little work go several to a job (up to 64) after the first few,
 // which are done alone to time one. a gpu set up with piece_gpu gets much
-// bigger jobs. call it as work is called. returns how many pieces were not
+// bigger jobs, and so does another machine when both have long buffers (two
+// jobs at a time). call it as work is called. returns how many pieces were not
 // done. m->rows_by then says how many pieces each way did (ALPH_CPU, ALPH_GPU,
 // ALPH_FAR).
 export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
@@ -1528,6 +1642,10 @@ fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
     if (m->run < 1) {
       m->run = 1;
     }
+  }
+  for i in 0..8 {
+    m->far_run[i] = (Word)(m->run * 2);
+    m->far_big[i] = 0;
   }
   m->run_first = tried;
   alph_machine_rows_all(m, kind);

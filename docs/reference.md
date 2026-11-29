@@ -95,6 +95,12 @@ export struct AlphMachine {
   rows_from: Word[128];
   rows_len: Word[128];
   rows_half: Word[128];
+  // by slot: the long buffer that holds a far job's answers, 0 for none.
+  rows_long: AlphLong*[128];
+  // by other machine: how many pieces its big jobs hold, and how many of them
+  // are out.
+  far_run: Word[8];
+  far_big: Word[8];
   rows_again: Word;
   rows_again_from: Word[130];
   rows_again_len: Word[130];
@@ -426,7 +432,8 @@ does pieces 0 to total - 1 of a kind set up with piece and returns when all
 are answered. took is called with each piece's number, what it gave, and ctx.
 pieces of little work go several to a job (up to 64) after the first few,
 which are done alone to time one. a gpu set up with piece_gpu gets much
-bigger jobs. call it as work is called. returns how many pieces were not
+bigger jobs, and so does another machine when both have long buffers (two
+jobs at a time). call it as work is called. returns how many pieces were not
 done. m->rows_by then says how many pieces each way did (ALPH_CPU, ALPH_GPU,
 ALPH_FAR).
 

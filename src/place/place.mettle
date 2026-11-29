@@ -511,7 +511,8 @@ fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) 
   t->row = &k->est[at - size];
 }
 
-// on the line through the two nearest timed sizes, 0 with fewer than two.
+// on the line through the two nearest timed sizes, the time of the only one
+// when there is one, 0 with none.
 fn alph_place_guess(est: Word*, mine: Word) -> Word {
   var near: Word[2];
   var found: Word = 0;
@@ -526,6 +527,9 @@ fn alph_place_guess(est: Word*, mine: Word) -> Word {
       found = found + 1;
     }
     d = d + 1;
+  }
+  if (found == 1) {
+    return est[near[0]];
   }
   if (found < 2) {
     return 0;
@@ -620,6 +624,7 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
     }
   }
   if (best != 0) {
+    job->to = best;
     job->owed = best_est;
     job->at = alph_place_row(job, best->way) + size;
     job->was_home = job->home;
