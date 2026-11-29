@@ -26,3 +26,6 @@ export const ALPH_WORK_LONG: Word = -23;
 export const ALPH_WORKED_LONG: Word = -24;
 // the name of the worker for a shared kind is this plus the kind.
 export const ALPH_SHARED: Word = 1073741824;
+// as ALPH_WORK_ONCE with bytes, as ALPH_WORK_BYTES and ALPH_WORK_LONG carry them.
+export const ALPH_WORK_ONCE_BYTES: Word = -28;
+export const ALPH_WORK_ONCE_LONG: Word = -29;

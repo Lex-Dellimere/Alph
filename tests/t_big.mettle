@@ -11,6 +11,7 @@ const GO: Word = 1;
 const FLIP: Word = 0;
 const BOTH: Word = 1;
 const MUCH: Word = 2;
+const ONCE: Word = 3;
 const PIECES: Word = 60;
 const MOST: Word = 39000;
 // fits this machine's long buffers and not the other's
@@ -26,6 +27,8 @@ var g_long_a: uint8[640000];
 var g_long_b: uint8[320000];
 var g_kind: Word = 0;
 var g_wrong: Word = 0;
+var g_runs: Word[60];
+var g_lost: Word = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -42,6 +45,9 @@ fn size_of(n: Word) -> Word {
   }
   if (g_kind == MUCH) {
     return (Word)(1 + n * 13);
+  }
+  if (g_kind == ONCE && n > 4) {
+    return (Word)(1 + (n * 2731) % 3000);
   }
   if (n == 0) {
     return 1016;
@@ -76,6 +82,16 @@ fn flip(job: AlphJob*) -> Word {
   return 0;
 }
 
+fn sum_once(job: AlphJob*) -> Word {
+  var sum: Word = 0;
+  for i in 0..job->count {
+    sum = sum + (Word)job->bytes[i];
+  }
+  g_runs[job->in] = g_runs[job->in] + 1;
+  job->out = sum;
+  return 0;
+}
+
 fn slot_of(job: AlphJob*) -> Word {
   return (Word)(((int64)job - (int64)&g_slots[0]) / (int64)sizeof(AlphBatchSlot));
 }
@@ -88,14 +104,27 @@ fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
   }
   job->bytes = &g_in[at];
   job->count = count;
-  job->back = &g_back[at];
-  job->back_room = 80000;
+  if (g_kind != ONCE) {
+    job->back = &g_back[at];
+    job->back_room = 80000;
+  }
 }
 
 fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
   var count: Word = size_of(piece);
   var sum: Word = 0;
   var bad: Word = 0;
+  if (g_kind == ONCE) {
+    for i in 0..count {
+      sum = sum + (Word)byte_of(piece, (Word)i);
+    }
+    if (job->status == ALPH_LOST && g_runs[piece] <= 1) {
+      g_lost = g_lost + 1;
+    } else if (job->status != ALPH_OK || job->out != sum || g_runs[piece] != 1) {
+      g_wrong = g_wrong + 1;
+    }
+    return;
+  }
   if (job->status != ALPH_OK || job->back_count != count) {
     g_wrong = g_wrong + 1;
     return;
@@ -143,6 +172,8 @@ fn main() -> int32 {
   g_m[1].peer(0, 2, here, port);
   // no way to do it here: every job goes to the other machine
   g_m[0].kind(FLIP, 0, 0);
+  g_m[0].kind(ONCE, 0, 0);
+  g_m[1].kind(ONCE, &sum_once, 0);
   g_m[1].kind(FLIP, &flip, 0);
   g_m[0].longs(&g_long_a[0], 80000, 8);
   g_m[1].longs(&g_long_b[0], 40000, 8);
@@ -152,7 +183,9 @@ fn main() -> int32 {
     g_m[i].gives(FLIP, MOST);
     g_m[i].gives(BOTH, TOO_BIG);
     g_m[i].gives(MUCH, 60000);
-    expect(g_m[i].share(FLIP) == ALPH_OK && g_m[i].share(BOTH) == ALPH_OK && g_m[i].share(MUCH) == ALPH_OK, "the machine shares the kinds");
+    g_m[i].once(ONCE);
+    expect(g_m[i].share(FLIP) == ALPH_OK && g_m[i].share(BOTH) == ALPH_OK && g_m[i].share(MUCH) == ALPH_OK && g_m[i].share(ONCE) == ALPH_OK,
+           "the machine shares the kinds");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
   g_batch.init(&g_m[0].places);
@@ -160,7 +193,8 @@ fn main() -> int32 {
   var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
-  while ((g_m[0].seats[1].workers[FLIP] == 0 || g_m[0].seats[1].workers[BOTH] == 0 || g_m[0].seats[1].workers[MUCH] == 0) && waited < 3000) {
+  while ((g_m[0].seats[1].workers[FLIP] == 0 || g_m[0].seats[1].workers[BOTH] == 0 || g_m[0].seats[1].workers[MUCH] == 0 ||
+          g_m[0].seats[1].workers[ONCE] == 0) && waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
@@ -208,6 +242,24 @@ fn main() -> int32 {
   expect(g_batch.by_way[ALPH_CPU] == PIECES && g_m[1].served == served, "on this machine ({g_batch.by_way[ALPH_CPU]} of {PIECES})");
   expect(g_m[0].seats[1].workers[MUCH] == 0, "and the way there is shut for that kind");
 
+  // jobs done at most once carry their bytes too, over a lossy link.
+  g_wrong = 0;
+  g_m[0].link.lose = 9;
+  g_m[1].link.lose = 11;
+  g_m[0].cores.send(pid, GO, ONCE);
+  g_m[0].run();
+  g_m[0].link.lose = 0;
+  g_m[1].link.lose = 0;
+  var twice: Word = 0;
+  for i in 0..PIECES {
+    if (g_runs[i] > 1) {
+      twice = twice + 1;
+    }
+  }
+  expect(g_batch.over() && g_wrong == 0 && twice == 0,
+         "jobs done at most once with 1 to 3,000 bytes are done once and answered rightly ({g_wrong} wrong, {twice} twice)");
+  expect(g_batch.by_way[ALPH_FAR] + g_lost == PIECES, "all on the other machine ({g_batch.by_way[ALPH_FAR]}, {g_lost} lost)");
+
   g_m[1].stop();
   thread_join_infinite(helper);
   thread_close(helper);
@@ -217,6 +269,6 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("big ok: {PIECES} jobs of 1 to {MOST} bytes done on another machine and given back whole, {g_m[0].link.resent} pieces sent again; jobs of {TOO_BIG} bytes, too big for it, done here");
+  println("big ok: {PIECES} jobs of 1 to {MOST} bytes done on another machine and given back whole, {g_m[0].link.resent} pieces sent again; jobs of {TOO_BIG} bytes, too big for it, done here; {PIECES - g_lost} jobs done at most once with their bytes");
   return 0;
 }

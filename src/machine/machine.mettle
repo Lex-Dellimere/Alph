@@ -432,7 +432,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     return 0;
   }
   var once: Word = 0;
-  if (msg->tag == ALPH_WORK_ONCE) {
+  if (msg->tag == ALPH_WORK_ONCE || msg->tag == ALPH_WORK_ONCE_BYTES || msg->tag == ALPH_WORK_ONCE_LONG) {
     // a job that must not be done twice: one sent again is answered from what
     // is remembered, and one from an asker not known here is refused as lost.
     var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: 0, ref: msg->ref };
@@ -445,6 +445,11 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       a->node->put(msg->from, &answer);
     }
     if (seen != ALPH_ONCE_RUN) {
+      if (msg->tag == ALPH_WORK_ONCE_BYTES) {
+        m->link.release((AlphParcel*)msg->arg);
+      } else if (msg->tag == ALPH_WORK_ONCE_LONG && msg->arg != 0) {
+        m->link.free((AlphLong*)msg->arg);
+      }
       return 0;
     }
     once = 1;
@@ -452,7 +457,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     return 0;
   }
   var parcel: AlphParcel* = 0;
-  if (msg->tag == ALPH_WORK_BYTES) {
+  if (msg->tag == ALPH_WORK_BYTES || msg->tag == ALPH_WORK_ONCE_BYTES) {
     parcel = (AlphParcel*)msg->arg;
   }
   var whole: AlphLong* = 0;
@@ -474,7 +479,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     why = ALPH_GONE;
     room = false;
   }
-  if (msg->tag == ALPH_WORK_LONG) {
+  if (msg->tag == ALPH_WORK_LONG || msg->tag == ALPH_WORK_ONCE_LONG) {
     whole = (AlphLong*)msg->arg;
     if (whole == 0) {
       why = ALPH_BIG;  // its bytes did not fit a long buffer here

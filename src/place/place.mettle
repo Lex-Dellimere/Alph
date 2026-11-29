@@ -571,7 +571,7 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
       held = true;
       continue;
     }
-    if (x->way == ALPH_FAR && (x->limit != 0 || k->once != 0) && job->count > 0) {
+    if (x->way == ALPH_FAR && x->limit != 0 && job->count > 0) {
       // a small machine takes no bytes, and a job done at most once carries
       // none.
       continue;
@@ -847,6 +847,19 @@ fn alph_place_greet(a: AlphActor*, x: AlphPlace*, kind: Word) {
   x->once_known[kind] = 1;
   x->once_at[kind] = alph_place_ns();
   a->node->put(x->workers[kind], &hello);
+}
+
+// a job done at most once goes out under its ref, with its bytes if it has any.
+fn alph_place_send_once(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
+  if (job->count > 0 && p->link != 0) {
+    var with: Word = ALPH_WORK_ONCE_BYTES;
+    if (job->count > ALPH_PARCEL_BYTES) {
+      with = ALPH_WORK_ONCE_LONG;
+    }
+    return p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes, job->count);
+  }
+  var ask: AlphMsg = { tag: ALPH_WORK_ONCE, from: a->pid, arg: job->in, ref: job->far_ref };
+  return a->node->put(job->far_to, &ask);
 }
 
 // 0 when the job cannot go out yet.
@@ -1161,8 +1174,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
           wait = ONCE_AGAIN_NS;
         }
         if ((Word)(now - job->far_asked) > wait) {
-          var again: AlphMsg = { tag: ALPH_WORK_ONCE, from: a->pid, arg: job->in, ref: job->far_ref };
-          a->node->put(job->far_to, &again);
+          alph_place_send_once(p, a, job);
           job->far_resent = 1;
           job->far_asked = now;
         }
@@ -1223,11 +1235,9 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
     var out: Word = ALPH_GONE;
     if (job->far_to != 0 && k->once != 0) {
       job->far_ref = alph_place_once_ref(a, x, job);
-      ask.tag = ALPH_WORK_ONCE;
-      ask.ref = job->far_ref;
       out = ALPH_FULL;
       if (job->far_ref != 0) {
-        out = a->node->put(job->far_to, &ask);
+        out = alph_place_send_once(p, a, job);
       }
     } else if (job->far_to != 0) {
       if (job->count > 0 && p->link != 0) {
