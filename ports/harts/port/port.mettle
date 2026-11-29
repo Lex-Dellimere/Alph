@@ -104,3 +104,6 @@ export fn AlphGate_lends__ptr(g: AlphGate*) -> bool {
 
 export fn AlphGate_offer__ptr(g: AlphGate*) {
 }
+
+export fn AlphGate_poke__ptr(g: AlphGate*) {
+}

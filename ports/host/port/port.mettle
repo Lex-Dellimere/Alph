@@ -88,30 +88,46 @@ export fn AlphGate_init__ptr(g: AlphGate*) {
   g->lender = 0;
 }
 
+// set once: a reader that sees borrow before lender takes lending as off.
+fn alph_gate_lending(g: AlphGate*) -> bool {
+  return g->borrow != 0 && g->lender != 0;
+}
+
 export fn AlphGate_lend_by__ptr(g: AlphGate*, lend: fn(rawptr, bool) -> bool,
                                 offer: fn(rawptr) -> void, lender: rawptr) {
-  g->borrow = lend;
-  g->offer_to = offer;
   g->lender = lender;
+  g->offer_to = offer;
+  g->borrow = lend;
 }
 
 // called outside the gate.
 export fn AlphGate_lend__ptr(g: AlphGate*, run: bool) -> bool {
-  if (g->borrow == 0) {
+  if (!alph_gate_lending(g)) {
     return false;
   }
   return g->borrow(g->lender, run);
 }
 
 export fn AlphGate_lends__ptr(g: AlphGate*) -> bool {
-  return g->borrow != 0;
+  return alph_gate_lending(g);
 }
 
 // called outside the gate.
 export fn AlphGate_offer__ptr(g: AlphGate*) {
-  if (g->offer_to != 0) {
+  if (alph_gate_lending(g)) {
     g->offer_to(g->lender);
   }
+}
+
+// wakes a node that sleeps or looks. one awake looks again before it sleeps.
+// called outside any gate.
+export fn AlphGate_poke__ptr(g: AlphGate*) {
+  if (g->state == AWAKE) {
+    return;
+  }
+  g->enter();
+  g->wake();
+  g->leave(0);
 }
 
 // called inside the gate between two messages when mail is held back: sends it
@@ -235,7 +251,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
     looks = looks + 1;
     if (looks == 8) {
       looks = 0;
-      if (g->borrow != 0 && g->borrow(g->lender, false)) {
+      if (alph_gate_lending(g) && g->borrow(g->lender, false)) {
         return;
       }
       if (alph_sys_stamp() >= until) {
@@ -245,7 +261,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   }
   g->enter();
   if (g->wakes != seen || (g->look != 0 && g->look(g->near, true)) ||
-      (g->borrow != 0 && g->borrow(g->lender, false))) {
+      (alph_gate_lending(g) && g->borrow(g->lender, false))) {
     g->leave(0);
     return;
   }

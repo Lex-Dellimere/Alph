@@ -34,6 +34,8 @@ var g_home: int32 = 0;
 var g_finished: int32 = 0;
 var g_sink: Word = 0;
 var g_failures: int32 = 0;
+var g_hog_busy: int32 = 0;
+var g_during: Word[4];   // by core: ran a free actor while core 0 was in one long handler
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -53,6 +55,13 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   w->last = m->arg;
   if (alph_cpu_self() != g_home) {
     w->away = w->away + 1;
+  }
+  if (g_hog_busy != 0) {
+    for i in 0..4 {
+      if (g_cores.cores[i].self == alph_cpu_self()) {
+        g_during[i] = 1;
+      }
+    }
   }
   var x: Word = m->arg;
   for i in 0..20000 {
@@ -76,6 +85,40 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
 fn starter(a: AlphActor*, m: AlphMsg*) -> Word {
   g_home = alph_cpu_self();
   for i in 0..WORKERS {
+    a->send(g_pids[i], NEXT, 1);
+  }
+  return 1;
+}
+
+// one handler of 40 ms on core 0, so free actors there wait behind it.
+fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_hog_busy, 1);
+  var began: Word = alph_now();
+  while (alph_now() - began < alph_ms(40)) {
+    g_sink = g_sink + 1;
+  }
+  mettle_atomic_exchange_i32(&g_hog_busy, 0);
+  if (mettle_atomic_inc_i32(&g_finished) == (int32)WORKERS) {
+    a->cores()->stop();
+  }
+  return 1;
+}
+
+// on core 1, once the cores run: free actors spawned now still find idle cores.
+fn late(a: AlphActor*, m: AlphMsg*) -> Word {
+  while (g_hog_busy == 0) {
+    g_sink = g_sink + 1;
+  }
+  for i in 0..WORKERS / 2 {
+    g_workers[i].last = 0;
+    g_pids[i] = a->cores()->spawn_free_on(0, &worker, (rawptr)&g_workers[i]);
+  }
+  // the other idle cores are asleep again before the work comes
+  var began: Word = alph_now();
+  while (alph_now() - began < alph_ms(5)) {
+    g_sink = g_sink + 1;
+  }
+  for i in 0..WORKERS / 2 {
     a->send(g_pids[i], NEXT, 1);
   }
   return 1;
@@ -132,10 +175,28 @@ fn main() -> int32 {
   expect(away * 4 > (Word)(WORKERS * STEPS), "idle cores run a good part of them ({away})");
   expect(g_workers[3].last == CRASH_AT && !g_cores.alive(g_pids[3]),
          "a free actor that crashes ends, wherever it ran ({g_workers[3].last})");
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  // half as many workers this time, and the hog
+  g_finished = (int32)(WORKERS - WORKERS / 2 - 1);
+  for i in 0..4 {
+    g_during[i] = 0;
+  }
+  for i in 0..WORKERS {
+    g_workers[i].crashes = false;
+  }
+  g_cores.send(g_cores.spawn_on(0, &hog, 0), NEXT, 0);
+  g_cores.send(g_cores.spawn_on(1, &late, 0), NEXT, 0);
+  g_cores.run();
+  var helped: Word = g_during[1] + g_during[2] + g_during[3];
+  expect(g_workers[0].last == STEPS && g_workers[3].last == STEPS,
+         "free actors spawned while the cores run get every message");
+  expect(helped >= 2,
+         "and two or more idle cores run them while their core is in a long handler ({helped})");
   if (g_failures != 0) {
     return 1;
   }
   println("lend ok: {WORKERS} free actors on one of 4 cores, {away} of their messages run by " +
-          "the others; {bound} ms bound, {free} ms free");
+          "the others; {bound} ms bound, {free} ms free; {helped} cores ran them beside a long " +
+          "handler");
   return 0;
 }

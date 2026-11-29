@@ -11,7 +11,6 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
-  idle: int32;  // 1 while it found nothing to borrow and may be asleep
 }
 
 // the cores of one machine, a node on each.
@@ -34,7 +33,10 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (core >= 0 && core < c->count) {
     if (ALPH_GATHER != 0 && c->cross != 0) {
       var self: int32 = c->cores[n->place - c->first].self;
-      if (self != 0 && self == alph_cpu_self()) {
+      // a free actor's mail does not use the lanes: it may run on another
+      // core's thread next, and its later mail must not pass this one.
+      if (self != 0 && self == alph_cpu_self() &&
+          (ALPH_LEND == 0 || n->running == 0 || n->running->alive != 2)) {
         return c->cross(c, n, to, m);
       }
     }
@@ -74,7 +76,6 @@ export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, acto
     n->init(&actors[i * slots], slots, &mail[i * slots * room], room);
     n->join((Word)i, &alph_cores_far, (rawptr)c);
     cores[i].thread = 0;
-    cores[i].idle = 0;
     if (ALPH_GATHER != 0) {
       cores[i].self = 0;
     }
@@ -137,11 +138,17 @@ export fn AlphCores_spawn_free_on__ptr(c: AlphCores*, core: Word,
   return c->cores[core].node.spawn_free(handle, state);
 }
 
+// a core asleep from before is woken, so it sleeps again with lending on.
 fn alph_cores_lending(c: AlphCores*) {
   if (ALPH_LEND != 0 && c->count > 1 && !c->cores[0].node.gate.lends()) {
     for i in 0..c->count {
       c->cores[i].node.gate.lend_by(&alph_cores_lend, &alph_cores_offer,
                                     (rawptr)&c->cores[i]);
+    }
+    for i in 0..c->count {
+      var was: int32 = c->cores[i].node.gate.enter();
+      c->cores[i].node.gate.wake();
+      c->cores[i].node.gate.leave(was);
     }
   }
 }
@@ -162,28 +169,19 @@ fn alph_cores_lend(ctx: rawptr, run: bool) -> bool {
       return true;
     }
     if (n->lend(home)) {
-      if (core->idle != 0) {
-        mettle_atomic_exchange_i32(&core->idle, 0);
-      }
       return true;
     }
-  }
-  if (run && core->idle == 0) {
-    mettle_atomic_exchange_i32(&core->idle, 1);
   }
   return false;
 }
 
-// a core with free actors waiting wakes the cores that found nothing to borrow.
+// a core with free actors waiting wakes the cores that sleep.
 fn alph_cores_offer(ctx: rawptr) {
   var core: AlphCore* = (AlphCore*)ctx;
   var c: AlphCores* = (AlphCores*)core->node.world;
   for i in 0..c->count {
-    var other: AlphCore* = &c->cores[i];
-    if (other != core && other->idle != 0 && mettle_atomic_exchange_i32(&other->idle, 0) != 0) {
-      var was: int32 = other->node.gate.enter();
-      other->node.gate.wake();
-      other->node.gate.leave(was);
+    if (&c->cores[i] != core) {
+      c->cores[i].node.gate.poke();
     }
   }
 }

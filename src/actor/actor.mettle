@@ -220,6 +220,7 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   }
   var a: AlphActor* = &n->actors[i];
   var out: Word = ALPH_GONE;
+  var offer: bool = false;
   var was: int32 = n->gate.enter();
   if (a->alive != 0 && a->pid == to) {
     out = ALPH_FULL;
@@ -234,11 +235,16 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
         a->queued = 1;
         alph_enqueue(n, a);
         n->gate.wake();
+        // a free actor now waits behind another: an idle core may take it
+        offer = ALPH_LEND != 0 && a->alive == 2 && n->first != a && n->lendable();
       }
       out = ALPH_OK;
     }
   }
   n->gate.leave(was);
+  if (ALPH_LEND != 0 && offer) {
+    n->gate.offer();
+  }
   return out;
 }
 
@@ -288,7 +294,7 @@ export fn AlphActor_send__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> 
 export fn AlphActor_ask__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word {
   var n: AlphNode* = a->node;
   var ref: Word = 0;
-  if (ALPH_LEND != 0 && a->alive == 2) {
+  if (ALPH_LEND != 0 && n->gate.lends()) {
     // a lent actor runs beside its node's own thread
     var was: int32 = n->gate.enter();
     n->refs = n->refs + 1;
@@ -438,6 +444,8 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
   var m: AlphMsg;
   var ran: Word = 0;
   var offer: bool = false;
+  // read again after each sleep: cores that start lending wake every core
+  var lends: bool = ALPH_LEND != 0 && n->gate.lends();
   n->guard.open();
   var since: Word = 0;
   var was: int32 = n->gate.enter();
@@ -450,13 +458,13 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       n->gate.gather();
       since = 0;
       a = n->first;
-      offer = ALPH_LEND != 0 && n->gate.lends() && n->lendable();
+      offer = lends && n->lendable();
     }
     if (a == 0) {
       if (wait == 0) {
         break;
       }
-      if (ALPH_LEND != 0 && n->gate.lends()) {
+      if (lends) {
         n->gate.leave(was);
         var lent: bool = n->gate.lend(true);
         was = n->gate.enter();
@@ -466,6 +474,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       }
       n->gate.sleep(was);
       was = n->gate.enter();
+      lends = ALPH_LEND != 0 && n->gate.lends();
       continue;
     }
     n->first = a->next;
@@ -481,7 +490,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     n->running = a;
     since = since + 1;
     n->gate.leave(was);
-    if (ALPH_LEND != 0 && offer) {
+    if (offer) {
       offer = false;
       n->gate.offer();
     }

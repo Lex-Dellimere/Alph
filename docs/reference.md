@@ -1076,7 +1076,6 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
-  idle: int32;  // 1 while it found nothing to borrow and may be asleep
 }
 ```
 
