@@ -1,8 +1,5 @@
-// alph/heal/supervisor: each strategy, restart types, restart intensity,
-// ordered start with acks, reverse-order shutdown with a kill after the
-// deadline, and backoff. an observer actor parents each supervisor and logs
-// what the children and supervisors do; the main thread drives and checks the
-// log.
+// supervisors: strategies, restart types and intensity, ordered start, shutdown
+// order and backoff.
 
 import "std/io";
 import "std/mem";

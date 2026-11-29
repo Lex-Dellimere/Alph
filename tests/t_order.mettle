@@ -1,6 +1,5 @@
-// messages and exits between two actors arrive in the order they were sent: a
-// worker that sends its result and then exits is seen sending the result
-// first, through a link (EXIT) and through a monitor (DOWN).
+// messages and exits between two actors arrive in the order sent, through links
+// and monitors.
 
 import "std/io";
 import "std/mem";

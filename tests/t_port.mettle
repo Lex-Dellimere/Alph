@@ -1,5 +1,5 @@
-// waiting for a port: a waiter answers 0 after its tries when nothing
-// listens, and 1 once a listener appears partway through its tries.
+// waiting for a port: answers 0 after its tries when nothing listens, and 1
+// once a listener appears.
 
 import "std/io";
 import "std/mem";
@@ -29,7 +29,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   var lo: int64 = alph_ip4(127, 0, 0, 1);
   if (m->tag == ALPH_TAG_INIT) {
-    // find a free port: listen on port 0, read the port, close it.
     var h: int64 = alph_tcp_listen(ctx, lo, 0, 16, 0);
     b->port = alph_tcp_port(ctx, h);
     alph_io_close(ctx, h);

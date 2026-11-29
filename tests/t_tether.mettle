@@ -1,8 +1,5 @@
-// the tether (src/tether) on its own: the test is the machine at the other
-// end of the line and speaks its bytes by hand. a sound message arrives, also
-// when its bytes include the two that have to be escaped; a damaged one, a
-// short one, one with a pid too big for here and one for another place are
-// dropped; and what an actor sends comes out on the line as the format says.
+// the tether on its own: the test speaks the line format by hand, then checks
+// what arrives and what leaves.
 
 import "std/io";
 import "std/thread";
@@ -143,7 +140,6 @@ fn main() -> int32 {
   // the tether clears the line when it starts.
   expect(syscall(ALPH_NR_READ, theirs, (int64)&back[0], 80) == 1 && back[0] == END, "the line is cleared with one END");
 
-  // a sound message arrives, with its sender and its words.
   n = frame(&f[0], 5, gen, 0, 1, 3, 7, (int64)NOTE, 41, 9);
   speak(theirs, &f[0], n);
   settle(1, &s);
@@ -196,7 +192,6 @@ fn main() -> int32 {
   expect(s.notes == 3, "none of six false messages arrives ({s.notes - 3} did)");
   expect(g_tether.dropped == 6, "all six are counted as dropped ({g_tether.dropped})");
 
-  // what an actor here sends comes out on the line as the format says.
   var there: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)2 << ALPH_INDEX_BITS) | 4);
   expect(g_node.send(there, NOTE, 77) == ALPH_OK, "a message for the other machine is taken");
   expect(g_node.send((Word)(((Word)3 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS)), NOTE, 0) == ALPH_GONE, "a place the line does not lead to is gone");

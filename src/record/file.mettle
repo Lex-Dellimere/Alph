@@ -1,9 +1,5 @@
-// what a record takes from linux: a file for its memory, so that what it
-// holds is still there when the program is gone, however it went, and the
-// cpu's count of cycles for its clock.
-//
-// a file under /dev/shm is in memory only: it costs no disk, and lasts
-// until the machine restarts.
+// a record's memory is a file that outlives the program (under /dev/shm: memory
+// only, lost at restart), its clock the cpu's cycle count.
 
 import "port/port";
 import "port/sys";
@@ -14,10 +10,9 @@ const SEEK_END: int64 = 2;
 const READ_WRITE: int64 = 3;
 const MAP_SHARED: int64 = 1;
 
-// opens a file as memory, making it when it is not there. with bytes above
-// 0 the file is made that long. with 0 it is taken as long as it is, to
-// read what another program left. returns the memory and puts its length
-// in *length, or returns 0 when the file cannot be opened.
+// opens a file as memory, making it when missing: bytes above 0 makes it that
+// long, 0 takes it as long as it is. puts the length in *length. returns 0 when
+// the file cannot be opened.
 export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* {
   var fd: int64 = alph_sys_open(path, O_RDWR | O_CREAT, 420);
   if (fd < 0) {
@@ -54,8 +49,8 @@ fn alph_record_ns() -> int64 {
   return ts[0] * 1000000000 + ts[1];
 }
 
-// how far that clock goes in a millisecond. it sleeps two milliseconds to
-// measure it.
+// how far that clock goes in a millisecond, measured by sleeping two
+// milliseconds.
 export fn alph_record_per_ms() -> Word {
   var ts: int64[2];
   ts[0] = 0;

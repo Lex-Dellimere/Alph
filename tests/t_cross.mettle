@@ -1,7 +1,5 @@
-// lanes between cores (src/cores): a full lane refuses, a full mailbox holds
-// its lane, mail for a gone actor is dropped, a storm of random sends among
-// many actors loses, doubles and reorders nothing, sends from other threads
-// still arrive, and the cores stop and run again.
+// lanes between cores: full lanes, dropped mail, random storms, thread sends
+// and restarts.
 
 import "std/io";
 import "port/sys";
@@ -14,10 +12,13 @@ import "alph/time/time";
 const CORES: Word = 4;
 const SLOTS: Word = 24;
 const ROOM: Word = 8;
-const LANE: Word = 16;      // a lane holds LANE - 1
+// a lane holds one less than LANE.
+const LANE: Word = 16;
 const TALKERS: Word = 48;
-const PER: Word = 4000;     // messages each talker sends in a run
-const BURST: Word = 8;      // sends a turn before giving the core to others
+// messages each talker sends in a run.
+const PER: Word = 4000;
+// sends a turn before giving the core to others.
+const BURST: Word = 8;
 const OUTSIDE: Word = 20000;
 const TO_Y: Word = 10;
 
@@ -26,7 +27,8 @@ const MORE: Word = 2;
 const NOTE: Word = 3;
 const DUE: Word = 4;
 const END: Word = 5;
-const DATA: Word = 100;  // DATA + the sender's number
+// DATA + the sender's number.
+const DATA: Word = 100;
 
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
@@ -64,7 +66,8 @@ struct Fill {
   gone_out: Word;
   y_got: Word;
   z_got: Word;
-  y_at_z: Word;  // what y had when z's first message came
+  // what y had when z's first message came
+  y_at_z: Word;
   bad: Word;
 }
 
@@ -144,9 +147,12 @@ struct Talker {
   left: Word;
   full: Word;
   bad: Word;
-  more: Word;  // a MORE is waiting in its own mailbox: one is enough
-  sent: Word[48];  // the next number for each other talker
-  next: Word[48];  // the next number expected from each
+  // a MORE is waiting in its own mailbox: one is enough
+  more: Word;
+  // the next number for each other talker
+  sent: Word[48];
+  // the next number expected from each
+  next: Word[48];
 }
 
 var g_talkers: Talker[48];
@@ -290,7 +296,6 @@ fn main() -> int32 {
   g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
   g_cores.lanes(&g_lanes[0], &g_letters[0], LANE);
 
-  // a full lane, a full mailbox holding its lane, mail for the gone.
   g_fill.filler = g_cores.spawn_on(1, &filler, 0);
   g_fill.gone = g_cores.spawn_on(2, &ender, 0);
   var hog_pid: Word = g_cores.spawn_on(2, &hog, 0);
@@ -306,8 +311,6 @@ fn main() -> int32 {
   expect(g_fill.y_at_z >= ROOM, "z waited behind y's full mailbox (y had {g_fill.y_at_z} when z got its first)");
   expect(g_fill.bad == 0, "the lane kept order and refused only with ALPH_FULL ({g_fill.bad})");
 
-  // a storm, then the same talkers again with a thread that runs no core
-  // sending to one more actor at the same time.
   for i in 0..TALKERS {
     var t: Talker* = &g_talkers[i];
     t->id = (Word)i;
@@ -335,7 +338,6 @@ fn main() -> int32 {
     full = full + g_talkers[i].full;
   }
 
-  // a timer's thread reaches an actor on another core.
   var woke: Word = 0;
   g_time.init(&g_core[0].node, &g_timers[0], 4);
   g_time.after(3, g_cores.spawn_on(3, &sleeper, (rawptr)&woke), DUE, 7);

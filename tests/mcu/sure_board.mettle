@@ -1,15 +1,7 @@
-// a board on a sure line that loses and damages frames: the board's side
-// of tests/mcu/sure_host.mettle. one actor answers each number with the
-// next. about a frame in four that the board sends is not sent, and one
-// in nine has a byte changed. the board does not tick: the machine on the
-// line does, and the board sends again when it is asked.
-//
-// the numbers it is asked must come once each and in order, from 0 again
-// when the other side has started again. it exits 0 when told to stop and
-// they did, 1 when they did not.
-//
-//   mettle --release tests/mcu/sure_board.mettle --target riscv32-none \
-//       --board qemu-virt --emit-flat sure_board.bin -I ports/mcu
+// the board's side of tests/mcu/sure_host.mettle, on a sure line that loses
+// about a frame in four and damages one in nine. the numbers asked must come
+// once each and in order, from 0 again after the other side restarts. it exits
+// 0 when told to stop and they did, 1 when they did not.
 
 import "port/board";
 import "alph/actor/actor";

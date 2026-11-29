@@ -1,11 +1,11 @@
-// requests: a client asks a server, gets the reply matched by ref, and then
-// sees how a request to a server that is gone ends: with DOWN, not a hang.
+// a client asks a server and gets the reply matched by ref, and a request to a
+// gone server ends with DOWN.
 
 import "std/io";
 import "alph/alph";
 
-const TAG_SQUARE: int64 = ALPH_TAG_USER;      // arg = the number
-const TAG_RESULT: int64 = ALPH_TAG_USER + 1;  // arg = its square
+const TAG_SQUARE: int64 = ALPH_TAG_USER;
+const TAG_RESULT: int64 = ALPH_TAG_USER + 1;
 const TAG_QUIT: int64 = ALPH_TAG_USER + 2;
 
 fn server(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
@@ -19,7 +19,7 @@ fn server(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 struct Client {
   server: int64;
-  asking: int64;  // ref of the request in flight
+  asking: int64;
 }
 
 fn client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
@@ -31,7 +31,6 @@ fn client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (m->tag == TAG_RESULT && m->ref == c->asking) {
     println("12 squared is {m->arg}");
-    // stop the server, then ask again: the answer is a DOWN.
     alph_send(ctx, c->server, TAG_QUIT, 0);
     c->asking = alph_request(ctx, c->server, TAG_SQUARE, 3, 1000);
     return ALPH_CONTINUE;

@@ -1,12 +1,5 @@
-// work stuck behind a long handler, with every other scheduler asleep and
-// nobody spinning: the watchdog must get it moving. checks, in order:
-//   1. a socket owner whose scheduler is in a 60 ms handler hears about data
-//      on its socket within a few ms: the watchdog reads the socket for the
-//      stuck scheduler, and an idle scheduler steals the owner
-//   2. a plain actor queued behind the same kind of handler runs within a few
-//      ms: an idle scheduler steals it
-// each runs a few rounds, after an idle pause long enough for every spin to
-// have stopped paying.
+// the watchdog moves work stuck behind a long handler when every other
+// scheduler sleeps.
 
 import "std/io";
 import "std/thread";
@@ -110,7 +103,7 @@ fn main() -> int32 {
   var fds: int32[2];
   fds[0] = -1;
   fds[1] = -1;
-  syscall(53, 1, 1, 0, (int64)&fds[0]);  // socketpair(AF_UNIX, SOCK_STREAM)
+  syscall(53, 1, 1, 0, (int64)&fds[0]);
   g_fd = (int64)fds[0];
   var peer: int64 = (int64)fds[1];
   expect(g_fd >= 0 && peer >= 0, "a socket pair was made");
@@ -129,7 +122,6 @@ fn main() -> int32 {
   }
   expect(alph_atomic_load(&g_ready) == 1, "the owner armed its socket");
 
-  // 1: data for the owner while its scheduler is held by the hog
   var worst1: int64 = 0;
   for r: int64 in 0..ROUNDS {
     thread_sleep_ms(100);  // idle: spinning stops paying, schedulers sleep
@@ -156,7 +148,6 @@ fn main() -> int32 {
     thread_sleep_ms(HOG_MS);
   }
 
-  // 2: a plain message queued behind the hog
   var worst2: int64 = 0;
   for r: int64 in 0..ROUNDS {
     thread_sleep_ms(100);

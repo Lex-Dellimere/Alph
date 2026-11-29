@@ -1,6 +1,5 @@
-// alph/core/node on one node: spawn, send, ping-pong across schedulers, links
-// and exit signals, monitors, requests with reply, death and timeout, a crash
-// inside a handler, a full mailbox, slot reuse, and halt.
+// alph/core/node on one node: messaging, links, monitors, requests, crashes and
+// halt.
 
 import "std/io";
 import "std/mem";
@@ -117,9 +116,9 @@ fn worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 var g_release: int64 = 0;
 
-// blocks its own thread on its first message until released, so its mailbox
-// is not read. a handler that returned would be stolen by an idle scheduler
-// and drain its mailbox.
+// blocks its thread until g_release is set, so its mailbox is not read. a
+// returned handler would be stolen by an idle scheduler, which drains the
+// mailbox.
 fn sleeper(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var waited: int64 = 0;
   while (alph_atomic_load(&g_release) == 0 && waited < 10000) {
@@ -151,7 +150,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
 
   if (b->step == 0 && m->tag == TAG_PONG) {
-    // ping-pong finished; next: a linked actor crashes
     b->linked = alph_spawn(ctx, ALPH_LINK, &crasher);
     alph_send(ctx, b->linked, TAG_CRASH, 0);
     b->step = 1;
@@ -161,7 +159,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     expect(m->from == b->linked, "EXIT comes from the linked actor");
     expect(m->arg == ALPH_CRASHED, "a crash reads as ALPH_CRASHED");
     expect(alph_send(ctx, b->linked, TAG_PING, 0) == ALPH_GONE, "a dead pid is gone");
-    // next: monitor an actor that stops with a user reason
     b->watched = alph_spawn(ctx, 0, &quitter);
     b->watch_ref = alph_monitor(ctx, b->watched);
     alph_send(ctx, b->watched, TAG_ASK, 0);
@@ -178,7 +175,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (b->step == 3 && m->tag == ALPH_TAG_DOWN) {
     expect(m->ref == b->watch_ref && m->arg == ALPH_NOPROC, "monitoring a dead pid gives NOPROC");
-    // next: a request that gets its answer
     b->server = alph_spawn(ctx, 0, &server);
     var p: Pair;
     p.a = 21;
@@ -191,7 +187,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     var r: Pair;
     expect(alph_msg_value<Pair>(m, &r), "the reply carries a Pair");
     expect(m->ref == b->ask_ref && r.a == 42 && r.b == 100, "reply matches the request");
-    // next: a request whose server dies before answering
     var q: int64 = alph_spawn(ctx, 0, &quitter);
     b->dead_ref = alph_request(ctx, q, TAG_ASK, 0, 1000);
     b->step = 5;
@@ -199,7 +194,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (b->step == 5 && m->tag == ALPH_TAG_DOWN) {
     expect(m->ref == b->dead_ref, "a dead server reads as DOWN for the request");
-    // next: a request nobody answers times out
     var silent: int64 = alph_spawn(ctx, 0, &sleeper);
     b->slow_ref = alph_request(ctx, silent, TAG_IGNORE, 0, 30);
     b->started = alph_now_ms_for_test();
@@ -209,8 +203,8 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (b->step == 6 && m->tag == ALPH_TAG_TIMEOUT) {
     expect(m->ref == b->slow_ref, "TIMEOUT carries the request ref");
     expect(alph_now_ms_for_test() - b->started >= 25, "timeout waited");
-    // next: many short-lived actors, so slots are reused; at most BATCH at
-    // once, since their replies share this actor's bounded mailbox
+    // at most BATCH workers at once, since their replies share this actor's
+    // bounded mailbox.
     for i: int64 in 0..BATCH {
       expect(alph_spawn(ctx, 0, &worker) != 0, "worker spawned");
     }
@@ -225,7 +219,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       b->started = b->started + 1;
     }
     if (b->workers_done == WORKERS) {
-      // a mailbox that is never read fills up and refuses
       var stuck: int64 = alph_spawn(ctx, ALPH_BOUND, &sleeper);
       var full: bool = false;
       for i: int64 in 0..1000 {

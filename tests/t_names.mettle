@@ -1,12 +1,12 @@
-// names and process groups: a name is unique while its holder lives and is
-// dropped when the holder exits; groups count and reach their members, and
-// lose a member that leaves or crashes.
+// names and process groups: unique while the holder lives, and groups drop
+// members that leave or crash.
 
 import "std/io";
 import "alph/sys/atomic";
 import "alph/alph";
 
-const TAG_REG: int64 = ALPH_TAG_USER;      // arg: 1 when the name was taken
+// arg: 1 when the name was taken
+const TAG_REG: int64 = ALPH_TAG_USER;
 const TAG_STOP: int64 = ALPH_TAG_USER + 1;
 const TAG_JOINED: int64 = ALPH_TAG_USER + 2;
 const TAG_PING: int64 = ALPH_TAG_USER + 3;
@@ -43,7 +43,8 @@ fn namer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 fn member(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_group_join(ctx, "chat");
-    alph_group_join(ctx, "chat");  // a second join changes nothing
+    // a second join changes nothing
+    alph_group_join(ctx, "chat");
     alph_send(ctx, m->from, TAG_JOINED, 0);
   } else if (m->tag == TAG_PING) {
     alph_send(ctx, m->from, TAG_PONG, m->arg);

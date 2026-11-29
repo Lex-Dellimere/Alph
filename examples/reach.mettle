@@ -1,14 +1,5 @@
-// the short way with a gpu: which of 100,000 poses brings an arm's tip
-// closest to a point. a pose is six joint angles, a byte each. one function,
-// reach, tries a pose and 63 small changes to its last two joints and says
-// how far the best of them misses. a core calls it for one pose at a time.
-// the gpu runs it for thousands at once, through a kernel of three lines.
-//
-// the program says how one pose is tried, how a run of them is done on the
-// gpu, and what to do with each answer. alph hands the poses out: small
-// jobs to the cores, much bigger ones to the gpu, since starting a job
-// costs a gpu the same for one pose as for thousands. on a machine with no
-// gpu the cores do them all.
+// finds which of 100,000 poses brings an arm's tip closest to a point, on the
+// cores and the gpu.
 //
 //   mettle --build -s --release examples/reach.mettle -I ports/host -o reach
 
@@ -17,26 +8,23 @@ import "std/gpu";
 import "alph/actor/actor";
 import "alph/machine/machine";
 
-const REACH: Word = 0;      // the kind of work
+const REACH: Word = 0;
 const POSES: Word = 100000;
-const EACH: Word = 8;       // bytes in a pose: six angles and two to spare
-const TARGET_X: Word = 40;  // the point the tip should reach
+const EACH: Word = 8;
+const TARGET_X: Word = 40;
 const TARGET_Y: Word = 55;
-// answers of the gpu's jobs that fit the memory given for them.
 const AT_ONCE: Word = 65536;
 
 var g_m: AlphMachine;
 var g_poses: uint8[800000];
 var g_answers: Word[65536];
-var g_best: Word = -1;      // the least miss so far,
-var g_best_pose: Word = 0;  // and the pose that gave it
+var g_best: Word = -1;
+var g_best_pose: Word = 0;
 var g_sum: Word = 0;
-var g_on_gpu: int64 = 0;    // the poses on the gpu,
-var g_from_gpu: int64 = 0;  // and their answers there
-var g_gpu_state: int32 = 0;  // 0 not tried, 1 ready, 2 none
+var g_on_gpu: int64 = 0;
+var g_from_gpu: int64 = 0;
+var g_gpu_state: int32 = 0;
 
-// the sine of an angle of which 256 are a full turn, times 16,384: a
-// parabola, in whole numbers, so a core and the gpu get the same.
 fn sine(angle: Word) -> Word {
   var a: Word = (Word)(angle & 255);
   if (a < 128) {
@@ -46,9 +34,6 @@ fn sine(angle: Word) -> Word {
   return (Word)(0 - 4 * a * (128 - a));
 }
 
-// one piece: how far the tip misses the point, squared, for the best of
-// this pose and 63 small changes to its last two joints. which change it
-// was is in the low six bits.
 fn reach(pose: Word, bytes: uint8*, count: Word) -> Word {
   var best: Word = 0;
   var change: Word = 0;
@@ -89,8 +74,6 @@ kernel(block = 256) reach_kernel(poses: uint8*, answers: int64*, first: int64, c
   }
 }
 
-// a run of poses on the gpu. it runs on the gpu's own core, which is the
-// thread that opens the gpu.
 fn reach_gpu(first: Word, bytes: uint8*, each: Word, count: Word, answers: Word*) -> Word {
   if (g_gpu_state == 0) {
     g_gpu_state = 2;
@@ -103,7 +86,7 @@ fn reach_gpu(first: Word, bytes: uint8*, each: Word, count: Word, answers: Word*
     }
   }
   if (g_gpu_state != 1 || gpu_to_device(g_on_gpu, bytes, (int64)(count * each)) != 0) {
-    return 1;  // no gpu: the cores do the poses, and this is not tried again
+    return 1;
   }
   dispatch reach_kernel[work: (int32)count](g_on_gpu, g_from_gpu, (int64)first, (int32)count);
   if (gpu_sync() != 0 || gpu_to_host((uint8*)answers, g_from_gpu, (int64)(count * 8)) != 0) {
@@ -112,7 +95,6 @@ fn reach_gpu(first: Word, bytes: uint8*, each: Word, count: Word, answers: Word*
   return 0;
 }
 
-// called with each answer.
 fn tried(pose: Word, miss: Word, ctx: rawptr) {
   g_sum = g_sum + miss;
   if (g_best < 0 || miss < g_best) {
@@ -128,15 +110,12 @@ fn main() -> int32 {
     g_poses[i] = (uint8)((seed >> 16) & 255);
   }
 
-  // four cores: one hands out, two work, one is the gpu's.
   g_m.init(4, 0, true);
-  g_m.piece_of(REACH, &reach);  // how one pose is tried
-  // how a run of poses is tried on the gpu.
+  g_m.piece_of(REACH, &reach);
   g_m.piece_gpu(REACH, &reach_gpu, &g_answers[0], AT_ONCE);
   var undone: Word = g_m.pieces_of(REACH, POSES, &g_poses[0], EACH, &tried, 0);
   g_m.shut();
 
-  // the same poses one after another, to check every answer.
   var sum: Word = 0;
   for i in 0..POSES {
     sum = sum + reach((Word)i, &g_poses[(Word)i * EACH], EACH);

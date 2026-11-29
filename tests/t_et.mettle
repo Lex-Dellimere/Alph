@@ -1,22 +1,5 @@
-// edge-triggered handles behind alph_io_arm's one-shot contract. each case
-// uses a socket pair: the actor owns one end, this thread the other.
-//   1. an edge arriving while the owner reads: a burst written in small
-//      pieces while the owner drains to EAGAIN and arms, many rounds; every
-//      byte arrives
-//   2. the owner's scheduler is held by a hog, so the watchdog reads the
-//      socket for it; every byte still arrives
-//   3. the peer writes then closes; the owner, reading 10 bytes per
-//      ALPH_TAG_IO, gets all of it and then the end of the stream
-//   4. a raw-fd owner (alph_io_fd) reading 1 byte per ALPH_TAG_IO is still
-//      woken until all is read; io_demoted counts the handle
-//   5. an owner that ignores ALPH_TAG_IO and arms again is not woken over
-//      and over: a few messages, not thousands
-//   6. 1-byte reads of a 256 KB burst through alph_io_read: every byte
-//   7. a write that stops at EAGAIN finishes once the peer reads
-//   8. the peer closes; an owner that ignores ALPH_TAG_IO and does not arm
-//      again is told once, not over and over: the runtime never re-posts
-//      by itself. one that does arm again is told each time, which
-//      io_hup_rearms counts
+// edge-triggered handles behind alph_io_arm's one-shot contract, over socket
+// pairs.
 
 import "std/io";
 import "std/thread";
@@ -30,15 +13,18 @@ const HOG: int64 = ALPH_TAG_USER + 2;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;
-var g_fd: int64 = -1;          // the actor's end, for OPEN
-var g_mode: int64 = 0;         // what the owner does on ALPH_TAG_IO
-var g_bytes: int64 = 0;        // bytes the owner read
-var g_eof: int64 = 0;          // the owner saw the end of the stream
-var g_ios: int64 = 0;          // ALPH_TAG_IO messages the owner got
+// the actor's end, for OPEN
+var g_fd: int64 = -1;
+// what the owner does on ALPH_TAG_IO
+var g_mode: int64 = 0;
+var g_bytes: int64 = 0;
+var g_eof: int64 = 0;
+var g_ios: int64 = 0;
 var g_h: int64 = 0;
 // case 7: bytes the owner's queue still holds after its first flush
 var g_wrote: int64 = 0;
-var g_sent_all: int64 = 0;     // case 7: the owner's queue emptied
+// case 7: the owner's queue emptied
+var g_sent_all: int64 = 0;
 // the current case's owner and hog, killed before the next case
 var g_owner: int64 = 0;
 var g_hog: int64 = 0;
@@ -133,7 +119,8 @@ fn owner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       // ignore it.
     }
     if (mode == 5) {
-      return ALPH_CONTINUE;  // and do not arm again
+      // and do not arm again
+      return ALPH_CONTINUE;
     }
     if (alph_outq_pending(&o->q) > 0) {
       alph_io_arm(ctx, o->h, ALPH_IO_IN | ALPH_IO_OUT);
@@ -194,8 +181,10 @@ fn setup(p: int64*, mode: int64) -> int64 {
     thread_sleep_ms(20);
   }
   var fds: int32[2];
-  syscall(53, 1, 1, 0, (int64)&fds[0]);  // socketpair(AF_UNIX, SOCK_STREAM)
-  syscall(72, (int64)fds[1], 4, 2048);  // fcntl(F_SETFL, O_NONBLOCK)
+  // socketpair(AF_UNIX, SOCK_STREAM)
+  syscall(53, 1, 1, 0, (int64)&fds[0]);
+  // fcntl(F_SETFL, O_NONBLOCK)
+  syscall(72, (int64)fds[1], 4, 2048);
   g_fd = (int64)fds[0];
   g_mode = mode;
   alph_atomic_store(&g_bytes, 0);
@@ -251,7 +240,6 @@ fn main() -> int32 {
   expect(alph_node_start(&g_node, &cfg), "node started");
   var p: int64 = 0;
 
-  // 1
   var lost: int64 = 0;
   for r: int64 in 0..20 {
     var far: int64 = setup(&p, 0);
@@ -264,7 +252,6 @@ fn main() -> int32 {
   }
   expect(lost == 0, "edges mid-read: every byte arrived in every round ({lost} rounds short)");
 
-  // 2
   var far2: int64 = setup(&p, 0);
   // 60 ms of 3 ms handlers on the owner's scheduler
   alph_node_send(&g_node, p, HOG, 20);
@@ -274,10 +261,10 @@ fn main() -> int32 {
   expect(alph_atomic_load(&g_bytes) == 100000, "behind a hog: every byte arrived ({g_bytes})");
   syscall(3, far2);
 
-  // 3
   var far3: int64 = setup(&p, 1);
   write_out(far3, 100, 100);
-  syscall(3, far3);                       // the close right behind the data
+  // the close right behind the data
+  syscall(3, far3);
   for i: int64 in 0..2000 {
     if (alph_atomic_load(&g_eof) != 0) {
       break;
@@ -287,7 +274,6 @@ fn main() -> int32 {
   expect(alph_atomic_load(&g_bytes) == 100 && alph_atomic_load(&g_eof) == 1,
          "close after a partial read: all 100 bytes, then the end ({g_bytes}, eof {g_eof})");
 
-  // 4
   var st0: AlphStats;
   alph_node_stats(&g_node, &st0);
   var far4: int64 = setup(&p, 2);
@@ -299,7 +285,6 @@ fn main() -> int32 {
   expect(st1.io_demoted == st0.io_demoted + 1, "the raw-fd handle counted as demoted");
   syscall(3, far4);
 
-  // 5
   var far5: int64 = setup(&p, 3);
   write_out(far5, 10, 10);
   thread_sleep_ms(100);
@@ -307,14 +292,12 @@ fn main() -> int32 {
   expect(ios >= 1 && ios < 10, "an owner ignoring readable was told a few times, not over and over ({ios})");
   syscall(3, far5);
 
-  // 6
   var far6: int64 = setup(&p, 4);
   write_out(far6, 262144, 4096);
   wait_bytes(262144, 10000);
   expect(alph_atomic_load(&g_bytes) == 262144, "1-byte reads of 256 KB: every byte ({g_bytes})");
   syscall(3, far6);
 
-  // 7
   var far7: int64 = setup(&p, 0);
   alph_atomic_store(&g_sent_all, 0);
   alph_node_send(&g_node, p, SEND, 0);
@@ -336,7 +319,6 @@ fn main() -> int32 {
   expect(got == 4194304 && alph_atomic_load(&g_sent_all) == 1, "the write finished once the peer read ({got} of 4194304)");
   syscall(3, far7);
 
-  // 8
   var far8: int64 = setup(&p, 5);
   syscall(3, far8);
   thread_sleep_ms(100);

@@ -1,13 +1,5 @@
-// a server that answers a request drops the requester's monitor itself, and
-// the requester sends no DEMONITOR for it. checks, in order:
-//   1. 500 requests answered by the server: afterwards it holds no monitor
-//      (alph_monitors_held reads 0), and when it exits, no DOWN reaches the
-//      requester for any of them
-//   2. a request the server forwards to a worker, which answers: the reply
-//      arrives once, and the server's monitor is still dropped (by the
-//      requester's DEMONITOR, as the answer came from someone else)
-//   3. a request that times out, then is answered late: exactly one answer
-//      (the TIMEOUT), and the server holds no monitor afterwards
+// a server's monitor on a request is dropped with the answer: by the server, or
+// by the requester's DEMONITOR when forwarded.
 
 import "std/io";
 import "std/thread";
@@ -115,14 +107,12 @@ fn main() -> int32 {
   var c: int64 = alph_node_spawn(&g_node, 0, &client);
   thread_sleep_ms(10);
 
-  // 1
   alph_node_send(&g_node, c, GO, 1);
   wait_for(&g_answers, N);
   thread_sleep_ms(20);
   expect(alph_atomic_load(&g_answers) == N, "every request answered once ({g_answers})");
   expect(held() == 0, "the server holds no monitor after answering ({g_held})");
 
-  // 2
   var a0: int64 = alph_atomic_load(&g_answers);
   alph_node_send(&g_node, c, GO, 2);
   wait_for(&g_answers, a0 + 1);
@@ -130,7 +120,6 @@ fn main() -> int32 {
   expect(alph_atomic_load(&g_answers) == a0 + 1, "the forwarded request answered once");
   expect(held() == 0, "after a forwarded answer the server holds no monitor ({g_held})");
 
-  // 3
   var a1: int64 = alph_atomic_load(&g_answers);
   alph_node_send(&g_node, c, GO, 3);
   thread_sleep_ms(80);
@@ -138,7 +127,6 @@ fn main() -> int32 {
   expect(alph_atomic_load(&g_answers) == a1, "and its late answer was dropped");
   expect(held() == 0, "after a timeout the server holds no monitor ({g_held})");
 
-  // and the server's exit sends no DOWN for anything it already answered
   alph_node_exit_signal(&g_node, g_server, ALPH_KILL);
   thread_sleep_ms(30);
   expect(alph_atomic_load(&g_downs) == 0, "no DOWN for requests already answered ({g_downs})");

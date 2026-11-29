@@ -1,14 +1,4 @@
-// renders a mandelbrot picture in tiles, each tile a job that can run on a
-// cpu core or on the gpu. both ways call the same escape(), so the pixels
-// are the same bits either way. alph times the two and sends each tile where
-// it should finish first.
-//
-// a tile rendered on the gpu stays there. when the picture is done the boss
-// asks for it on the host, and alph has the gpu's place bring what it holds
-// across once, in one piece.
-//
-// every size is also rendered on the cores only and on the gpu only, to show
-// what the choice is worth. without a gpu it all runs on the cores.
+// renders a mandelbrot picture in tiles, each on a machine's cores or its gpu.
 //
 //   mettle --build --release examples/render.mettle -I ports/host -o render
 
@@ -22,13 +12,11 @@ import "port/sys";
 const WIDTH: int32 = 512;
 const PIXELS: int32 = 262144;
 const DEPTH: int32 = 256;
-const WINDOW: Word = 8;  // tiles out at once
+const WINDOW: Word = 8;
 
 const EITHER: Word = 0;
 const CORES_ONLY: Word = 1;
 const GPU_ONLY: Word = 2;
-// FETCH runs only on a core, on data that is on the gpu: alph brings the
-// data over.
 const FETCH: Word = 3;
 const GO: Word = 1;
 const STEPS: Word = 13;
@@ -50,12 +38,10 @@ var g_tiles: Tile[8];
 var g_image: int32[262144];
 var g_fetched: int32[262144];
 var g_truth: int32[262144];
-var g_on_gpu: uint8[4096];  // by tile: pixels on the gpu, not in g_image
+var g_on_gpu: uint8[4096];
 var g_device: int64 = 0;
-var g_gpu_state: int32 = 0;  // 0 not tried, 1 ready, 2 none
+var g_gpu_state: int32 = 0;
 
-// how many steps the point of pixel i takes to leave the set, DEPTH if it
-// never does.
 fn escape(i: int32) -> int32 {
   var cr: float32 = (float32)(i % WIDTH) * (float32)3 / (float32)WIDTH - (float32)2;
   var ci: float32 = (float32)(i / WIDTH) * (float32)3 / (float32)WIDTH - (float32)3 / (float32)2;
@@ -86,8 +72,6 @@ fn tile_on_core(job: AlphJob*) -> Word {
   return 0;
 }
 
-// runs on the gpu place's own thread, which is the one that opens the gpu.
-// the pixels stay on the gpu.
 fn tile_on_gpu(job: AlphJob*) -> Word {
   var t: Tile* = (Tile*)job->data;
   if (g_gpu_state == 0) {
@@ -109,8 +93,6 @@ fn tile_on_gpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// one crossing for everything the gpu holds. alph runs this on the gpu's
-// place when a core is to run a job whose data is on the gpu.
 fn bring_picture(job: AlphJob*) -> Word {
   if (g_gpu_state != 1 || gpu_to_host((uint8*)&g_fetched[0], g_device, (int64)PIXELS * 4) != 0) {
     return 1;
@@ -118,7 +100,6 @@ fn bring_picture(job: AlphJob*) -> Word {
   return 0;
 }
 
-// the picture is on the host by the time a core runs this.
 fn picture_here(job: AlphJob*) -> Word {
   return 0;
 }
@@ -129,10 +110,6 @@ fn now_ns() -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]);
 }
 
-// one step renders the picture several times in tiles of one size, one
-// way. the boss works through the steps: every size on the cores only, on
-// the gpu only, then wherever alph sends it. the first step is one tile on
-// the gpu, so that opening the gpu is not counted in any other.
 struct Step {
   kind: Word;
   tile: int32;
@@ -168,8 +145,6 @@ fn begin(b: Boss*) {
   b->began = now_ns();
 }
 
-// the picture is whole on the host from here: the time stops, then it is
-// checked.
 fn finish(b: Boss*, s: Step*) {
   if (b->fetching) {
     for i in 0..(PIXELS / s->tile) {
@@ -221,7 +196,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       t->count = s->tile;
       job->kind = s->kind;
       job->size = (Word)s->tile;
-      job->home = ALPH_NOWHERE;  // a tile is made, not moved
+      job->home = ALPH_NOWHERE;
       var out: Word = g_places.ask(a, job);
       if (out < 0) {
         job->next = b->free;
@@ -246,7 +221,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       fetch->size = (Word)PIXELS;
       fetch->home = ALPH_GPU;
       b->fetching = true;
-      b->back = b->back - 1;  // the fetch's answer makes it whole again
+      b->back = b->back - 1;
       if (g_places.ask(a, fetch) > 0) {
         return 0;
       }
@@ -307,7 +282,7 @@ fn main() -> int32 {
   for i in 0..4 {
     for kind in 0..3 {
       var s: Step* = &g_steps[1 + i * 3 + kind];
-      s->kind = (Word)((kind + 1) % 3);  // cores only, gpu only, either
+      s->kind = (Word)((kind + 1) % 3);
       s->tile = tile;
       s->total = (Word)(pictures * (PIXELS / tile));
     }

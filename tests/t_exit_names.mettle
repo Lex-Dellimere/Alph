@@ -1,15 +1,6 @@
-// names, registry keys and group memberships are gone before anyone is told
-// that an actor exited. as on beam, an actor handling the DOWN or EXIT must
-// not find the dead one under its name, and must be able to register the name
-// again.
-//
-// a round: a victim registers a name that is unique to the round, joins a
-// group, and takes a key in a unique and in a duplicate registry; a watcher
-// monitors it (case 1) or is linked to it and traps exits (case 2). the
-// victim then exits, a normal exit (alph_stop) in even rounds and a crash (a
-// null write) in odd ones. in the watcher's DOWN or EXIT handler it checks,
-// in this order:
-//   1. the victim was seen under its name before it exited (set up worked)
+// names, registry keys and group memberships of an exited actor are gone before
+// its DOWN or EXIT. the watcher runs the nine checks per round, and a watchdog
+// ends a run that stalls.
 //   2. the message is the right one: from the victim, with its reason
 //   3. alph_whereis finds nothing under the name
 //   4. the unique registry has no holder for the key
@@ -34,24 +25,31 @@ import "std/conv";
 import "alph/sys/atomic";
 import "alph/alph";
 
-const ROUNDS: int64 = 300;           // per case
-const LANES: int64 = 12;             // rounds in flight
+// rounds per case.
+const ROUNDS: int64 = 300;
+// rounds in flight.
+const LANES: int64 = 12;
 const WATCHDOG_MS: int64 = 20000;
 const CHECKS: int64 = 9;
 // monitors the watcher adds, for the victim to answer
 const EXTRA: int64 = 40;
 
-// victim -> watcher: arg 1 when it set everything up
+// victim to watcher: arg 1 when it set everything up
 const TEN_READY: int64 = ALPH_TAG_USER;
-const TEN_STOP: int64 = ALPH_TAG_USER + 1;   // watcher -> victim
-const TEN_CRASH: int64 = ALPH_TAG_USER + 2;  // watcher -> victim
-const TEN_DONE: int64 = ALPH_TAG_USER + 3;   // watcher -> driver
-const TEN_DOG: int64 = ALPH_TAG_USER + 4;    // driver -> driver
+// watcher to victim
+const TEN_STOP: int64 = ALPH_TAG_USER + 1;
+const TEN_CRASH: int64 = ALPH_TAG_USER + 2;
+// watcher to driver
+const TEN_DONE: int64 = ALPH_TAG_USER + 3;
+// driver to itself
+const TEN_DOG: int64 = ALPH_TAG_USER + 4;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;
-var g_bad: int64[18];               // [case * CHECKS + check - 1]
-var g_rounds: int64 = 0;             // rounds that ran their checks
+// zero-based index of check (1 to CHECKS) in case (0 or 1).
+var g_bad: int64[18];
+// rounds that ran their checks
+var g_rounds: int64 = 0;
 var ten_uniq: int64 = 0;
 var ten_dup: int64 = 0;
 
@@ -78,7 +76,8 @@ fn ten_str(buf: uint8*, prefix: int64, r: int64) -> string {
 
 struct TenVictim {
   round: int64;
-  priv: int64;       // a duplicate registry of the round's own
+  // a duplicate registry of the round's own
+  priv: int64;
 }
 
 fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
@@ -110,7 +109,8 @@ fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 struct TenWatcher {
   round: int64;
-  kase: int64;       // 0: monitor, 1: link with alph_trap_exits
+  // 0: monitor, 1: link with alph_trap_exits
+  kase: int64;
   victim: int64;
   priv: int64;
 }
@@ -168,9 +168,8 @@ fn watcher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     v.priv = w->priv;
     w->victim = alph_spawn_value<TenVictim>(ctx, flags, &v, &victim);
     expect(w->victim != 0, "a victim could be spawned");
-    // the first DOWN or EXIT is the one checked. the victim answers these
-    // monitors after it, which makes the time between telling the watcher and
-    // the rest of its exit longer, as a victim with many watchers has.
+    // the first DOWN or EXIT is the one checked.
+    // the victim answers the extra monitors after it, so its exit takes longer.
     for i: int64 in 0..EXTRA {
       alph_monitor(ctx, w->victim);
     }

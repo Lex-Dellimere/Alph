@@ -1,6 +1,5 @@
-// the core on its own (src/actor): messages in order, requests and replies, a
-// full mailbox, a dead actor, a reused slot, a slot used until its pids wrap,
-// and sends from another thread.
+// src/actor: ordering, requests, full mailboxes, dead pids and sends from a
+// thread.
 
 import "std/io";
 import "std/thread";
@@ -68,7 +67,6 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// counts NOTEs, which must arrive in the order of their args.
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == QUIT) {
     a->node->stop();
@@ -86,7 +84,6 @@ fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
-// another thread: sends in order, waiting out a full mailbox.
 fn outside(arg: cstring) -> uint32 {
   var i: Word = 0;
   while (i < FROM_THREAD) {
@@ -107,7 +104,6 @@ fn outside(arg: cstring) -> uint32 {
 fn main() -> int32 {
   g_node.init(&g_actors[0], 8, &g_mail[0], 8);
 
-  // a full mailbox refuses, a pid that never lived is gone.
   var quiet: Word = g_node.spawn(&idle, 0);
   for i in 0..8 {
     expect(g_node.send(quiet, NOTE, 0) == ALPH_OK, "a mailbox takes its 8 messages");
@@ -116,7 +112,7 @@ fn main() -> int32 {
   expect(g_node.send(quiet + 1, NOTE, 0) == ALPH_GONE, "an unused slot is gone");
   expect(g_node.send(0, NOTE, 0) == ALPH_GONE, "pid 0 is gone");
 
-  // it exits on its first message. the slot free the longest is used next.
+// the slot free the longest is used next.
   g_node.run();
   expect(g_node.send(quiet, NOTE, 0) == ALPH_GONE, "an exited actor is gone");
   var again: Word = g_node.spawn(&idle, 0);
@@ -125,8 +121,7 @@ fn main() -> int32 {
   expect(g_node.send(again, NOTE, 0) == ALPH_OK, "the new one takes mail");
   g_node.run();
 
-  // a slot's pids never reach 0 or go negative: the generation wraps to 1.
-  // the slot starts three actors short of its last generation.
+// pids never reach 0 or go negative: the generation wraps to 1.
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
   var last_gen: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - step);
   g_one.init(&g_one_actor[0], 1, &g_one_mail[0], 2);
@@ -150,7 +145,6 @@ fn main() -> int32 {
   expect(bad_pids == 0, "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)");
   expect(wrapped == 1, "after its last generation the slot starts again at 1");
 
-  // requests and replies, one at a time.
   var state: Pinger;
   var po: Word = g_node.spawn(&ponger, 0);
   var pi: Word = g_node.spawn(&pinger, (rawptr)&state);
@@ -159,7 +153,6 @@ fn main() -> int32 {
   expect(g_rounds == ROUNDS, "every round ran ({g_rounds})");
   expect(g_bad_ref == 0, "every reply carried its request's ref ({g_bad_ref} did not)");
 
-  // sends from another thread while the node runs.
   g_sink = g_node.spawn(&sink, 0);
   var t: int64 = CreateThread(0, 0, &outside, 0, 0, 0);
   g_node.run();

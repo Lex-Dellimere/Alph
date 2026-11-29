@@ -1,10 +1,6 @@
-// a board asks another board for work that must be done at most once
-// (alph/board/asks), with everything going wrong that can: every third
-// answer is thrown away as if the line had lost it, the worker forgets
-// what it did in the middle (once_worker.mettle), and this board forgets
-// everything once too, as a restart would make it. every job must end as
-// done with the right answer, or as lost. the worker checks that none was
-// done twice.
+// a board asks another for work that is done at most once, over a line that
+// loses every third answer. every job ends done with the right answer, or lost.
+// the worker checks that none was done twice.
 
 import "port/port";
 import "port/board";
@@ -23,9 +19,9 @@ var g_time: AlphTime;
 var g_timers: AlphTimer[2];
 
 struct Test {
-  next: Word;       // the next job's number
-  ref: Word[4];     // jobs out: the ref of each, 0 for none,
-  number: Word[4];  // and its number
+  next: Word;
+  ref: Word[4];  // jobs out: the ref of each, 0 for none
+  number: Word[4];
   done: Word;
   lost: Word;
   left: Word;       // jobs out when this board forgot everything

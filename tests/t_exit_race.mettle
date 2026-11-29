@@ -1,15 +1,6 @@
-// monitors, links and requests that race the exit of their target. a MONITOR
-// or LINK signal (or a request, which monitors its server) that reaches an
-// actor while it is exiting is still answered: every monitor must get exactly
-// one DOWN, every request exactly one answer (a reply or a DOWN; a TIMEOUT
-// counts as a failure, 2000 ms is far beyond any honest delay), and every
-// link exactly one EXIT for a trapping linker. rounds of 64 targets, each
-// stopping itself on its first message or after 0 to 3 self-sent hops, and 64
-// trapping watchers, one per target. a watcher does monitor, request and link
-// in an order that varies, and the stop message comes from the spawner at the
-// same moment, from another thread. watchers report what they saw to a
-// coordinator, which tallies it. the main thread keeps two rounds in flight
-// for about 1.5 s, then checks the totals.
+// monitors, links and requests that race the exit of their target: each gets
+// exactly one answer. trapping watchers monitor, request and link targets that
+// stop on their own while exiting.
 
 import "std/io";
 import "std/mem";
@@ -27,26 +18,31 @@ const TER_CHECK: int64 = ALPH_TAG_USER + 5;
 const TER_REPORT: int64 = ALPH_TAG_USER + 6;
 const ROUND: int64 = 64;
 const SPAWNERS: int64 = 4;
-const RING: int64 = 4;               // batches of pids kept in ter_pids
+// batches of pids kept in ter_pids
+const RING: int64 = 4;
 const RUN_MS: int64 = 1500;
 const REQ_TIMEOUT_MS: int64 = 2000;
 // grace for duplicates once all three answers are in
 const FAST_MS: int64 = 20;
-const SLOW_MS: int64 = 300;  // give up on a missing monitor or link answer
+// give up on a missing monitor or link answer
+const SLOW_MS: int64 = 300;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;
-var ter_pids: int64[256];            // RING * ROUND target pids
+// RING * ROUND target pids
+var ter_pids: int64[256];
 var ter_seed: int64 = 0;
 var ter_coord: int64 = 0;
 var ter_spawners: int64[4];
-var ter_reports: int64 = 0;          // watchers that reported
-var ter_lost: int64 = 0;             // reports that could not be sent
-var ter_mon_got: int64 = 0;          // monitors that got a DOWN
-var ter_mon_dup: int64 = 0;          // DOWNs beyond the first
-var ter_req_got: int64 = 0;          // requests that got an answer
+var ter_reports: int64 = 0;
+// reports that could not be sent
+var ter_lost: int64 = 0;
+var ter_mon_got: int64 = 0;
+// DOWNs beyond the first
+var ter_mon_dup: int64 = 0;
+var ter_req_got: int64 = 0;
 var ter_req_dup: int64 = 0;
-var ter_link_got: int64 = 0;         // links that got an EXIT
+var ter_link_got: int64 = 0;
 var ter_link_dup: int64 = 0;
 var ter_replies: int64 = 0;
 var ter_downs: int64 = 0;
@@ -54,7 +50,8 @@ var ter_timeouts: int64 = 0;
 // an EXIT whose reason is not NORMAL or NOPROC
 var ter_bad_reason: int64 = 0;
 var ter_last_bad: int64 = -1;
-var ter_other: int64 = 0;            // a message of an unexpected kind or ref
+// a message of an unexpected kind or ref
+var ter_other: int64 = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -111,13 +108,15 @@ struct TerWatch {
   idx: int64;
   mon_ref: int64;
   req_ref: int64;
-  mon: int64;       // DOWNs for the monitor
-  reply: int64;     // replies for the request
-  down: int64;      // DOWNs for the request
-  timeout: int64;   // TIMEOUTs for the request
-  unsent: int64;    // the request was refused
-  link: int64;      // EXITs from the target
-  bad: int64;       // EXITs with another reason
+  mon: int64;
+  reply: int64;
+  down: int64;
+  timeout: int64;
+  // the request was refused
+  unsent: int64;
+  link: int64;
+  // EXITs with another reason
+  bad: int64;
   other: int64;
   fast: int64;
   slow: int64;
@@ -147,7 +146,7 @@ fn w_op(ctx: AlphCtx*, w: TerWatch*, which: int64) {
 }
 
 // schedules the check that reports and stops: soon once all three answers are
-// in (late duplicates would still show), later when one is missing.
+// in, later when one is missing.
 fn w_progress(ctx: AlphCtx*, w: TerWatch*) {
   var ans: int64 = w->reply + w->down + w->timeout + w->unsent;
   if (ans > 0 && w->slow == 0) {
@@ -253,10 +252,9 @@ fn coordinator(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// a parent of watchers, one per scheduler thread. arg = the first index in
-// ter_pids of the targets to watch; ROUND / SPAWNERS of them. spawns a
-// watcher for each, then sends the target its stop message at once, while the
-// watcher is starting on another thread.
+// spawns a watcher per target in its slice of ter_pids, then sends each target
+// its stop. arg is the slice's first index; the stop lands while the watcher
+// starts on another thread.
 fn spawner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag != TER_BATCH) {
     return ALPH_CONTINUE;

@@ -1,15 +1,5 @@
-// alph_on_exit: the hook an actor sets to run once when it exits. the test
-// checks that:
-//   - it runs once on a normal stop, a crash and a shutdown signal, with the
-//     exit reason and the actor's state;
-//   - it does not run on a kill, which still ends the actor with ALPH_KILLED;
-//   - a crash inside it ends only the hook: the observer still gets DOWN with
-//     the worker's own reason, and the actor is released;
-//   - a message the hook sends reaches the observer before the DOWN;
-//   - setting the hook twice keeps only the second.
-// an observer actor runs the cases one after the other, each on a fresh
-// worker it monitors. hooks count their runs in globals; the main thread
-// waits for the observer to finish with a deadline.
+// alph_on_exit: hooks run once on normal stop, crash and shutdown, and never on
+// kill.
 
 import "std/io";
 import "std/mem";
@@ -17,16 +7,22 @@ import "std/thread";
 import "alph/sys/atomic";
 import "alph/alph";
 
-const TEH_READY: int64 = ALPH_TAG_USER;        // worker to observer, arg: id
-const TEH_STOP: int64 = ALPH_TAG_USER + 1;     // arg: the exit reason
+// worker to observer, arg: id
+const TEH_READY: int64 = ALPH_TAG_USER;
+// arg: the exit reason
+const TEH_STOP: int64 = ALPH_TAG_USER + 1;
 const TEH_CRASH: int64 = ALPH_TAG_USER + 2;
-const TEH_HOOKMSG: int64 = ALPH_TAG_USER + 3;  // from a hook, arg: id
-const TEH_POLL: int64 = ALPH_TAG_USER + 4;     // observer to itself
+// from a hook, arg: id
+const TEH_HOOKMSG: int64 = ALPH_TAG_USER + 3;
+// observer to itself
+const TEH_POLL: int64 = ALPH_TAG_USER + 4;
 
-const K_RECORD: int64 = 0;   // hook_a
-const K_CRASHING: int64 = 1; // hook_crash
-const K_SENDING: int64 = 2;  // hook_send
-const K_TWICE: int64 = 3;    // hook_a, then hook_b
+// the hook each kind sets: hook_a, hook_crash, hook_send, or hook_a then
+// hook_b.
+const K_RECORD: int64 = 0;
+const K_CRASHING: int64 = 1;
+const K_SENDING: int64 = 2;
+const K_TWICE: int64 = 3;
 const CASES: int64 = 7;
 const OWN_REASON: int64 = 42;
 
@@ -105,7 +101,8 @@ fn worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 }
 
 struct TehObs {
-  step: int64;         // the case running, 1..CASES
+  // the case running, 1..CASES
+  step: int64;
   worker: int64;
   id: int64;
   live_before: int64;

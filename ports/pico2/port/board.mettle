@@ -1,24 +1,19 @@
-// a raspberry pi pico 2, on its risc-v cores. build with
-// -I ports/pico2 -I ports/mcu --board pico2: this folder has what differs
-// on this board, and the rest is the one-hart port's.
+// a raspberry pi pico 2 on its risc-v cores: build with -I ports/pico2 -I
+// ports/mcu and the board set to pico2.
 
-// what the board needs before alph runs on it: its clocks, timer and uart0
-// come out of reset in pico2_init, and the traps go to one handler for
-// each cause. the console sends every byte as it is (no carriage return
-// before a line feed), because the console is also the line to another
-// machine. uart0 is gp0 out and gp1 in, at 115200 baud. call it first in
-// main.
+// starts clocks, timer and uart0 (gp0 out, gp1 in, 115200 baud) and sends the
+// traps to one handler per cause. call it first in main. the console sends
+// every byte as it is, since it is also the line to another machine.
 export fn alph_board_start() {
   pico2_init();
   mettle_board_trap_install();
   pico2_console_raw(true);
 }
 
-// a number this board has most likely not given before, for work that must
-// be done at most once (alph/board/asks): 18 random bits from the chip's
-// ring oscillator (rosc randombit, 0x400e8020). the oscillator is slower
-// than the core, so readings one after another are alike: each bit here is
-// 64 readings folded into one. untested on a real board.
+// 18 random bits from the chip's ring oscillator (rosc randombit, 0x400e8020),
+// most likely not given before.
+
+// consecutive readings are alike, so each bit folds 64 readings.
 export fn alph_board_fresh() -> Word {
   var bit: volatile uint32* = (volatile uint32*)1074692128;
   var out: Word = 0;

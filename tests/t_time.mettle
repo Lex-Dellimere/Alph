@@ -1,6 +1,5 @@
-// timers (src/time): the order they arrive in, none early, cancel, a full
-// timer array, a full mailbox when one is due, and an actor that sets its own
-// next timer.
+// timers: arrival order, no early arrivals, cancel, full arrays and mailboxes,
+// and self-set timers.
 
 import "std/io";
 import "alph/actor/actor";
@@ -79,8 +78,7 @@ fn fresh(l: Log*, want: Word) {
   l->notes_before = 0;
 }
 
-// sets its own next timer five times: the usual way to do something every so
-// often.
+// sets its own next timer until five beats have come.
 struct Beat {
   count: Word;
 }
@@ -102,7 +100,6 @@ fn main() -> int32 {
   var l: Log;
   var log: Word = g_node.spawn(&logger, (rawptr)&l);
 
-  // set out of order, they arrive soonest first and none early.
   fresh(&l, 5);
   var r50: Word = g_time.after(50, log, DUE, 50);
   var r10: Word = g_time.after(10, log, DUE, 10);
@@ -116,7 +113,6 @@ fn main() -> int32 {
   expect(l.refs[0] == r10 && l.refs[4] == r50, "each message carries its timer's ref");
   expect(g_time.cancel(r10) == ALPH_GONE, "a timer that was sent cannot be cancelled");
 
-  // a cancelled timer never arrives.
   fresh(&l, 2);
   g_time.after(5, log, DUE, 5);
   var gone: Word = g_time.after(10, log, DUE, 10);
@@ -127,7 +123,6 @@ fn main() -> int32 {
   g_node.run();
   expect(l.got == 2 && l.last == 15, "the other two arrive");
 
-  // every timer in use.
   fresh(&l, 0);
   var first: Word = g_time.after(100000, log, DUE, 0);
   for i in 1..1024 {
@@ -139,7 +134,6 @@ fn main() -> int32 {
   g_time.stop();
   g_time.init(&g_node, &g_timers[0], 1024);
 
-  // a timer due while its actor's mailbox is full arrives once there is room.
   fresh(&l, 1);
   for i in 0..64 {
     g_node.send(log, NOTE, 0);
@@ -163,7 +157,6 @@ fn main() -> int32 {
   }
   expect(early_ones == 0, "a 1 ms timer waits a whole millisecond ({early_ones} of 50 did not)");
 
-  // a thousand at once.
   fresh(&l, MANY);
   var seed: uint64 = 12345;
   for i in 0..MANY {
@@ -175,7 +168,6 @@ fn main() -> int32 {
   expect(l.got == MANY, "all {MANY} arrive ({l.got})");
   expect(l.early == 0, "none early ({l.early} were)");
 
-  // an actor that sets its own next timer.
   var b: Beat;
   b.count = 0;
   var beat: Word = g_node.spawn(&beater, (rawptr)&b);

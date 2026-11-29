@@ -1,17 +1,17 @@
-// dynamic supervisors: children started on request up to max_children;
-// transient children restarted after a crash but not after a normal exit; too
-// many restarts end the supervisor and every child; a supervisor whose parent
-// dies stops its children, killing one that ignores the shutdown.
+// dynamic supervisors: children on request, restarts, restart limits and
+// shutdown of stubborn children.
 
 import "std/io";
 import "std/mem";
 import "alph/sys/atomic";
 import "alph/alph";
 
-const TAG_HELLO: int64 = ALPH_TAG_USER;  // arg: the child's number
+// arg: the child's number.
+const TAG_HELLO: int64 = ALPH_TAG_USER;
 const TAG_CRASH: int64 = ALPH_TAG_USER + 1;
 const TAG_QUIT: int64 = ALPH_TAG_USER + 2;
-const TAG_MID: int64 = ALPH_TAG_USER + 3;  // arg: the second supervisor
+// arg: the second supervisor
+const TAG_MID: int64 = ALPH_TAG_USER + 3;
 const CHILDREN: int64 = 40;
 const STUBBORN: int64 = 3;
 
@@ -35,7 +35,8 @@ fn kid(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var k: Kid* = (Kid*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
     if (k->stubborn != 0) {
-      alph_trap_exits(ctx, true);  // ignores ALPH_SHUTDOWN, so it is killed
+      // ignores ALPH_SHUTDOWN, so it is killed
+      alph_trap_exits(ctx, true);
     }
     alph_send(ctx, k->boss, TAG_HELLO, k->n);
   } else if (m->tag == TAG_CRASH) {
@@ -126,7 +127,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (b->step == 2 && m->tag == TAG_HELLO) {
     expect(m->arg == 2, "only crashed children restart");
-    // the third restart is one too many
     alph_send(ctx, b->pids[3], TAG_CRASH, 0);
     return ALPH_CONTINUE;
   }
@@ -172,7 +172,8 @@ fn main() -> int32 {
   alph_config(&cfg);
   cfg.schedulers = 2;
   cfg.max_actors = 256;
-  cfg.mailbox_size = 256;  // the boss gets 81 replies and greetings at once
+  // the boss gets 81 replies and greetings at once
+  cfg.mailbox_size = 256;
   expect(alph_node_start(&g_node, &cfg), "node started");
   var b: Boss;
   memset((rawptr)&b, 0, (int64)sizeof(Boss));

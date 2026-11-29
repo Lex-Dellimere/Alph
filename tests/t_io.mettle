@@ -1,8 +1,5 @@
-// the io layer over tcp sockets: an acceptor hands each connection to its own
-// echo actor; many clients make round trips at once; one client pushes 1 MB
-// through output queues (partial writes on both sides); a connection actor
-// that crashes has its socket closed by the runtime, so its client sees the
-// end of the stream instead of hanging.
+// the io layer over tcp: echo actors per connection, round trips, a 1 MB push
+// and closed crashes.
 
 import "std/io";
 import "std/mem";
@@ -57,7 +54,8 @@ fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       // the client closed; the runtime closes h
       return alph_stop(ctx, ALPH_NORMAL);
     }
-    if (buf[0] == (uint8)88) {  // 'X': crash with the socket open
+    // 'X': crash with the socket open
+    if (buf[0] == (uint8)88) {
       var zero: int64 = (int64)buf[1] - 88;
       alph_send(ctx, 0, 1 / zero, 0);
     }

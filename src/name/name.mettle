@@ -1,5 +1,5 @@
-// names: a number a program chooses, for a pid it wants found. the names wait
-// in the caller's array.
+// names: a number a program chooses for a pid it wants found, kept in the
+// caller's array.
 
 import "port/port";
 import "alph/actor/actor";
@@ -27,8 +27,8 @@ export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName*, room: Word) {
   }
 }
 
-// gives a pid a name, or gives the name to another pid. returns ALPH_FULL
-// when every name is in use.
+// gives a pid a name, or moves the name to another pid. returns ALPH_FULL when
+// every name is in use.
 export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word {
   var mine: AlphName* = 0;
   var was: int32 = n->gate.enter();
@@ -67,8 +67,8 @@ export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word {
   return pid;
 }
 
-// takes a name away. a name is not taken away when its actor ends: sends to
-// it are then refused as for any actor that is gone.
+// takes a name away. it is not taken away when its actor ends: sends to it are
+// then refused as for any gone actor.
 export fn AlphNames_forget__ptr(n: AlphNames*, name: Word) {
   var was: int32 = n->gate.enter();
   for i in 0..n->room {

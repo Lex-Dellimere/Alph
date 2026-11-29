@@ -1,5 +1,5 @@
-// the other harts of the chip, for src/cores: core i runs on hart i. each
-// started hart gets a stack of 4 kib from here.
+// the other harts of the chip for src/cores: core i runs on hart i, with a 4
+// kib stack from here.
 
 const HARTS: int32 = 4;
 const STACK: int32 = 4096;
@@ -18,8 +18,7 @@ fn alph_cpu_entry(hart: int32) {
   mettle_atomic_exchange_i32(&g_done[hart], 1);
 }
 
-// starts run(arg) on hart `index`. returns a handle for alph_cpu_join, or
-// -1 when the chip has no such hart.
+// returns a handle for alph_cpu_join, or -1 when the chip has no such hart.
 export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring) -> int64 {
   if (index <= 0 || index >= HARTS || index >= mettle_board_hart_count()) {
     return -1;
@@ -35,7 +34,7 @@ export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring)
   return (int64)index;
 }
 
-// waits until what a hart was started on has returned.
+// waits until the hart has returned.
 export fn alph_cpu_join(handle: int64) {
   if (handle <= 0) {
     return;
@@ -44,8 +43,7 @@ export fn alph_cpu_join(handle: int64) {
   }
 }
 
-// 0: an interrupt runs on the hart it stops, so the hart is not enough to
-// tell a core's own sends from others, and lanes are not used.
+// always 0: an interrupt runs on the hart it stops, so lanes are not used.
 export fn alph_cpu_self() -> int32 {
   return 0;
 }

@@ -1,9 +1,5 @@
-// jobs done at most once (src/place, alph/place/once). first the worker's
-// memory by itself. then an asker and a worker with a bad way between them: a
-// fifth of the messages each way are lost, the worker is restarted now and
-// then and forgets everything, and the asker is told now and then that the
-// worker ended when it did not. whatever happens, no job is done twice, a job
-// answered was done once and rightly, and every job is answered or told lost.
+// jobs done at most once, over a lossy way between an asker and a worker that
+// restarts.
 
 import "std/io";
 import "std/thread";
@@ -37,7 +33,7 @@ var g_memory: AlphOnce;
 var g_far_place: Word = 0;
 var g_worker: Word = 0;
 
-var g_runs: Word[150];   // times each job was done
+var g_runs: Word[150];
 var g_state: Word[150];  // 0 not asked, 1 out, 2 answered, 3 told lost
 var g_wrong: Word = 0;
 var g_lost: Word = 0;
@@ -46,7 +42,7 @@ var g_next: Word = 0;
 var g_reboot: int32 = 0;  // the worker forgets everything at its next message
 var g_reboots: Word = 0;
 var g_strangers: Word = 0;
-var g_again: Word = 0;    // jobs answered from memory
+var g_again: Word = 0;
 var g_seed: uint32 = 12345;
 var g_failures: int32 = 0;
 
@@ -57,7 +53,6 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// one message in five is lost on the way.
 fn lost_on_the_way() -> bool {
   g_seed = g_seed * 1103515245 + 12345;
   return ((g_seed >> 16) % 5) == 0;
@@ -77,7 +72,6 @@ fn to_asker(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return g_a.cores[0].node.put(to, m);
 }
 
-// the worker, as a board's or a machine's does it.
 fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (g_reboot != 0) {
     g_reboot = 0;
@@ -139,7 +133,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     a->cores()->stop();
     return 0;
   }
-  // every job not yet out goes out when there is a job to carry it.
   for i in 0..OUT {
     var job: AlphJob* = &g_jobs[i];
     if (job->kind != -1) {
@@ -178,7 +171,6 @@ fn b_main(arg: cstring) -> uint32 {
 }
 
 fn main() -> int32 {
-  // the memory by itself.
   var o: AlphOnce;
   var out: Word = 0;
   o.init();
@@ -235,7 +227,6 @@ fn main() -> int32 {
   g_time.after(1, boss_pid, TICK, 0);
   g_time.after(60000, boss_pid, GO, 0);
 
-  // trouble from outside while the jobs run.
   var began: int64 = syscall(ALPH_NR_GETPID);
   g_seed = (uint32)began;
   var trouble: int64 = CreateThread(0, 0, &trouble_main, 0, 0, 0);

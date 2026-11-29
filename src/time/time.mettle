@@ -1,13 +1,5 @@
-// timers: a message sent later. time stays out of the core, because a timer
-// is one more thing that sends messages.
-//
-// the timers wait in the caller's array. the port's alarm rings when the
-// soonest is due: the board's timer interrupt on a microcontroller, a
-// sleeping thread on linux.
-//
-// setting, cancelling and sending a timer each look at every slot. that is
-// the smallest code, and suits tens of timers. for thousands, use the wheel
-// (src/time/wheel).
+// timers: a message sent later, kept in the caller's array; every call scans
+// all slots, so use src/time/wheel for thousands.
 
 import "port/port";
 import "port/alarm";
@@ -53,9 +45,7 @@ fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
   return best;
 }
 
-// the alarm rang: sends what is due, soonest first, then sets the alarm for
-// the next. a timer whose actor's mailbox is full is tried again a tick
-// later.
+// a timer whose actor's mailbox is full is tried again a tick later.
 fn alph_time_ring(ctx: rawptr) {
   var t: AlphTime* = (AlphTime*)ctx;
   while (true) {
@@ -95,9 +85,9 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
   t->alarm.start(&alph_time_ring, (rawptr)t);
 }
 
-// sends tag and arg to an actor ms milliseconds from now: never sooner, and
-// up to a tick later. the message carries the ref this returns (above 0) and
-// comes from pid 0. returns ALPH_FULL when every timer is in use.
+// sends tag and arg to an actor ms milliseconds after the call, up to a tick
+// late. the message comes from pid 0 and carries the ref this returns (above
+// 0); returns ALPH_FULL when every timer is in use.
 export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
   var out: Word = ALPH_FULL;
   var was: int32 = t->gate.enter();
@@ -110,7 +100,7 @@ export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: 
       }
       x->at = alph_now() + alph_ms(ms);
       if (ms > 0) {
-        x->at = x->at + 1;  // the tick now is partly gone: never early
+        x->at = x->at + 1;  // the running tick is partly gone: never early
       }
       x->to = to;
       x->tag = tag;

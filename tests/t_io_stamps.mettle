@@ -1,15 +1,5 @@
-// alph_io_recv with kernel arrival stamps (alph_io_stamps) over tcp on
-// loopback. checks, in order:
-//   1. data written at t0 and read 30 ms later reports arriving near t0
-//      (to within 3 ms), not at the read
-//   2. from <= to, and the first read's from is no later than t0
-//   3. a second write, read after another wait, is stamped with its own
-//      arrival, after the first
-//   4. two writes 30 ms apart read at once: from is at or before the first
-//      one's arrival, to is the second's
-//   5. a read that leaves data behind, then another: the second's from is
-//      the first's last stamp
-//   6. without stamps, both bounds are the time of the read
+// alph_io_recv arrival stamps (alph_io_stamps) over loopback tcp.
+// without stamps, both bounds are the time of the read.
 
 import "std/io";
 import "std/thread";
@@ -22,7 +12,8 @@ const READ: int64 = ALPH_TAG_USER;
 var g_node: AlphNode;
 var g_failures: int64 = 0;
 var g_port: int64 = 0;
-var g_conn: int64 = 0;     // the accepted handle
+// the accepted handle
+var g_conn: int64 = 0;
 var g_got: int64 = 0;
 var g_from: int64 = 0;
 var g_to: int64 = 0;
@@ -84,7 +75,8 @@ fn read_size(srv: int64, size: int64) {
 
 // a client socket connected to the server, from this thread.
 fn dial() -> int64 {
-  var fd: int64 = syscall(41, 2, 1, 0);  // socket(AF_INET, SOCK_STREAM)
+  // socket(AF_INET, SOCK_STREAM)
+  var fd: int64 = syscall(41, 2, 1, 0);
   var addr: uint8[16];
   for i: int64 in 0..16 {
     addr[i] = 0;
@@ -95,7 +87,7 @@ fn dial() -> int64 {
   addr[3] = (uint8)(port & 255);
   addr[4] = 127;
   addr[7] = 1;
-  syscall(42, fd, (int64)&addr[0], 16);  // connect
+  syscall(42, fd, (int64)&addr[0], 16);
   return fd;
 }
 
@@ -133,7 +125,6 @@ fn main() -> int32 {
   }
   expect(alph_atomic_load(&g_conn) > 0, "accepted");
 
-  // 1, 2
   var t0: int64 = round(srv, fd, "first");
   var late1: int64 = (g_to - t0) / 1000;
   expect(g_to >= t0 - 1000000 && g_to - t0 < 3000000, "first: stamped near the write ({late1} us after it)");
@@ -141,13 +132,11 @@ fn main() -> int32 {
   expect(g_from <= t0 + 1000000, "first: from is no later than the write");
   var first_to: int64 = g_to;
 
-  // 3
   var t1: int64 = round(srv, fd, "second");
   var late2: int64 = (g_to - t1) / 1000;
   expect(g_to - t1 < 3000000 && g_to >= t1 - 1000000, "second: stamped near its own write ({late2} us)");
   expect(g_to > first_to, "second: after the first");
 
-  // 4
   var one: uint8 = 7;
   var ta: int64 = alph_now_ns();
   syscall(1, fd, (int64)&one, 1);
@@ -160,7 +149,6 @@ fn main() -> int32 {
   expect(g_from <= ta + 1000000, "two writes: from is no later than the first write");
   expect(g_to >= tb - 1000000 && g_to - tb < 3000000, "two writes: to is the second write's arrival");
 
-  // 5
   var two: uint8[2];
   two[0] = 1;
   two[1] = 2;
@@ -176,7 +164,7 @@ fn main() -> int32 {
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
 
-  // 6: a fresh node without stamps
+  // a fresh node without stamps
   g_stamps = 0;
   alph_atomic_store(&g_port, 0);
   alph_atomic_store(&g_conn, 0);

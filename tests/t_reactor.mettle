@@ -1,12 +1,5 @@
-// alph/io/reactor on its own, with no node and no actors: level, one-shot and
-// edge arming on a pipe, writability of a connecting tcp socket, removal, 200
-// timers with random deadlines (every third cancelled; fired once each, in
-// deadline order, never early), sub-millisecond timer precision, a wake from
-// another thread (and many wakes making one event), a signal delivered as an
-// event, and an idle wait that sleeps its full timeout. a reactor holds two
-// descriptors (epoll and eventfd), and a third, its timerfd, only once a wait
-// needs one on a kernel without epoll_pwait2 (forced here by pwait2 = -1):
-// its 300 us timers still fire, not early, within 5 ms.
+// alph/io/reactor on its own: arming modes, writability, timers, wakes, signals
+// and the timerfd fallback.
 
 import "std/io";
 import "std/thread";
@@ -322,9 +315,9 @@ fn trx_idle() {
   alph_rx_free(&trx_r);
 }
 
-// more due timers than the event array holds: none may be lost, and the ones
-// left over come on the next wait. a full array must not make the wait call
-// epoll_wait with no room, which fails and drops the timers.
+// more due timers than the event array holds: none may be lost, and the rest
+// come on the next wait. a full array must not make epoll_wait run with no
+// room, which fails and drops the timers.
 fn trx_full_out() {
   var r: AlphReactor;
   expect(alph_rx_init(&r), "init for the full-array check");

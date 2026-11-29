@@ -1,9 +1,5 @@
-// runs a list of commands on two machines, as a build would: each command
-// goes to a core here or to the other machine, wherever it should be done
-// first, and its exit status comes back. the command's text crosses as the
-// bytes of a job. the other machine runs it on its own cores, by the same
-// places it would use for its own work. if the other machine is not there,
-// or is lost, the commands are run here.
+// runs a list of shell commands on two machines, each on a core here or on the
+// other machine.
 //
 // with no arguments both machines run in this one process:
 //
@@ -30,15 +26,13 @@ import "alph/door/door";
 import "alph/place/place";
 
 const COMMANDS: Word = 12;
-const RUN: Word = 0;        // the kind of job: a command, out its exit status
-// the name the helper machine gives the actor that takes commands.
+const RUN: Word = 0;
 const HELPER: Word = 1;
 const GO: Word = 1;
 const QUIT: Word = 2;
 const BOSS_PORT: int64 = 7441;
 const HELPER_PORT: int64 = 7442;
 
-// what a build might run. each takes a moment and ends with its own status.
 var g_commands: cstring[12];
 
 struct Machine {
@@ -63,7 +57,6 @@ struct Machine {
 var g_boss_machine: Machine;
 var g_helper_machine: Machine;
 
-// a command run on a core: the core's thread waits for it, which is its work.
 fn run_here(job: AlphJob*) -> Word {
   var program: int64 = alph_proc_start((cstring)job->data);
   job->out = 127;
@@ -74,7 +67,6 @@ fn run_here(job: AlphJob*) -> Word {
   return 0;
 }
 
-// a machine as far as its door and its places: two cores that run commands.
 fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
   m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
   m->link.init(&m->cores, first, &m->peers[0], 1);
@@ -90,8 +82,6 @@ fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
   m->places.on_core(&m->cores, 2, ALPH_CPU);
 }
 
-// on the helper machine: takes a command from the boss, has this machine's
-// places run it, and sends the status back.
 struct Taken {
   job: AlphJob;
   text: uint8[1024];
@@ -133,11 +123,11 @@ fn taker(a: AlphActor*, m: AlphMsg*) -> Word {
       }
     }
     mine->link.release(parcel);
-    a->node->put(m->from, &answer);  // no room: the boss asks again
+    a->node->put(m->from, &answer);
     return 0;
   }
   if (m->tag == ALPH_DONE) {
-    var t: Taken* = (Taken*)m->arg;  // the job is the first thing in it
+    var t: Taken* = (Taken*)m->arg;
     var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: t->job.out, ref: t->ref };
     a->node->put(t->from, &answer);
     t->busy = false;
@@ -145,7 +135,6 @@ fn taker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// on the boss machine: hands the commands out and notes how each ended.
 struct Boss {
   sent: Word;
   back: Word;
@@ -178,7 +167,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
         b->here = b->here + 1;
       }
     } else {
-      b->sent = b->sent - 1;  // not run: asked for again below
+      b->sent = b->sent - 1;
       g_commands[COMMANDS - 1 - b->sent] = (cstring)done->data;
     }
     done->next = b->free;
@@ -198,7 +187,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     job->data = (rawptr)text;
     job->bytes = (uint8*)text;
     job->count = length + 1;
-    // each command ends "exit N": N is its number.
     job->in = (Word)(text[length - 1] - 48);
     if (text[length - 2] != 32) {
       job->in = (Word)(text[length - 2] - 48) * 10 + job->in;
@@ -240,13 +228,11 @@ fn run_boss(helper_ip: uint32) -> int32 {
     println("port {BOSS_PORT} is taken");
     return 1;
   }
-  // a moment for the helper to be heard, as a build would have while it
-  // works out what to run. without a helper the commands are run here.
   thread_sleep_ms(150);
   m->core[0].node.turn();
   m->cores.send(boss_pid, GO, 0);
   m->cores.run();
-  thread_sleep_ms(100);  // the last word to the helper is still to cross
+  thread_sleep_ms(100);
   g_time.stop();
   m->link.stop();
   var right: Word = 0;
@@ -274,7 +260,6 @@ fn helper_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the address a.b.c.d in text as one number, 0 when it is not one.
 fn address(text: cstring) -> uint32 {
   var part: int64[4];
   var at: int32 = 0;
@@ -299,8 +284,6 @@ fn address(text: cstring) -> uint32 {
 
 fn main(argc: int32, argv: cstring*) -> int32 {
   alph_proc_env(argv + argc + 1);
-  // stand-ins for the steps of a build: each counts for a while and ends
-  // with its own number.
   g_commands[0] = "i=0; while [ $i -lt 30000 ]; do i=$((i+1)); done; exit 0";
   g_commands[1] = "i=0; while [ $i -lt 30000 ]; do i=$((i+1)); done; exit 1";
   g_commands[2] = "i=0; while [ $i -lt 30000 ]; do i=$((i+1)); done; exit 2";
@@ -319,7 +302,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       println("the address should look like 192.168.1.10");
       return 2;
     }
-    if (argv[1][0] == 104) {  // h: the helper
+    if (argv[1][0] == 104) {
       if (!start_helper(ip)) {
         println("port {HELPER_PORT} is taken");
         return 1;

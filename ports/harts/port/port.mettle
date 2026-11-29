@@ -1,33 +1,28 @@
-// several harts, no os: a microcontroller with more than one core. build
-// with -I ports/harts -I ports/mcu: this folder has what differs when there
-// is more than one hart, and the rest is the one-hart port's.
-//
-// the gate is a lock as well as interrupts off, since another hart is not
-// kept out by this hart's interrupts. a hart with nothing to do sleeps in
-// wfi, and the hart that gives it work wakes it with its software interrupt.
+// several harts, no os: build with -I ports/harts -I ports/mcu.
 
 export type Word = int32;
-export const ALPH_INDEX_BITS: Word = 10;   // 1,024 actors in a node
+export const ALPH_INDEX_BITS: Word = 10;
 // 13 bits of generation, then 8 of place
 export const ALPH_PLACE_SHIFT: Word = 23;
 export const ALPH_GATHER: Word = 0;  // no mail comes but through put
 // no on_run: it would cost every image 64 bytes
 export const ALPH_ON_RUN: Word = 0;
 
-const SOFTWARE: uint64 = 8;       // the software interrupt's bit in mie
+const SOFTWARE: uint64 = 8;
 // the clint: one word a hart, at 0x2000000
 const WAKE_BASE: int32 = 33554432;
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
 extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
+// a lock as well as interrupts off: another hart's interrupts do not keep this
+// hart out.
 export struct AlphGate {
   lock: int32;
   asleep: int32;
-  hart: int32;  // the hart that sleeps on this gate
+  hart: int32;
 }
 
-// sets or clears the word that holds a hart's software interrupt.
 fn alph_hart_poke(hart: int32, value: uint32) {
   var word: volatile uint32* = (volatile uint32*)(WAKE_BASE + 4 * hart);
   *word = value;
@@ -51,10 +46,8 @@ export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
   mettle_irq_restore(was);
 }
 
-// wfi returns on an interrupt that is pending even while interrupts are
-// off, so a wake that comes between the unlock and the wfi is not missed:
-// it is still pending. the message a wake is for was queued before the
-// wake, and the queue is looked at again after this returns.
+// wfi returns on a pending interrupt even with interrupts off, so a wake that
+// comes between the unlock and the wfi is not missed.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var hart: int32 = (int32)mettle_csr_mhartid();
   g->hart = hart;
@@ -86,8 +79,6 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   return was;
 }
 
-// a wake that arrives while its hart is awake with interrupts on: nothing
-// to do but take it back.
 @interrupt fn mettle_trap_software() {
   alph_hart_poke((int32)mettle_csr_mhartid(), 0);
 }

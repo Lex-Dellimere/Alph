@@ -1,7 +1,5 @@
-// alph/sys/recover: recovery points that survive traps and faults on x86-64
-// linux. alph registers its callbacks with mettle_crash_set_live_recovery,
-// the hook built for `mettle live`, so a crash inside an actor resumes the
-// scheduler and the node lives on.
+// alph/sys/recover: crash recovery points on x86-64 linux, hooked into the
+// mettle runtime.
 
 import "alph/sys/atomic";
 
@@ -10,14 +8,11 @@ extern fn mettle_crash_set_quiet_recovery(on: int32) with none;
 
 const ALPH_RECOVER_MAX: int64 = 256;
 
-// one thread's recovery point. register it with alph_recover_register, then
-// save into regs with alph_recover_save.
-//
-//   crashes  how many crashes resumed this point so far
-//   owner    free for the registrant: the node keeps its scheduler here
+// one thread's recovery point: register it, then save into regs. crashes counts
+// resumes; owner is free for the registrant.
 export struct AlphRecover {
-  // rbx, rbp, (unused), (unused), r12, r13, r14, r15, rsp, rip: the layout
-  // the runtime's signal path restores (crash_handler.c).
+  // rbx, rbp, 2 unused, r12, r13, r14, r15, rsp, rip: the layout the runtime's
+  // signal path restores (crash_handler.c).
   regs: int64[10];
   stack_lo: int64;
   stack_hi: int64;
@@ -30,22 +25,11 @@ var g_alph_recover_table: int64[256];
 var g_alph_recover_count: int64 = 0;
 var g_alph_recover_installed: int64 = 0;
 
-// saves the callee-saved registers, the stack pointer and the return address
-// into regs (an AlphRecover's regs). returns 0 now, and returns 1 a second
-// time when a crash resumes here. arm the AlphRecover first, and keep the
-// calling frame alive while the protected code runs. after a resume, locals
-// kept in registers may be stale, so read state back from memory. programs
-// must be built with -s, or the compiler emits inserted traps as an inline
-// exit that never reaches the hook; --safe is not supported, as the jump does
-// not unwind its shadow call stack. thread: the thread that owns regs.
-//
-//   alph_recover_arm(r);
-//   if (alph_recover_save(&r->regs[0]) != 0) {
-//     // a crash below resumed here
-//   } else {
-//     run_the_handler();
-//   }
-//   alph_recover_disarm(r);
+// saves callee-saved registers, rsp and the return address. returns 0, and 1
+// again when a crash resumes here: arm first, keep the frame alive, re-read
+// locals from memory after a resume. programs need -s (an inline trap exit
+// skips the hook). the safe build mode is not supported: the jump does not
+// unwind its shadow call stack.
 @naked export fn alph_recover_save(regs: int64*) -> int64 {
   asm {
     mov [rdi], rbx
@@ -64,8 +48,8 @@ var g_alph_recover_installed: int64 = 0;
 }
 
 // jumps back to the point saved in regs, where alph_recover_save returns 1.
-// called by alph_recover_hook_jump; do not call it with a frame that has
-// returned. thread: the thread that saved regs.
+// thread: the one that saved regs. never call it with a frame that has
+// returned.
 @naked export fn alph_recover_resume(regs: int64) {
   asm {
     mov rax, rdi
@@ -82,10 +66,8 @@ var g_alph_recover_installed: int64 = 0;
   }
 }
 
-// with on true, a crash the hook recovers prints nothing: the runtime asks
-// the hook first and skips the stack trace and report it would otherwise
-// build and write. a crash nobody recovers is reported as always. thread:
-// any; it sets a process-wide flag.
+// with on true, a crash the hook recovers prints no stack trace or report. it
+// sets a process-wide flag.
 export fn alph_recover_quiet(on: bool) {
   if (on) {
     mettle_crash_set_quiet_recovery(1);
@@ -94,9 +76,9 @@ export fn alph_recover_quiet(on: bool) {
   }
 }
 
-// called by the mettle runtime on a crash, not by programs. returns the armed
-// recovery point of the thread whose stack holds `stack`, or 0 to let the
-// crash end the process. it runs inside a signal handler, so it only reads.
+// called by the runtime on a crash, inside a signal handler, so it only reads:
+// the armed point of the thread whose stack holds stack, or 0 to end the
+// process.
 export fn alph_recover_hook_point(stack: int64) -> int64 {
   var count: int64 = alph_atomic_load(&g_alph_recover_count);
   for i: int64 in 0..count {
@@ -108,17 +90,15 @@ export fn alph_recover_hook_point(stack: int64) -> int64 {
   return 0;
 }
 
-// the armed recovery point of the calling thread, or 0 when the thread has
-// none armed. thread: any.
+// the armed recovery point of the calling thread, or 0 when none is armed.
 export fn alph_recover_current() -> AlphRecover* {
   var here: int64 = 0;
   var point: int64 = alph_recover_hook_point((int64)&here);
   return (AlphRecover*)point;
 }
 
-// called by the mettle runtime, not by programs: decides to resume. alph
-// always resumes at once, disarming the point and counting the crash. regs is
-// the first field, so the slot is the AlphRecover itself.
+// called by the runtime: always resumes, disarming the point. regs is the first
+// field, so the slot is the AlphRecover.
 export fn alph_recover_hook_wait(slot: int64) -> int64 {
   var r: AlphRecover* = (AlphRecover*)slot;
   r->armed = 0;
@@ -126,8 +106,7 @@ export fn alph_recover_hook_wait(slot: int64) -> int64 {
   return 1;
 }
 
-// called by the mettle runtime on the trap path, not by programs: jumps to
-// the recovery point. the signal path restores the registers itself.
+// called by the runtime on the trap path: jumps to the recovery point.
 export fn alph_recover_hook_jump(slot: int64) {
   alph_recover_resume(slot);
 }
@@ -140,15 +119,9 @@ fn alph_recover_install() {
   }
 }
 
-// registers r as the recovery point for the thread whose stack is [lo, hi),
-// and installs alph's crash hook on first use.
-//
-//   r       stays registered until alph_recover_unregister; keep it in place
-//   lo, hi  the stack range, lowest and one past highest address
-//
-// returns false when 256 threads are registered at once. a slot freed by
-// alph_recover_unregister is reused, so threads may come and go for ever.
-// thread: any.
+// registers r for the thread whose stack is [lo, hi) and installs the crash
+// hook on first use. keep r in place until alph_recover_unregister. returns
+// false when 256 threads are registered.
 export fn alph_recover_register(r: AlphRecover*, lo: int64, hi: int64) -> bool {
   alph_recover_install();
   r->stack_lo = lo;
@@ -172,20 +145,15 @@ export fn alph_recover_register(r: AlphRecover*, lo: int64, hi: int64) -> bool {
 }
 
 // registers the calling thread when alph did not create it, such as the main
-// thread. the stack range is taken around the caller's frame:
-//
-//   below  bytes of stack below the caller's frame (how deep it may grow)
-//   above  bytes above it (the frames that called it)
-//
-// returns false when the table is full. thread: the thread being registered.
+// thread: its stack runs from here minus below to here plus above. returns
+// false when the table is full.
 export fn alph_recover_register_here(r: AlphRecover*, below: int64, above: int64) -> bool {
   var here: int64 = 0;
   var at: int64 = (int64)&here;
   return alph_recover_register(r, at - below, at + above);
 }
 
-// stops the crash hook from matching r and frees its table slot for the next
-// thread. thread: any.
+// frees r's table slot for the next thread.
 export fn alph_recover_unregister(r: AlphRecover*) {
   r->armed = 0;
   alph_atomic_store(&r->stack_hi, 0);
@@ -198,14 +166,13 @@ export fn alph_recover_unregister(r: AlphRecover*) {
   }
 }
 
-// arms r: a crash on its thread now resumes at the last alph_recover_save.
-// arm before saving. thread: the thread that owns r.
+// arms r: a crash on its thread resumes at the last alph_recover_save. arm
+// before saving.
 export fn alph_recover_arm(r: AlphRecover*) {
   alph_atomic_store(&r->armed, 1);
 }
 
-// disarms r: a crash on its thread ends the process again. a resumed crash
-// disarms it already. thread: the thread that owns r.
+// disarms r: a crash on its thread ends the process again.
 export fn alph_recover_disarm(r: AlphRecover*) {
   alph_atomic_store(&r->armed, 0);
 }

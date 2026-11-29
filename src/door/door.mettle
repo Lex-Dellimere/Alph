@@ -1,13 +1,5 @@
 // the door: the first actor of a machine, at a pid any other machine can work
-// out. through it an actor finds another machine's actors by name and watches
-// them, with nothing but messages.
-//
-// finding: find asks a machine's door for the pid behind a name, and the
-// answer is an ALPH_HERE message.
-//
-// watching: watch works for an actor anywhere. for one on another machine the
-// door there keeps the watch and tells this door when the actor ends, and if
-// that machine is lost first, the actor has ended with ALPH_LOST.
+// out, through which actors find and watch other machines' actors by message.
 
 import "port/port";
 import "alph/actor/actor";
@@ -17,7 +9,7 @@ import "alph/name/name";
 import "alph/life/life";
 import "alph/door/words";
 
-// door to door: watch the actor in arg for me, under this ref.
+// door to door: arg is the actor to watch, under this ref.
 const ALPH_WATCH: Word = -12;
 
 // a machine's door and the layers it answers from.
@@ -32,12 +24,11 @@ export struct AlphDoor {
 
 fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
   var d: AlphDoor* = (AlphDoor*)a->state;
-  // an answer that cannot be sent yet (the way to that machine is full) is
-  // not dropped: the door sends itself the request and answers it later.
+  // an answer that cannot be sent (the way to that machine is full) is not
+  // dropped: the door sends itself the request and answers it later.
   if (m->tag == ALPH_WHERE) {
-    // the answer is sent as from the actor found, when there is one. a board
-    // cannot read a pid out of arg (a message's arg crosses its line as 32
-    // bits), but who a message is from always crosses whole.
+    // the answer is sent as from the actor found: a message's arg crosses a
+    // board's line as 32 bits, but from always crosses whole.
     var here: AlphMsg = { tag: ALPH_HERE, from: a->pid, arg: d->names->get(m->arg), ref: m->ref };
     if (here.arg != 0) {
       here.from = here.arg;
@@ -62,8 +53,8 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
     if (m->tag == ALPH_DOWN) {
       d->life->lost(m->arg, d->link->count_of(m->arg));
     }
-    // the link says it once. if the actor to tell has no room, the door sends
-    // itself the same word and tries again.
+    // the link says it once: if the actor to tell has no room, the door sends
+    // itself the word to try again.
     if (d->tell != 0 && a->send(d->tell, m->tag, m->arg) == ALPH_FULL) {
       a->node->put(a->pid, m);
     }
@@ -71,9 +62,9 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// opens this machine's door. it must be the first actor spawned on the cores,
-// after the link, the names and the lives are set up and before the link
-// starts. returns its pid, or ALPH_GONE when it was not the first.
+// it must be the first actor spawned on the cores, after the link, names and
+// lives are set up and before the link starts. returns its pid, or ALPH_GONE
+// when it was not the first.
 export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, names: AlphNames*, life: AlphLife*) -> Word {
   d->cores = cores;
   d->link = link;
@@ -97,10 +88,9 @@ export fn AlphDoor_tell__ptr(d: AlphDoor*, pid: Word) {
   d->tell = pid;
 }
 
-// asks the machine that has a place for the pid behind a name. the answer is
-// ALPH_HERE with the ref this returns: arg is the pid, 0 when that machine
-// has no such name. returns ALPH_GONE when no machine has the place or it
-// cannot be reached.
+// asks the machine with a place for the pid behind a name. the answer is
+// ALPH_HERE with the ref this returns: arg is the pid, 0 for no such name.
+// returns ALPH_GONE when no machine has the place or it cannot be reached.
 export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Word) -> Word {
   var first: Word = d->link->first_of(place);
   if (first < 0) {
@@ -109,12 +99,11 @@ export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Wor
   return a->ask(alph_door_of(first), ALPH_WHERE, name);
 }
 
-// has watcher sent ALPH_ENDED when target ends, wherever target is. returns
-// the watch's ref, ALPH_FULL when every watch is in use or the way to the
-// target's machine is full for now, ALPH_GONE when the target is gone or its
-// machine cannot be reached. a target on another machine that was already
-// gone there is told as an end, with the reason ALPH_GONE, and one that
-// machine has no watch left for with the reason ALPH_FULL.
+// has watcher sent ALPH_ENDED when target ends, wherever it is. returns the
+// watch's ref, ALPH_FULL when every watch is in use or the way is full,
+// ALPH_GONE when target or its machine is unreachable. a target gone already on
+// another machine ends with reason ALPH_GONE, one without a watch left there
+// with ALPH_FULL, a lost machine's actors with ALPH_LOST.
 export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: Word, target: Word) -> Word {
   var ref: Word = d->life->watch(watcher, target);
   var first: Word = d->link->first_of((Word)(target >> ALPH_PLACE_SHIFT));
@@ -129,7 +118,7 @@ export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: Word, target: Word) -> Word
   if (out != ALPH_OK && d->life->unwatch(ref) == ALPH_OK) {
     return out;
   }
-  // asked for, or already told: the machine was lost in between and the
-  // watcher has its ALPH_ENDED.
+  // asked for, or already told: the machine was lost in between and the watcher
+  // has its ALPH_ENDED.
   return ref;
 }

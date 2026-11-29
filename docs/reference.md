@@ -1,30 +1,11 @@
 # alph reference
 
-This page lists the structs, constants and functions of the newer layers, with the comment from the source above each. It is built by `tools/apidoc.sh --new` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers and [docs/design.md](design.md) says why they are built this way. A function named `Type_name__ptr` is a method: the line under its signature shows how to call it.
+This page lists the structs, constants and functions of the newer layers, with the comment from the source above each. It is built by `tools/apidoc.sh --new` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers. A function named `Type_name__ptr` is a method: the line under its signature shows how to call it.
 
 ## alph/machine/machine
 
-a machine: everything a linux process needs to be one machine among
-several, set up in one call. it is the layers put together with sizes that
-suit most programs: up to 16 cores, 32 actors a core, 8 other machines. a
-program that needs other sizes puts the layers together itself, as this
-file does.
-
-the first core has the door, a place for each other machine that work can
-be sent to, and the program's own first actors. every other core takes
-work. with a gpu, the last core is the gpu's.
-
-a kind of job that is shared is done by whichever machine should finish it
-first. every machine runs the same program: each says how the kind is done
-(kind) and that it is shared (share). the machine that asks for work is the
-one that hands it out.
-
-a board on a serial line (src/board) shares too, and a machine has up to
-four serial lines, a board on each. it has no door and sends no beats, so
-the machine asks it twice a second which kinds it does. a board that has
-not answered for two seconds is taken for lost, and found again when it
-answers. a board gets four jobs at a time and each is one word in and one
-word out.
+a machine: the layers put together with sizes that suit most programs (16
+cores, 32 actors a core, 8 other machines).
 
 ### `AlphMachine`
 
@@ -37,33 +18,32 @@ export struct AlphMachine {
   door: AlphDoor;
   time: AlphTime;
   places: AlphPlaces;
-  // the place that sends work to the first other machine, and to each, in
-  // the order they were added.
+  // the place that sends work to the first other machine, and to each in the
+  // order they were added.
   far_place: Word;
   far_places: Word[8];
   peer_count: Word;
-  steward: Word;     // the actor that finds other machines' workers
+  steward: Word;
   told: Word;        // the program's actor told of machines up and down
-  served: Word;      // jobs done here for other machines
-  shared: Word[8];   // by kind: shared or not
+  served: Word;
+  shared: Word[8];
   // by other machine and kind: the ref of the question to its door.
   asked: Word[64];
   serving: AlphServing[8];
   taken: AlphTaken[32];
-  done: AlphOnce[8];      // by kind: jobs that must not be done twice
-  // the line to the first board on this machine's own lines, and to the
-  // second, third and fourth.
+  done: AlphOnce[8];
+  // the line to the first board on this machine's own lines, and to the second,
+  // third and fourth.
   tether: AlphTether;
   more: AlphTether[3];
-  lines: Word;            // how many boards are on this machine's own lines
-  boards: AlphOnLine[4];  // the boards work is shared with
+  lines: Word;
+  boards: AlphOnLine[4];
   board_count: Word;
-  round_at: Word;         // when the boards are asked next
+  round_at: Word;
   // the word to ask them could not be sent: send it with the next message.
   round_owed: Word;
   // refs for questions to boards: small, to fit the 32 bits a line carries.
   board_refs: Word;
-  // the memory the layers work in.
   core: AlphCore[16];
   actors: AlphActor[512];
   mail: AlphMsg[8192];
@@ -74,13 +54,13 @@ export struct AlphMachine {
   keeps: AlphKeep[32];
   timers: AlphTimer[32];
   seats: AlphPlace[26];
-  gives: Word[8];         // by kind: the most bytes a job gives back (gives)
+  gives: Word[8];
   records: AlphRecord[16];  // by core: the last messages it ran (record)
-  recorded: Word;         // how many cores have one
-  longs: AlphLong[16];    // the link's long buffers in program memory (longs)
+  recorded: Word;
+  longs: AlphLong[16];
   // the batch of the last work (work): its counts are the program's to read.
   worked: AlphBatch;
-  work_actor: Word;       // the actor that hands it out
+  work_actor: Word;
   work_kind: Word;
   work_total: Word;
   work_fill: fn(AlphBatch*, AlphJob*, Word) -> void;
@@ -99,45 +79,44 @@ export struct AlphMachine {
   run_undone: Word;
   run_took: fn(Word, Word, rawptr) -> void;
   run_ctx: rawptr;
-  // pieces with bytes: every piece's bytes one after another, 0 for none,
-  // and how many a piece has.
+  // pieces with bytes: every piece's bytes one after another, 0 for none, and
+  // how many a piece has.
   run_bytes: uint8*;
   run_each: Word;
-  rows_actor: Word;       // the actor that hands the runs out
-  rows_on: Word;          // it is at work
-  rows_out: Word;         // jobs out
-  rows_free: Word;        // slots not in use
+  rows_actor: Word;
+  rows_on: Word;
+  rows_out: Word;
+  rows_free: Word;
   rows_nudged: Word;
-  // by slot: the first piece of the job it carries, how many pieces, and
-  // which half of the gpu's answers it has, plus one: 0 for none.
+  // by slot: the first piece of the job it carries, how many pieces, and which
+  // half of the gpu's answers it has, plus one.
   rows_from: Word[128];
   rows_len: Word[128];
   rows_half: Word[128];
-  rows_again: Word;       // runs not done, to hand out again
+  rows_again: Word;
   rows_again_from: Word[130];
   rows_again_len: Word[130];
   rows_by: Word[3];       // pieces done by ALPH_CPU, ALPH_GPU, ALPH_FAR
-  // by kind: the program's memory for the answers of the gpu's jobs
-  // (piece_gpu), and how many fit there.
+  // by kind: the program's memory for the gpu's answers (piece_gpu), and how
+  // many fit there.
   gpu_outs: Word*[8];
   gpu_room: Word[8];
-  gpu_used: Word[2];      // which half of it a job out has
-  gpu_run: Word;          // pieces the gpu's next job takes
+  gpu_used: Word[2];
+  gpu_run: Word;
   // what each job of several pieces gives back: 512 bytes a slot.
   outs: uint8[73728];
-  // the actor that keeps this machine's time in step with the others' (now).
   timekeeper: Word;
   // what is added to this machine's own clock to give that time, in ns.
   time_off: Word;
   // the way there and back of the asking it came from, in ns: -1 before any.
   time_trip: Word;
-  // the ref of the asking that is out, 0 for none, and when it went, by
-  // this machine's own clock.
+  // the ref of the asking that is out, 0 for none, and when it went, by this
+  // machine's own clock.
   time_asked: Word;
   time_sent: Word;
-  time_rounds: Word;      // askings answered
+  time_rounds: Word;
   time_skew: Word;        // for tests: added to this machine's own clock
-  slots: AlphBatchSlot[128];  // room for batches tied to this machine (batch)
+  slots: AlphBatchSlot[128];
   slots_used: Word;
   // each other machine's and board's own times, eight kinds each.
   far_times: AlphTimes[96];
@@ -156,8 +135,8 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
 Call it as `m->init(cores, first, gpu)`, or `m.init(cores, first, gpu)` on a value.
 
 sets the machine up with `cores` cores (1 to 16), its places starting at
-`first`. with gpu, the last core is the gpu's place and takes no other
-work. call it before anything else.
+`first`. with gpu, the last core is the gpu's place and takes no other work.
+call it before anything else.
 
 ### `AlphMachine_peer__ptr`
 
@@ -179,12 +158,11 @@ export fn AlphMachine_board__ptr(m: AlphMachine*, first: Word, count: Word) -> W
 
 Call it as `m->board(first, count)`, or `m.board(first, count)` on a value.
 
-a board on one of this machine's serial lines (src/board): where its
-places start and how many it has. this machine passes the board's mail
-on, so the other machines and its other boards reach it too. give the
-port the line's descriptor first (alph_line_open): the board is on the
-line opened last. call it before start and run, once for each board, up
-to four. returns ALPH_FULL when there is no room for it.
+a board on one of this machine's serial lines (src/board): where its places
+start and how many it has. this machine passes its mail on. give the port the
+line's descriptor first (alph_line_open): the board is on the line opened
+last. call it before start and run, once for each board, up to four. returns
+ALPH_FULL when there is no room.
 
 ### `AlphMachine_line__ptr`
 
@@ -194,8 +172,8 @@ export fn AlphMachine_line__ptr(m: AlphMachine*, n: Word) -> AlphTether*
 
 Call it as `m->line(n)`, or `m.line(n)` on a value.
 
-the line to the n-th board added with board, counted from 0: for making
-it sure (AlphTether_sure), say. 0 when n is not 0 to 3.
+the line to the n-th board added with board, counted from 0; 0 when n is not
+0 to 3.
 
 ### `AlphMachine_beyond__ptr`
 
@@ -205,9 +183,9 @@ export fn AlphMachine_beyond__ptr(m: AlphMachine*, peer: Word, first: Word, coun
 
 Call it as `m->beyond(peer, first, count)`, or `m.beyond(peer, first, count)` on a value.
 
-a board on another machine's serial line: peer is where that machine's
-places start, and it must be a peer already. returns ALPH_GONE when it
-is not, ALPH_FULL when there is no room for the board.
+a board on another machine's serial line: peer is where that machine's places
+start, and must be a peer already. returns ALPH_GONE when it is not,
+ALPH_FULL when there is no room for the board.
 
 ### `AlphMachine_kind__ptr`
 
@@ -217,8 +195,8 @@ export fn AlphMachine_kind__ptr(m: AlphMachine*, kind: Word, cpu: fn(AlphJob*) -
 
 Call it as `m->kind(kind, cpu, gpu)`, or `m.kind(kind, cpu, gpu)` on a value.
 
-says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a
-way it does not have.
+says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way
+it does not have.
 
 ### `AlphMachine_share__ptr`
 
@@ -228,16 +206,13 @@ export fn AlphMachine_share__ptr(m: AlphMachine*, kind: Word) -> Word
 
 Call it as `m->share(kind)`, or `m.share(kind)` on a value.
 
-shares a kind with the other machines: this machine does it for them, and
-its own jobs of the kind may go to them. call it after kind, on every
-machine that should take part. a machine with no way of its own to do the
-kind (kind was given 0 and 0) only sends it: that is how work only a board
-can do, such as moving an arm, is asked for here. a job a board on this
-machine's line asks for is placed as this machine's own, on its cores, its
-gpu or another machine, so a board reaches all of them. only jobs with no
-home (a word in, or bytes) leave a machine. returns ALPH_FULL when the
-first core has no room for one more actor, ALPH_GONE for a kind that is not
-0 to 7.
+shares a kind with the other machines: this machine does it for them and its
+own jobs of the kind may go to them. call it after kind, on every machine
+that takes part. a machine with no way of its own (kind given 0 and 0) only
+sends it, as for work only a board can do. a job from a board on this
+machine's line is placed as its own. only jobs with no home leave a machine.
+returns ALPH_FULL when the first core has no room for one more actor,
+ALPH_GONE for a kind not 0 to 7.
 
 ### `AlphMachine_longs__ptr`
 
@@ -247,12 +222,11 @@ export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8*, each: Word, co
 
 Call it as `m->longs(memory, each, count)`, or `m.longs(memory, each, count)` on a value.
 
-gives the machine long buffers, so that a job for another machine can
-carry more bytes than a parcel holds, and give more back: `count` of
-them (up to 16), each of `each` bytes, in `memory`, which must hold
-count times each. a job's bytes, or what it gives back and eight bytes
-more, must fit one. half are kept for what arrives. call it on every
-machine, before start.
+gives the machine long buffers so a job for another machine can carry more
+bytes than a parcel holds and give more back: `count` of them (up to 16),
+each of `each` bytes, in `memory`, which must hold count times each. a job's
+bytes, or what it gives back and eight bytes more, must fit one. half are
+kept for what arrives. call it on every machine, before start.
 
 ### `AlphMachine_gives__ptr`
 
@@ -262,10 +236,9 @@ export fn AlphMachine_gives__ptr(m: AlphMachine*, kind: Word, bytes: Word)
 
 Call it as `m->gives(kind, bytes)`, or `m.gives(kind, bytes)` on a value.
 
-says that a job of this kind (0 to 7) gives back up to `bytes` bytes.
-needed only for more than ALPH_BACK_BYTES: a job taken for another
-machine then gets a long buffer to put them in (see longs). call it on
-every machine.
+says that a job of this kind (0 to 7) gives back up to `bytes` bytes. needed
+only for more than ALPH_BACK_BYTES: a job taken for another machine then gets
+a long buffer (see longs). call it on every machine.
 
 ### `AlphMachine_batch__ptr`
 
@@ -275,12 +248,11 @@ export fn AlphMachine_batch__ptr(m: AlphMachine*, b: AlphBatch*)
 
 Call it as `m->batch(b)`, or `m.batch(b)` on a value.
 
-ties a batch to this machine, in place of the batch's own init, with room
-for two pieces out for each core at work here and on the machines it was
-given, for what each board holds, and for sixteen answers on their way.
-call it after the last peer and board. the machine has room for 128 pieces
-out over all its batches: a batch that finds less left than it could use
-takes what there is, or keeps its own sixteen.
+ties a batch to this machine in place of the batch's own init, with room for
+two pieces out for each core at work, each board's hold, and sixteen answers
+on their way. call it after the last peer and board. the machine has room for
+128 pieces out over all its batches: one that finds less left takes what
+there is, or keeps its own sixteen.
 
 ### `AlphMachine_once__ptr`
 
@@ -290,10 +262,9 @@ export fn AlphMachine_once__ptr(m: AlphMachine*, kind: Word)
 
 Call it as `m->once(kind)`, or `m.once(kind)` on a value.
 
-says that a job of this kind (0 to 7) is never done twice, whatever is
-lost on the way: see AlphPlaces_once. call it after kind, on every
-machine. a piece whose worker was lost comes back with the status
-ALPH_LOST.
+says that a job of this kind (0 to 7) is never done twice, whatever is lost
+on the way: see AlphPlaces_once. call it after kind, on every machine. a
+piece whose worker was lost comes back with the status ALPH_LOST.
 
 ### `AlphMachine_tell__ptr`
 
@@ -303,8 +274,8 @@ export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: Word)
 
 Call it as `m->tell(pid)`, or `m.tell(pid)` on a value.
 
-the program's actor that is told ALPH_UP and ALPH_DOWN as other machines
-come and go.
+the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come
+and go.
 
 ### `AlphMachine_start__ptr`
 
@@ -326,11 +297,9 @@ export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8*, bytes: Word) 
 Call it as `m->record(memory, bytes)`, or `m.record(memory, bytes)` on a value.
 
 keeps a record of the last messages every core ran, with their times
-(src/record), in the program's memory: a file's (alph_record_file) to
-have it when the program is gone. call it after init and before run.
-returns how many messages are kept for each core, 0 when the memory is
-too small. to print the last 20:
-alph_record_show(&m.records[0], m.recorded, 20).
+(src/record), in the program's memory, or a file's (alph_record_file) to have
+it when the program is gone. call it after init and before run. returns how
+many messages are kept for each core, 0 when the memory is too small.
 
 ### `AlphMachine_now__ptr`
 
@@ -340,13 +309,11 @@ export fn AlphMachine_now__ptr(m: AlphMachine*) -> Word
 
 Call it as `m->now()`, or `m.now()` on a value.
 
-the time the machines agree on, in nanoseconds. every machine follows
-the one with the lowest places among those it reaches, so all of them
-read about the same time at the same moment: within the way to that
-machine and back, which apart says. use it to stamp what one machine
-measures so that another can order it, or to act at the same moment on
-several. it can step by that much when a better asking comes in. a
-machine with no peers reads its own clock.
+the time the machines agree on, in nanoseconds. every machine follows the one
+with the lowest places among those it reaches, so all read about the same
+time at the same moment, within the way to that machine and back. it can step
+by that much when a better asking comes in. a machine with no peers reads its
+own clock.
 
 ### `AlphMachine_board_now__ptr`
 
@@ -356,13 +323,11 @@ export fn AlphMachine_board_now__ptr(m: AlphMachine*, first: Word, ticks: Word) 
 
 Call it as `m->board_now(first, ticks)`, or `m.board_now(first, ticks)` on a value.
 
-the machines' time (now) at which a board's clock read `ticks`: a stamp
-the board took with its alph_now and sent along with what it measured.
-the board must have set its clock (AlphBoard's clock) and be on this
-machine's own line, with its first place `first`. a board's tick is
-1,024 microseconds, so this is good to a millisecond or two, and to the
-way to the board and back. returns -1 while the board's clock has not
-been heard.
+the machines' time (now) at which a board's clock read `ticks`: a stamp the
+board took with its alph_now. the board must have set its clock (AlphBoard's
+clock) and be on this machine's own line, with its first place `first`. good
+to a millisecond or two (a board tick is 1,024 microseconds). returns -1
+while the board's clock has not been heard.
 
 ### `AlphMachine_apart__ptr`
 
@@ -373,9 +338,8 @@ export fn AlphMachine_apart__ptr(m: AlphMachine*) -> Word
 Call it as `m->apart()`, or `m.apart()` on a value.
 
 how far now may be from the time of the machine this one follows, in
-nanoseconds: half the way there and back of the asking it was set from.
-0 on the machine the others follow, and -1 on one that has not heard
-from it yet.
+nanoseconds: half the way there and back of the asking it was set from. 0 on
+the machine the others follow, -1 before it has heard from it.
 
 ### `AlphMachine_work__ptr`
 
@@ -387,14 +351,11 @@ export fn AlphMachine_work__ptr(m: AlphMachine*, kind: Word, total: Word,
 
 Call it as `m->work(kind, total, fill, took, ctx)`, or `m.work(kind, total, fill, took, ctx)` on a value.
 
-does `total` pieces of a kind of work and returns when every one is
-answered: the short way to use a batch. fill and took are a batch's (see
-AlphBatch_begin), and so is ctx. fill may be 0 when a piece needs only
-its number, which is the job's in. it runs the cores on this thread, so
-call it from the program's main thread, after kind, the peers and start,
-and not from an actor. it can be called again for more work. returns
-how many pieces were not done: those no place could run and those lost
-with their worker. m->worked is the batch, for its counts by way.
+does `total` pieces of a kind of work and returns when every one is answered.
+fill and took are a batch's (see AlphBatch_begin), and so is ctx. fill may be
+0 when a piece needs only its number. call it from the main thread, after
+kind, the peers and start, not from an actor. returns how many pieces were
+not done. m->worked is the batch, for its counts by way.
 
 ### `AlphMachine_piece__ptr`
 
@@ -404,11 +365,10 @@ export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> W
 
 Call it as `m->piece(kind, run)`, or `m.piece(kind, run)` on a value.
 
-says how one piece of a kind (0 to 7) is done: a function from a number
-to a number, with nothing else going in or out, so it can run on any
-core of any machine. it takes the place of kind for such work, and
-pieces then hands the work out. a board shares the same function with
-AlphBoard_share. call it on every machine, then share.
+sets how one piece of a kind (0 to 7) is done: a function from a number to a
+number with nothing else in or out, so it can run on any core of any machine.
+it takes the place of kind for such work. a board shares the same function
+with AlphBoard_share. call it on every machine, then share.
 
 ### `AlphMachine_piece_of__ptr`
 
@@ -418,11 +378,10 @@ export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word, run: fn(Word, u
 
 Call it as `m->piece_of(kind, run)`, or `m.piece_of(kind, run)` on a value.
 
-as piece, for work where every piece has bytes of its own: a record, a
-packet, a row. the function is given the piece's number, its bytes and
-how many they are, and returns a number. it must read nothing else, so
-it can run on any core of any machine. pieces_of then hands the work
-out. call it on every machine, then share.
+as piece, for work where every piece has bytes of its own (a record, a
+packet, a row): the function is given the piece's number, its bytes and how
+many they are, and must read nothing else. call it on every machine, then
+share.
 
 ### `AlphMachine_piece_gpu__ptr`
 
@@ -433,17 +392,14 @@ export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word, run: fn(Word, 
 
 Call it as `m->piece_gpu(kind, run, outs, room)`, or `m.piece_gpu(kind, run, outs, room)` on a value.
 
-says how pieces of a kind set up with piece or piece_of are done on the
-gpu, many at once: run(first, bytes, each, count, outs) does pieces
-first to first + count - 1 and puts what each gives in outs. bytes is
-the first one's and each how many a piece has, both 0 for a kind with no
-bytes. it returns 0, or non-zero when there is no gpu, after which the
-gpu is not tried again. it runs on the gpu's own core, which the machine
-has when init was told so. outs is the program's memory for the answers
-of the gpu's jobs, with room for `room` of them: two jobs share it, so
-one job is at most half of it. the gpu is given much bigger jobs than a
-core, since starting one costs it the same for one piece as for
-thousands. call it after piece or piece_of.
+sets how pieces of a kind set up with piece or piece_of run on the gpu, many
+at once: run(first, bytes, each, count, outs) does pieces first to first +
+count - 1 and puts each answer in outs. bytes is the first piece's and each
+how many a piece has, both 0 for a kind with no bytes. it returns non-zero
+when there is no gpu, after which the gpu is not tried again. it runs on the
+gpu's own core. outs is the program's memory for the answers, with room for
+`room`: two jobs share it, so a job is at most half. call it after piece or
+piece_of.
 
 ### `AlphMachine_pieces__ptr`
 
@@ -454,15 +410,13 @@ export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
 
 Call it as `m->pieces(kind, total, took, ctx)`, or `m.pieces(kind, total, took, ctx)` on a value.
 
-does pieces 0 to total - 1 of a kind set up with piece, and returns when
-all are answered. took is called with each piece's number, what it gave,
-and ctx. pieces of little work are handed out several to a job, so that
-handing out costs little beside the work: the first few are done alone
-to time one, and the rest go in jobs of about a quarter of a millisecond
-of work, up to 64 pieces. a gpu set up with piece_gpu gets much bigger
-jobs. call it as work is called. returns how many pieces were not done.
-afterwards m->rows_by says how many pieces each way did (ALPH_CPU,
-ALPH_GPU, ALPH_FAR), the first few aside.
+does pieces 0 to total - 1 of a kind set up with piece and returns when all
+are answered. took is called with each piece's number, what it gave, and ctx.
+pieces of little work go several to a job (up to 64) after the first few,
+which are done alone to time one. a gpu set up with piece_gpu gets much
+bigger jobs. call it as work is called. returns how many pieces were not
+done. m->rows_by then says how many pieces each way did (ALPH_CPU, ALPH_GPU,
+ALPH_FAR).
 
 ### `AlphMachine_pieces_of__ptr`
 
@@ -473,13 +427,10 @@ export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, b
 
 Call it as `m->pieces_of(kind, total, bytes, each, took, ctx)`, or `m.pieces_of(kind, total, bytes, each, took, ctx)` on a value.
 
-as pieces, for a kind set up with piece_of. bytes holds every piece's
-bytes one after another, `each` of them for a piece: piece i's start at
-i times each. they must stay as they are until this returns. pieces go
-several to a job as with pieces, and a job for another machine holds no
-more of them than fit one message with bytes (ALPH_PARCEL_BYTES), so
-pieces of more bytes than that go one to a job and need long buffers
-(longs) to leave this machine.
+as pieces, for a kind set up with piece_of. bytes holds every piece's bytes
+one after another, `each` for a piece, and must stay as it is until this
+returns. pieces of more bytes than fit one message (ALPH_PARCEL_BYTES) go one
+to a job and need long buffers (longs) to leave this machine.
 
 ### `AlphMachine_run__ptr`
 
@@ -514,27 +465,21 @@ returned.
 
 ## alph/batch/batch
 
-a batch: one kind of work in many pieces. it hands the pieces to the
-places, takes each answer, asks again for a piece that could not be
-placed, and says when all are back. a piece goes out only when a place can
-start it soon (offer), so the batch keeps about two out for each core at
-work, here or on another machine. it has room for sixteen out at once:
-with more than about eight cores in all, give it more (wide). an actor
-owns a batch: it begins it and passes it every message it gets.
+a batch: one kind of work in many pieces handed to the places. an actor owns
+a batch, begins it and passes it every message it gets.
 
 ### `AlphBatchSlot`
 
 ```mettle
 export struct AlphBatchSlot {
   job: AlphJob;
-  piece: Word;  // the piece the job carries
+  piece: Word;
   free: Word;   // a list of slots not in use
   again: Word;  // a list of pieces to hand out again
 }
 ```
 
-room for one piece that is out: its job, and three words the batch keeps
-its lists in.
+room for one piece that is out: its job and three words of the batch's lists.
 
 ### `AlphBatch`
 
@@ -543,17 +488,17 @@ export struct AlphBatch {
   places: AlphPlaces*;
   kind: Word;
   total: Word;
-  next: Word;        // the next piece not yet handed out
-  back: Word;        // pieces answered
-  // of those, pieces no place could run, and pieces done at most once whose
-  // worker was lost: done or not, no one can say.
+  next: Word;
+  back: Word;
+  // of those, pieces no place could run, and at most once pieces whose worker
+  // was lost (done or not, no one can say)
   gone: Word;
   lost: Word;
-  out: Word;         // pieces handed out and not yet answered
+  out: Word;
   by_way: Word[3];   // how many each way did: ALPH_CPU, ALPH_GPU, ALPH_FAR
   fill: fn(AlphBatch*, AlphJob*, Word) -> void;
-  each: fn(AlphBatch*, AlphJob*, Word) -> void;  // called with every answer
-  ctx: rawptr;       // the program's own
+  each: fn(AlphBatch*, AlphJob*, Word) -> void;
+  ctx: rawptr;
   nudged: Word;
   begun: Word;
   again_count: Word;
@@ -574,8 +519,7 @@ export fn AlphBatch_init__ptr(b: AlphBatch*, places: AlphPlaces*)
 
 Call it as `b->init(places)`, or `b.init(places)` on a value.
 
-ties a batch to the places its pieces will go to. call it once, before
-begin.
+ties a batch to the places its pieces will go to. call it once, before begin.
 
 ### `AlphBatch_wide__ptr`
 
@@ -586,8 +530,7 @@ export fn AlphBatch_wide__ptr(b: AlphBatch*, slots: AlphBatchSlot*, count: Word)
 Call it as `b->wide(slots, count)`, or `b.wide(slots, count)` on a value.
 
 gives a batch room for `count` pieces out at once, in place of its own
-sixteen: about two for each core at work on all the machines is enough.
-call it after init, while no batch is running.
+sixteen. call it after init, while no batch is running.
 
 ### `AlphBatch_begin__ptr`
 
@@ -599,16 +542,12 @@ export fn AlphBatch_begin__ptr(b: AlphBatch*, a: AlphActor*, kind: Word, total: 
 
 Call it as `b->begin(a, kind, total, fill, took, ctx)`, or `b.begin(a, kind, total, fill, took, ctx)` on a value.
 
-starts handing out `total` pieces of a kind. fill is called for each piece
-before it goes out, with the job and the piece's number (0 to total - 1):
-it sets what the job needs (size, in, data, bytes, back, home; the job
-starts with size 1, in the piece's number and no home). it may be 0 when
-that start is all a piece needs. took is called with each piece's finished
-job: its status is ALPH_OK, ALPH_GONE for a piece no place could run, or
-ALPH_LOST for a piece of a kind done at most once whose worker was lost.
-ctx is the program's own, in b->ctx. call it from the actor that will get
-the answers. returns ALPH_OK, or ALPH_FULL when pieces of the batch before
-are still out: a batch is begun again only once it is over.
+starts handing out `total` pieces of a kind from the actor that gets the
+answers. fill (may be 0) sets up each job from the job and the piece's number
+(a job starts with size 1, in the piece's number, no home). took gets each
+finished job: status ALPH_OK, ALPH_GONE (no place could run it) or ALPH_LOST
+(at most once kind, worker lost). returns ALPH_FULL while pieces of the batch
+before are still out.
 
 ### `AlphBatch_took__ptr`
 
@@ -618,9 +557,8 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
 
 Call it as `b->took(a, m)`, or `b.took(a, m)` on a value.
 
-give the batch every message its actor gets. returns true when the
-message was the batch's: an answer, which it has passed to took, or its
-own word to itself.
+gives the batch every message its actor gets. returns true when it was the
+batch's: an answer, passed to took, or its own word to itself.
 
 ### `AlphBatch_over__ptr`
 
@@ -630,16 +568,14 @@ export fn AlphBatch_over__ptr(b: AlphBatch*) -> bool
 
 Call it as `b->over()`, or `b.over()` on a value.
 
-whether every piece of a batch that was begun has been answered. a batch
-of no pieces is over at once.
+whether every piece of a begun batch has been answered; a batch of no pieces
+is over at once.
 
 ## alph/board/board
 
-a board: what a microcontroller needs to be one machine among several,
-set up in one call. it is a node, the line to the machine at the other
-end, and an actor for each kind of work it does for the others. sizes:
-12 actors, 8 messages a mailbox, 8 kinds. a program that needs others
-puts the node and the tether together itself, as this file does.
+a board: a node, the line to the machine at the other end, and an actor for
+each kind of work, set up in one call (12 actors, 8 messages a mailbox, 8
+kinds).
 
 ### `AlphBoard`
 
@@ -647,22 +583,18 @@ puts the node and the tether together itself, as this file does.
 export struct AlphBoard {
   node: AlphNode;
   tether: AlphTether;
-  served: Word;       // jobs done for other machines
-  // goes up each time a machine asks this board's door anything. a machine
-  // that shares work with a board asks twice a second, so a board that moves
-  // something looks at heard on a timer of its own: if it has not gone up for
-  // a second or two, the machine is gone or the line is cut, and the board
-  // stops safely.
+  served: Word;
+// goes up each time a machine asks this board's door anything: a sharing
+// machine asks twice a second, so when it has not gone up for a second or two
+// the machine is gone or the line is cut, and the board stops safely.
   heard: Word;
   workers: Word[8];   // by kind: the actor that does it, 0 for none
   // by kind: the actor down the line that does it, 0 while not known
   helpers: Word[8];
   door: Word;
-  // the board's own clock, 0 for none. a board that stamps what it measures
-  // sets it to its port's alph_now: its door then says what the clock reads
-  // each time it is asked, and the machine at the other end can turn a stamp
-  // of the board's into the time all the machines share
-  // (AlphMachine_board_now).
+// the board's own clock, 0 for none: its door says what it reads, so the
+// machine at the other end can turn the board's stamps into shared time
+// (AlphMachine_board_now).
   clock: fn() -> Word;
   kinds: AlphBoardKind[8];
   actors: AlphActor[12];
@@ -692,14 +624,10 @@ export fn AlphBoard_share__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word)
 
 Call it as `b->share(kind, run)`, or `b.share(kind, run)` on a value.
 
-does a kind of work (0 to 7) for the other machines: run is given a job's
-in and returns its out. the bigger machines find out by asking that the
-board does it (see AlphMachine_board), and from then on the board is one
-more place their work can go. the board runs one job at a time, and nothing
-else while it does. a machine that hears nothing from it for two seconds
-takes it for lost, so a job should take well under that. returns ALPH_OK,
-ALPH_FULL when there is no actor left for it, ALPH_GONE for a kind that is
-not 0 to 7 or is shared already.
+does a kind of work (0 to 7) for other machines: run is given a job's in and
+returns its out. one job runs at a time and a machine takes the board for
+lost after two silent seconds. returns ALPH_OK, ALPH_FULL (no actor left) or
+ALPH_GONE (kind outside 0 to 7, or shared already).
 
 ### `AlphBoard_ask__ptr`
 
@@ -709,15 +637,11 @@ export fn AlphBoard_ask__ptr(b: AlphBoard*, a: AlphActor*, kind: Word, in: Word)
 
 Call it as `b->ask(a, kind, in)`, or `b.ask(a, kind, in)` on a value.
 
-asks the machine at the other end of the line to do a job of a kind it
-shares, whether that is a computer or another board, so two boards on one
-line share work with no bigger machine at all. the answer comes to `a` as
-ALPH_WORKED with the job's out in arg and the ref this returns, or as
-ALPH_REFUSED when that machine cannot take it. returns ALPH_FULL while the
-board does not know yet who does the kind there: it has asked, so ask again
-shortly. returns ALPH_GONE for a kind that is not 0 to 7. the line sends
-nothing again, so a program that must have its answer asks once more when
-none has come.
+asks the machine at the other end to do a job of a kind it shares. the answer
+comes to `a` as ALPH_WORKED with the job's out in arg and the ref this
+returns, or ALPH_REFUSED. returns ALPH_FULL while the kind's worker is not
+known (ask again shortly), or ALPH_GONE for a kind outside 0 to 7. the line
+sends nothing again: ask once more when no answer comes.
 
 ### `AlphBoard_run__ptr`
 
@@ -741,15 +665,8 @@ stops the board, so run returns.
 
 ## alph/board/once
 
-a kind of work a board does at most once, whatever is lost on the way:
-work that changes something, such as moving an arm. it is apart from
-alph/board/board so that a board with no such kind pays nothing for it.
-
-the board remembers the last jobs it did for each asker (alph/place/once
-says how). a job sent again is answered from that memory and not done
-again. a job from an asker the board does not know, because the board
-was restarted since, is refused as lost: that asker then knows it cannot
-tell whether the job was done.
+a kind of work a board does at most once, such as moving an arm, apart from
+alph/board/board so a board with no such kind pays nothing.
 
 ### `AlphBoardOnce`
 
@@ -761,8 +678,8 @@ export struct AlphBoardOnce {
 }
 ```
 
-one such kind: how it is done and what is remembered. the program hands
-it in.
+one such kind. a job sent again is answered from memory (alph/place/once);
+one from an asker the board does not know is refused as lost.
 
 ### `AlphBoard_share_once__ptr`
 
@@ -772,20 +689,15 @@ export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> 
 
 Call it as `b->share_once(kind, run, once)`, or `b.share_once(kind, run, once)` on a value.
 
-does a kind of work (0 to 7) for the other machines, each job at most
-once: run is given a job's in and returns its out, and `once` is the
-memory for it. the machines must ask for the kind the same way
-(AlphMachine_once). returns ALPH_OK, ALPH_FULL when there is no actor
-left for it, ALPH_GONE for a kind that is not 0 to 7 or is shared
-already.
+as AlphBoard_share, with each job done at most once: `once` is its memory.
+the machines must ask for the kind the same way (AlphMachine_once). returns
+ALPH_OK, ALPH_FULL when no actor is left, or ALPH_GONE for a kind outside 0
+to 7 or one shared already.
 
 ## alph/board/irq
 
-interrupts as messages, on a board. a source of external interrupts (a
-pin, a sensor that has a reading, a counter that wrapped) is given an
-actor and a tag: each interrupt sends that actor one message, with the
-source in arg and how many there have been in ref. the handler then runs
-like any other, outside the interrupt, so it may take its time.
+interrupts as messages: each interrupt from a source sends its actor one
+message, the source in arg and the count so far in ref.
 
 ### `AlphIrq`
 
@@ -807,8 +719,8 @@ one source: who is told, and how.
 export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word)
 ```
 
-gives the interrupts their node and the memory for `room` sources. call
-it once, before the first on.
+gives the interrupts their node and the memory for `room` sources. call it
+once, before the first on.
 
 ### `alph_irq`
 
@@ -816,41 +728,27 @@ it once, before the first on.
 export fn alph_irq(source: Word, to: Word, tag: Word, quiet: fn(Word) -> void) -> Word
 ```
 
-from now on each interrupt from `source` sends `to` a message with this
-tag. quiet, if not 0, is called in the interrupt first, to stop the device
-asking: a device that keeps asking until it is answered has to be quieted
-there, or the interrupt comes again at once. quiet should do nothing else.
-if the actor's mailbox is full the message is lost and the count still goes
-up, so the actor sees from ref that it missed some. returns ALPH_OK, or
-ALPH_FULL when every source is taken.
+from then on each interrupt from `source` sends `to` a message with this tag.
+quiet, if not 0, runs in the interrupt first to stop a device that keeps
+asking, and does nothing else. a full mailbox loses the message but the count
+goes up, so ref shows a miss. returns ALPH_OK, or ALPH_FULL when every source
+is taken.
 
 ## alph/actor/actor
 
 alph's core: actors, messages and the loop that runs them.
 
-an actor is a state and a handler. a message is four words. a node holds
-the actors and runs one message at a time. everything else (time, io, a
-gpu, other cores, other machines) is something that sends messages.
-
-a pid names a place, a slot there and which actor the slot held. a node is
-one place. mail for any other place goes to the node's far function.
-
-the node owns no memory: the caller hands it the actor slots and the
-mailboxes. what differs between devices lives in the port, picked at
-build time with -I ports/<name>.
-
 what a send returns: sent, the mailbox is full, or there is no such actor.
 
 ```mettle
 export const ALPH_OK: Word = 0;
-export const ALPH_FULL: Word = -1;  // the mailbox is full
-export const ALPH_GONE: Word = -2;  // no such actor
+export const ALPH_FULL: Word = -1;
+export const ALPH_GONE: Word = -2;
 ```
 
-a handler returns ALPH_END when its actor is finished. ALPH_CRASHED is
-the reason an actor ends with when its handler crashes. ALPH_LOST is the
-reason when an actor's machine was lost, and a job's status when no one
-can say whether it was done.
+a handler returns ALPH_END when its actor is finished. ALPH_CRASHED is the
+reason when its handler crashes. ALPH_LOST is the reason when an actor's
+machine was lost, and a job's status when no one can say whether it was done.
 
 ```mettle
 export const ALPH_END: Word = 1;
@@ -879,7 +777,7 @@ export struct AlphActor {
   node: AlphNode*;
   pid: Word;     // this slot's pid; the next one's once the actor is gone
   alive: Word;
-  queued: Word;  // on the run queue, or running
+  queued: Word;
   handle: fn(AlphActor*, AlphMsg*) -> Word;
   state: rawptr;
   mail: AlphMsg*;
@@ -888,8 +786,7 @@ export struct AlphActor {
 }
 ```
 
-an actor: a state, a handler and a mailbox. the handler is given the
-actor and one message at a time.
+an actor: a state, a handler and a mailbox.
 
 ### `AlphNode`
 
@@ -898,30 +795,30 @@ export struct AlphNode {
   gate: AlphGate;
   actors: AlphActor*;
   slots: Word;
-  room: Word;   // messages a mailbox holds
+  room: Word;
   free: AlphActor*;       // the slot free the longest: the next one used
   free_last: AlphActor*;
   first: AlphActor*;
   last: AlphActor*;
   live: Word;
   stopped: Word;
-  refs: Word;   // the last ref given out
+  refs: Word;
   place: Word;
   far: fn(AlphNode*, Word, AlphMsg*) -> Word;
-  world: rawptr;  // whoever set far
+  world: rawptr;
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
-  life: rawptr;   // whoever set ended
+  life: rawptr;
   guard: AlphGuard;
-  running: AlphActor*;  // the actor whose handler is running
-  // not 0 and not at 0: mail for other machines waits for this node to
-  // send it (src/link).
+  running: AlphActor*;
+  // not 0 and not at 0: mail for other machines waits for this node to send it
+  // (src/link).
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
-  seer: rawptr;   // whoever set seen
+  seer: rawptr;
 }
 ```
 
-a node: the actors of one place. it runs one message at a time.
+a node: the actors of one place.
 
 ### `AlphNode_init__ptr`
 
@@ -953,9 +850,9 @@ export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Wo
 
 Call it as `n->on_end(ended, life)`, or `n.on_end(ended, life)` on a value.
 
-has ended called whenever a handler returns non-zero, with the actor and
-what the handler returned, before the actor is gone. if ended returns
-non-zero the actor is not ended: it keeps its pid and its mail.
+has ended called whenever a handler returns non-zero, with the actor and what
+the handler returned, before the actor is gone. if ended returns non-zero the
+actor is not ended: it keeps its pid and mail.
 
 ### `AlphNode_on_run__ptr`
 
@@ -966,9 +863,8 @@ export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, Alp
 Call it as `n->on_run(seen, seer)`, or `n.on_run(seen, seer)` on a value.
 
 has seen called with each message right before its handler runs, on the
-node's own thread: for a record of what the node did (src/record), or a
-count of it. seen must not send. only in a port whose ALPH_ON_RUN is not 0:
-a board's port leaves it out to stay small.
+node's own thread. seen must not send. only in a port whose ALPH_ON_RUN is
+not 0; a board's port leaves it out to stay small.
 
 ### `AlphNode_bury__ptr`
 
@@ -978,9 +874,8 @@ export fn AlphNode_bury__ptr(n: AlphNode*, a: AlphActor*)
 
 Call it as `n->bury(a)`, or `n.bury(a)` on a value.
 
-for ended to call, on an actor it will let end: from here mail for it is
-refused and it counts as gone, so whoever is told next that it ended
-cannot still reach it.
+for ended to call, on an actor it will let end: mail for it is refused and it
+counts as gone, so whoever is told next that it ended cannot still reach it.
 
 ### `AlphNode_alive__ptr`
 
@@ -990,7 +885,7 @@ export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool
 
 Call it as `n->alive(pid)`, or `n.alive(pid)` on a value.
 
-whether a pid names an actor here that is alive now.
+whether a pid names an actor here that is alive.
 
 ### `AlphNode_spawn__ptr`
 
@@ -1021,9 +916,8 @@ export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word
 
 Call it as `n->deliver(to, m)`, or `n.deliver(to, m)` on a value.
 
-put for an actor here, by code already inside the node's gate: what
-gathers mail that came another way. returns ALPH_OK, ALPH_FULL or
-ALPH_GONE.
+put for an actor here, by code already inside the node's gate. returns
+ALPH_OK, ALPH_FULL or ALPH_GONE.
 
 ### `AlphNode_send__ptr`
 
@@ -1075,8 +969,8 @@ export fn AlphNode_stop__ptr(n: AlphNode*)
 
 Call it as `n->stop()`, or `n.stop()` on a value.
 
-makes run return once the handler in progress is done. before run, it
-makes the next run return at once.
+makes run return once the handler in progress is done; before run, the next
+run returns at once.
 
 ### `AlphNode_run__ptr`
 
@@ -1086,10 +980,9 @@ export fn AlphNode_run__ptr(n: AlphNode*)
 
 Call it as `n->run()`, or `n.run()` on a value.
 
-runs actors until stop. a handler that returns non-zero ends its actor,
-and what it returned is the reason. a handler that crashes ends its actor
-with ALPH_CRASHED and the node goes on (on linux, in a program built with
--s). with nothing to do the node sleeps until a message arrives.
+runs actors until stop. a handler that returns non-zero ends its actor, and
+what it returned is the reason. a handler that crashes ends its actor with
+ALPH_CRASHED and the node goes on (on linux, in a program built with -s).
 
 ### `AlphNode_turn__ptr`
 
@@ -1099,19 +992,14 @@ export fn AlphNode_turn__ptr(n: AlphNode*) -> Word
 
 Call it as `n->turn()`, or `n.turn()` on a value.
 
-runs the messages that are waiting and returns how many that was: for a
-program with a loop of its own, such as one that draws a frame each time
-round. a stop ends the turn early and is left for the next run.
+runs the messages that are waiting and returns how many ran, for a program
+with a loop of its own. a stop ends the turn early and stays for the next
+run.
 
 ## alph/cores/cores
 
-many nodes, one on each core: a thread each in a linux process, a hart each
-on a chip with several. a core is a place: an actor sends to a pid on
-another core the same way it sends next door, and the message is put
-straight into that core's node.
-
-like the node, this owns no memory: the caller hands it the cores, the
-actor slots and the mailboxes, which it shares out evenly.
+many nodes, one per core: a thread each on linux, a hart each on a chip with
+several.
 
 ### `AlphCore`
 
@@ -1133,12 +1021,12 @@ export struct AlphCores {
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
   far: fn(AlphCores*, Word, AlphMsg*) -> Word;
-  world: rawptr;  // whoever set far
-  // tried first for mail between the cores, only on the thread that runs
-  // the sending node (src/cores/lanes). a board has none: ALPH_GATHER is 0
-  // there, so the test folds away.
+  world: rawptr;
+  // tried first for mail between the cores, only on the thread that runs the
+  // sending node (src/cores/lanes). ALPH_GATHER is 0 on a board, so it folds
+  // away.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
-  ways: rawptr;  // whoever set cross
+  ways: rawptr;
 }
 ```
 
@@ -1152,9 +1040,8 @@ export fn AlphCores_join__ptr(c: AlphCores*, first: Word, far: fn(AlphCores*, Wo
 
 Call it as `c->join(first, far, world)`, or `c.join(first, far, world)` on a value.
 
-makes the cores some of the places of a wider world: theirs start at
-first, and far takes the mail for the rest. call it before the first
-spawn.
+makes the cores some of the places of a wider world: theirs start at first,
+and far takes the mail for the rest. call it before the first spawn.
 
 ### `AlphCores_init__ptr`
 
@@ -1165,8 +1052,7 @@ export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, acto
 
 Call it as `c->init(cores, count, actors, slots, mail, room)`, or `c.init(cores, count, actors, slots, mail, room)` on a value.
 
-actors holds count * slots actors, mail holds count * slots * room
-messages.
+actors holds count * slots actors, mail holds count * slots * room messages.
 
 ### `AlphCores_spawn_on__ptr`
 
@@ -1177,8 +1063,8 @@ export fn AlphCores_spawn_on__ptr(c: AlphCores*, core: Word, handle: fn(AlphActo
 
 Call it as `c->spawn_on(core, handle, state)`, or `c.spawn_on(core, handle, state)` on a value.
 
-spawns on a chosen core, counted from 0. returns the pid, or 0 when that
-core is full.
+spawns on a chosen core, counted from 0. returns the pid, or 0 when that core
+is full.
 
 ### `AlphCores_spawn__ptr`
 
@@ -1189,8 +1075,8 @@ export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -
 
 Call it as `c->spawn(handle, state)`, or `c.spawn(handle, state)` on a value.
 
-spawns on the core with the fewest actors. returns the pid, or 0 when
-every core is full.
+spawns on the core with the fewest actors. returns the pid, or 0 when every
+core is full.
 
 ### `AlphCores_alive__ptr`
 
@@ -1200,7 +1086,7 @@ export fn AlphCores_alive__ptr(c: AlphCores*, pid: Word) -> bool
 
 Call it as `c->alive(pid)`, or `c.alive(pid)` on a value.
 
-whether a pid names an actor on one of these cores that is alive now.
+whether a pid names a live actor on one of these cores.
 
 ### `AlphCores_send__ptr`
 
@@ -1230,10 +1116,9 @@ export fn AlphCores_run__ptr(c: AlphCores*)
 
 Call it as `c->run()`, or `c.run()` on a value.
 
-runs every core until stop: the first on this thread, the rest on their
-own. on linux a core keeps its thread from one run to the next, so what
-belongs to a thread (a gpu a handler opened) lasts, and running again
-costs a wake and not a new thread.
+runs every core until stop: the first on this thread, the rest on their own.
+on linux a core keeps its thread between runs, so thread state (a gpu a
+handler opened) lasts.
 
 ### `AlphCores_look__ptr`
 
@@ -1243,12 +1128,9 @@ export fn AlphCores_look__ptr(c: AlphCores*, microseconds: Word)
 
 Call it as `c->look(microseconds)`, or `c.look(microseconds)` on a value.
 
-says how long a core with nothing to run looks for new mail before it
-sleeps: at most this many microseconds. a core learns how long is worth it,
-up to this. looking saves the sleep and the wake when mail comes soon, and
-it keeps the cpu busy meanwhile. the most is 32 to begin with. 0 makes a
-core sleep at once: the least cpu, and each message that finds it asleep
-waits for it to wake. linux only. call it before run.
+the most microseconds an idle core looks for mail before it sleeps (default
+32; 0 sleeps at once: least cpu, but a message to a sleeping core waits for
+its wake). linux only. call it before run.
 
 ### `AlphCores_stop__ptr`
 
@@ -1262,21 +1144,8 @@ stops every core, so run returns. any actor or thread may call it.
 
 ## alph/cores/lanes
 
-lanes between cores, for src/cores on linux. putting into another core's
-node takes its gate, so both cores write the same lines. with lanes, a
-handler's message for another core goes instead into a ring for that pair
-of cores that only the sending core's thread writes and only the receiving
-core's thread reads, with no lock, and the receiver moves it into the
-mailbox when it runs.
-
-with lanes a sender is told ALPH_OK once the message is in the lane,
-ALPH_FULL when the lane is full, never ALPH_GONE. a message for an actor
-that is gone when it arrives is dropped, and one for a full mailbox waits
-at the head of its lane, with what is behind it, until the actor has room.
-sends from any other thread take the gate.
-
-a board has none: an interrupt runs on the hart it stops, so a hart cannot
-tell a core's own sends from others.
+lanes between cores for src/cores on linux: one ring per core pair, written
+by the sender's thread and read by the receiver's.
 
 ### `AlphLetter`
 
@@ -1293,20 +1162,20 @@ a message in a lane, with the pid it is for.
 
 ```mettle
 export struct AlphLane {
-  tail: int32;  // where the sender puts the next message
+  tail: int32;
   head_seen: int32;
   mail: AlphLetter*;
   room: int32;
   sender: int32[11];
-  head: int32;  // the next message the receiver takes
+  head: int32;
   tail_seen: int32;
   receiver: int64[7];
 }
 ```
 
-the sender's half and the receiver's half sit on lines of their own. the
-lane from a core to itself carries nothing; its tail is that core's idle:
-set while it goes to sleep, when a sender must wake it.
+the sender's half and the receiver's half sit on lines of their own. the lane
+from a core to itself carries nothing; its tail is that core's idle: set
+while it goes to sleep, when a sender must wake it.
 
 ### `AlphCores_lanes__ptr`
 
@@ -1316,21 +1185,16 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
 
 Call it as `c->lanes(lanes, mail, room)`, or `c.lanes(lanes, mail, room)` on a value.
 
-turns lanes on. lanes holds count * count lanes, mail count * count *
-room letters, and a lane holds room - 1. call it before run.
+turns on lock-free lanes. lanes holds count * count lanes, mail count * count
+* room letters, and a lane holds room - 1. a send from a core's own thread
+returns ALPH_OK once queued or ALPH_FULL, never ALPH_GONE. call it before
+run. a message for an actor gone by arrival is dropped; one for a full
+mailbox holds up the lane behind it until the actor has room.
 
 ## alph/time/time
 
-timers: a message sent later. time stays out of the core, because a timer
-is one more thing that sends messages.
-
-the timers wait in the caller's array. the port's alarm rings when the
-soonest is due: the board's timer interrupt on a microcontroller, a
-sleeping thread on linux.
-
-setting, cancelling and sending a timer each look at every slot. that is
-the smallest code, and suits tens of timers. for thousands, use the wheel
-(src/time/wheel).
+timers: a message sent later, kept in the caller's array; every call scans
+all slots, so use src/time/wheel for thousands.
 
 ### `AlphTimer`
 
@@ -1379,9 +1243,9 @@ export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: 
 
 Call it as `t->after(ms, to, tag, arg)`, or `t.after(ms, to, tag, arg)` on a value.
 
-sends tag and arg to an actor ms milliseconds from now: never sooner, and
-up to a tick later. the message carries the ref this returns (above 0) and
-comes from pid 0. returns ALPH_FULL when every timer is in use.
+sends tag and arg to an actor ms milliseconds after the call, up to a tick
+late. the message comes from pid 0 and carries the ref this returns (above
+0); returns ALPH_FULL when every timer is in use.
 
 ### `AlphTime_cancel__ptr`
 
@@ -1405,23 +1269,8 @@ no timer's message is sent after this returns. waiting timers are dropped.
 
 ## alph/time/wheel
 
-timers for programs with thousands of them: a timer wheel. it behaves as
-AlphTime does, but setting and cancelling a timer take the same time
-however many wait.
-
-the wheel is a ring of spokes, one per tick, that goes round every
-spoke_count ticks. a timer waits in the spoke of the tick it is due in, in
-a list threaded through the timers themselves. when the alarm rings the
-wheel steps tick by tick from where it stopped up to now, and in each spoke
-sends the timers due by then. a timer due a turn or more later shares the
-spoke and stays. free timers wait on a list of their own.
-
-a timer's ref says which slot it is in, so cancel goes straight to it.
-
-a turn of the wheel should be longer than most delays, or the alarm rings
-once a turn for a far timer and sends nothing. a ring more than a whole
-turn late sends what is that overdue with its spoke, so among those the
-soonest may not go first.
+a timer wheel for programs with thousands of timers: as AlphTime, but setting
+and cancelling take constant time.
 
 ### `AlphWheelTimer`
 
@@ -1438,8 +1287,8 @@ export struct AlphWheelTimer {
 }
 ```
 
-one timer on the wheel: the message it will send, when, and its
-neighbours in its spoke.
+one timer on the wheel: the message it will send, when, and its neighbours in
+its spoke.
 
 ### `AlphWheel`
 
@@ -1454,9 +1303,9 @@ export struct AlphWheel {
   mask: Word;
   free: Word;
   waiting: Word;
-  done: Word;     // the last tick whose spoke was sent
+  done: Word;
   armed: Word;
-  next: Word;     // the tick the alarm is set for, while armed
+  next: Word;
   serial: Word;
   serials: Word;  // serial stays below this, so a ref never overflows
 }
@@ -1473,9 +1322,10 @@ export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelT
 
 Call it as `w->init(node, timers, room, spokes, spoke_count)`, or `w.init(node, timers, room, spokes, spoke_count)` on a value.
 
-timers holds room timers. spokes holds spoke_count list heads, at least
-one; a count that is not a power of two is rounded down to one. messages
-go out through node.
+timers holds room timers. spokes holds spoke_count list heads (at least one,
+rounded down to a power of two); pick it so a turn is longer than most
+delays, or the alarm rings once a turn for a far timer and sends nothing.
+messages go out through node.
 
 ### `AlphWheel_after__ptr`
 
@@ -1485,9 +1335,9 @@ export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg
 
 Call it as `w->after(ms, to, tag, arg)`, or `w.after(ms, to, tag, arg)` on a value.
 
-sends tag and arg to an actor ms milliseconds from now: never sooner, and
-up to a tick later. the message carries the ref this returns (above 0)
-and comes from pid 0. returns ALPH_FULL when every timer is in use.
+sends tag and arg to an actor ms milliseconds after the call, up to a tick
+late. the message comes from pid 0 and carries the ref this returns (above
+0); returns ALPH_FULL when every timer is in use.
 
 ### `AlphWheel_cancel__ptr`
 
@@ -1513,31 +1363,6 @@ no timer's message is sent after this returns. waiting timers are dropped.
 
 places: a job goes where it will finish first.
 
-a job is a piece of work of some kind and size. a kind can be run in more
-than one way: on a cpu core or on a gpu. a place is an actor that runs jobs
-one way, so a gpu is one place and every core that takes work is another.
-
-for each way, kind and size, alph keeps how long a job takes. a new job
-goes to the place where the work already waiting plus this job's own time
-is least. a way not yet tried is tried. a way that lost is tried again once
-the time spent since is 16 times what a run of it costs, so a wrong number
-costs little and is found.
-
-work travels, data stays. a job says where its data is: its home. running
-it the other way means the data must cross first, so alph keeps separate
-times for a job run where its data is and one run away from it, and a job
-tends to stay with its data. data on the gpu that a core needs is brought
-by the gpu's own place, the only thread that may touch the gpu.
-
-a third way is another machine. a job that is one word in and one word out,
-or that carries a few bytes, can be sent to an actor there that does the
-kind's work and answers. each other machine is one more place, with its own
-work waiting, so work goes to another machine when that is where it will
-finish first, and to the one of several that is least busy.
-
-the program writes the two ways. alph only times them, so nothing here
-knows what a gpu is. linux, like the cores.
-
 the ways a job can be run, and where its data can be.
 
 ```mettle
@@ -1560,46 +1385,43 @@ export const ALPH_BACK_BYTES: Word = 1016;
 ```mettle
 export struct AlphJob {
   kind: Word;
-  size: Word;    // how much work, in the program's own unit
+  size: Word;    // in the program's own unit
   data: rawptr;
-  in: Word;      // what a job that can go to another machine is given,
-  out: Word;     // and what it gives back
-  // bytes that go with it to another machine, with its in, up to
-  // ALPH_PARCEL_BYTES, and how many: 0 for none.
+  in: Word;
+  out: Word;
+  // bytes sent with its in, up to ALPH_PARCEL_BYTES, and how many: 0 for none.
   bytes: uint8*;
   count: Word;
-  // where bytes the job gives back are put, 0 for none, how many fit there
-  // (from another machine at most ALPH_BACK_BYTES), and how many came.
+  // where bytes the job gives back go, 0 for none; how many fit (at most
+  // ALPH_BACK_BYTES from another machine), how many came.
   back: uint8*;
   back_room: Word;
   back_count: Word;
   stay: Word;    // not 0: it must be done on this machine
-  // where its data is: ALPH_CPU, ALPH_GPU or ALPH_NOWHERE. alph sets it to
-  // where the job ran.
+  // ALPH_CPU, ALPH_GPU or ALPH_NOWHERE; alph sets it to where the job ran.
   home: Word;
   // ALPH_OK, ALPH_GONE when no place can run it, ALPH_FULL to ask again.
   status: Word;
-  way: Word;     // how it was run
-  ns: Word;      // how long that took, bringing its data included
+  way: Word;
+  ns: Word;      // bringing its data included
   asker: Word;
   ref: Word;
   owed: Word;
   at: Word;      // which of the kind's times this run is
   was_home: Word;  // its home when its place was picked
   moved: Word;   // ns spent bringing its data
-  far_ref: Word; // the ref its request to another machine carries,
-  far_to: Word;  // the worker it went to,
-  far_seen: Word; // how many answers its place had had by then,
-  far_resent: Word; // a job done at most once: it was sent a second time,
-  far_asked: Word;  // and when it was last sent,
-  began: Word;   // and when
+  far_ref: Word;
+  far_to: Word;
+  far_seen: Word;
+  far_resent: Word;  // done at most once and sent a second time
+  far_asked: Word;
+  began: Word;
   to: AlphPlace*;
   next: AlphJob*;
 }
 ```
 
-a job: what it is, what it is given, and, once done, what came of it. the
-program fills in the first fields and alph the rest.
+a job: the program sets kind to home, alph the rest.
 
 ### `AlphKind`
 
@@ -1608,17 +1430,15 @@ export struct AlphKind {
   cpu: fn(AlphJob*) -> Word;
   gpu: fn(AlphJob*) -> Word;
   bring: fn(AlphJob*) -> Word;
-  // called when a job's place is picked, 0 for none (fit).
   fit: fn(AlphJob*, Word, rawptr) -> void;
   fit_ctx: rawptr;
-  once: Word;      // a job of this kind is never done twice
-  // an actor on another machine that does this kind's work, 0 when no machine
-  // does.
+  once: Word;
+  // the actor on another machine that does this kind, 0 when none.
   far: Word;
-  off: Word[3];    // this way cannot run the kind
+  off: Word[3];
   warm: Word[3];   // its first run is over: that one pays for starting up
-  // times are kept by way, by whether the data was at home there or had to
-  // cross, and by size.
+  // times are kept by way, by whether the data was at home or had to cross, and
+  // by size.
   est: Word[192];   // ns a job takes on average, 0 when not known
   low: Word[192];   // ns it takes when nothing gets in its way
   last: Word[192];  // the time before, 0 when there was none
@@ -1640,8 +1460,7 @@ export struct AlphTimes {
 }
 ```
 
-a far place's own times for one kind of work, by size. without them every
-far place goes by the kind's one time for work sent away.
+a far place's own times for one kind of work, by size.
 
 ### `AlphPlace`
 
@@ -1650,44 +1469,44 @@ export struct AlphPlace {
   places: AlphPlaces*;
   pid: Word;
   way: Word;
-  waiting: Word;      // jobs sent here and not yet done
-  backlog: Word;      // the ns they are expected to take
+  waiting: Word;
+  backlog: Word;      // ns they are expected to take
   ran: Word;
   unsent: AlphJob*;   // done, but the asker's mailbox was full
-  nudged: Word;       // a nudge is on its way
+  nudged: Word;
   open: AlphJob*;     // sent to another machine and not yet answered
   far_refs: Word;
   // a far place: by kind, the actor on its machine that does it, 0 for none.
   workers: Word[16];
-  looking: Word;      // a timer to look at the open jobs is set
-  limit: Word;        // no more jobs than this here at once, 0 for any number
-  wide: Word;         // how many jobs it does at once, 0 when not known
-  answers: Word;      // a far place: answers that have come back,
-  answered: Word;     // and when the last one did
-  // the last jobs given up on: the ref each went out with, when, and its kind
-  // times 192 plus which of the kind's times it is.
+  looking: Word;
+  limit: Word;        // 0 for any number
+  wide: Word;         // 0 when not known
+  answers: Word;
+  answered: Word;
+  // the last jobs given up on: ref, when, and kind times 192 plus the index of
+  // the kind's time.
   gave_ref: Word[4];
   gave_began: Word[4];
   gave_at: Word[4];
   gave_next: Word;
-  // by kind, for jobs done at most once: 0 the worker must be said hello to,
-  // 1 hello sent, 2 it answered.
+  // by kind, for jobs done at most once: 0 say hello first, 1 hello sent, 2
+  // answered.
   once_known: Word[16];
-  once_ref: Word[16];    // the last ref given out in this run of refs
-  once_hello: Word[16];  // the ref of the hello sent
-  once_at: Word[16];     // when it was sent
-  once_run: Word[16];    // the run it started
+  once_ref: Word[16];
+  once_hello: Word[16];
+  once_at: Word[16];
+  once_run: Word[16];
   // a far place, by kind: ns from one answer to the next while it has work, 0
   // when not known.
   pace: Word[16];
-  busy: Word;         // it still had work when its last answer came,
-  paced: Word;        // and when that was
+  busy: Word;         // it still had work when its last answer came
+  paced: Word;
   // a far place's own times, one for each of its first own_kinds kinds, 0 for
   // none.
   own: AlphTimes*;
   own_kinds: Word;
-  // a far place: a job with this many bytes or more does not fit its machine,
-  // 0 when none was refused.
+  // a far place: a job with this many bytes or more does not fit its machine, 0
+  // when none was refused.
   too_big: Word;
 }
 ```
@@ -1704,9 +1523,9 @@ export struct AlphPlaces {
   count: Word;
   kinds: AlphKind*;
   kind_count: Word;
-  time: AlphTime*;  // for far jobs that are never answered, 0 for none
-  link: AlphLink*;  // for far jobs that carry bytes, 0 for none
-  late: Word;       // far jobs given up on and placed again
+  time: AlphTime*;
+  link: AlphLink*;
+  late: Word;
 }
 ```
 
@@ -1731,9 +1550,8 @@ export fn AlphPlaces_kind__ptr(p: AlphPlaces*, kind: Word, cpu: fn(AlphJob*) -> 
 
 Call it as `p->kind(kind, cpu, gpu)`, or `p.kind(kind, cpu, gpu)` on a value.
 
-says how a kind is run each way. a way the kind does not have is 0. each
-returns 0, or non-zero when it cannot run here (no gpu, say): the job then
-goes another way and that way is not tried again.
+says how a kind is run each way, 0 for a way it lacks. a run returns non-zero
+when it cannot run here (no gpu), and that way is then not tried again.
 
 ### `AlphPlaces_once__ptr`
 
@@ -1743,15 +1561,9 @@ export fn AlphPlaces_once__ptr(p: AlphPlaces*, kind: Word)
 
 Call it as `p->once(kind)`, or `p.once(kind)` on a value.
 
-says that a job of this kind is never done twice, whatever is lost on the
-way: for work that changes something, such as moving an arm. on this
-machine a job runs once anyway. sent to another machine it goes as
-ALPH_WORK_ONCE, to a worker that remembers what it has done (a board or a
-machine does, see alph/place/once). a job not answered is sent again to the
-same worker and never placed anywhere else. if the worker or its machine is
-lost, or was restarted, the job comes back with the status ALPH_LOST: it
-may or may not have been done, and the program decides. such a job carries
-a word, not bytes, and gives a word back. call it after kind.
+a job of this kind is never done twice. far, it goes as ALPH_WORK_ONCE; if
+its worker is lost the job returns ALPH_LOST (it may have been done). carries
+one word, no bytes. call it after kind.
 
 ### `AlphPlaces_bring__ptr`
 
@@ -1761,10 +1573,8 @@ export fn AlphPlaces_bring__ptr(p: AlphPlaces*, kind: Word, bring: fn(AlphJob*) 
 
 Call it as `p->bring(kind, bring)`, or `p.bring(kind, bring)` on a value.
 
-says how a kind's data on the gpu is brought to the host. it runs on the
-gpu's place and returns 0, or non-zero when it could not, after which it is
-not tried again. without it, a job whose data is on the gpu runs only
-there. call it after kind.
+sets how a kind's data on the gpu is brought to the host: bring returns
+non-zero when it could not, and is then not tried again. call it after kind.
 
 ### `AlphPlaces_fit__ptr`
 
@@ -1774,10 +1584,8 @@ export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word
 
 Call it as `p->fit(kind, fit, ctx)`, or `p.fit(kind, fit, ctx)` on a value.
 
-has fit called whenever a place is picked for a job of this kind, with the
-job, the place's way (ALPH_CPU, ALPH_GPU or ALPH_FAR) and ctx, on the
-thread that asked, before the job is sent there. it may change what the job
-carries to suit the way: more work for a gpu, say. call it after kind.
+calls fit with the job, the place's way and ctx when a place is picked, on
+the asking thread. it may change what the job carries. call it after kind.
 
 ### `AlphPlaces_far_at__ptr`
 
@@ -1787,15 +1595,10 @@ export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker
 
 Call it as `p->far_at(place, kind, worker)`, or `p.far_at(place, kind, worker)` on a value.
 
-says which actor on another machine does a kind's work, for one far place:
-the place with pid `place` is that machine. the actor is sent ALPH_WORK
-with the job's in as arg, and answers ALPH_WORKED with the job's out and
-the same ref, or ALPH_REFUSED with arg ALPH_FULL when it cannot take the
-job now and ALPH_GONE when it never can. a worker of 0 takes the kind away
-from that machine. call it after kind, with a kind below 16. for the
-machine's loss to be noticed, have the far place watch the worker: it
-treats ALPH_ENDED from a worker as the end of its work there. returns
-ALPH_GONE when there is no such far place or kind.
+sets the actor on another machine that does a kind for far place `place`, 0
+to take it away. kind is below 16: call after kind. have the place watch the
+worker so ALPH_ENDED ends its work. returns ALPH_GONE if no such place or
+kind.
 
 ### `AlphPlaces_limit__ptr`
 
@@ -1805,13 +1608,9 @@ export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word
 
 Call it as `p->limit(place, jobs)`, or `p.limit(place, jobs)` on a value.
 
-lets a place have no more than `jobs` jobs at once, 0 for any number. it is
-for a small machine, such as a board, whose mailbox must not be overrun and
-which does its jobs one after another. so a far place with a limit is sent
-no job with bytes, and a job out to it is taken for lost only when the
-place has gone quiet or has answered twice its limit of later jobs. a job
-that finds every place that could run it at its limit is answered
-ALPH_FULL. returns ALPH_GONE when there is no such place.
+lets a place have no more than `jobs` jobs at once, 0 for any number. for a
+small machine such as a board that does jobs one after another: it gets no
+bytes. returns ALPH_GONE when there is no such place.
 
 ### `AlphPlaces_wide__ptr`
 
@@ -1821,12 +1620,9 @@ export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word
 
 Call it as `p->wide(place, jobs)`, or `p.wide(place, jobs)` on a value.
 
-says how many jobs a place does at once: 1 for a core or a gpu, which is
-what a place starts with, and for another machine the cores it works on. a
-far place is then costed as that many workers before any answer has shown
-its pace, and an offered job (offer) is not left waiting behind more than
-one other at each worker. 0 is for not known. returns ALPH_GONE when there
-is no such place.
+sets how many jobs a place does at once: 1 for a core or a gpu (the start
+value), for another machine its cores, 0 when not known. returns ALPH_GONE
+when there is no such place.
 
 ### `AlphPlaces_own__ptr`
 
@@ -1836,11 +1632,8 @@ export fn AlphPlaces_own__ptr(p: AlphPlaces*, place: Word, times: AlphTimes*, ki
 
 Call it as `p->own(place, times, kinds)`, or `p.own(place, times, kinds)` on a value.
 
-gives a far place times of its own: `times` is an array with one entry for
-each of the first `kinds` kinds. the place then learns how long that
-machine takes, apart from every other, so a slow machine and a quick one
-that do the same kind are told apart. returns ALPH_GONE when there is no
-such far place.
+gives a far place times of its own: one entry of `times` for each of the
+first `kinds` kinds. returns ALPH_GONE when there is no such far place.
 
 ### `AlphPlaces_look__ptr`
 
@@ -1850,9 +1643,8 @@ export fn AlphPlaces_look__ptr(p: AlphPlaces*, a: AlphActor*, place: Word) -> Wo
 
 Call it as `p->look(a, place)`, or `p.look(a, place)` on a value.
 
-has a far place look now for jobs out too long. the place looks by itself
-on the places' clock; this is for a program that wants to be sure of it
-when timers may have run out.
+has a far place look for jobs out too long; use it when timers may have run
+out.
 
 ### `AlphPlaces_far__ptr`
 
@@ -1862,7 +1654,7 @@ export fn AlphPlaces_far__ptr(p: AlphPlaces*, kind: Word, worker: Word)
 
 Call it as `p->far(kind, worker)`, or `p.far(kind, worker)` on a value.
 
-the same for a program with one far place: its first.
+far_at for a program with one far place: its first.
 
 ### `AlphPlaces_clock__ptr`
 
@@ -1872,10 +1664,9 @@ export fn AlphPlaces_clock__ptr(p: AlphPlaces*, time: AlphTime*)
 
 Call it as `p->clock(time)`, or `p.clock(time)` on a value.
 
-gives the places a clock. with it, a job sent to another machine that is
-not answered in eight times its usual time (and at least a second) is given
-up on and placed again, so a request or an answer that was lost costs a
-wait, not the job. without it such a job waits for ever.
+gives the places a clock: a far job not answered in eight times its usual
+time (one second at least) is placed again. without a clock a far job whose
+request or answer was lost waits for ever.
 
 ### `AlphPlaces_net__ptr`
 
@@ -1885,10 +1676,9 @@ export fn AlphPlaces_net__ptr(p: AlphPlaces*, link: AlphLink*)
 
 Call it as `p->net(link)`, or `p.net(link)` on a value.
 
-gives the places the link, so a job for another machine can carry bytes
-(job->bytes and job->count). its worker then gets ALPH_WORK_BYTES with a
-parcel in arg, which it gives back to its own link when it has read it, and
-the job's in is not sent. give the link its parcels first.
+gives the places the link so a far job can carry bytes. give the link its
+parcels first. the worker gets ALPH_WORK_BYTES with a parcel and gives it
+back to its link when read.
 
 ### `AlphPlaces_add__ptr`
 
@@ -1909,9 +1699,9 @@ export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word,
 
 Call it as `p->on_core(cores, core, way)`, or `p.on_core(cores, core, way)` on a value.
 
-a new place on one core. a gpu's place wants a core to itself: a gpu
-belongs to the one thread that opened it. returns its pid, or 0 when the
-core or the places are full. set places up one at a time.
+a new place on one core; a gpu's place needs a core to itself, as a gpu
+belongs to the thread that opened it. returns its pid, 0 when the core or the
+places are full. set places up one at a time.
 
 ### `AlphPlaces_ask__ptr`
 
@@ -1921,12 +1711,9 @@ export fn AlphPlaces_ask__ptr(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> W
 
 Call it as `p->ask(a, job)`, or `p.ask(a, job)` on a value.
 
-sends a job to the place where it should finish first. the answer is an
-ALPH_DONE message with the job in arg and the ref this returns. from here
-until that answer the job is alph's: leave it where it is and do not read
-or write it. set its kind, size and home first. returns ALPH_FULL when that
-place's mailbox is full, ALPH_GONE when no place can run the kind or there
-is no such kind.
+sends a job to the place where it should finish first; set kind, size and
+home first. the job is alph's until its ALPH_DONE answer. returns ALPH_FULL
+when that place's mailbox is full, ALPH_GONE when no place can run the kind.
 
 ### `AlphPlaces_offer__ptr`
 
@@ -1936,11 +1723,8 @@ export fn AlphPlaces_offer__ptr(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) ->
 
 Call it as `p->offer(a, job)`, or `p.offer(a, job)` on a value.
 
-like ask, for a program with more jobs than places, which a batch is: a job
-that would only wait behind others at every place that could run it is not
-sent, and the answer is ALPH_FULL. offer it again when an answer to another
-job is back. so jobs are placed late, when it is known which place is free,
-and none sits in a slow place's queue.
+like ask, but a job that would only wait at every place is not sent:
+ALPH_FULL. offer it again when an answer to another job is back.
 
 ### `alph_place_run`
 
@@ -1952,9 +1736,8 @@ the handler of every place.
 
 ## alph/place/words
 
-what a machine that hands out work and a worker on another machine say to
-each other. they are apart from the places so that a board, which is too
-small for the places, can still be a worker.
+the messages between a machine that hands out work and a worker on another
+machine.
 
 to a worker on another machine: arg is the job's in.
 
@@ -1974,8 +1757,8 @@ as ALPH_WORK, for a job with bytes: arg is a parcel.
 export const ALPH_WORK_BYTES: Word = -17;
 ```
 
-as ALPH_WORKED, for a job that gives bytes back: arg is a parcel, its first
-8 bytes the job's out.
+as ALPH_WORKED, for bytes given back: arg is a parcel, its first 8 bytes the
+out.
 
 ```mettle
 export const ALPH_WORKED_BYTES: Word = -20;
@@ -1994,15 +1777,14 @@ as ALPH_WORK, for a job that must not be done twice (see alph/place/once).
 export const ALPH_WORK_ONCE: Word = -21;
 ```
 
-to a worker before the first ALPH_WORK_ONCE: a new run of refs starts at
-ref. it answers the same back.
+to a worker before the first ALPH_WORK_ONCE: a new run of refs starts at ref.
 
 ```mettle
 export const ALPH_HELLO: Word = -22;
 ```
 
-as ALPH_WORK_BYTES, for more bytes than a parcel holds: arg is a long
-buffer, or 0 when they did not fit there.
+as ALPH_WORK_BYTES, for bytes beyond a parcel: arg is a long buffer, 0 if
+they did not fit.
 
 ```mettle
 export const ALPH_WORK_LONG: Word = -23;
@@ -2022,22 +1804,8 @@ export const ALPH_SHARED: Word = 1073741824;
 
 ## alph/place/once
 
-what a worker remembers so that a job is never done twice. an asker that
-wants that sends its jobs as ALPH_WORK_ONCE and says ALPH_HELLO first. the
-worker keeps, for each of eight askers, the last four jobs it did for it
-and what each gave. a job sent again is answered from that memory and not
-done again.
-
-a ref is a run of jobs and a number in it: the run in the high bits, the
-number in the low twelve. a hello starts a new run and wipes what was
-remembered of that asker. a job of any other run is a stranger's: the
-worker says it does not know it, and the asker then counts the job as lost
-(done or not, it cannot tell) and says hello again. a ref at or under the
-floor is an old copy and is dropped.
-
-checked by exploring every order of loss, delay, restart and reboot for
-small sizes. it holds as long as the way between the two delivers no
-message twice, which the link and the tether do not.
+what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done
+twice.
 
 new: do it, then call done or undo.
 
@@ -2051,7 +1819,7 @@ done before: answer again with what it gave.
 export const ALPH_ONCE_DONE: Word = 1;
 ```
 
-being done now: say nothing, the answer is coming.
+being done now: say nothing.
 
 ```mettle
 export const ALPH_ONCE_BUSY: Word = 2;
@@ -2073,18 +1841,18 @@ export const ALPH_ONCE_STRANGER: Word = 4;
 
 ```mettle
 export struct AlphOnce {
-  asker: Word[8];   // who, 0 for a free row
-  floor: Word[8];   // refs at or under it are old
-  // when the row was last used: the least is given up for a ninth asker.
+  asker: Word[8];
+  floor: Word[8];
   last: Word[8];
-  ref: Word[32];    // four for each asker, 0 for none
+  ref: Word[32];
   out: Word[32];
   busy: Word[32];
   clock: Word;
 }
 ```
 
-what one worker remembers: eight askers, and four jobs for each.
+eight askers, four jobs each. a ref is a run in the high bits and a number
+in the low twelve. the way must deliver no message twice.
 
 ### `AlphOnce_init__ptr`
 
@@ -2094,7 +1862,7 @@ export fn AlphOnce_init__ptr(o: AlphOnce*)
 
 Call it as `o->init()`, or `o.init()` on a value.
 
-forgets everything: no asker is known.
+no asker is known after this.
 
 ### `AlphOnce_hello__ptr`
 
@@ -2104,11 +1872,8 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool
 
 Call it as `o->hello(from, h)`, or `o.hello(from, h)` on a value.
 
-an asker's hello: a new run of refs starts at h, and what was remembered of
-that asker is forgotten. with eight askers known already, the one heard
-from longest ago is given up, unless a job of its is being done right now.
-returns false when no row can be had: the hello is then not answered, and
-the asker says it again.
+a new run of refs starts at h and that asker's jobs are forgotten. false when
+no row is free: say hello again.
 
 ### `AlphOnce_seen__ptr`
 
@@ -2129,9 +1894,8 @@ export fn AlphOnce_begin__ptr(o: AlphOnce*, from: Word, ref: Word)
 
 Call it as `o->begin(from, ref)`, or `o.begin(from, ref)` on a value.
 
-remembers a job as being done. if that makes five for its asker, the oldest
-is forgotten and the floor moves up to it. call it only after seen said
-ALPH_ONCE_RUN.
+call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the
+floor up.
 
 ### `AlphOnce_done__ptr`
 
@@ -2141,7 +1905,7 @@ export fn AlphOnce_done__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word)
 
 Call it as `o->done(from, ref, out)`, or `o.done(from, ref, out)` on a value.
 
-the job is done and gave out.
+records what the job gave.
 
 ### `AlphOnce_undo__ptr`
 
@@ -2151,25 +1915,13 @@ export fn AlphOnce_undo__ptr(o: AlphOnce*, from: Word, ref: Word)
 
 Call it as `o->undo(from, ref)`, or `o.undo(from, ref)` on a value.
 
-the job was not done after all (no room for it): it is forgotten, so a copy
-sent again may be done.
+forgets a job that had no room, so a copy sent again may run.
 
 ## alph/life/life
 
-lives: what happens when an actor ends.
-
-a handler that returns non-zero ends its actor, and what it returned is the
-reason: ALPH_END for an actor that is finished, anything else for one that
-failed.
-
-an actor that watches another is sent ALPH_ENDED when it ends, with the
-reason. watching one that is already gone says so at once.
-
-a kept actor that fails is not ended. its state is set up again and it goes
-on, with the same pid and the mail it had, so nothing that knows it has to
-learn a new pid. after its last allowed restart it ends like any other.
-
-the memory is the caller's: an array of watches and an array of keeps.
+lives: what happens when an actor ends. a handler that returns non-zero ends
+its actor with that return as the reason (ALPH_END when finished, else
+failed).
 
 to a watcher: from is the actor, arg the reason, ref the watch.
 
@@ -2198,13 +1950,12 @@ one watch: who is told when which actor ends.
 export struct AlphKeep {
   pid: Word;      // 0 while the slot is free
   reset: fn(rawptr) -> void;
-  left: Word;     // restarts still allowed
+  left: Word;
   restarts: Word;
 }
 ```
 
-one kept actor: how its state is set up again and how many restarts it
-has left.
+one kept actor: how its state is set up again, and its restarts left.
 
 ### `AlphLife`
 
@@ -2230,10 +1981,10 @@ export fn AlphLife_settle__ptr(l: AlphLife*)
 
 Call it as `l->settle()`, or `l.settle()` on a value.
 
-tells every watcher that is still owed word because its mailbox was full.
-alph calls it whenever something ends or is watched. nothing calls it
-when the mailbox empties, so a program that fills its watchers' mailboxes
-calls it now and then.
+tells every watcher owed word because its mailbox was full. alph calls it
+whenever something ends or is watched; nothing calls it when a mailbox
+empties, so a program that fills its watchers' mailboxes calls it from time
+to time.
 
 ### `AlphLife_init__ptr`
 
@@ -2255,10 +2006,10 @@ export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word
 
 Call it as `l->watch(watcher, target)`, or `l.watch(watcher, target)` on a value.
 
-has watcher sent ALPH_ENDED when target ends. returns the watch's ref
-(above 0), ALPH_GONE when the target is already gone, ALPH_FULL when
-every watch is in use. a target on another machine cannot be checked: it
-is watched, and ends for its watchers when its machine is lost.
+has watcher sent ALPH_ENDED when target ends. returns the watch's ref (above
+0), ALPH_GONE when target is already gone, ALPH_FULL when every watch is in
+use. a target on another machine ends for its watchers when its machine is
+lost.
 
 ### `AlphLife_watch_as__ptr`
 
@@ -2268,9 +2019,9 @@ export fn AlphLife_watch_as__ptr(l: AlphLife*, watcher: Word, target: Word, ref:
 
 Call it as `l->watch_as(watcher, target, ref)`, or `l.watch_as(watcher, target, ref)` on a value.
 
-a watch made for a watcher on another machine, under the ref that
-machine chose: its door asks for it. returns ALPH_OK, ALPH_GONE when the
-target is already gone, ALPH_FULL when every watch is in use.
+a watch for a watcher on another machine, under the ref that machine chose:
+its door asks for it. returns ALPH_OK, ALPH_GONE when the target is already
+gone, ALPH_FULL when every watch is in use.
 
 ### `AlphLife_ended_far__ptr`
 
@@ -2290,8 +2041,8 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word
 
 Call it as `l->unwatch(ref)`, or `l.unwatch(ref)` on a value.
 
-stops watching. ALPH_GONE when the watch is over or its message is on
-the way.
+stops watching. ALPH_GONE when the watch is over or its message is on the
+way.
 
 ### `AlphLife_keep__ptr`
 
@@ -2301,10 +2052,10 @@ export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
 
 Call it as `l->keep(pid, reset, times)`, or `l.keep(pid, reset, times)` on a value.
 
-keeps an actor: when its handler fails, reset is called on its state and
-it goes on, up to times times. keeping it again sets times anew. returns
-ALPH_FULL when every keep is in use, ALPH_GONE when the actor is not on
-these cores or not alive.
+when its handler fails, reset is called on its state and it goes on with the
+same pid and mail, up to times times (keeping again sets times anew); then it
+ends like any other. returns ALPH_FULL when every keep is in use, ALPH_GONE
+when the actor is not on these cores or not alive.
 
 ### `AlphLife_lost__ptr`
 
@@ -2314,21 +2065,14 @@ export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word)
 
 Call it as `l->lost(first, count)`, or `l.lost(first, count)` on a value.
 
-a machine was lost: every actor watched on its places has ended, with the
-reason ALPH_LOST, and the watches kept here for its watchers are over.
-first and count are the machine's places, as a link's ALPH_DOWN gives them.
+a machine was lost: every actor watched on its places ends with ALPH_LOST,
+and the watches kept here for its watchers are over. first and count are the
+machine's places, as a link's ALPH_DOWN gives them.
 
 ## alph/record/record
 
-a record of the last messages a node ran, for after something went wrong.
-each message is written down right before its handler runs, and the record
-forgets the oldest: when an actor crashes, the newest entry is the message
-that did it. the memory is the caller's and begins with a few words that
-say how to read the rest, so memory that outlives the program (a file:
-src/record/file) can be read by another program. with a clock every entry
-says when it ran, and several records (one for each core, or each machine)
-can be read as one, in order. it needs a port with ALPH_ON_RUN, which a
-board's port leaves out.
+a record of the last messages a node ran, for after something went wrong;
+needs a port with ALPH_ON_RUN.
 
 ### `AlphSeen`
 
@@ -2351,10 +2095,10 @@ one message that was run.
 export struct AlphRecordHead {
   mark: Word;
   room: Word;   // entries it holds, a power of two
-  count: Word;  // messages recorded since it was set up
-  place: Word;  // the node's place
+  count: Word;
+  place: Word;
   per_ms: Word; // the clock's steps in a millisecond; 0 with no clock
-  stamp: Word;  // the clock read this
+  stamp: Word;
   now: Word;    // when the time was this, in nanoseconds
   spare: Word;
 }
@@ -2373,6 +2117,8 @@ export struct AlphRecord {
 }
 ```
 
+one node's record: its memory and the clock that stamps entries.
+
 ### `AlphRecord_init__ptr`
 
 ```mettle
@@ -2382,9 +2128,8 @@ export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> W
 Call it as `r->init(memory, bytes)`, or `r.init(memory, bytes)` on a value.
 
 sets up an empty record in memory of that many bytes. returns how many
-messages it holds: the largest power of two that fits, at 48 bytes each
-after the first 64. 0 when not even one fits: such a record is not to
-be read.
+messages it holds (a power of two, 48 bytes each after the first 64), 0 when
+none fits: such a record is not to be read.
 
 ### `AlphRecord_open__ptr`
 
@@ -2394,9 +2139,9 @@ export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> W
 
 Call it as `r->open(memory, bytes)`, or `r.open(memory, bytes)` on a value.
 
-reads a record that is already in memory: one another program left in a
-file, or this one before it was started again. returns how many messages
-it holds, or -1 when the memory is not a record.
+reads a record left in memory by another program or by this one before a
+restart. returns how many messages it holds, or -1 when the memory is not a
+record.
 
 ### `AlphRecord_timed__ptr`
 
@@ -2406,9 +2151,8 @@ export fn AlphRecord_timed__ptr(r: AlphRecord*, clock: fn() -> Word, per_ms: Wor
 
 Call it as `r->timed(clock, per_ms)`, or `r.timed(clock, per_ms)` on a value.
 
-has every entry stamped with what clock returns, which goes up by per_ms
-in a millisecond. the clock is called once a message, so its cost is the
-record's.
+stamps every entry with what clock returns, called once a message; per_ms is
+its steps in a millisecond.
 
 ### `AlphRecord_at__ptr`
 
@@ -2419,7 +2163,7 @@ export fn AlphRecord_at__ptr(r: AlphRecord*, stamp: Word, now: Word)
 Call it as `r->at(stamp, now)`, or `r.at(stamp, now)` on a value.
 
 says what time it was, in nanoseconds, when the clock read stamp. say it
-again whenever the time is known better: when reads from then on.
+again whenever the time is known better.
 
 ### `AlphRecord_when__ptr`
 
@@ -2440,8 +2184,7 @@ export fn AlphRecord_bytes__ptr(r: AlphRecord*) -> Word
 
 Call it as `r->bytes()`, or `r.bytes()` on a value.
 
-how many bytes of its memory the record uses: where the next one starts
-when several lie one after another.
+how many bytes of its memory the record uses: where the next record starts.
 
 ### `AlphRecord_on__ptr`
 
@@ -2451,8 +2194,8 @@ export fn AlphRecord_on__ptr(r: AlphRecord*, n: AlphNode*)
 
 Call it as `r->on(n)`, or `r.on(n)` on a value.
 
-starts recording what a node runs. call it before the node runs. a node
-has one record. a record that holds nothing records nothing.
+starts recording what a node runs: call it before the node runs. a node has
+one record.
 
 ### `AlphRecord_held__ptr`
 
@@ -2462,7 +2205,7 @@ export fn AlphRecord_held__ptr(r: AlphRecord*) -> Word
 
 Call it as `r->held()`, or `r.held()` on a value.
 
-how many messages the record holds now.
+how many messages the record holds.
 
 ### `AlphRecord_count__ptr`
 
@@ -2472,8 +2215,7 @@ export fn AlphRecord_count__ptr(r: AlphRecord*) -> Word
 
 Call it as `r->count()`, or `r.count()` on a value.
 
-how many messages were recorded since it was set up, the forgotten ones
-too.
+how many messages were recorded since it was set up, forgotten ones too.
 
 ### `AlphRecord_back__ptr`
 
@@ -2483,8 +2225,8 @@ export fn AlphRecord_back__ptr(r: AlphRecord*, back: Word) -> AlphSeen*
 
 Call it as `r->back(back)`, or `r.back(back)` on a value.
 
-the message run `back` messages before the last one: 0 is the last. back
-must be less than held.
+the message run back messages before the last: 0 is the last. back must be
+less than held.
 
 ### `alph_records_init`
 
@@ -2492,9 +2234,8 @@ must be less than held.
 export fn alph_records_init(r: AlphRecord*, count: Word, memory: uint8*, bytes: Word) -> Word
 ```
 
-sets up count records one after another in memory of that many bytes,
-each with the same room. returns the room, 0 when the memory is too
-small.
+sets up count records one after another in memory, each with the same room.
+returns the room, 0 when the memory is too small.
 
 ### `alph_records_open`
 
@@ -2502,17 +2243,13 @@ small.
 export fn alph_records_open(r: AlphRecord*, most: Word, memory: uint8*, bytes: Word) -> Word
 ```
 
-reads the records that lie one after another in memory, up to most of
-them. returns how many there are.
+reads the records one after another in memory, up to most. returns how many
+there are.
 
 ## alph/record/file
 
-what a record takes from linux: a file for its memory, so that what it
-holds is still there when the program is gone, however it went, and the
-cpu's count of cycles for its clock.
-
-a file under /dev/shm is in memory only: it costs no disk, and lasts
-until the machine restarts.
+a record's memory is a file that outlives the program (under /dev/shm: memory
+only, lost at restart), its clock the cpu's cycle count.
 
 ### `alph_record_file`
 
@@ -2520,10 +2257,9 @@ until the machine restarts.
 export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8*
 ```
 
-opens a file as memory, making it when it is not there. with bytes above
-0 the file is made that long. with 0 it is taken as long as it is, to
-read what another program left. returns the memory and puts its length
-in *length, or returns 0 when the file cannot be opened.
+opens a file as memory, making it when missing: bytes above 0 makes it that
+long, 0 takes it as long as it is. puts the length in *length. returns 0 when
+the file cannot be opened.
 
 ### `alph_record_stamp`
 
@@ -2539,8 +2275,8 @@ a clock for a record: the cpu's count.
 export fn alph_record_per_ms() -> Word
 ```
 
-how far that clock goes in a millisecond. it sleeps two milliseconds to
-measure it.
+how far that clock goes in a millisecond, measured by sleeping two
+milliseconds.
 
 ## alph/record/show
 
@@ -2552,16 +2288,15 @@ prints what records hold.
 export fn alph_record_show(r: AlphRecord*, records: Word, most: Word)
 ```
 
-prints the last `most` messages of count records, oldest first, one to a
-line: when it ran, in microseconds before the last one, the actor it was
-for as place:slot.turn, its tag, arg and ref, and who sent it. records
-with clocks are read as one, in the order things ran. without clocks
-they are printed one after another. up to 64 records.
+prints the last `most` messages of up to 64 records, oldest first, one to a
+line: microseconds before the last, actor as place:slot.turn, tag, arg, ref
+and sender. records with clocks are read as one in running order, else one
+after another.
 
 ## alph/name/name
 
-names: a number a program chooses, for a pid it wants found. the names wait
-in the caller's array.
+names: a number a program chooses for a pid it wants found, kept in the
+caller's array.
 
 ### `AlphName`
 
@@ -2604,8 +2339,8 @@ export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word
 
 Call it as `n->set(name, pid)`, or `n.set(name, pid)` on a value.
 
-gives a pid a name, or gives the name to another pid. returns ALPH_FULL
-when every name is in use.
+gives a pid a name, or moves the name to another pid. returns ALPH_FULL when
+every name is in use.
 
 ### `AlphNames_get__ptr`
 
@@ -2625,21 +2360,13 @@ export fn AlphNames_forget__ptr(n: AlphNames*, name: Word)
 
 Call it as `n->forget(name)`, or `n.forget(name)` on a value.
 
-takes a name away. a name is not taken away when its actor ends: sends to
-it are then refused as for any actor that is gone.
+takes a name away. it is not taken away when its actor ends: sends to it are
+then refused as for any gone actor.
 
 ## alph/door/door
 
 the door: the first actor of a machine, at a pid any other machine can work
-out. through it an actor finds another machine's actors by name and watches
-them, with nothing but messages.
-
-finding: find asks a machine's door for the pid behind a name, and the
-answer is an ALPH_HERE message.
-
-watching: watch works for an actor anywhere. for one on another machine the
-door there keeps the watch and tells this door when the actor ends, and if
-that machine is lost first, the actor has ended with ALPH_LOST.
+out, through which actors find and watch other machines' actors by message.
 
 ### `AlphDoor`
 
@@ -2664,9 +2391,9 @@ export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, n
 
 Call it as `d->init(cores, link, names, life)`, or `d.init(cores, link, names, life)` on a value.
 
-opens this machine's door. it must be the first actor spawned on the cores,
-after the link, the names and the lives are set up and before the link
-starts. returns its pid, or ALPH_GONE when it was not the first.
+it must be the first actor spawned on the cores, after the link, names and
+lives are set up and before the link starts. returns its pid, or ALPH_GONE
+when it was not the first.
 
 ### `AlphDoor_tell__ptr`
 
@@ -2686,10 +2413,9 @@ export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Wor
 
 Call it as `d->find(a, place, name)`, or `d.find(a, place, name)` on a value.
 
-asks the machine that has a place for the pid behind a name. the answer is
-ALPH_HERE with the ref this returns: arg is the pid, 0 when that machine
-has no such name. returns ALPH_GONE when no machine has the place or it
-cannot be reached.
+asks the machine with a place for the pid behind a name. the answer is
+ALPH_HERE with the ref this returns: arg is the pid, 0 for no such name.
+returns ALPH_GONE when no machine has the place or it cannot be reached.
 
 ### `AlphDoor_watch__ptr`
 
@@ -2699,23 +2425,22 @@ export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: Word, target: Word) -> Word
 
 Call it as `d->watch(watcher, target)`, or `d.watch(watcher, target)` on a value.
 
-has watcher sent ALPH_ENDED when target ends, wherever target is. returns
-the watch's ref, ALPH_FULL when every watch is in use or the way to the
-target's machine is full for now, ALPH_GONE when the target is gone or its
-machine cannot be reached. a target on another machine that was already
-gone there is told as an end, with the reason ALPH_GONE, and one that
-machine has no watch left for with the reason ALPH_FULL.
+has watcher sent ALPH_ENDED when target ends, wherever it is. returns the
+watch's ref, ALPH_FULL when every watch is in use or the way is full,
+ALPH_GONE when target or its machine is unreachable. a target gone already on
+another machine ends with reason ALPH_GONE, one without a watch left there
+with ALPH_FULL, a lost machine's actors with ALPH_LOST.
 
 ## alph/door/words
 
-what is said to a door and what it says back. they are apart from the door
-so that a board, which is too small for a door, can still answer.
+what is said to a door and what it says back, apart from the door so a board
+too small for a door can answer.
 
 ```mettle
 export const ALPH_WHERE: Word = -10;  // to a door: arg is a name
 ```
 
-from a door: arg is the pid with that name, or 0. it comes as from that
+from a door: arg is the pid with that name, or 0; it comes as from that
 actor.
 
 ```mettle
@@ -2732,53 +2457,16 @@ the pid of the door on the machine whose places start at first.
 
 ## alph/link/link
 
-links: other machines as places. each machine owns a run of place numbers,
-so a pid says which machine its actor is on, and an actor sends to it the
-way it sends next door.
+links: other machines as places. messages to a machine are numbered and sent
+again until it has them, so they arrive once and in order.
 
-a message crosses in one datagram. messages to a machine are numbered, the
-machine says how far it has them, and what it has not got in a twenty-fifth
-of a second is sent again: so between two machines messages arrive once and
-in the order they were sent, for as long as both are up. a message for an
-actor whose mailbox is full is not taken: it is sent again, and what is
-behind it waits, so a full mailbox slows a sender down and loses nothing.
-an actor that has had no room for half a second is not reading: its message
-is then dropped, so it cannot hold up the rest. every machine tells its
-peers it is alive 20 times a second. one that stays quiet for half a second
-is down: sends to it return ALPH_GONE and the watcher is told. if it was
-only out of reach, what was on its way is sent again when it is back. a
-machine that was restarted is a new one, with a new life: what was on its
-way to the old one is lost, and mail meant for the old one is not handed to
-the new.
-
-a message can carry bytes: up to 1,024 of them, in a parcel. they cross
-with the same numbering as every other message, so they too arrive once and
-in order. the parcels are the caller's memory: a pool the link is given. a
-parcel that arrives belongs to the actor it was sent to, which gives it
-back with release when it has read it.
-
-more bytes than that go as a long message, if the link is given long
-buffers (longs): it is cut into pieces of 1,024 bytes that cross like any
-other message, and put together again at the other end in a long buffer of
-that machine. the actor gets the whole at once, and gives the buffer back
-with free. a long message takes its place among the others when its last
-piece goes, so a short message sent after it can arrive before it. one on
-its way to or from a machine that goes down is given up, and its buffers
-are free again at once.
-
-a message that arrives too early shows that the one before it was lost. the
-sender is told at once and sends again from there, so a loss costs one
-round trip and not the wait of a clock.
-
-a link is in the clear unless it is sealed: see src/seal.
-
-to the watcher: arg is the first place of a machine now reachable.
+to the watcher: arg is the first place of a machine that is reachable.
 
 ```mettle
 export const ALPH_UP: Word = -4;
 ```
 
-to the watcher: arg is the first place of a machine now lost.
+to the watcher: arg is the first place of a machine that is lost.
 
 ```mettle
 export const ALPH_DOWN: Word = -5;
@@ -2801,8 +2489,8 @@ export const ALPH_BIG: Word = -25;  // more bytes than a long buffer holds
 
 ```mettle
 export struct AlphParcel {
-  count: Word;  // how many of the bytes are in use
-  used: Word;   // taken from the pool
+  count: Word;
+  used: Word;
   bytes: uint8[1024];
   word: Word;   // a word that came with the bytes (send_with), 0 for none
 }
@@ -2814,18 +2502,17 @@ bytes that travel with a message.
 
 ```mettle
 export struct AlphLong {
-  count: Word;   // how many of the bytes are in use
-  room: Word;    // how many fit
-  used: Word;    // taken from the pool
+  count: Word;
+  room: Word;
+  used: Word;
   bytes: uint8*;
   to: Word;
   from: Word;
   tag: Word;
   ref: Word;
-  at: Word;      // how many bytes have gone
+  at: Word;
   next: AlphLong*;
-  // a word that goes with the bytes: set it before send_long, read it at the
-  // other end.
+  // a word that goes with the bytes: set it before send_long.
   word: Word;
 }
 ```
@@ -2836,7 +2523,7 @@ the bytes of a long message, and while it is on its way out, the message.
 
 ```mettle
 export struct AlphPeer {
-  first: Word;   // its places are first, first + 1, ...
+  first: Word;
   count: Word;
   // places reached through it, such as a board on its serial line.
   more_first: Word;
@@ -2845,19 +2532,19 @@ export struct AlphPeer {
   port: int64;
   life: uint32;  // which run of that machine this is, 0 before it is heard
   alive: Word;
-  told: Word;    // the watcher was told it is up,
-  told_life: uint32;  // and this was its life then
+  told: Word;
+  told_life: uint32;
   seen: Word;
   gate: AlphGate;     // the rest is shared by senders and the link's thread
-  sent: uint32;       // the number of the last message sent to it
-  acked: uint32;      // it has every message up to this one
+  sent: uint32;
+  acked: uint32;
   // on a sealed link: the count of the last datagram taken from it, and when
   // the latest run of it ever heard began, so nothing recorded can be played
   // again.
   heard: Word;
   newest: Word;
-  got: uint32;        // every message from it up to this one was taken
-  owed: Word;         // messages taken since it was last told so
+  got: uint32;
+  owed: Word;
   waiting_since: Word;
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
@@ -2866,28 +2553,28 @@ export struct AlphPeer {
   missed: uint32;
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
-  hurry_wait: Word;   // how long that wait is now
+  hurry_wait: Word;
   // the message being refused because its actor has no room, and since when.
   stuck: uint32;
   stuck_at: Word;
-  again_ms: Word;     // how long its word is waited for before sending again
-  // the messages it has not yet said it has, and the bytes of those that
-  // carry any, or, for a piece of a long message, where its bytes are, and
-  // for the mail that ends one, the long to give back.
+  again_ms: Word;
+  // the messages it has not yet said it has, with the bytes of those that carry
+  // any (for a piece of a long message where its bytes are, for the mail that
+  // ends one the long to give back).
   window: AlphPacket[64];
   held: AlphParcel*[64];
   part: uint8*[64];
   ends: AlphLong*[64];
-  longs: AlphLong*;        // long messages waiting to go, the next first
+  longs: AlphLong*;
   longs_last: AlphLong*;
-  filling: AlphLong*;      // a long message arriving
+  filling: AlphLong*;
   // one is arriving that cannot be taken: its bytes are dropped.
   skipping: Word;
 }
 ```
 
-another machine: its places, its address, and how far the messages to it
-and from it have got.
+another machine: its places, its address, and how far messages to and from it
+have got.
 
 ### `AlphLink`
 
@@ -2904,43 +2591,43 @@ export struct AlphLink {
   thread: int64;
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
-  resent: Word;   // messages sent again
+  resent: Word;
   // for tests: one in so many messages is not sent the first time.
   lose: Word;
   lost: Word;
   deaf: Word;     // for tests: hears nothing while this is set
-  // a sealed link: seal turns a datagram into one only the holders of the key
-  // can read or make, open turns it back and says who sent it and which
-  // datagram of theirs it is. set by src/seal. 0 for a link in the clear.
+  // a sealed link: seal makes a datagram only holders of the key can read or
+  // make, open reverses it and says who sent it and which datagram of theirs it
+  // is. set by src/seal, 0 for a link in the clear.
   seal: fn(rawptr, uint8*, uint8*, int64) -> int64;
   open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
   sealer: rawptr;
-  refused: Word;  // datagrams not sealed with the key, or already heard
+  refused: Word;
   // messages left to be sent again because their actor had no room, and
-  // messages dropped because it had none for half a second.
+  // messages dropped after half a second of it.
   full: Word;
   shed: Word;
-  // mail for a place that is neither on these cores nor a peer's goes to
-  // beyond, if it is set: a board on this machine's serial line, say.
+  // mail for a place that is neither on these cores nor a peer's goes to beyond
+  // if it is set (a board on a serial line).
   beyond: fn(AlphLink*, Word, AlphMsg*) -> Word;
   beyond_ctx: rawptr;
   parcels: AlphParcel*;
   parcel_room: Word;
-  parcel_free: Word;  // how many are free,
-  parcel_next: Word;  // and where the search for one starts
+  parcel_free: Word;
+  parcel_next: Word;
   parcel_gate: AlphGate;
   longs: AlphLong*;
   long_room: Word;
-  // long messages that arrived with no long buffer big enough here.
   skipped: Word;
   // not 0: short messages are held back, to go several to a datagram.
   unsent: int32;
-  unsent_at: Word;  // since this many ns
-  shared: Word;   // messages that went in a datagram with others
+  unsent_at: Word;
+  shared: Word;
 }
 ```
 
-this machine's link to the others.
+this machine's link to the others. a peer quiet for half a second is down:
+sends to it return ALPH_GONE and the watcher is told.
 
 ### `AlphLink_release__ptr`
 
@@ -2950,10 +2637,9 @@ export fn AlphLink_release__ptr(l: AlphLink*, parcel: AlphParcel*)
 
 Call it as `l->release(parcel)`, or `l.release(parcel)` on a value.
 
-gives a parcel back to the pool. the actor a parcel was sent to calls this
-when it has read it, on the link of its own machine. a machine whose actors
-keep every parcel can take no more bytes, and since messages arrive in
-order, nothing else from that sender either until one is given back.
+gives a parcel back to the pool. the actor it was sent to calls this on its
+own machine's link when it has read it. a machine whose actors keep every
+parcel takes no more bytes.
 
 ### `AlphLink_free__ptr`
 
@@ -2964,8 +2650,8 @@ export fn AlphLink_free__ptr(l: AlphLink*, buffer: AlphLong*)
 Call it as `l->free(buffer)`, or `l.free(buffer)` on a value.
 
 gives a long buffer back to the pool. the actor a long message was sent to
-calls it when it has read the bytes, and so does a program that took a
-buffer (long) and did not send it.
+calls it when it has read the bytes, and so does a program that took a buffer
+(long) and did not send it.
 
 ### `AlphLink_flush__ptr`
 
@@ -2976,9 +2662,8 @@ export fn AlphLink_flush__ptr(l: AlphLink*)
 Call it as `l->flush()`, or `l.flush()` on a value.
 
 sends what is held back for every peer. a node calls it when it next looks
-for mail, and the link's own thread within a few milliseconds if no node
-did. a handler that runs long and wants what it sent to leave before it
-returns calls it itself.
+for mail, and the link's thread within a few milliseconds. a handler that
+runs long calls it to get what it sent out before it returns.
 
 ### `AlphLink_init__ptr`
 
@@ -2988,7 +2673,7 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
 
 Call it as `l->init(cores, first, peers, room)`, or `l.init(cores, first, peers, room)` on a value.
 
-makes the cores one machine among several. its places start at first. peers
+makes the cores one machine among several; its places start at first. peers
 holds room peers. call it before the first spawn.
 
 ### `AlphLink_peer__ptr`
@@ -3000,7 +2685,7 @@ export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32,
 Call it as `l->peer(first, count, ip, port)`, or `l.peer(first, count, ip, port)` on a value.
 
 another machine: where its places start, how many it has, and where it
-listens. returns ALPH_FULL when there is no room for it.
+listens. returns ALPH_FULL when there is no room.
 
 ### `AlphLink_parcels__ptr`
 
@@ -3021,13 +2706,11 @@ export fn AlphLink_send_bytes__ptr(l: AlphLink*, from: Word, to: Word, tag: Word
 
 Call it as `l->send_bytes(from, to, tag, ref, bytes, count)`, or `l.send_bytes(from, to, tag, ref, bytes, count)` on a value.
 
-sends a message with bytes, up to ALPH_PARCEL_BYTES of them, to an actor on
-this machine or another. the actor gets the message with a parcel in arg
-((AlphParcel*)m->arg): it reads the bytes and gives the parcel back with
-release. from and ref are what the message carries. returns ALPH_OK,
-ALPH_FULL when too few parcels are free (half the pool is kept for what
-arrives) or too much is waiting for that machine, ALPH_GONE when the actor
-or its machine cannot be reached or the bytes are too many.
+sends a message with up to ALPH_PARCEL_BYTES bytes; the actor gets a parcel
+in arg and gives it back with release. returns ALPH_FULL when parcels are
+short (half the pool is kept for arrivals) or too much waits for that
+machine, ALPH_GONE when the actor cannot be reached or the bytes are too
+many.
 
 ### `AlphLink_longs__ptr`
 
@@ -3038,9 +2721,8 @@ export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory
 Call it as `l->longs(longs, room, memory, each)`, or `l.longs(longs, room, memory, each)` on a value.
 
 gives the link its long buffers: room of them, each of `each` bytes, in
-`memory`, which must hold room times each. without any, no message carries
-more than ALPH_PARCEL_BYTES, and a longer one from another machine arrives
-with no bytes. call it before start.
+`memory`, which must hold room times each. without any, nothing over
+ALPH_PARCEL_BYTES is carried. call it before start.
 
 ### `AlphLink_long__ptr`
 
@@ -3050,10 +2732,9 @@ export fn AlphLink_long__ptr(l: AlphLink*) -> AlphLong*
 
 Call it as `l->long()`, or `l.long()` on a value.
 
-a long buffer to fill and send (send_long), or 0 when too few are free:
-half the pool is kept for what arrives. put the bytes in ->bytes, up to
-->room of them, and how many in ->count. give it back with free if it is
-not sent after all.
+a long buffer to fill and send (send_long), or 0 when too few are free (half
+the pool is kept for arrivals). put the bytes in ->bytes, up to ->room, and
+how many in ->count. give it back with free if it is not sent.
 
 ### `AlphLink_send_long__ptr`
 
@@ -3063,13 +2744,11 @@ export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 
 Call it as `l->send_long(from, to, tag, ref, buffer)`, or `l.send_long(from, to, tag, ref, buffer)` on a value.
 
-sends a message with the bytes of a long buffer to an actor on another
-machine. the actor gets the message with a long buffer of its own machine
-in arg ((AlphLong*)m->arg), reads ->count bytes at ->bytes and gives it
-back with free. arg is 0 when that machine has no long buffer big enough.
-from ALPH_OK on the buffer is the link's, which gives it back when the
-whole has arrived. returns ALPH_GONE, with the buffer still the caller's,
-when the actor's machine cannot be reached.
+sends the bytes of a long buffer to an actor on another machine, which gets a
+long buffer of its own in arg (0 when none there is big enough) and gives it
+back with free. the buffer is the link's from ALPH_OK on. a short message
+sent after it can arrive before it. returns ALPH_GONE, buffer still the
+caller's, when the machine cannot be reached.
 
 ### `AlphLink_send_much__ptr`
 
@@ -3079,10 +2758,9 @@ export fn AlphLink_send_much__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 
 Call it as `l->send_much(from, to, tag, ref, bytes, count)`, or `l.send_much(from, to, tag, ref, bytes, count)` on a value.
 
-sends a message with any number of bytes: in a parcel when they fit one
-(send_bytes), in a long buffer when not, into which they are copied here.
-returns as send_bytes does, and ALPH_BIG when this machine has no long
-buffer that holds them.
+sends a message with any number of bytes: in a parcel when they fit, else
+copied into a long buffer. returns as send_bytes does, and ALPH_BIG when no
+long buffer here holds them.
 
 ### `AlphLink_send_with__ptr`
 
@@ -3092,8 +2770,8 @@ export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 
 Call it as `l->send_with(from, to, tag, ref, word, bytes, count)`, or `l.send_with(from, to, tag, ref, word, bytes, count)` on a value.
 
-as send_much, with a word that goes with the bytes: the actor reads it from
-the parcel's or the long buffer's ->word.
+as send_much, with a word the actor reads from the parcel's or the long
+buffer's ->word.
 
 ### `AlphLink_through__ptr`
 
@@ -3104,8 +2782,8 @@ export fn AlphLink_through__ptr(l: AlphLink*, peer: Word, first: Word, count: Wo
 Call it as `l->through(peer, first, count)`, or `l.through(peer, first, count)` on a value.
 
 says that places first, first + 1, ... are reached through the peer whose
-own places start at peer: a board on that machine's serial line, which it
-passes mail on to. returns ALPH_GONE when there is no such peer.
+places start at peer (a board on its serial line). returns ALPH_GONE when
+there is no such peer.
 
 ### `AlphLink_watch__ptr`
 
@@ -3115,8 +2793,7 @@ export fn AlphLink_watch__ptr(l: AlphLink*, pid: Word)
 
 Call it as `l->watch(pid)`, or `l.watch(pid)` on a value.
 
-the actor told when a machine becomes reachable (ALPH_UP) or is lost
-(ALPH_DOWN). set it before start.
+the actor told on ALPH_UP and ALPH_DOWN. set it before start.
 
 ### `AlphLink_start__ptr`
 
@@ -3126,8 +2803,8 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word
 
 Call it as `l->start(port)`, or `l.start(port)` on a value.
 
-listens on a port and starts telling the peers this machine is alive. add
-the peers first. returns ALPH_GONE when the port cannot be had.
+listens on a port and starts telling the peers this machine is alive. add the
+peers first. returns ALPH_GONE when the port cannot be had.
 
 ### `AlphLink_first_of__ptr`
 
@@ -3158,7 +2835,7 @@ export fn AlphLink_reaches__ptr(l: AlphLink*, place: Word) -> bool
 
 Call it as `l->reaches(place)`, or `l.reaches(place)` on a value.
 
-whether a place on another machine can be reached now.
+whether a place on another machine is reachable.
 
 ### `AlphLink_stop__ptr`
 
@@ -3168,9 +2845,8 @@ export fn AlphLink_stop__ptr(l: AlphLink*)
 
 Call it as `l->stop()`, or `l.stop()` on a value.
 
-goes quiet. to its peers this machine is down half a second later. the port
-stays open, because an actor may be in the middle of a send: start uses it
-again, close gives it up.
+goes quiet: peers see this machine down half a second later. the port stays
+open, as an actor may be mid-send. start uses it again, close gives it up.
 
 ### `AlphLink_close__ptr`
 
@@ -3180,28 +2856,12 @@ export fn AlphLink_close__ptr(l: AlphLink*)
 
 Call it as `l->close()`, or `l.close()` on a value.
 
-gives the port up. only once nothing can send: after stop, with the cores
-stopped too.
+gives the port up. call it only after stop, with the cores stopped too.
 
 ## alph/seal/seal
 
-seals: a link only the holders of one key can read or speak on.
-
-every machine of the network is given the same 32-byte key. each datagram
-is encrypted and signed with it (xchacha20-poly1305), under a number used
-once: the sender's first place, when the sender's run began, a count that
-goes up with every datagram, and four random bytes drawn when it began. a
-datagram made without the key, changed on the way, or played again is
-dropped, and so is everything from a run earlier than the latest heard.
-
-what it does not give: one key for all means any holder can speak as any
-machine, and someone who gets the key later can read what they recorded
-before. a machine whose clock was set back before a restart is taken for an
-earlier run and not heard until its clock has passed its last start. sizes,
-timing and who talks to whom are not hidden.
-
-this is its own layer so that a program that does not seal its link does
-not need the crypto package.
+seals: a link only holders of one key can read or speak on, each datagram
+encrypted and signed with xchacha20-poly1305.
 
 ### `AlphSeal`
 
@@ -3215,7 +2875,9 @@ export struct AlphSeal {
 }
 ```
 
-a sealed link's key and its count of datagrams sent.
+a sealed link's key (32 bytes, the same on every machine) and its count of
+datagrams sent. any holder can speak as any machine; sizes, timing and who
+talks to whom are not hidden.
 
 ### `AlphSeal_init__ptr`
 
@@ -3225,9 +2887,9 @@ export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word
 
 Call it as `s->init(link, key)`, or `s.init(link, key)` on a value.
 
-seals a link with a key of 32 bytes. call it once, after the link's init
-and before its start. returns ALPH_GONE when the link is sealed already or
-the system gave no random bytes.
+seals a link with a 32 byte key. call it once, after the link's init and
+before its start. returns ALPH_GONE when the link is sealed already or the
+system gave no random bytes.
 
 ### `AlphSeal_make__ptr`
 
@@ -3241,16 +2903,17 @@ a datagram sealed as this machine would seal it: for tests.
 
 ## alph/poll/poll
 
-polls: a socket or any other file descriptor sends a message when it is
-ready. handlers never wait: they read and write what can be done now, and
-ask to be told when there is more. linux (epoll).
+polls: a socket or other file descriptor sends a message when it is ready
+(epoll on linux). handlers never wait: they read and write what can be done
+now.
 
-ready for reading, or the other side closed
+ready bits: ALPH_READ (or the other side closed), ALPH_WRITE, ALPH_ERROR (the
+descriptor failed).
 
 ```mettle
 export const ALPH_READ: Word = 1;
-export const ALPH_WRITE: Word = 2;   // ready for writing
-export const ALPH_ERROR: Word = 4;   // the descriptor failed
+export const ALPH_WRITE: Word = 2;
+export const ALPH_ERROR: Word = 4;
 ```
 
 ### `AlphEar`
@@ -3263,17 +2926,14 @@ export struct AlphEar {
   owed: Word;    // what was ready when its actor had no room for the word
   // goes up each time the slot is given to a descriptor or taken back
   turn: uint32;
-  // the next ear with word owed, -1 for the last, -2 when this one is not
-  // among them
+  // the next ear with word owed, -1 for the last, -2 when this one is not among
+  // them
   after: int32;
 }
 ```
 
-one descriptor someone asked about. a descriptor's ear is the one with its
-own number when that one is free, so asking and forgetting take the same
-time however many descriptors there are, as long as there are more ears
-than the highest descriptor. with fewer, a descriptor takes any free ear
-and is found by looking through them.
+one descriptor someone asked about. its ear is the one with its own number
+when that is free (constant time), otherwise any free ear, found by search.
 
 ### `AlphPoll`
 
@@ -3288,12 +2948,11 @@ export struct AlphPoll {
   stopping: int32;
   born: Word;    // ears set up so far: the ones from here on were never used
   strays: Word;  // ears that hold a descriptor other than their own number
-  // the first ear with word its actor had no room for, -1 for none, and the
-  // last
+  // the first and last ear with word owed, -1 for none
   owing: int32;
   owing_last: int32;
-  own: Word;     // the node waits on the descriptors itself (init_own)
-  rouser: int64; // written to end the node's sleep
+  own: Word;
+  rouser: int64;
   got: int64;    // events the node's sleep ended with, not yet told
   events: AlphEpollEvent[256];
 }
@@ -3309,9 +2968,9 @@ export fn AlphPoll_init__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room
 
 Call it as `p->init(node, ears, room)`, or `p.init(node, ears, room)` on a value.
 
-ears holds room ears: one for each descriptor asked about at a time.
-messages go out through node, sent by a thread that sleeps in the kernel
-until something is ready. returns ALPH_GONE when the kernel gave no epoll.
+ears holds room ears, one for each descriptor asked about at a time. a thread
+that sleeps in the kernel sends the messages through node. returns ALPH_GONE
+when the kernel gave no epoll.
 
 ### `AlphPoll_init_wide__ptr`
 
@@ -3321,9 +2980,8 @@ export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
 
 Call it as `p->init_wide(node, ears, room)`, or `p.init_wide(node, ears, room)` on a value.
 
-as init, for a great many descriptors: an ear is set up when it is first
-reached, so the array costs memory only as far as the descriptors go. an
-ear past those has no meaning yet, not even that it is free.
+as init, for a great many descriptors: an ear is set up when first reached,
+so the array costs memory only as far as the descriptors go.
 
 ### `AlphPoll_init_own__ptr`
 
@@ -3333,13 +2991,10 @@ export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, 
 
 Call it as `p->init_own(node, ears, room)`, or `p.init_own(node, ears, room)` on a value.
 
-as init_wide, with no thread between the kernel and the node: the node
-waits on the descriptors itself, for a node whose own actors hold many
-sockets. when it has nothing to run it sleeps on them until one is ready or
-a message comes from elsewhere, and it looks at them between messages while
-it is busy. only this node's own actors can be told, and want and forget
-are for its handlers. call it before the node runs, and stop after it has
-stopped.
+as init_wide, with no thread between the kernel and the node: the node sleeps
+on the descriptors when idle and looks between messages when busy. only this
+node's own actors can be told, and want and forget are for its handlers. call
+it before the node runs, and stop after it has stopped.
 
 ### `AlphPoll_want__ptr`
 
@@ -3349,13 +3004,10 @@ export fn AlphPoll_want__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag:
 
 Call it as `p->want(fd, what, to, tag)`, or `p.want(fd, what, to, tag)` on a value.
 
-asks for one message when a descriptor is ready: for reading (ALPH_READ),
-for writing (ALPH_WRITE) or either (both). the message has the tag given,
-the descriptor in arg, and in ref what it is ready for, with ALPH_ERROR
-if it failed. ask again for the next, so a busy socket cannot flood a
-mailbox, and an actor that is not ready for more is not told. returns
-ALPH_FULL when every ear is in use, ALPH_GONE when the kernel refuses the
-descriptor.
+asks for one message when fd is ready for reading (ALPH_READ), writing
+(ALPH_WRITE) or either, with the given tag, fd in arg and in ref what it is
+ready for (ALPH_ERROR if it failed). ask again for the next. returns
+ALPH_FULL when every ear is in use, ALPH_GONE when the kernel refuses fd.
 
 ### `AlphPoll_hear__ptr`
 
@@ -3365,12 +3017,10 @@ export fn AlphPoll_hear__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag:
 
 Call it as `p->hear(fd, what, to, tag)`, or `p.hear(fd, what, to, tag)` on a value.
 
-asks once for a message every time a descriptor becomes ready: when
-bytes arrive on one that had none, and when one that was full can be
-written again. there is no asking again, which saves a system call for
-every message. the actor must then take all there is each time: read
-until a read gives fewer bytes than it had room for, write until a write
-takes fewer than it was given. otherwise as want.
+asks for a message every time fd becomes ready (edge triggered), otherwise as
+want. the actor must take all there is each time: read until a read gives
+fewer bytes than it had room for, write until a write takes fewer than it was
+given.
 
 ### `AlphPoll_forget__ptr`
 
@@ -3396,7 +3046,7 @@ no message is sent after this returns, and asking after it is refused.
 
 tcp over ipv4 without waiting: every call returns at once.
 
-nothing now: ask to be told when the socket is ready
+nothing yet: ask to be told when the socket is ready
 
 ```mettle
 export const ALPH_LATER: int64 = -1;
@@ -3423,9 +3073,9 @@ when the port cannot be had.
 export fn alph_tcp_listen_on(ip: uint32, port: int64, waiting: int64) -> int64
 ```
 
-the same on one address of this machine (a.b.c.d as one number, 0 for
-all of them), with room for `waiting` connections not yet accepted. port
-0 takes any free port: alph_tcp_port says which.
+the same on one address (a.b.c.d as one number, 0 for all), with room for
+`waiting` unaccepted connections. port 0 takes any free port: alph_tcp_port
+says which.
 
 ### `alph_tcp_port`
 
@@ -3441,8 +3091,7 @@ the port a socket is on, or ALPH_BROKEN.
 export fn alph_tcp_accept(listener: int64) -> int64
 ```
 
-the next connection waiting on a listening socket. returns it, ALPH_LATER
-when none is waiting, or ALPH_BROKEN.
+returns the next waiting connection, ALPH_LATER when none is, or ALPH_BROKEN.
 
 ### `alph_tcp_connect`
 
@@ -3450,9 +3099,9 @@ when none is waiting, or ALPH_BROKEN.
 export fn alph_tcp_connect(ip: uint32, port: int64) -> int64
 ```
 
-starts a connection to a.b.c.d (as one number) and a port. returns the
-socket: it is connected once it is ready for writing and alph_tcp_failed
-says it did not fail. ALPH_BROKEN when it could not start.
+starts a connection to ip (a.b.c.d as one number). it is made once the socket
+is ready for writing and alph_tcp_failed is false. ALPH_BROKEN when it could
+not start.
 
 ### `alph_tcp_failed`
 
@@ -3477,8 +3126,8 @@ side has closed, ALPH_LATER when nothing is there yet, or ALPH_BROKEN.
 export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64
 ```
 
-writes as much as fits now. returns how many bytes were taken, which may
-be fewer than count, ALPH_LATER when none can be taken yet, or ALPH_BROKEN.
+writes as much as fits. returns how many bytes were taken, which may be
+fewer than count, ALPH_LATER when none can be taken yet, or ALPH_BROKEN.
 
 ### `alph_close`
 
@@ -3490,9 +3139,8 @@ closes a descriptor.
 
 ## port/proc (host port)
 
-other programs: start one, and have a descriptor that is ready for
-reading when it has ended. with src/poll that is a message, like any
-other descriptor.
+other programs: start one and get a descriptor that is ready for reading when
+it has ended.
 
 ```mettle
 export const ALPH_RUNNING: int64 = -1;  // the program has not ended yet
@@ -3514,9 +3162,9 @@ argv + argc + 1. without it they get only a PATH.
 export fn alph_proc_start(command: cstring) -> int64
 ```
 
-starts a command, run by /bin/sh -c. returns a descriptor that is ready
-for reading once the program has ended, or ALPH_NO_PROGRAM when it could
-not be started. close the descriptor when its result has been read.
+starts a command with /bin/sh -c. returns a descriptor that is ready for
+reading once the program has ended, or ALPH_NO_PROGRAM. close it when the
+result has been read.
 
 ### `alph_proc_result`
 
@@ -3524,9 +3172,8 @@ not be started. close the descriptor when its result has been read.
 export fn alph_proc_result(fd: int64) -> int64
 ```
 
-how a program ended: its exit status (0 to 255), or 128 plus the signal
-that ended it. ALPH_RUNNING while it has not ended. call it once per
-program: it also lets the system forget the program.
+the exit status (0 to 255), or 128 plus the signal; ALPH_RUNNING while it
+runs. call it once per program: it also lets the system forget the program.
 
 ### `alph_proc_wait`
 
@@ -3534,9 +3181,36 @@ program: it also lets the system forget the program.
 export fn alph_proc_wait(fd: int64) -> int64
 ```
 
-waits for a program to end and returns how it did, as alph_proc_result
-does. for a thread whose work is to run the program, not for a handler
-that others wait behind.
+waits for the program to end and returns its result as alph_proc_result does.
+for a thread whose work is to run the program, not for a handler that others
+wait behind.
+
+## port/signal (host port)
+
+signals as a descriptor, so that with src/poll a signal is a message.
+
+```mettle
+export const ALPH_SIGHUP: Word = 1;
+export const ALPH_SIGINT: Word = 2;
+export const ALPH_SIGTERM: Word = 15;
+```
+
+### `alph_signal_fd`
+
+```mettle
+export fn alph_signal_fd(mask: int64) -> int64
+```
+
+mask has bit n for signal n. call it before the cores run: their threads
+inherit the block. returns the descriptor or -errno.
+
+### `alph_signal_next`
+
+```mettle
+export fn alph_signal_next(fd: int64) -> Word
+```
+
+0 when no signal is waiting.
 
 ## port/wire (host port)
 
@@ -3589,8 +3263,8 @@ export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint3
 
 Call it as `w->recv(bytes, room, ip, port)`, or `w.recv(bytes, room, ip, port)` on a value.
 
-the next datagram, and who sent it. returns its length, or 0 when none
-came in time.
+the next datagram and who sent it. returns its length, or 0 when none came in
+time.
 
 ### `AlphWire_recv_now__ptr`
 
@@ -3600,8 +3274,7 @@ export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: u
 
 Call it as `w->recv_now(bytes, room, ip, port)`, or `w.recv_now(bytes, room, ip, port)` on a value.
 
-the next datagram if one is here already, without waiting. returns its
-length, or 0 for none.
+the next datagram if one is here already. returns its length, or 0 for none.
 
 ### `AlphWire_wait__ptr`
 
@@ -3611,7 +3284,7 @@ export fn AlphWire_wait__ptr(w: AlphWire*, ns: int64)
 
 Call it as `w->wait(ns)`, or `w.wait(ns)` on a value.
 
-waits until a datagram is here, and no longer than `ns` nanoseconds.
+waits until a datagram is here or `ns` nanoseconds pass.
 
 ### `AlphWire_close__ptr`
 
@@ -3625,15 +3298,8 @@ closes the socket.
 
 ## port/line (host port)
 
-a line of bytes to one other machine: any descriptor that carries bytes
-both ways, such as a serial port or a tcp connection. a thread reads it
-and hands each byte that arrives to take. a process has up to four
-lines. each is opened, then set up, before the next is opened. a sender
-takes a line with alph_line_use for one whole message and gives it back
-with alph_line_unlock, so two senders' bytes do not mix. each line has a
-lock of its own, and a write never waits: a line whose other end has
-stopped reading loses what does not fit, and holds up no other line.
-the calls that name no line work on the line the calling thread holds.
+a line of bytes to one other machine over a two-way descriptor, such as a
+serial port or a tcp connection.
 
 ### `alph_line_open`
 
@@ -3641,9 +3307,9 @@ the calls that name no line work on the line the calling thread holds.
 export fn alph_line_open(fd: int64)
 ```
 
-adds a line: the descriptor it is. it must wait when read (not be set
-non-blocking). the line stays the one being set up (alph_line_which)
-until the next is opened. a fifth takes the fourth's place.
+adds a line on fd, which must wait when read (not be non-blocking). at most
+four: a fifth takes the fourth's place. the new line is the one
+alph_line_which names until the next opens.
 
 ### `alph_line_which`
 
@@ -3683,8 +3349,8 @@ lets the next sender have the line this thread holds.
 export fn alph_line_start(take: fn(rawptr, int32) -> void, ctx: rawptr)
 ```
 
-says where the bytes that arrive on the line go, and starts reading it.
-called again, it only changes where they go: one thread reads a line.
+starts reading the line and hands each arriving byte to take. called again,
+it only changes where they go.
 
 ### `alph_line_put`
 
@@ -3692,8 +3358,7 @@ called again, it only changes where they go: one thread reads a line.
 export fn alph_line_put(byte: uint8)
 ```
 
-puts one byte on the line. it goes out at the next flush, or when 128 are
-waiting.
+buffers a byte: it goes out at the next flush, or when 128 are waiting.
 
 ### `alph_line_flush`
 
@@ -3701,15 +3366,13 @@ waiting.
 export fn alph_line_flush()
 ```
 
-sends what was put. it does not wait: if the other end is gone, or has
-stopped reading and the way to it is full, the rest is dropped.
+sends what was put without waiting: a line whose other end is gone or full
+drops the rest.
 
 ## port/serial (host port)
 
-a serial device as a line of bytes: a board's uart on /dev/ttyACM0 or
-/dev/ttyUSB0, say. the device is set to carry bytes as they are (eight
-bits, no parity, one stop bit, nothing translated, no flow control) at
-the speed asked for. give the descriptor to alph_line_open.
+a serial device as a line of bytes, set to 8 data bits, no parity, 1 stop
+bit, raw. give the descriptor to alph_line_open.
 
 ### `alph_serial_open`
 
@@ -3717,18 +3380,13 @@ the speed asked for. give the descriptor to alph_line_open.
 export fn alph_serial_open(path: cstring, baud: int64) -> int64
 ```
 
-opens a serial device at `baud` bits a second. returns its descriptor, or
-a negative number when it cannot be opened or set.
+opens a serial device at `baud` bits a second. returns the descriptor, or a
+negative number when it cannot be opened or set.
 
 ## alph/tether/tether
 
 a tether: a node tied to one other machine by a line of bytes, such as a
-board's serial port. it is the small way for a microcontroller to be a
-place among bigger machines: no numbering, no beats, nothing sent again. a
-message goes over once, and a byte lost on the line loses it, unless both
-ends make the line sure (see sure below). a board has one line, and so one
-tether. a linux process has up to four lines (see the host port's line
-file), each with a tether of its own.
+board's serial port.
 
 ### `AlphKept`
 
@@ -3739,18 +3397,15 @@ export struct AlphKept {
 }
 ```
 
-a message on a sure line until the other side has it.
-
 ### `AlphTether`
 
 ```mettle
 export struct AlphTether {
   node: AlphNode*;
-  first: Word;    // the other machine's places are first, first + 1, ...
+  first: Word;
   count: Word;
   have: Word;
   escaped: Word;
-  // messages that came in damaged, or with a pid too big for here
   dropped: Word;
   // mail off the line for places other than this node's is passed on
   relay: Word;
@@ -3763,7 +3418,8 @@ export struct AlphTether {
 ```
 
 one end of a line: the node it serves and the message being taken off the
-line.
+line. a message goes over once, so a lost byte loses it, unless both ends
+make the line sure (AlphTether_sure).
 
 ### `AlphSure`
 
@@ -3772,32 +3428,31 @@ export struct AlphSure {
   t: AlphTether*;
   kept: AlphKept*;
   room: Word;
-  held: Word;     // messages kept
+  held: Word;
   // of those, how many are on the line since they were last asked for again
   posted: Word;
   acked: Word;    // the other side has every message up to this number
   got: Word;      // every message from it up to this number was taken
   life: Word;     // this run, 0 until a sound header is heard
   their: Word;    // the other side's run, 0 while it has none
-  owe: Word;      // a header to send alone
-  stale: Word;    // ticks since the other side last said it has more
-  again: Word;    // ticks to wait for that before sending again
-  quiet: Word;    // ticks since a message came in its turn
-  ask: Word;      // ticks to wait for one before asking
+  owe: Word;
+  stale: Word;
+  again: Word;
+  quiet: Word;
+  ask: Word;
   // one came early, and the other side was asked to send again
   gap: Word;
-  helper: Word;   // the actor that writes on the line
+  helper: Word;
   next: Word;     // 128 and its number while a message's header has come
   gate: AlphGate;
-  frames: Word;   // the test knobs' random number
-  resent: Word;   // messages sent again
+  frames: Word;
+  resent: Word;
   lose: Word;     // for tests: about one frame in so many is not sent
   damage: Word;   // for tests: about one frame in so many has a byte changed
 }
 ```
 
-what a sure line keeps. a tether that is not sure has none of it, and
-is not one byte bigger.
+what a sure line keeps; a tether that is not sure has none of it.
 
 ### `AlphTether_send__ptr`
 
@@ -3817,9 +3472,8 @@ export fn AlphTether_open__ptr(t: AlphTether*, node: AlphNode*, first: Word, cou
 
 Call it as `t->open(node, first, count)`, or `t.open(node, first, count)` on a value.
 
-starts the line for a node that is already placed: mail off the line is
-put through it. the other machine's places are first, first + 1, ...
-whether mail is passed on (relay) is left as it was set.
+starts the line for a node that is already placed; the other machine's places
+are first, first + 1, ... whether mail is passed on (relay) is kept.
 
 ### `AlphTether_init__ptr`
 
@@ -3829,9 +3483,8 @@ export fn AlphTether_init__ptr(t: AlphTether*, node: AlphNode*, place: Word, fir
 
 Call it as `t->init(node, place, first, count)`, or `t.init(node, place, first, count)` on a value.
 
-ties a node to the machine at the other end of the port's line. the node
-is place `place`. the other machine's places are first, first + 1, ...
-call it before the first spawn.
+ties a node, place `place`, to the machine at the other end of the port's
+line, whose places are first, first + 1, ... call it before the first spawn.
 
 ### `AlphTether_keep__ptr`
 
@@ -3841,10 +3494,9 @@ export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word
 
 Call it as `t->keep(to, m)`, or `t.keep(to, m)` on a value.
 
-sends a message on a sure line: it is kept until the other side says it
-has it, and sent again until then. returns ALPH_FULL when room messages
-are kept already, so the sender can try again later. on a line that is
-not sure it is send.
+sends on a sure line: the message is kept and sent again until the other side
+has it. returns ALPH_FULL when room messages are kept already. on a line that
+is not sure it is send.
 
 ### `AlphTether_tick__ptr`
 
@@ -3854,14 +3506,11 @@ export fn AlphTether_tick__ptr(t: AlphTether*)
 
 Call it as `t->tick()`, or `t.tick()` on a value.
 
-the line's clock: at least one side of a sure line calls it now and then,
-from a timer, about as often as a message goes there and back (20 to 100
-ms on a serial line). kept messages the other side has not said it has
-for more than a tick are sent again. when nothing came in its turn from
-the other side for more than a tick, it is asked to send again what this
-side has not said it has. each time that brings nothing, the next waits
-twice as long, up to 8 ticks, unless messages came early: then one is
-surely missing. on a line that is not sure it does nothing.
+the line's clock: at least one side of a sure line calls it about as often as
+a message goes there and back (20 to 100 ms on a serial line). kept messages
+not acked for over a tick are sent again; after a quiet tick the other side
+is asked to send again, waiting twice as long after each ask, up to 8 ticks.
+does nothing on a line that is not sure.
 
 ### `AlphTether_sure__ptr`
 
@@ -3871,23 +3520,16 @@ export fn AlphTether_sure__ptr(t: AlphTether*, s: AlphSure*, kept: AlphKept*, ro
 
 Call it as `t->sure(s, kept, room)`, or `t.sure(s, kept, room)` on a value.
 
-makes the line sure: each message arrives once and in the order it was
-sent while both ends are up, and what is lost or damaged on the line is
-sent again. both ends call it, after init or relay, and at least one
-calls tick. s is new (all 0) and holds what the line keeps. kept holds
-the messages the other side does not yet have: room of them, 1, 2, 4 and
-so on up to 64 (another room is taken as the one below it). a send while
-all are kept is refused with ALPH_FULL. a side that starts again is a
-new run: what was kept for its last run is dropped, and the two start
-numbering again by themselves. it takes one actor of the node. returns
-ALPH_FULL when no actor is left.
+makes the line sure: each message arrives once and in order while both ends
+are up; what the line loses or damages is sent again. both ends call it,
+after init or relay, and one calls tick. s is all 0; kept holds the messages
+the other side lacks, room of them (1, 2, 4 ... 64; another room rounds
+down). a restarted side drops what was kept for its last run. takes one actor
+of the node; returns ALPH_FULL when none is left.
 
 ## alph/tether/relay
 
-a relay: a machine on the link that has a board on its serial line and
-passes mail both ways, so any machine of the network reaches the board's
-actors by pid and the board reaches theirs. the other machines are told
-the board's places are reached through this one (AlphLink_through).
+a relay passes mail between the link and a board on a serial line, both ways.
 
 ### `AlphTether_relay__ptr`
 
@@ -3897,26 +3539,16 @@ export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, co
 
 Call it as `t->relay(link, first, count)`, or `t.relay(link, first, count)` on a value.
 
-puts a board on this machine's line behind its link. the board's places are
-first, first + 1, ... call it after the link's init and before its start,
-with the line's descriptor just given to the port (alph_line_open): the
-board is on the line opened last. linux only, since the link is. a process
-has up to four relays, one for each of its lines: open a line, then relay
-its board, then the next. a fifth board is not taken.
-
-mail for the board waits in a short queue that a thread of its own writes
-to the line, so a slow line holds up neither the link, which must go on
-saying this machine is alive, nor the actors that send. when 64 messages
-are waiting, a sender gets ALPH_FULL and mail passed on from another
-machine is dropped. made sure after relay (AlphTether_sure), the line is
-ticked by that thread, so the program has nothing more to do. the board has
-no door: its actors are reached by pid, not found by name or watched from
-other machines.
+puts the board on the line opened last (alph_line_open) behind the link; its
+places are first, first + 1, ... call after the link's init and before its
+start. linux only, at most four relays. a thread of its own writes the 64
+message queue; when full, a sender gets ALPH_FULL and mail from another
+machine is dropped. the board is reached by pid, never by name.
 
 ## port/board (mcu port)
 
-what a board needs before alph runs on it. other boards have their own in
-their port's folder, so a program is the same source on each.
+what a board needs before alph runs on it; each other board has its own in
+its port folder.
 
 ### `alph_board_start`
 
@@ -3932,8 +3564,6 @@ does what this board needs before anything else. call it first in main.
 export fn alph_board_fresh() -> Word
 ```
 
-a number this board has not given before, for work that must be done at
-most once (alph/board/asks). qemu's virt board has a clock that goes on
-while the board is restarted: this is its time in steps of 134 ms. the
-first call after a start waits for the next step, at most that long, so
-the number is one the board cannot have given before it was restarted.
+a number this board has not given before, for work done at most once
+(alph/board/asks). the first call after a start waits for the next step of
+qemu's 134 ms clock, so the number cannot repeat one from before a restart.

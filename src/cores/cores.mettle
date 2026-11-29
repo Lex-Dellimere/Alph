@@ -1,10 +1,5 @@
-// many nodes, one on each core: a thread each in a linux process, a hart each
-// on a chip with several. a core is a place: an actor sends to a pid on
-// another core the same way it sends next door, and the message is put
-// straight into that core's node.
-//
-// like the node, this owns no memory: the caller hands it the cores, the
-// actor slots and the mailboxes, which it shares out evenly.
+// many nodes, one per core: a thread each on linux, a hart each on a chip with
+// several.
 
 import "port/cpu";
 import "alph/actor/actor";
@@ -24,12 +19,12 @@ export struct AlphCores {
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
   far: fn(AlphCores*, Word, AlphMsg*) -> Word;
-  world: rawptr;  // whoever set far
-  // tried first for mail between the cores, only on the thread that runs
-  // the sending node (src/cores/lanes). a board has none: ALPH_GATHER is 0
-  // there, so the test folds away.
+  world: rawptr;
+  // tried first for mail between the cores, only on the thread that runs the
+  // sending node (src/cores/lanes). ALPH_GATHER is 0 on a board, so it folds
+  // away.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
-  ways: rawptr;  // whoever set cross
+  ways: rawptr;
 }
 
 fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
@@ -50,9 +45,8 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return c->far(c, to, m);
 }
 
-// makes the cores some of the places of a wider world: theirs start at
-// first, and far takes the mail for the rest. call it before the first
-// spawn.
+// makes the cores some of the places of a wider world: theirs start at first,
+// and far takes the mail for the rest. call it before the first spawn.
 export fn AlphCores_join__ptr(c: AlphCores*, first: Word, far: fn(AlphCores*, Word, AlphMsg*) -> Word, world: rawptr) {
   c->first = first;
   c->far = far;
@@ -62,8 +56,7 @@ export fn AlphCores_join__ptr(c: AlphCores*, first: Word, far: fn(AlphCores*, Wo
   }
 }
 
-// actors holds count * slots actors, mail holds count * slots * room
-// messages.
+// actors holds count * slots actors, mail holds count * slots * room messages.
 export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, actors: AlphActor*, slots: Word,
                               mail: AlphMsg*, room: Word) {
   c->cores = cores;
@@ -85,15 +78,15 @@ export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, acto
   }
 }
 
-// spawns on a chosen core, counted from 0. returns the pid, or 0 when that
-// core is full.
+// spawns on a chosen core, counted from 0. returns the pid, or 0 when that core
+// is full.
 export fn AlphCores_spawn_on__ptr(c: AlphCores*, core: Word, handle: fn(AlphActor*, AlphMsg*) -> Word,
                                   state: rawptr) -> Word {
   return c->cores[core].node.spawn(handle, state);
 }
 
-// spawns on the core with the fewest actors. returns the pid, or 0 when
-// every core is full.
+// spawns on the core with the fewest actors. returns the pid, or 0 when every
+// core is full.
 export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
                                state: rawptr) -> Word {
   var best: Word = 0;
@@ -111,7 +104,7 @@ export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -
   return pid;
 }
 
-// whether a pid names an actor on one of these cores that is alive now.
+// whether a pid names a live actor on one of these cores.
 export fn AlphCores_alive__ptr(c: AlphCores*, pid: Word) -> bool {
   var core: Word = (Word)(pid >> ALPH_PLACE_SHIFT) - c->first;
   if (core < 0 || core >= c->count) {
@@ -144,10 +137,9 @@ fn alph_core_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// runs every core until stop: the first on this thread, the rest on their
-// own. on linux a core keeps its thread from one run to the next, so what
-// belongs to a thread (a gpu a handler opened) lasts, and running again
-// costs a wake and not a new thread.
+// runs every core until stop: the first on this thread, the rest on their own.
+// on linux a core keeps its thread between runs, so thread state (a gpu a
+// handler opened) lasts.
 export fn AlphCores_run__ptr(c: AlphCores*) {
   for i in 1..c->count {
     c->cores[i].thread = alph_cpu_start(i, &alph_core_main, (cstring)&c->cores[i]);
@@ -158,12 +150,9 @@ export fn AlphCores_run__ptr(c: AlphCores*) {
   }
 }
 
-// says how long a core with nothing to run looks for new mail before it
-// sleeps: at most this many microseconds. a core learns how long is worth it,
-// up to this. looking saves the sleep and the wake when mail comes soon, and
-// it keeps the cpu busy meanwhile. the most is 32 to begin with. 0 makes a
-// core sleep at once: the least cpu, and each message that finds it asleep
-// waits for it to wake. linux only. call it before run.
+// the most microseconds an idle core looks for mail before it sleeps (default
+// 32; 0 sleeps at once: least cpu, but a message to a sleeping core waits for
+// its wake). linux only. call it before run.
 export fn AlphCores_look__ptr(c: AlphCores*, microseconds: Word) {
   if (ALPH_GATHER != 0) {
     for i in 0..c->count {

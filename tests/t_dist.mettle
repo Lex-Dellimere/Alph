@@ -1,10 +1,5 @@
-// distribution between two nodes in one process, over tcp on 127.0.0.1: a
-// request and its reply cross the connection; a remote actor answers through
-// the same proxy every time; a remote crash reaches a local monitor; a kill
-// sent to a proxy kills the remote actor and its link takes down a local
-// actor; a local crash reaches a remote actor linked to it; a 300 KB message
-// crosses the encrypted transport intact; a node with another cookie cannot
-// connect; and losing the connection ends every proxy with ALPH_NOCONNECTION.
+// distribution between two nodes over tcp on 127.0.0.1: requests, remote links,
+// monitors and lost connections.
 
 import "std/io";
 import "std/mem";
@@ -13,7 +8,8 @@ import "alph/sys/clock";
 import "alph/alph";
 import "alph/net/dist";
 
-const TAG_ADD: int64 = ALPH_TAG_USER;        // request: reply with arg + 1
+// request: reply with arg + 1.
+const TAG_ADD: int64 = ALPH_TAG_USER;
 const TAG_PING: int64 = ALPH_TAG_USER + 1;
 const TAG_PONG: int64 = ALPH_TAG_USER + 2;
 const TAG_CRASH: int64 = ALPH_TAG_USER + 3;
@@ -21,7 +17,6 @@ const TAG_POLL: int64 = ALPH_TAG_USER + 4;
 // to a local helper: link to arg, then wait
 const TAG_LINK_TO: int64 = ALPH_TAG_USER + 5;
 const TAG_WATCHDOG: int64 = ALPH_TAG_USER + 6;
-// request: reply with the payload's byte sum
 const TAG_BIG: int64 = ALPH_TAG_USER + 7;
 const BIG: int64 = 300000;
 const COOKIE: string = "t_dist cookie";
@@ -29,9 +24,11 @@ const COOKIE: string = "t_dist cookie";
 var g_node_a: AlphNode;
 var g_node_b: AlphNode;
 var g_node_c: AlphNode;
-var g_wrong_cookie: int64 = -1;  // what node c's connect got: 0 means refused
+// what node c's connect got: 0 means refused.
+var g_wrong_cookie: int64 = -1;
 var g_failures: int64 = 0;
-var g_port: int64 = 0;  // node b's dist port, once it listens
+// node b's dist port, once it listens.
+var g_port: int64 = 0;
 // the exit reason node b's watcher got from node a's crashed actor
 var g_watcher_saw: int64 = -1;
 
@@ -103,7 +100,8 @@ fn boss_b(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (m->tag == ALPH_TAG_DIST_READY) {
-    alph_dist_port(ctx, 2000);  // asks again, to check the request too
+    // asks again, to check the request too.
+    alph_dist_port(ctx, 2000);
     return ALPH_CONTINUE;
   }
   if (m->tag == ALPH_TAG_DIST_PORT) {
@@ -188,7 +186,6 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (b->step == 1 && m->tag == ALPH_TAG_DIST_FOUND) {
     expect(m->arg != 0, "a remote name was found");
-    // answers come back in the order asked.
     b->pongs = b->pongs + 1;
     if (b->pongs == 1) {
       b->echo = m->arg;
@@ -246,7 +243,6 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (b->step == 5 && m->tag == TAG_LINK_TO) {
-    // the helper is linked to the victim's proxy, and so to the victim.
     alph_exit_signal(ctx, b->victim, ALPH_KILL);
     b->step = 6;
     return ALPH_CONTINUE;
@@ -275,7 +271,6 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       return ALPH_CONTINUE;
     }
     expect(saw == ALPH_CRASHED, "a local crash reaches a linked remote actor");
-    // now lose the connection: kill node b's dist manager through its proxy.
     alph_monitor(ctx, b->echo2);
     alph_dist_whereis(ctx, b->conn, "alph.dist", 2000);
     b->step = 9;

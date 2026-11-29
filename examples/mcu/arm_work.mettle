@@ -1,12 +1,8 @@
-// the work the board and the linux machine both know how to do. it is one
-// file, built into both programs.
+// the work both the board and the linux machine know how to do, built into both
+// programs.
 
 import "port/port";
 
-// PRIMES takes a chunk's number and gives the primes in that chunk. ANGLE
-// takes a joint and gives its angle, which only the board can tell. MOVE
-// takes how far to turn the arm and gives where it is then, and is never
-// done twice.
 export const PRIMES: Word = 0;
 export const ANGLE: Word = 1;
 export const MOVE: Word = 2;

@@ -1,7 +1,6 @@
-// limiter: a counting semaphore as an actor. permits are granted first come
-// first served; a holder that releases, crashes or is killed gives its permit
-// back; a waiter that gives up is never granted and its place goes to the
-// next one.
+// limiter: a counting semaphore as an actor, granting permits first come, first
+// served. a holder that releases, crashes or is killed gives its permit back; a
+// waiter that gives up is skipped.
 
 import "std/io";
 import "std/mem";
@@ -125,7 +124,8 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     if (b->k < 3) {
       alph_send(ctx, b->pids[b->k], TAG_RELEASE, 0);
     } else {
-      spawn_holder(ctx, b);  // holders 3 and 4 hold both permits; 5 to 7 wait
+      // holders 3 and 4 hold both permits; 5 to 7 wait
+      spawn_holder(ctx, b);
       b->step = 3;
     }
     return ALPH_CONTINUE;
@@ -158,7 +158,7 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       b->got_held = 1;
     }
     if (b->got_down == 1 && b->got_held == 1) {
-      alph_send(ctx, b->pids[6], TAG_RELEASE, 0);  // waiter 6 gives up
+      alph_send(ctx, b->pids[6], TAG_RELEASE, 0);
       b->step = 6;
     }
     return ALPH_CONTINUE;

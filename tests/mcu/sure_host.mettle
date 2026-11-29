@@ -1,9 +1,7 @@
-// the linux end of tests/mcu/sure_board.mettle, on a sure line that loses
-// and damages frames both ways: about a frame in four that this side sends is
-// not sent, and one in seven has a byte changed. the board does the same.
-// an actor here asks the board for the next number, six questions ahead
-// while the line keeps four, so some sends are refused with ALPH_FULL and
-// asked again later. every answer must come once and in order.
+// the linux end of tests/mcu/sure_board.mettle, on a sure line that loses and
+// damages frames both ways. six questions go out ahead while the line keeps
+// four, so a refused send (ALPH_FULL) is asked again later, and every answer
+// must come once and in order.
 //
 //   sure_host <port> lossy    the board calls in; 300 answers, then stop it
 //   sure_host <port> first    call the board; leave after 150 answers with
@@ -40,15 +38,15 @@ var g_timers: AlphTimer[4];
 
 struct Asker {
   board: Word;
-  rounds: Word;   // answers wanted
-  quit: bool;     // stop the board after them
+  rounds: Word;
+  quit: bool;
   sent: Word;
   answered: Word;
   bad: Word;
   fulls: Word;    // sends refused because the line kept four already
   late: Word;
   done: Word;     // ticks since the last answer, once all are in
-  told: bool;     // the board was told to stop
+  told: bool;
 }
 
 fn ask_more(a: AlphActor*, s: Asker*) {

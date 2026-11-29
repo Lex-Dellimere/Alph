@@ -1,21 +1,10 @@
-// what the computer says to a board on its serial line, and a check of what
-// the board said back, for running a board's program on the compiler's
-// model of a pico 2, which takes a script of serial input and prints what
-// the chip's uart sent.
+// the computer's side of a board's serial line, run on the compiler's model of
+// a pico 2.
 //
-// for examples/mcu/tether.mettle:
-//   model_line script 50       the script: 50 questions, then a word to stop
-//   model_line check 50 < out  the board's bytes: 50 answers, each the
-//                              question's number plus one
-//
-// for examples/mcu/arm.mettle, a board that shares three kinds of work:
-//   model_line arm             the script: who does each kind, six angles,
-//                              four chunks of primes, and moves that must
-//                              not be made twice
-//   model_line armcheck < out  the board's eighteen answers
-//
-// the frames are made and read here with this file's own code, not the
-// tether's, so the two must agree on the bytes.
+// tether: `script 50` writes 50 questions and a stop, `check 50` reads the 50
+// answers. arm: `arm` writes the script for examples/mcu/arm.mettle, `armcheck`
+// reads its eighteen answers. the frames are made and read by this file's own
+// code, so the two must agree on the bytes.
 
 import "std/io";
 import "port/sys";
@@ -124,7 +113,6 @@ fn primes_in(c: int64) -> int64 {
 }
 
 const BOARD: int64 = 8;            // the arm example's place
-// the name of the worker for a kind is SHARED plus the kind.
 const SHARED: int64 = 1073741824;
 // a run of refs for work done at most once: 2^30 plus 5 * 4096.
 const RUN: int64 = 1073762304;
@@ -137,7 +125,6 @@ const WORK_ONCE: int64 = -21;
 const HELLO: int64 = -22;
 const LOST: int64 = -8;
 
-// what the board should say next, and whether it did.
 var g_at: int64 = 0;
 var g_bad: int64 = 0;
 
@@ -149,10 +136,8 @@ fn want(parts: int64*, to_slot: int64, from_slot: int64, tag: int64, arg: int64,
   }
 }
 
-// the arm example's actors are its door (slot 0), the one that stops it
-// (1), and the workers for primes (2), angles (3) and moves (4), in the
-// order it makes them. the door is asked first, so a board that numbers
-// them otherwise is caught here.
+// the arm example's actors: door (slot 0), stop (1), primes (2), angles (3),
+// moves (4). a board that numbers them otherwise is caught here.
 fn arm_answer(parts: int64*) {
   var i: int64 = g_at;
   if (i < 3) {
@@ -166,18 +151,17 @@ fn arm_answer(parts: int64*) {
   } else if (i == 14) {
     want(parts, 5, 4, WORKED, 10, RUN + 1);
   } else if (i == 15) {
-    // sent again: answered from memory, the arm does not move.
+    // a job sent again is answered from memory, and the arm does not move.
     want(parts, 5, 4, WORKED, 10, RUN + 1);
   } else if (i == 16) {
     want(parts, 5, 4, WORKED, 20, RUN + 2);
   } else if (i == 17) {
-    // from an asker that never said hello.
+    // an asker that never said hello is refused.
     want(parts, 6, 4, REFUSED, LOST, RUN + 1);
   }
   g_at = g_at + 1;
 }
 
-// reads one number at *at.
 fn big(f: uint8*, at: int64*, end: int64) -> int64 {
   var v: int64 = 0;
   var shift: int64 = 0;

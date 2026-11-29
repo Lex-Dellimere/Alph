@@ -1,11 +1,5 @@
-// distribution: two nodes in one process, joined over tcp on 127.0.0.1.
-// node b runs a "counter" actor that answers each request with a running
-// total. node a connects, finds "counter" with alph_dist_whereis, and sends
-// it three requests through the proxy it gets back. a watchdog fails the run
-// instead of letting it hang.
-//
-// alph/net/dist is not part of alph/alph. it needs the cryptex package mapped
-// in mettle.deps (cryptex=<path>/cryptex/src).
+// two nodes in one process, joined over tcp: a counter on one, a client on the
+// other.
 
 import "std/io";
 import "std/mem";
@@ -14,20 +8,19 @@ import "alph/sys/clock";
 import "alph/alph";
 import "alph/net/dist";
 
-const TAG_ADD: int64 = ALPH_TAG_USER;        // add arg, reply with the total
-const TAG_TOTAL: int64 = ALPH_TAG_USER + 1;  // reply: arg = the running total
+const TAG_ADD: int64 = ALPH_TAG_USER;
+const TAG_TOTAL: int64 = ALPH_TAG_USER + 1;
 const TAG_WATCHDOG: int64 = ALPH_TAG_USER + 2;
 const COOKIE: string = "cluster example cookie, use a long random one";
 
 var g_node_a: AlphNode;
 var g_node_b: AlphNode;
-var g_port: int64 = 0;  // node b's dist port, once it listens
+var g_port: int64 = 0;
 
 struct Counter {
   total: int64;
 }
 
-// registered as "counter" on node b.
 fn counter(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var c: Counter* = (Counter*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -41,7 +34,7 @@ fn counter(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 fn boss_b(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
-    alph_trap_exits(ctx, true);  // the manager is linked to this actor
+    alph_trap_exits(ctx, true);
     if (alph_dist_start(ctx, alph_ip4(127, 0, 0, 1), 0, COOKIE) == 0) {
       return alph_stop(ctx, ALPH_REASON_USER);
     }
@@ -49,19 +42,18 @@ fn boss_b(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     c.total = 0;
     alph_spawn_value<Counter>(ctx, 0, &c, &counter);
   } else if (m->tag == ALPH_TAG_DIST_READY) {
-    alph_atomic_store_sc(&g_port, m->arg);  // main is waiting for this
+    alph_atomic_store_sc(&g_port, m->arg);
   }
   return ALPH_CONTINUE;
 }
 
 struct Boss {
-  conn: int64;    // the connection's pid
-  proxy: int64;   // a local proxy for b's "counter"
-  asking: int64;  // ref of the request in flight
-  sent: int64;    // requests answered so far
+  conn: int64;
+  proxy: int64;
+  asking: int64;
+  sent: int64;
 }
 
-// fails the run: prints why and halts node a with 1.
 fn fail(ctx: AlphCtx*, why: string) -> int64 {
   println("cluster FAIL: {why}");
   alph_halt(ctx, 1);
@@ -71,7 +63,7 @@ fn fail(ctx: AlphCtx*, why: string) -> int64 {
 fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    alph_trap_exits(ctx, true);  // the manager is linked to this actor
+    alph_trap_exits(ctx, true);
     alph_send_after(ctx, 10000, ctx->self, TAG_WATCHDOG, 0);
     if (alph_dist_start(ctx, alph_ip4(127, 0, 0, 1), 0, COOKIE) == 0) {
       return fail(ctx, "A's manager did not start");
@@ -82,7 +74,6 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return fail(ctx, "no result in 10 seconds");
   }
   if (m->tag == ALPH_TAG_DIST_READY) {
-    // a's manager listens. connect to b's, which main saw come up.
     alph_dist_connect(ctx, alph_ip4(127, 0, 0, 1), alph_atomic_load(&g_port), 2000);
     return ALPH_CONTINUE;
   }
@@ -91,7 +82,7 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     if (b->conn == 0) {
       return fail(ctx, "could not connect to B");
     }
-    alph_monitor(ctx, b->conn);  // a DOWN means the connection is lost
+    alph_monitor(ctx, b->conn);
     alph_dist_whereis(ctx, b->conn, "counter", 2000);
     return ALPH_CONTINUE;
   }
@@ -105,7 +96,6 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   }
   if (m->tag == TAG_TOTAL && m->ref == b->asking) {
     b->sent = b->sent + 1;
-    // adding 1, 2, 3 gives the totals 1, 3, 6.
     var want: int64 = b->sent * (b->sent + 1) / 2;
     if (m->arg != want) {
       return fail(ctx, "total {m->arg}, wanted {want}");
@@ -133,7 +123,6 @@ fn main() -> int32 {
     return 1;
   }
   alph_node_spawn(&g_node_b, 0, &boss_b);
-  // wait for b's manager to listen, so a knows which port to connect to.
   var waited: int64 = 0;
   while (alph_atomic_load(&g_port) == 0 && waited < 5000) {
     alph_futex_wait(&waited, waited, 1000000);

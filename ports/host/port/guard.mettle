@@ -1,11 +1,5 @@
-// a guard brings a thread back when a handler crashes: a trap the compiler
-// put in (a bad index, a division by zero, a null pointer) or a fault signal
-// such as sigsegv. the crash ends the handler, not the process.
-//
-// mettle's runtime asks a hook where to resume before it ends the process.
-// a guard is a saved place to resume: the registers a function must keep,
-// the stack pointer and the return address, like setjmp. build with -s:
-// without it a trap is an inline exit that never reaches the hook.
+// a guard brings a thread back when a handler crashes: the crash ends the
+// handler, not the process.
 
 extern fn mettle_crash_set_live_recovery(point: int64, wait: int64, jump: int64) with none;
 extern fn mettle_crash_set_quiet_recovery(on: int32) with none;
@@ -13,15 +7,16 @@ extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with
 extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 const GUARDS: int64 = 64;
-// how much deeper the stack may be when it crashes
 const BELOW: int64 = 1048576;
 const ABOVE: int64 = 65536;
 
+// a saved place to resume, like setjmp. build with -s: without it a trap is an
+// inline exit that never reaches the hook.
 export struct AlphGuard {
-  // rbx, rbp, two unused, r12, r13, r14, r15, rsp, rip: the order the
-  // runtime's signal path restores them in.
+  // rbx, rbp, two unused, r12, r13, r14, r15, rsp, rip: the order the runtime's
+  // signal path restores them in.
   regs: int64[10];
-  lo: int64;      // the thread's stack, as far as a crash is looked for
+  lo: int64;
   hi: int64;
   armed: int64;
   crashes: int64;
@@ -31,8 +26,8 @@ var g_guards: int64[64];
 var g_guard_lock: int32 = 0;
 var g_guard_hooked: int32 = 0;
 
-// saves where to resume. returns 0 now, and 1 a second time when a crash
-// comes back here. the frame that calls it must still be running then.
+// saves where to resume. returns 0 when it saves, and 1 a second time when a
+// crash comes back here. the frame that calls it must still be running then.
 @naked export fn AlphGuard_save__ptr(g: AlphGuard*) -> int64 {
   asm {
     mov [rdi], rbx
@@ -66,9 +61,8 @@ var g_guard_hooked: int32 = 0;
   }
 }
 
-// the runtime calls these three on a crash. the first runs inside a signal
-// handler, so it only reads: it finds the armed guard of the thread whose
-// stack holds the address.
+// the runtime calls these on a crash; this one runs inside a signal handler, so
+// it only reads.
 fn alph_guard_point(stack: int64) -> int64 {
   for i in 0..GUARDS {
     var g: AlphGuard* = (AlphGuard*)g_guards[i];

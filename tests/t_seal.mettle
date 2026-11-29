@@ -1,7 +1,5 @@
-// a sealed link (src/seal): two machines with the same key talk as before. a
-// datagram in the clear, one sealed with another key, one changed on the way
-// and one played a second time are all dropped, and beats recorded from an
-// earlier run of a machine do not make it look alive.
+// a sealed link: same-key traffic crosses, and forged, altered and replayed
+// datagrams are refused.
 
 import "std/io";
 import "std/thread";
@@ -196,7 +194,6 @@ fn main() -> int32 {
   expect(d.rounds == ROUNDS && d.bad == 0, "with the same key, requests and replies cross ({d.rounds} rounds, {d.bad} bad)");
   expect(g_a_link.refused == 0 && g_b_link.refused == 0, "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})");
 
-  // a full parcel crosses sealed too.
   var bytes: uint8[1024];
   var want: Word = 1024;
   for i in 0..1024 {
@@ -254,7 +251,7 @@ fn main() -> int32 {
   expect(d.notes == 1, "of five notes only the one sealed with the key and not played before arrives ({d.notes})");
   expect(g_a_link.refused == 4, "the other four are refused ({g_a_link.refused})");
 
-  // the old run's beat again, now that the real B is known: refused, since it
+  // the old run's beat again, after the real B is known: refused, since it
   // is from before the latest run heard.
   k.kind = 1;
   k.from_life = g_old_link.life;

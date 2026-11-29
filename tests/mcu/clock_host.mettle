@@ -1,11 +1,5 @@
-// a board's stamps in the machines' time (AlphMachine_board_now). the board
-// is tests/mcu/clock_board.mettle: each job gives back what the board's
-// clock read when it was done. turned into the machines' time, that must
-// lie between when the job was sent and when its answer came, give or take
-// the board's tick of a millisecond.
-//
-//   clock_host 7491 &
-//   qemu-system-riscv32 ... -serial tcp:127.0.0.1:7491 -device loader,file=clock_board.bin,...
+// a board stamp in the machines' time lies between the job's send and its
+// answer, give or take one board tick.
 
 import "std/io";
 import "std/thread";

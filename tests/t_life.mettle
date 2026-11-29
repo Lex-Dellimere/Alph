@@ -1,9 +1,5 @@
-// lives (src/life): a watcher is told when an actor ends and why, on its own
-// core or another; watching one already gone says so; an unwatched end tells
-// nobody; a kept actor that fails goes on with the same pid and its mail,
-// until its restarts run out; a watcher with a full mailbox is told late, not
-// never; a handler that crashes ends its actor and nothing else, and a kept
-// one goes on; and a lost machine ends every actor watched on it.
+// lives: a watcher is told how a watched actor ends, and a lost machine ends
+// its watched actors.
 
 import "std/io";
 import "alph/actor/actor";
@@ -11,7 +7,8 @@ import "alph/cores/cores";
 import "alph/life/life";
 
 const NOTE: Word = 1;
-const DIE: Word = 2;     // arg: the reason to end with
+// arg: the reason to end with
+const DIE: Word = 2;
 const SETTLE: Word = 3;
 // arg: 0 a null pointer, 1 a division by zero, 2 an index past the end
 const CRASH: Word = 4;

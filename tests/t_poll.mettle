@@ -1,8 +1,5 @@
-// polls (src/poll) with the port's tcp helpers: an echo server with an actor
-// for each connection and twenty clients at once, on two cores. every byte
-// comes back, a closed connection is noticed, writing to one the other side
-// closed is an error and not the end of the process, and a descriptor the
-// kernel does not know and an ear too many are refused.
+// poll: an echo server and 20 clients over TCP, with closed peers, bad
+// descriptors and full ears.
 
 import "std/io";
 import "port/net";
@@ -202,7 +199,6 @@ fn main() -> int32 {
   expect(wrong == 0, "with the bytes that were sent ({wrong} wrong)");
   expect(g_conn_count == CLIENTS, "the server took {CLIENTS} connections ({g_conn_count})");
 
-  // the clients closed: each connection's actor is told and ends.
   var waited: Word = 0;
   while (g_closed < (int32)CLIENTS && waited < 2000) {
     g_core[0].node.turn();
@@ -218,8 +214,7 @@ fn main() -> int32 {
   }
   expect(live_ears == 1, "only the listening socket is still asked about ({live_ears})");
 
-  // writing to a connection whose other side has gone is an error to the
-  // writer, not the end of the process.
+  // a write to a connection the other side closed is an error to the writer.
   var lost: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
   var theirs: int64 = -1;
   waited = 0;
@@ -242,7 +237,6 @@ fn main() -> int32 {
   expect(broke, "writing to a connection the other side closed is refused, and the process lives");
   alph_close(lost);
 
-  // every ear in use.
   var pipes: int64[2];
   var extra: int64[94];
   var taken: Word = 0;

@@ -1,7 +1,5 @@
-// alph/sched/exec: a work-stealing executor for plain tasks, a function and
-// one word run to the end, with no actors. each worker has a chase-lev deque
-// and an alph/io reactor so tasks can wait on fds and timers; outside threads
-// feed one injection queue. a crash in a task ends the process.
+// alph/sched/exec: a work-stealing executor for plain tasks, one reactor per
+// worker; a task crash ends the process.
 
 import "std/mem";
 import "alph/sys/atomic";
@@ -9,12 +7,9 @@ import "alph/sys/clock";
 import "alph/sys/thread";
 import "alph/io/reactor";
 
-// how to run an executor. fill it with alph_exec_config, then change what you
-// need:
-//
+// fill it with alph_exec_config, then change what you need:
 //   threads     worker threads; default one per cpu
-//   spin_us     how long an idle worker looks for work before it sleeps in
-//               its reactor; default 50
+//   spin_us     how long an idle worker looks for work before sleeping; default 50
 //   stack_size  bytes of stack per worker; default 1 mib
 export struct AlphExecConfig {
   threads: int64;
@@ -22,14 +17,9 @@ export struct AlphExecConfig {
   stack_size: int64;
 }
 
-// what a task gets besides its word. read these fields:
-//
-//   exec    the executor, for alph_exec_ functions
-//   worker  the index of the worker running it
-//   events  for a task started by alph_task_on_ready: what was ready
-//           (ALPH_RX_READ, ALPH_RX_WRITE, ...); else 0
-//
-// the rest is the runtime's own. ctx is valid until the task returns.
+// worker is the index of the worker running the task; events is what was ready
+// for a task from alph_task_on_ready (ALPH_RX_READ, ...), else 0. the context
+// is valid until the task returns; self is the runtime's own.
 export struct AlphTaskCtx {
   exec: AlphExec*;
   worker: int64;
@@ -52,7 +42,6 @@ struct AlphJob {
 
 // a power of two; past it, tasks go to the injection queue.
 const ALPH_DEQ_CAP: int64 = 4096;
-// a busy worker looks at its reactor after this many tasks.
 const ALPH_EXEC_POLL_EVERY: int64 = 64;
 
 struct AlphWorker {
@@ -73,14 +62,14 @@ struct AlphWorker {
   handle: int64;
 }
 
-// an executor. declare one, start it with alph_exec_start, and keep it in
-// place until alph_exec_stop returns. its fields are the runtime's own.
+// declare one, start it with alph_exec_start, and keep it in place until
+// alph_exec_stop returns.
 export struct AlphExec {
   workers: int64;    // AlphWorker array
   count: int64;
   spin_ns: int64;
   stop: int64;
-  sleepers: int64;   // workers asleep now
+  sleepers: int64;
   pending: int64;    // tasks queued or running, for alph_exec_wait_idle
   inj_lock: int64;
   inj: int64;        // AlphJob ring, grown under inj_lock
@@ -151,7 +140,7 @@ fn alph_inj_pop(ex: AlphExec*, out: AlphJob*) -> bool {
   return true;
 }
 
-// pushes at the bottom; the owner only. returns false when the deque is full.
+// the owner only. returns false when the deque is full.
 fn alph_deq_push(w: AlphWorker*, job: AlphJob*) -> bool {
   var b: int64 = w->bottom;
   var t: int64 = alph_atomic_load(&w->top);
@@ -164,19 +153,17 @@ fn alph_deq_push(w: AlphWorker*, job: AlphJob*) -> bool {
   return true;
 }
 
-// pops at the bottom; the owner only.
 fn alph_deq_pop(w: AlphWorker*, out: AlphJob*) -> bool {
   var b: int64 = w->bottom - 1;
   // a full fence: the top load cannot pass it.
   alph_atomic_store_sc(&w->bottom, b);
   var t: int64 = alph_atomic_load(&w->top);
   if (t > b) {
-    alph_atomic_store(&w->bottom, b + 1);  // empty
+    alph_atomic_store(&w->bottom, b + 1);
     return false;
   }
   *out = *alph_deq_slot(w, b);
   if (t == b) {
-    // the last one: race the thieves for it.
     var won: bool = alph_atomic_cas(&w->top, t, t + 1) == t;
     alph_atomic_store(&w->bottom, b + 1);
     return won;
@@ -184,7 +171,6 @@ fn alph_deq_pop(w: AlphWorker*, out: AlphJob*) -> bool {
   return true;
 }
 
-// steals at the top; any thread.
 fn alph_deq_steal(w: AlphWorker*, out: AlphJob*) -> bool {
   var t: int64 = alph_atomic_load(&w->top);
   var b: int64 = alph_atomic_load(&w->bottom);
@@ -222,7 +208,6 @@ fn alph_exec_run(ex: AlphExec*, w: AlphWorker*, job: AlphJob*, events: int64) {
   alph_exec_finish(ex, job);
 }
 
-// wakes one sleeping worker, if any, so it can take new work.
 fn alph_exec_wake_one(ex: AlphExec*) {
   // the push before this must be visible before sleepers is read, or a worker
   // going to sleep could miss both the task and the wake. pairs with the
@@ -240,9 +225,8 @@ fn alph_exec_wake_one(ex: AlphExec*) {
   }
 }
 
-// turns reactor events into tasks: a ready fd or a due timer runs the task
-// boxed in its data. runs them at once rather than queueing, which keeps
-// their order and their events.
+// runs the task boxed in each ready fd's or due timer's data at once rather
+// than queueing, which keeps their order and their events.
 fn alph_exec_poll(ex: AlphExec*, w: AlphWorker*, timeout_ns: int64) {
   var ev: AlphRxEvent* = (AlphRxEvent*)w->rxev;
   var n: int64 = alph_rx_wait(&w->rx, ev, 64, timeout_ns);
@@ -261,8 +245,6 @@ fn alph_exec_poll(ex: AlphExec*, w: AlphWorker*, timeout_ns: int64) {
   }
 }
 
-// finds a task for w: its own deque, then the injection queue, then another
-// worker's deque. returns false when there is none.
 fn alph_exec_find(ex: AlphExec*, w: AlphWorker*, out: AlphJob*) -> bool {
   if (alph_deq_pop(w, out) || alph_inj_pop(ex, out)) {
     return true;
@@ -278,7 +260,6 @@ fn alph_exec_find(ex: AlphExec*, w: AlphWorker*, out: AlphJob*) -> bool {
   return false;
 }
 
-// whether any work is waiting anywhere: checked before sleeping.
 fn alph_exec_has_work(ex: AlphExec*) -> bool {
   if (alph_atomic_load(&ex->inj_len) > 0) {
     return true;
@@ -305,7 +286,6 @@ fn alph_exec_main(arg: int64) -> int64 {
       }
       continue;
     }
-    // idle: look for work for a while, then sleep in the reactor.
     var until: int64 = alph_now_ns() + ex->spin_ns;
     var found: bool = false;
     var spins: int64 = 0;
@@ -336,7 +316,7 @@ fn alph_exec_main(arg: int64) -> int64 {
   return 0;
 }
 
-// fills cfg with the defaults listed at AlphExecConfig. thread: any.
+// fills cfg with the defaults listed at AlphExecConfig.
 export fn alph_exec_config(cfg: AlphExecConfig*) {
   cfg->threads = alph_cpu_count();
   if (cfg->threads < 1) {
@@ -346,8 +326,7 @@ export fn alph_exec_config(cfg: AlphExecConfig*) {
   cfg->stack_size = 1048576;
 }
 
-// starts an executor with cfg->threads workers. returns false when threads,
-// reactors or memory cannot be had. thread: any.
+// returns false when threads, reactors or memory cannot be had.
 export fn alph_exec_start(ex: AlphExec*, cfg: AlphExecConfig*) -> bool {
   memset((rawptr)ex, 0, (int64)sizeof(AlphExec));
   if (cfg->threads < 1) {
@@ -380,15 +359,14 @@ export fn alph_exec_start(ex: AlphExec*, cfg: AlphExecConfig*) -> bool {
   return true;
 }
 
-// queues a task from any thread through the injection queue: f(ctx, arg) runs
-// on some worker. returns false when memory runs out. thread: any.
+// queues a task through the injection queue: f(ctx, arg) runs on some worker.
+// returns false when memory runs out.
 export fn alph_exec_spawn(ex: AlphExec*, arg: int64,
                           f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> bool {
   return alph_exec_spawn_in(ex, (AlphGroup*)0, arg, f);
 }
 
-// as alph_exec_spawn, and the task joins group g (0 for none) until it
-// returns. thread: any.
+// as alph_exec_spawn, and the task joins group g (0 for none) until it returns.
 export fn alph_exec_spawn_in(ex: AlphExec*, g: AlphGroup*, arg: int64,
                              f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> bool {
   var job: AlphJob;
@@ -407,10 +385,9 @@ export fn alph_exec_spawn_in(ex: AlphExec*, g: AlphGroup*, arg: int64,
   return true;
 }
 
-// queues a subtask from inside a task, on this worker's own deque, where it
-// runs next unless another worker steals it first (work-first, as cilk and
-// tokio do). it joins group g (0 for none). returns false when memory runs
-// out. thread: a task.
+// queues a subtask on this worker's own deque, where it runs next unless
+// another worker steals it. it joins group g (0 for none). returns false when
+// memory runs out. thread: a task.
 export fn alph_task_spawn_in(tc: AlphTaskCtx*, g: AlphGroup*, arg: int64,
                              f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> bool {
   var ex: AlphExec* = tc->exec;
@@ -437,19 +414,18 @@ export fn alph_task_spawn(tc: AlphTaskCtx*, arg: int64,
   return alph_task_spawn_in(tc, (AlphGroup*)0, arg, f);
 }
 
-// starts group g empty. thread: any.
+// starts group g empty.
 export fn alph_group_init(g: AlphGroup*) {
   alph_atomic_store(&g->pending, 0);
 }
 
-// tasks in g not yet finished. thread: any.
+// tasks in g not yet finished.
 export fn alph_group_pending(g: AlphGroup*) -> int64 {
   return alph_atomic_load(&g->pending);
 }
 
-// blocks the calling thread until every task in g has returned. not for a
-// task: a worker blocked here runs nothing; use alph_task_help. thread: any
-// thread that is not a worker.
+// blocks the calling thread until every task in g has returned. not for a task
+// (a worker blocked here runs nothing: use alph_task_help) or a worker thread.
 export fn alph_group_wait(g: AlphGroup*) {
   while (true) {
     var n: int64 = alph_atomic_load(&g->pending);
@@ -460,9 +436,8 @@ export fn alph_group_wait(g: AlphGroup*) {
   }
 }
 
-// from inside a task: runs other tasks until every task in g has returned, so
-// a task can wait for its subtasks without holding up its worker. thread: a
-// task.
+// runs other tasks until every task in g has returned, so a task can wait for
+// its subtasks without holding up its worker. thread: a task.
 export fn alph_task_help(tc: AlphTaskCtx*, g: AlphGroup*) {
   var ex: AlphExec* = tc->exec;
   var w: AlphWorker* = (AlphWorker*)tc->self;
@@ -482,8 +457,8 @@ export fn alph_task_help(tc: AlphTaskCtx*, g: AlphGroup*) {
   }
 }
 
-// blocks the calling thread until no task is queued or running (tasks waiting
-// on fds or timers do not count). thread: any thread that is not a worker.
+// blocks until no task is queued or running (tasks waiting on fds or timers do
+// not count). thread: not a worker.
 export fn alph_exec_wait_idle(ex: AlphExec*) {
   while (true) {
     var n: int64 = alph_atomic_load(&ex->pending);
@@ -494,7 +469,6 @@ export fn alph_exec_wait_idle(ex: AlphExec*) {
   }
 }
 
-// boxes a task for the reactor: its data is the box.
 fn alph_task_box(arg: int64, f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> AlphJob* {
   var box: AlphJob* = (AlphJob*)malloc((int64)sizeof(AlphJob));
   if (box != 0) {
@@ -505,13 +479,11 @@ fn alph_task_box(arg: int64, f: fn(AlphTaskCtx*, int64) -> int64 with alloc, sys
   return box;
 }
 
-// from inside a task: runs f(ctx, arg) on this worker once fd is ready for
-// events (ALPH_RX_READ, ALPH_RX_WRITE), with ctx->events saying what is
-// ready. one shot: call again to wait again, but only after the previous wait
-// on fd has run (a wait replaced before it runs is lost, with its memory). fd
-// must be non-blocking and stay with this worker's tasks while it is watched;
-// alph_rx_remove it from alph_task_reactor(tc) before closing it. returns 0,
-// or a negative errno. thread: a task.
+// runs f(ctx, arg) on this worker once fd is ready for events (ALPH_RX_READ,
+// ALPH_RX_WRITE); ctx->events says which. one shot: call again only after the
+// previous wait on fd has run, or it is lost with its memory. fd must be
+// non-blocking; alph_rx_remove it before closing it. returns 0 or a negative
+// errno. thread: a task.
 export fn alph_task_on_ready(tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
                              f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var w: AlphWorker* = (AlphWorker*)tc->self;
@@ -529,9 +501,8 @@ export fn alph_task_on_ready(tc: AlphTaskCtx*, fd: int64, events: int64, arg: in
   return r;
 }
 
-// from inside a task: runs f(ctx, arg) on this worker after ns nanoseconds.
-// returns the timer's id for alph_task_cancel, or 0 when memory runs out.
-// thread: a task.
+// runs f(ctx, arg) on this worker after ns nanoseconds. returns the timer's id
+// for alph_task_cancel, or 0 when memory runs out. thread: a task.
 export fn alph_task_after(tc: AlphTaskCtx*, ns: int64, arg: int64,
                           f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var w: AlphWorker* = (AlphWorker*)tc->self;
@@ -546,9 +517,9 @@ export fn alph_task_after(tc: AlphTaskCtx*, ns: int64, arg: int64,
   return id;
 }
 
-// cancels a timer from alph_task_after, on the worker that started it.
-// returns false when it already ran or was cancelled. thread: a task on the
-// same worker.
+// cancels a timer from alph_task_after, on the worker that started it. returns
+// false when it already ran or was cancelled. thread: a task on the same
+// worker.
 export fn alph_task_cancel(tc: AlphTaskCtx*, id: int64) -> bool {
   var w: AlphWorker* = (AlphWorker*)tc->self;
   var data: int64 = 0;
@@ -564,10 +535,8 @@ export fn alph_task_reactor(tc: AlphTaskCtx*) -> AlphReactor* {
   return &((AlphWorker*)tc->self)->rx;
 }
 
-// stops the executor: workers finish the task they are running and exit, and
-// this returns once all have. queued tasks are dropped; call
-// alph_exec_wait_idle first to let them run. thread: any thread that is not a
-// worker.
+// workers finish their current task and exit; queued tasks are dropped, so call
+// alph_exec_wait_idle first to run them. thread: not a worker.
 export fn alph_exec_stop(ex: AlphExec*) {
   alph_atomic_store_sc(&ex->stop, 1);
   for i: int64 in 0..ex->count {

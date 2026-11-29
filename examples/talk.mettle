@@ -1,6 +1,5 @@
-// an echo server and a client over tcp, in one process. the server has an
-// actor for each connection. no handler ever waits: it reads and writes
-// what can be done now, and asks the poll to tell it when there is more.
+// an echo server and a client over tcp in one process, with no handler that
+// waits.
 //
 //   mettle --build -s --release examples/talk.mettle -I ports/host -o talk
 
@@ -23,7 +22,6 @@ var g_mail: AlphMsg[64];
 var g_poll: AlphPoll;
 var g_ears: AlphEar[4];
 
-// one connection: what was read and how much of it has been sent back.
 struct Conn {
   fd: int64;
   have: int64;
@@ -54,7 +52,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     if (got <= 0) {
-      break;  // the client closed
+      break;
     }
     c->have = got;
     c->sent = 0;
@@ -65,7 +63,6 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
   return ALPH_END;
 }
 
-// takes the one connection this example makes and gives it an actor.
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   var fd: int64* = (int64*)a->state;
   var conn: int64 = alph_tcp_accept(*fd);
@@ -82,7 +79,6 @@ fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   return ALPH_END;
 }
 
-// sends a number, waits for it to come back, and goes on to the next.
 struct Client {
   fd: int64;
   line: int64;
@@ -97,7 +93,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
     c->fd = alph_tcp_connect(alph_ip4(127, 0, 0, 1), PORT);
     if (c->fd < 0 || g_poll.want(c->fd, ALPH_WRITE, a->pid, READY) != ALPH_OK) {
-      a->cores()->stop();  // no connection: main reports what was sent
+      a->cores()->stop();
       return ALPH_END;
     }
     return 0;
@@ -138,7 +134,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
     }
   }
   g_poll.forget(c->fd);
-  alph_close(c->fd);  // the server sees this and stops the cores
+  alph_close(c->fd);
   return ALPH_END;
 }
 

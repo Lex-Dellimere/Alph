@@ -1,18 +1,14 @@
-// a tcp echo server on 127.0.0.1 with a client that checks it. an acceptor
-// owns the listening socket. for each connection it asks a dynamic supervisor
-// to start a connection actor, then gives the accepted handle to that actor,
-// which echoes through an output queue. the client sends three lines, checks
-// the echoes, and shuts the node down.
+// a tcp echo server and a checking client in one process, with a supervisor per
+// connection.
 
 import "std/io";
 import "std/mem";
 import "alph/alph";
 
-const TAG_PORT: int64 = ALPH_TAG_USER;  // acceptor to boss: arg = its port
+const TAG_PORT: int64 = ALPH_TAG_USER;
 const REASON_LISTEN: int64 = ALPH_REASON_USER;
 const LINES: int64 = 3;
 
-// the line the client sends as number i.
 fn line_at(i: int64) -> string {
   if (i == 0) {
     return "alpha\n";
@@ -28,8 +24,6 @@ struct Conn {
   out: AlphOutq;
 }
 
-// echoes what it reads. the handle arrives by ALPH_TAG_IO_GIVEN. bytes go
-// through the output queue, which keeps what the socket did not take yet.
 fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var c: Conn* = (Conn*)ctx->state;
   if (m->tag == ALPH_TAG_IO_GIVEN) {
@@ -44,11 +38,10 @@ fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var buf: rawptr = alph_scratch(ctx, 4096);
   var n: int64 = alph_io_read(ctx, c->h, buf, 4096);
   if (n == 0 || (n < 0 && n != ALPH_IO_AGAIN)) {
-    // closed or broken; the runtime closes the handle.
     return alph_stop(ctx, ALPH_NORMAL);
   }
   if (n > 0 && alph_outq_push(ctx, &c->out, buf, n) != ALPH_SENT) {
-    return alph_stop(ctx, ALPH_NORMAL);  // the peer reads too slowly
+    return alph_stop(ctx, ALPH_NORMAL);
   }
   if (alph_outq_flush(ctx, &c->out, c->h) < 0) {
     return alph_stop(ctx, ALPH_NORMAL);
@@ -65,12 +58,10 @@ struct Acceptor {
   boss: int64;
   listener: int64;
   sup: int64;
-  asking: int64;   // ref of the start request in flight, or 0
-  waiting: int64;  // the accepted connection that request is for
+  asking: int64;
+  waiting: int64;
 }
 
-// takes one waiting connection, if there is one, and asks for a child to
-// serve it. with none waiting, arms the listener for the next.
 fn accept_next(ctx: AlphCtx*, a: Acceptor*) {
   var h: int64 = alph_tcp_accept(ctx, a->listener);
   if (h > 0) {
@@ -81,7 +72,7 @@ fn accept_next(ctx: AlphCtx*, a: Acceptor*) {
       a->waiting = h;
       return;
     }
-    alph_io_close(ctx, h);  // the request was not sent
+    alph_io_close(ctx, h);
   }
   alph_io_arm(ctx, a->listener, ALPH_IO_IN);
 }
@@ -96,7 +87,7 @@ fn acceptor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     }
     var spec: AlphDynSpec;
     alph_dyn_init(&spec, &conn);
-    spec.restart = ALPH_TEMPORARY;  // a finished connection is not restarted
+    spec.restart = ALPH_TEMPORARY;
     a->sup = alph_spawn_dyn(ctx, &spec);
     alph_send(ctx, a->boss, TAG_PORT, alph_tcp_port(ctx, a->listener));
     alph_io_arm(ctx, a->listener, ALPH_IO_IN);
@@ -107,8 +98,6 @@ fn acceptor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (a->asking != 0 && m->ref == a->asking) {
-    // the start request is answered: STARTED with the new pid, or DOWN or
-    // TIMEOUT. hand the connection over, or close it if no actor took it.
     var given: int64 = ALPH_GONE;
     if (m->tag == ALPH_TAG_STARTED && m->arg != 0) {
       given = alph_io_give(ctx, a->waiting, m->arg);
@@ -127,8 +116,8 @@ struct Client {
   port: int64;
   h: int64;
   connected: bool;
-  line: int64;  // the line in flight
-  got: int64;   // bytes of its echo received so far
+  line: int64;
+  got: int64;
   buf: uint8[16];
   out: AlphOutq;
 }
@@ -198,9 +187,6 @@ fn client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// starts the acceptor, then the client once the port is known. it traps
-// exits so that an actor that dies early ends the run instead of leaving it
-// hanging.
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_trap_exits(ctx, true);
@@ -214,7 +200,7 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     alph_spawn_value<Client>(ctx, ALPH_LINK, &c, &client);
   } else if (m->tag == ALPH_TAG_EXIT) {
     if (m->from == 0) {
-      return alph_stop(ctx, m->arg);  // the node is shutting down
+      return alph_stop(ctx, m->arg);
     }
     if (m->arg != ALPH_NORMAL) {
       println("echo failed: actor {m->from} exited with reason {m->arg}");

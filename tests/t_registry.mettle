@@ -1,10 +1,5 @@
-// registries: a unique registry (one holder per key, a value each), a
-// duplicate one (any number of holders), their independence from each other
-// and from the default names, dispatch by value mask, cleanup when a holder
-// exits or crashes, a bound actor on the locked path, and 5000 keys (several
-// table resizes). a coordinator drives workers by messages: each command gets
-// one TREG_R reply, and the coordinator checks the registries from its own
-// handler between commands.
+// registries: unique and duplicate keys, independence from names, cleanup on
+// exit and crash, bulk keys.
 
 import "std/io";
 import "std/mem";

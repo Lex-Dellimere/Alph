@@ -1,20 +1,5 @@
-// seals: a link only the holders of one key can read or speak on.
-//
-// every machine of the network is given the same 32-byte key. each datagram
-// is encrypted and signed with it (xchacha20-poly1305), under a number used
-// once: the sender's first place, when the sender's run began, a count that
-// goes up with every datagram, and four random bytes drawn when it began. a
-// datagram made without the key, changed on the way, or played again is
-// dropped, and so is everything from a run earlier than the latest heard.
-//
-// what it does not give: one key for all means any holder can speak as any
-// machine, and someone who gets the key later can read what they recorded
-// before. a machine whose clock was set back before a restart is taken for an
-// earlier run and not heard until its clock has passed its last start. sizes,
-// timing and who talks to whom are not hidden.
-//
-// this is its own layer so that a program that does not seal its link does
-// not need the crypto package.
+// seals: a link only holders of one key can read or speak on, each datagram
+// encrypted and signed with xchacha20-poly1305.
 
 import "cryptex/cryptex";
 import "port/port";
@@ -22,12 +7,13 @@ import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/link/link";
 
-// place 4, run 8, count 8, salt 4: sent in the clear, and the number used
-// once.
+// place 4, run 8, count 8, salt 4: sent in the clear, and the number used once.
 const HEAD: int64 = 24;
 const TAG: int64 = 16;
 
-// a sealed link's key and its count of datagrams sent.
+// a sealed link's key (32 bytes, the same on every machine) and its count of
+// datagrams sent. any holder can speak as any machine; sizes, timing and who
+// talks to whom are not hidden.
 export struct AlphSeal {
   key: CrKey32;
   salt: uint8[4];
@@ -78,7 +64,10 @@ fn alph_seal_seal(ctx: rawptr, out: uint8*, plain: uint8*, count: int64) -> int6
   return HEAD + sealed;
 }
 
-// returns the plain length, 0 when the datagram was not sealed with the key.
+// returns the plain length, 0 when the datagram was not sealed with the key,
+// was played again, or is from a run earlier than the latest heard. a machine
+// whose clock was set back before a restart is not heard until its clock passes
+// its last start.
 fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*, born: Word*,
                   which: Word*) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
@@ -102,9 +91,9 @@ fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place:
   return plain;
 }
 
-// seals a link with a key of 32 bytes. call it once, after the link's init
-// and before its start. returns ALPH_GONE when the link is sealed already or
-// the system gave no random bytes.
+// seals a link with a 32 byte key. call it once, after the link's init and
+// before its start. returns ALPH_GONE when the link is sealed already or the
+// system gave no random bytes.
 export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word {
   if (link->sealer != 0) {
     return ALPH_GONE;

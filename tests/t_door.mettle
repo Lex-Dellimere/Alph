@@ -1,7 +1,4 @@
-// the door (src/door) with names and lives, between two machines in one
-// process over udp: an actor on another machine is found by name, answers a
-// request, and is watched: its watcher is told when it ends there, when it
-// was already gone, and when its whole machine is lost.
+// the door with names and lives, between two machines in one process over udp.
 
 import "std/io";
 import "std/thread";
@@ -16,7 +13,8 @@ import "port/sys";
 const PING: Word = 1;
 const PONG: Word = 2;
 const DIE: Word = 3;
-const SERVICE: Word = 42;  // the name machine b gives its ponger
+// the name machine b gives its ponger.
+const SERVICE: Word = 42;
 
 // everything one machine needs.
 struct Machine {
@@ -70,8 +68,7 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// on machine a: notes what it is sent and stops the cores at the tag it waits
-// for.
+// notes what it is sent and stops the cores at the tag it waits for.
 struct Driver {
   wait: Word;
   from: Word;
@@ -133,7 +130,6 @@ fn main() -> int32 {
   g_a.cores.run();
   expect(d.ups == 1 && d.arg == 2, "the door passes on that B is up");
 
-  // found by name.
   d.wait = ALPH_HERE;
   var asked: Word = g_a.door.find(me, 3, SERVICE);
   g_a.cores.run();
@@ -144,13 +140,11 @@ fn main() -> int32 {
   expect(d.ref == asked && d.arg == 0, "and that a name it does not have is nowhere");
   expect(g_a.door.find(me, 9, SERVICE) == ALPH_GONE, "a place no machine has cannot be asked");
 
-  // it answers a request.
   d.wait = PONG;
   asked = me->ask(found, PING, 41);
   g_a.cores.run();
   expect(d.ref == asked && d.arg == 42 && d.from == service, "the service found by name answers");
 
-  // watched across machines: told when it ends there, and why.
   d.wait = ALPH_ENDED;
   var ref: Word = g_a.door.watch(driver_pid, first_one);
   expect(ref > 0, "an actor on another machine can be watched");
@@ -162,7 +156,6 @@ fn main() -> int32 {
   g_a.cores.run();
   expect(d.from == first_one && d.arg == 7 && d.ref == ref, "its watcher is told it ended, and why");
 
-  // already gone there: told as an end.
   ref = g_a.door.watch(driver_pid, first_one);
   g_a.cores.run();
   expect(ref > 0 && d.from == first_one && d.arg == ALPH_GONE && d.ref == ref, "watching one already gone on its machine is told as an end");
@@ -172,7 +165,6 @@ fn main() -> int32 {
   expect(late.init(&g_a.cores, &g_a.link, &g_a.names, &g_a.life) == ALPH_GONE, "a door opened after other actors is refused");
   expect(g_a.core[0].node.live == 2, "and spawns nothing ({g_a.core[0].node.live} actors on A's first core)");
 
-  // its machine is lost: ended with ALPH_LOST, within a second.
   ref = g_a.door.watch(driver_pid, second_one);
   var quiet: Word = now_ms();
   g_b.link.stop();
@@ -189,9 +181,7 @@ fn main() -> int32 {
   expect(g_a.door.watch(driver_pid, service) == ALPH_GONE, "an actor on a lost machine cannot be watched");
   expect(g_a.watches[0].ref == 0 && g_a.watches[1].ref == 0 && g_a.watches[2].ref == 0 && g_a.watches[3].ref == 0, "no watch is left over on A");
 
-  // the other way round: a watch machine b keeps for a watcher on machine a
-  // is over when a is lost. b is not running, so its lives are worked by hand
-  // here.
+// b is not running, so its lives are worked by hand here.
   expect(g_b.life.watch_as(alph_door_of(0), service, 99) == ALPH_OK, "B keeps a watch for A's door");
   g_b.life.lost(0, 2);
   expect(g_b.watches[0].ref == 0 && g_b.watches[1].ref == 0 && g_b.watches[2].ref == 0 && g_b.watches[3].ref == 0, "when A is lost B keeps no watch for it");

@@ -1,7 +1,6 @@
-// per-actor heaps through the node: many actors fill their own heaps at once
-// on every scheduler and find their own bytes intact; free, realloc and
-// scratch behave; the heap limit holds for allocation and for spawning; and a
-// crashed actor's heap comes back for reuse.
+// per-actor heaps: many actors fill their own heaps at once and find their
+// bytes intact. the heap limit holds for allocation and spawning, and a crashed
+// actor's heap is reused.
 
 import "std/io";
 import "std/mem";
@@ -13,7 +12,8 @@ const TAG_DONE: int64 = ALPH_TAG_USER + 1;
 const TAG_CRASH: int64 = ALPH_TAG_USER + 2;
 const ACTORS: int64 = 4000;
 const BLOCKS: int64 = 12;
-const LIMIT: int64 = 1048576;  // each actor's heap limit
+// each actor's heap limit
+const LIMIT: int64 = 1048576;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;

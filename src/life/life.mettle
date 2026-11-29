@@ -1,17 +1,6 @@
-// lives: what happens when an actor ends.
-//
-// a handler that returns non-zero ends its actor, and what it returned is the
-// reason: ALPH_END for an actor that is finished, anything else for one that
-// failed.
-//
-// an actor that watches another is sent ALPH_ENDED when it ends, with the
-// reason. watching one that is already gone says so at once.
-//
-// a kept actor that fails is not ended. its state is set up again and it goes
-// on, with the same pid and the mail it had, so nothing that knows it has to
-// learn a new pid. after its last allowed restart it ends like any other.
-//
-// the memory is the caller's: an array of watches and an array of keeps.
+// lives: what happens when an actor ends. a handler that returns non-zero ends
+// its actor with that return as the reason (ALPH_END when finished, else
+// failed).
 
 import "port/port";
 import "alph/actor/actor";
@@ -30,12 +19,11 @@ export struct AlphWatch {
   far: Word;      // made for a watcher on another machine, with its ref
 }
 
-// one kept actor: how its state is set up again and how many restarts it
-// has left.
+// one kept actor: how its state is set up again, and its restarts left.
 export struct AlphKeep {
   pid: Word;      // 0 while the slot is free
   reset: fn(rawptr) -> void;
-  left: Word;     // restarts still allowed
+  left: Word;
   restarts: Word;
 }
 
@@ -56,10 +44,10 @@ fn alph_life_tell(l: AlphLife*, w: AlphWatch*) -> bool {
   return l->cores->cores[0].node.put(w->watcher, &m) != ALPH_FULL;
 }
 
-// tells every watcher that is still owed word because its mailbox was full.
-// alph calls it whenever something ends or is watched. nothing calls it
-// when the mailbox empties, so a program that fills its watchers' mailboxes
-// calls it now and then.
+// tells every watcher owed word because its mailbox was full. alph calls it
+// whenever something ends or is watched; nothing calls it when a mailbox
+// empties, so a program that fills its watchers' mailboxes calls it from time
+// to time.
 export fn AlphLife_settle__ptr(l: AlphLife*) {
   var was: int32 = l->gate.enter();
   for i in 0..l->watch_room {
@@ -91,8 +79,8 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
     }
   }
   if (kept == 0) {
-    // gone before anyone is told, and inside the gate, so a watch made at
-    // this moment either is in the table already or finds it gone.
+    // gone before anyone is told, and inside the gate, so a watch made at this
+    // moment is in the table already or finds it gone.
     n->bury(a);
     for i in 0..l->watch_room {
       var w: AlphWatch* = &l->watches[i];
@@ -138,10 +126,10 @@ export fn AlphLife_init__ptr(l: AlphLife*, cores: AlphCores*, watches: AlphWatch
   }
 }
 
-// has watcher sent ALPH_ENDED when target ends. returns the watch's ref
-// (above 0), ALPH_GONE when the target is already gone, ALPH_FULL when
-// every watch is in use. a target on another machine cannot be checked: it
-// is watched, and ends for its watchers when its machine is lost.
+// has watcher sent ALPH_ENDED when target ends. returns the watch's ref (above
+// 0), ALPH_GONE when target is already gone, ALPH_FULL when every watch is in
+// use. a target on another machine ends for its watchers when its machine is
+// lost.
 export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word {
   var out: Word = ALPH_FULL;
   var core: Word = (Word)(target >> ALPH_PLACE_SHIFT) - l->cores->first;
@@ -172,9 +160,9 @@ export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word
   return out;
 }
 
-// a watch made for a watcher on another machine, under the ref that
-// machine chose: its door asks for it. returns ALPH_OK, ALPH_GONE when the
-// target is already gone, ALPH_FULL when every watch is in use.
+// a watch for a watcher on another machine, under the ref that machine chose:
+// its door asks for it. returns ALPH_OK, ALPH_GONE when the target is already
+// gone, ALPH_FULL when every watch is in use.
 export fn AlphLife_watch_as__ptr(l: AlphLife*, watcher: Word, target: Word, ref: Word) -> Word {
   var out: Word = ALPH_FULL;
   var was: int32 = l->gate.enter();
@@ -213,8 +201,8 @@ export fn AlphLife_ended_far__ptr(l: AlphLife*, target: Word, ref: Word, reason:
   l->settle();
 }
 
-// stops watching. ALPH_GONE when the watch is over or its message is on
-// the way.
+// stops watching. ALPH_GONE when the watch is over or its message is on the
+// way.
 export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
   var out: Word = ALPH_GONE;
   if (ref <= 0) {
@@ -232,10 +220,10 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
   return out;
 }
 
-// keeps an actor: when its handler fails, reset is called on its state and
-// it goes on, up to times times. keeping it again sets times anew. returns
-// ALPH_FULL when every keep is in use, ALPH_GONE when the actor is not on
-// these cores or not alive.
+// when its handler fails, reset is called on its state and it goes on with the
+// same pid and mail, up to times times (keeping again sets times anew); then it
+// ends like any other. returns ALPH_FULL when every keep is in use, ALPH_GONE
+// when the actor is not on these cores or not alive.
 export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void, times: Word) -> Word {
   var out: Word = ALPH_FULL;
   var mine: AlphKeep* = 0;
@@ -267,9 +255,9 @@ export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
   return out;
 }
 
-// a machine was lost: every actor watched on its places has ended, with the
-// reason ALPH_LOST, and the watches kept here for its watchers are over.
-// first and count are the machine's places, as a link's ALPH_DOWN gives them.
+// a machine was lost: every actor watched on its places ends with ALPH_LOST,
+// and the watches kept here for its watchers are over. first and count are the
+// machine's places, as a link's ALPH_DOWN gives them.
 export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word) {
   var was: int32 = l->gate.enter();
   for i in 0..l->watch_room {
@@ -280,7 +268,7 @@ export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word) {
       continue;
     }
     if (w->far != 0 && from >= first && from < first + count) {
-      w->ref = 0;  // a watch kept here for a watcher on the lost machine
+      w->ref = 0;
     } else if (w->owed == 0 && place >= first && place < first + count) {
       w->owed = 1;
       w->reason = ALPH_LOST;

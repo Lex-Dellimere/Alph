@@ -1,7 +1,6 @@
 // alph: the alph runtime in one import, `import "alph/alph";`. imports are
-// visible through the whole import graph, so this brings in the node and its
-// actors, messages, supervisors, medics, the standalone event loop
-// alph/io/reactor and the x86-64 linux layer under alph/sys.
+// visible through the whole import graph, so this brings in the node, actors,
+// messages, supervisors, medics, alph/io/reactor and alph/sys.
 
 import "alph/io/reactor";
 import "alph/sched/exec";

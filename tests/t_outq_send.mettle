@@ -1,6 +1,5 @@
-// alph_outq_send: answers queued for a handle go out together when the
-// actor's run ends. each case writes to one end of a socket pair and the test
-// reads the other end.
+// alph_outq_send: queued writes go out at the end of a run, checked over socket
+// pairs.
 
 import "std/io";
 import "std/thread";
@@ -54,7 +53,6 @@ fn writer(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     if (g_mode == 1) {
       alph_io_close(ctx, w->h);
     } else if (g_mode == 2) {
-      // the next handler of this same run sends more, then crashes.
       alph_send(ctx, ctx->self, CRASHGO, 2);
       return ALPH_CONTINUE;
     } else if (g_mode == 3) {
@@ -85,9 +83,9 @@ fn taker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// reads frames from fd until want arrived, the stream ended, or 2 s passed.
-// returns the frames read; *eof is set at the end of the stream; *order is
-// false when ids came out of order (marker frames, id -1, excepted).
+// reads frames until want arrive, the stream ends, or about 2 s pass. returns
+// the frames read. *eof is set at the end of the stream. *order is false when
+// ids are out of order, markers (id -1) excepted.
 fn read_frames(fd: int64, want: int64, eof: bool*, order: bool*, last_marker: bool*) -> int64 {
   var buf: uint8[4096];
   var have: int64 = 0;
@@ -140,7 +138,7 @@ fn pair(fds: int32*) {
 fn pair_of(fds: int32*, kind: int64) {
   fds[0] = -1;
   fds[1] = -1;
-  syscall(53, 1, kind, 0, (int64)fds);        // socketpair(AF_UNIX, kind)
+  syscall(53, 1, kind, 0, (int64)fds);
   // fcntl(F_SETFL, O_NONBLOCK) on the test's end
   syscall(72, (int64)fds[1], 4, 2048);
 }
@@ -176,9 +174,9 @@ fn main() -> int32 {
   var order: bool = true;
   var marker: bool = false;
 
-  // 20 sends in one handler reach the peer, in order, in exactly one write: a
-  // SOCK_SEQPACKET pair gives a packet per write, so the packets read are the
-  // writes made.
+// 20 sends in one handler reach the peer in order, in one write. a
+// SOCK_SEQPACKET pair keeps one packet per write, so the packets read are the
+// writes made.
   pair_of(&fds[0], 5);  // SOCK_SEQPACKET
   var w1: int64 = start(&fds[0]);
   g_mode = 0;
@@ -209,9 +207,8 @@ fn main() -> int32 {
   got = read_frames((int64)fds[1], 0, &eof, &order, &marker);
   expect(eof, "then the stream ended");
 
-  // one handler queues 3 and returns, the next one in the same run queues 2
-  // and crashes: exactly the 3 arrive, since a crashing handler's bytes are
-  // not trusted.
+// the 3 queued by a handler that returns arrive. the 2 queued by the one that
+// crashes do not.
   pair(&fds[0]);
   var w4: int64 = start(&fds[0]);
   g_mode = 2;

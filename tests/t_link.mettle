@@ -1,9 +1,5 @@
-// links (src/link): two machines in one process, each with its own cores,
-// talking over udp on this computer. requests and replies cross, a machine
-// not yet heard or not known is gone, one that goes quiet is noticed in under
-// a second, one that comes back is reachable again as a new one, messages
-// lost on the way are sent again, and mail that is malformed, misaddressed,
-// repeated, out of turn or from an earlier run is dropped.
+// links between two machines in one process over udp: requests, lost machines,
+// resends and bad mail.
 
 import "std/io";
 import "std/thread";
@@ -71,7 +67,8 @@ struct Driver {
   ups: Word;
   downs: Word;
   down_at: Word;
-  half_at: Word;  // us on the clock when half the rounds were done
+  // us on the clock when half the rounds were done
+  half_at: Word;
 }
 
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -212,7 +209,6 @@ fn main() -> int32 {
          "a place no machine has is gone");
   expect(!g_a_link.reaches(2), "B is not reachable before it starts");
 
-  // machine b starts: machine a is told, and requests and replies cross.
   start_b(port_a, port_b);
   expect(g_ponger == there, "the ponger is where A expects it");
   d.want = ROUNDS;
@@ -225,7 +221,6 @@ fn main() -> int32 {
   expect(g_a_link.reaches(3), "B is reachable");
   var first_life: uint32 = g_a_peers[0].life;
 
-  // machine b goes quiet: machine a notices in under a second.
   d.want = 0;
   var quiet: Word = now_ms();
   stop_b();
@@ -236,7 +231,6 @@ fn main() -> int32 {
   expect(g_a.send(g_ponger, PING, 0) == ALPH_GONE, "a machine that is down is gone");
   expect(!g_a_link.reaches(2), "B is not reachable");
 
-  // machine b comes back as a new machine, and is reachable again.
   d.rounds = 0;
   d.want = 100;
   start_b(port_a, port_b);
@@ -353,8 +347,10 @@ fn main() -> int32 {
   f.tag = (int64)NOTE;
   f.arg = 0;
   f.ref = 0;
-  third.send(here, port_a, (uint8*)&f, 80);   // sound: arrives
-  third.send(here, port_a, (uint8*)&f, 80);   // the same one again
+  // sound: arrives
+  third.send(here, port_a, (uint8*)&f, 80);
+  // the same one again
+  third.send(here, port_a, (uint8*)&f, 80);
   f.seq = f.seq + 1;
   f.to_life = g_a_link.life + 1;
   // meant for another run of machine a
@@ -368,8 +364,10 @@ fn main() -> int32 {
   f.seq = f.seq + 1;
   f.to_place = 1;
   f.to_gen = f.to_gen - 16777216;
-  third.send(here, port_a, (uint8*)&f, 40);   // cut short
-  f.from_life = b_life - 5000;  // from a run of machine b before this one
+  // cut short
+  third.send(here, port_a, (uint8*)&f, 40);
+  // from a run of machine b before this one
+  f.from_life = b_life - 5000;
   third.send(here, port_a, (uint8*)&f, 80);
   f.from_life = b_life;
   f.seq = f.seq + 3;

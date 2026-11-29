@@ -1,8 +1,5 @@
-// both cores of one chip. the same AlphCores that runs a node on each
-// thread of a linux process runs one on each hart here: a worker on each
-// counts primes, and the boss hands out the range in chunks, so the hart
-// that is free takes the next one. it prints how many chunks each hart
-// counted and the primes below 20,000.
+// both cores of one chip, each counting primes in chunks that the boss hands
+// out.
 //
 //   mettle --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt \
 //       --isa rv32imac --emit-flat harts.bin -I ports/harts -I ports/mcu
@@ -18,14 +15,14 @@ const CHUNK: Word = 500;
 const CHUNKS: Word = 40;
 
 const GO: Word = 1;
-const COUNT: Word = 2;  // arg: which chunk
-const DONE: Word = 3;   // arg: the primes in it
+const COUNT: Word = 2;
+const DONE: Word = 3;
 
 var g_cores: AlphCores;
 var g_core: AlphCore[2];
 var g_actors: AlphActor[4];
 var g_mail: AlphMsg[16];
-var g_chunks: Word[2];  // by hart
+var g_chunks: Word[2];
 
 @interrupt fn mettle_trap() {
   mettle_board_exit(99);

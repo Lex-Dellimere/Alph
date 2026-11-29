@@ -1,15 +1,5 @@
-// a camera's frames worked on by another machine's gpu. the machine started
-// as the boss has the camera and no gpu. each frame is a job that carries
-// the frame's 61,440 bytes and gives back as many: the frame made smooth,
-// each pixel the mean of the 225 around it. alph sends each to a core here
-// or to the other machine, wherever it should be done first. there the
-// helper's own places send it to its gpu or a core. one function,
-// smooth_at, is the work on both, so the bytes are the same either way.
-//
-// a frame is more than a message's parcel holds, so the machines are given
-// long buffers: the link cuts a frame into pieces and puts it together at
-// the other end. the camera here is made up: frame n is a pattern that
-// moves with n.
+// a camera's frames smoothed on a boss's cores, on a helper's cores, and on the
+// helper's gpu.
 //
 // with no arguments two machines run in this one process:
 //
@@ -30,40 +20,35 @@ import "alph/batch/batch";
 
 const WIDE: int32 = 256;
 const HIGH: int32 = 240;
-const FRAME: Word = 61440;   // bytes in a frame
+const FRAME: Word = 61440;
 const FRAMES: Word = 200;
-const REACH: int32 = 7;      // how far around a pixel its mean is taken
-const SMOOTH: Word = 0;  // the kind of job: a frame in, the smooth frame out
+const REACH: int32 = 7;
+const SMOOTH: Word = 0;
 const GO: Word = 1;
 const BOSS_PORT: int64 = 7481;
 const HELPER_PORT: int64 = 7482;
 
 var g_boss: AlphMachine;
 var g_helper: AlphMachine;
-var g_boss_longs: uint8[560000];    // eight long buffers of 70,000 bytes
+var g_boss_longs: uint8[560000];
 var g_helper_longs: uint8[560000];
 var g_batch: AlphBatch;
-var g_slots: AlphBatchSlot[8];      // eight frames out at once,
-var g_frames: uint8[491520];        // each with room for the frame
-var g_smooth: uint8[491520];        // and for what comes back
-// by frame: what its bytes added up to when it came back.
+var g_slots: AlphBatchSlot[8];
+var g_frames: uint8[491520];
+var g_smooth: uint8[491520];
 var g_sums: Word[200];
 var g_check: uint8[61440];
 var g_right: uint8[61440];
-var g_short: Word = 0;          // frames that came back with too few bytes
-var g_src: int64 = 0;         // a frame on the gpu,
-var g_dst: int64 = 0;         // and the same made smooth
-var g_gpu_state: int32 = 0;   // 0 not tried, 1 ready, 2 none
+var g_short: Word = 0;
+var g_src: int64 = 0;
+var g_dst: int64 = 0;
+var g_gpu_state: int32 = 0;
 var g_gpu_frames: Word = 0;
-var g_warm_job: AlphJob;      // a helper works on one frame for itself first,
-var g_warm_in: uint8[61440];  // so its gpu is open before work arrives
+var g_warm_job: AlphJob;
+var g_warm_in: uint8[61440];
 var g_warm_back: uint8[61440];
 var g_warmed: int32 = 0;
 
-// the mean of the pixels up to REACH away from pixel i, with the frame's
-// border counted again past its end. a core and the gpu both call this, on
-// the frame where each has it, so the bytes are the same wherever a frame
-// is worked on.
 fn smooth_at(px: uint8*, i: int32) -> int32 {
   var x: int32 = i % WIDE;
   var y: int32 = i / WIDE;
@@ -101,8 +86,6 @@ kernel(block = 256) smooth_kernel(src: uint8*, dst: uint8*, count: int32) {
   }
 }
 
-// the work on a core: the frame in the job's bytes, made smooth, into the
-// bytes it gives back.
 fn smooth(job: AlphJob*) -> Word {
   if (job->count != FRAME || job->back == 0 || job->back_room < FRAME) {
     return 0;
@@ -114,9 +97,6 @@ fn smooth(job: AlphJob*) -> Word {
   return 0;
 }
 
-// the same work on the gpu. it runs on the gpu's own core, which is the
-// thread that opens the gpu. the frame goes to the gpu from where it
-// arrived and comes back to where it leaves from.
 fn smooth_gpu(job: AlphJob*) -> Word {
   if (g_gpu_state == 0) {
     g_gpu_state = 2;
@@ -129,7 +109,7 @@ fn smooth_gpu(job: AlphJob*) -> Word {
     }
   }
   if (g_gpu_state != 1 || job->count != FRAME || job->back == 0 || job->back_room < FRAME) {
-    return 1;  // no gpu: alph sends the frame to a core and stops trying this
+    return 1;
   }
   if (gpu_to_device(g_src, job->bytes, (int64)FRAME) != 0) {
     return 1;
@@ -143,7 +123,6 @@ fn smooth_gpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// what the camera sees: frame n, written to `to`.
 fn camera(n: Word, to: uint8*) {
   for y in 0..HIGH {
     for x in 0..WIDE {
@@ -153,9 +132,6 @@ fn camera(n: Word, to: uint8*) {
   }
 }
 
-// what every machine does: three cores, the one kind of work, shared, and
-// long buffers for frames on their way. with gpu, the last core is the
-// gpu's and the kind has a gpu way.
 fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64, gpu: bool, longs: uint8*) {
   m->init(3, first, gpu);
   m->peer(other, 3, ip, port);
@@ -173,7 +149,6 @@ fn slot_of(job: AlphJob*) -> Word {
   return (Word)(((int64)job - (int64)&g_slots[0]) / (int64)sizeof(AlphBatchSlot));
 }
 
-// each frame goes out from its slot's own memory and comes back to it.
 fn each_frame(b: AlphBatch*, job: AlphJob*, n: Word) {
   var at: Word = (Word)(slot_of(job) * FRAME);
   camera(n, &g_frames[at]);
@@ -184,8 +159,6 @@ fn each_frame(b: AlphBatch*, job: AlphJob*, n: Word) {
   job->size = FRAME;
 }
 
-// what a frame's bytes add up to, two ways, so that two frames that differ
-// anywhere almost surely differ here.
 fn sum_of(px: uint8*) -> Word {
   var plain: Word = 0;
   var placed: Word = 0;
@@ -196,8 +169,6 @@ fn sum_of(px: uint8*) -> Word {
   return (Word)(plain * 1073741824 + placed);
 }
 
-// the sum of every frame that comes back is kept, to be checked against
-// the same work done here once the batch is over.
 fn worked(b: AlphBatch*, job: AlphJob*, n: Word) {
   if (job->status != ALPH_OK || job->back_count != FRAME) {
     g_short = g_short + 1;
@@ -216,7 +187,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn run_boss(helper_ip: uint32) -> int32 {
-  // the boss has no gpu.
   machine(&g_boss, 0, 3, helper_ip, HELPER_PORT, false, &g_boss_longs[0]);
   g_batch.init(&g_boss.places);
   g_batch.wide(&g_slots[0], 8);
@@ -225,13 +195,12 @@ fn run_boss(helper_ip: uint32) -> int32 {
     println("port {BOSS_PORT} is taken");
     return 1;
   }
-  thread_sleep_ms(150);  // time for the helper to be heard, if there is one
+  thread_sleep_ms(150);
   g_boss.cores.send(pid, GO, 0);
   var began: Word = alph_now();
   g_boss.run();
   var ms: Word = (Word)((alph_now() - began) / alph_ms(1));
   g_boss.shut();
-  // every frame is checked against the same work done here.
   var wrong: Word = g_short;
   var here: AlphJob;
   here.bytes = &g_check[0];
@@ -252,9 +221,6 @@ fn run_boss(helper_ip: uint32) -> int32 {
   return 0;
 }
 
-// on a helper: works on one frame through the helper's own places, which
-// try the gpu first. opening a gpu takes a good part of a second, and the
-// first job would otherwise pay for it.
 fn warm(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
     g_warm_job.kind = SMOOTH;
@@ -291,7 +257,6 @@ fn helper_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the address a.b.c.d in text as one number, 0 when it is not one.
 fn address(text: cstring) -> uint32 {
   var part: int64[4];
   var at: int32 = 0;
@@ -321,7 +286,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       println("the address should look like 192.168.1.10");
       return 2;
     }
-    if (argv[1][0] == 104) {  // h: a helper waits for work until stopped
+    if (argv[1][0] == 104) {
       if (!start_helper(ip)) {
         return 1;
       }
@@ -338,7 +303,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
   while (g_warmed == 0 && waited < 300) {
-    thread_sleep_ms(10);  // until the helper's gpu is open, or it has none
+    thread_sleep_ms(10);
     waited = waited + 1;
   }
   var out: int32 = run_boss(here);

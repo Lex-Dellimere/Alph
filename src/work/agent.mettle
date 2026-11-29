@@ -1,7 +1,5 @@
-// alph/work/agent: state behind an actor, like elixir's agent. others read
-// the state with alph_agent_get or change it by sending a function that runs
-// inside the agent, one at a time, so no lock is needed. put it under a
-// supervisor with alph_sup_add_bytes(spec, state, size, &alph_agent_handle).
+// alph/work/agent: state behind an actor, read and updated one message at a
+// time.
 
 import "std/mem";
 import "alph/core/mailbox";
@@ -22,9 +20,8 @@ struct AlphAgentOp {
   arg: int64;
 }
 
-// an agent's handler, for starting one where a handler is asked for, such as
-// under a supervisor; its state is the agent's state. thread: the runtime
-// calls it.
+// an agent's handler, for alph_sup_add_bytes(spec, state, size,
+// &alph_agent_handle).
 export fn alph_agent_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_AGENT_GET) {
     alph_reply_bytes(ctx, m, ALPH_TAG_AGENT_STATE, ctx->state, ctx->state_size);
@@ -43,23 +40,21 @@ export fn alph_agent_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns an agent whose state starts as a copy of size bytes at state. flags
-// as alph_spawn: ALPH_LINK stops it with the caller. returns its pid, or 0
-// when the node is full or out of memory. thread: a handler.
+// spawns an agent holding a copy of size bytes at state; flags as alph_spawn.
+// returns its pid, or 0 when the node is full or out of memory.
 export fn alph_spawn_agent(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64) -> int64 {
   return alph_spawn_bytes(ctx, flags, state, size, &alph_agent_handle);
 }
 
-// asks agent for a copy of its state. the answer is ALPH_TAG_AGENT_STATE with
-// the copy as payload. returns as alph_request. thread: a handler.
+// asks agent for a copy of its state, answered by ALPH_TAG_AGENT_STATE. returns
+// as alph_request.
 export fn alph_agent_get(ctx: AlphCtx*, agent: int64, timeout_ms: int64) -> int64 {
   return alph_request(ctx, agent, ALPH_TAG_AGENT_GET, 0, timeout_ms);
 }
 
-// runs f(state, size, arg) inside agent; f may change the state in place. the
-// answer is ALPH_TAG_AGENT_DONE with what f returned. if f crashes, the agent
-// crashes and the answer is ALPH_TAG_DOWN. returns as alph_request. thread: a
-// handler.
+// runs f(state, size, arg) inside agent, which may change the state in place.
+// answered by ALPH_TAG_AGENT_DONE, or ALPH_TAG_DOWN if f crashes. returns as
+// alph_request.
 export fn alph_agent_update(ctx: AlphCtx*, agent: int64, arg: int64, timeout_ms: int64,
                             f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var op: AlphAgentOp;
@@ -68,8 +63,7 @@ export fn alph_agent_update(ctx: AlphCtx*, agent: int64, arg: int64, timeout_ms:
   return alph_request_value<AlphAgentOp>(ctx, agent, ALPH_TAG_AGENT_UPDATE, &op, timeout_ms);
 }
 
-// as alph_agent_update with no answer. returns as alph_send. thread: a
-// handler.
+// as alph_agent_update with no answer. returns as alph_send.
 export fn alph_agent_cast(ctx: AlphCtx*, agent: int64, arg: int64,
                           f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var op: AlphAgentOp;

@@ -1,8 +1,4 @@
 // alph/core/queue: intrusive multi-producer, single-consumer queue (vyukov).
-//
-// a node is any struct whose first field is `next: int64`. push is wait-free
-// and may run on any thread. pop runs only on the queue's one consumer. the
-// node uses it for run queues and signal queues; actors never touch it.
 
 import "alph/sys/atomic";
 
@@ -27,17 +23,16 @@ export fn alph_queue_push(q: AlphQueue*, node: rawptr) {
   var at: int64 = (int64)node;
   alph_atomic_store((int64*)at, 0);
   var prev: int64 = alph_atomic_swap(&q->head, at);
-  // a plain store is a release store on x86-64, and the swap call above keeps
-  // the compiler from moving it earlier. writing it as a typed pointer store
-  // also shows the memory analyser that the node is kept, not leaked.
+// a plain store is a release store on x86-64, and the swap call above keeps the
+// compiler from moving it earlier. a typed pointer store also shows the memory
+// analyser that the node is kept.
   var link: rawptr* = (rawptr*)prev;
   *link = node;
 }
 
-// removes and returns the oldest node, or 0 when the queue is empty. it also
-// returns 0 while a push is between its two steps; every pusher wakes the
-// consumer after it finishes, so treating that 0 as empty loses nothing.
-// thread: the queue's one consumer.
+// removes and returns the oldest node, or 0 when empty. it also returns 0 while
+// a push is between its two steps; every pusher wakes the consumer after, so
+// treating that 0 as empty loses nothing. thread: the one consumer.
 export fn alph_queue_pop(q: AlphQueue*) -> int64 {
   var stub: int64 = (int64)&q->stub;
   var tail: int64 = q->tail;

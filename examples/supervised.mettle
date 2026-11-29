@@ -1,12 +1,11 @@
-// passive healing: a worker crashes on bad input and its supervisor starts
-// a fresh one, with a new pid and its initial state.
+// a worker crashes on bad input and its supervisor starts a fresh one.
 
 import "std/io";
 import "alph/alph";
 
-const TAG_STARTED: int64 = ALPH_TAG_USER;    // from the worker, to the root
-const TAG_SHARE: int64 = ALPH_TAG_USER + 1;  // arg = shares to split 100 into
-const TAG_DONE: int64 = ALPH_TAG_USER + 2;   // the root's own timer
+const TAG_STARTED: int64 = ALPH_TAG_USER;
+const TAG_SHARE: int64 = ALPH_TAG_USER + 1;
+const TAG_DONE: int64 = ALPH_TAG_USER + 2;
 
 struct Worker {
   root: int64;
@@ -17,7 +16,7 @@ fn worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_send(ctx, w->root, TAG_STARTED, 0);
   } else if (m->tag == TAG_SHARE) {
-    var share: int64 = 100 / m->arg;  // arg 0 crashes this worker
+    var share: int64 = 100 / m->arg;
     println("each gets {share}");
   }
   return ALPH_CONTINUE;
@@ -46,7 +45,7 @@ fn root(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     } else {
       println("worker restarted by its supervisor");
       alph_send(ctx, m->from, TAG_SHARE, 4);
-      alph_send_after(ctx, 20, ctx->self, TAG_DONE, 0);  // let it print first
+      alph_send_after(ctx, 20, ctx->self, TAG_DONE, 0);
     }
   } else if (m->tag == TAG_DONE) {
     alph_halt(ctx, 0);

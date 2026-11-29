@@ -58,8 +58,8 @@ export fn AlphWire_send__ptr(w: AlphWire*, ip: uint32, port: int64, bytes: uint8
   return syscall(ALPH_NR_SENDTO, w->fd, (int64)bytes, count, 0, (int64)&address[0], 16) == count;
 }
 
-// the next datagram, and who sent it. returns its length, or 0 when none
-// came in time.
+// the next datagram and who sent it. returns its length, or 0 when none came in
+// time.
 export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*, port: int64*) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
@@ -72,8 +72,7 @@ export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint3
   return got;
 }
 
-// the next datagram if one is here already, without waiting. returns its
-// length, or 0 for none.
+// the next datagram if one is here already. returns its length, or 0 for none.
 export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*, port: int64*) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
@@ -87,13 +86,14 @@ export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: u
   return got;
 }
 
-// waits until a datagram is here, and no longer than `ns` nanoseconds.
+// waits until a datagram is here or `ns` nanoseconds pass.
 export fn AlphWire_wait__ptr(w: AlphWire*, ns: int64) {
   // the kernel's pollfd: the descriptor, then what is asked and what is so
   var fd: int32[2];
   var most: int64[2];
   fd[0] = (int32)w->fd;
-  fd[1] = 1;           // data to read
+  fd[1] = 1;
+
   most[0] = ns / 1000000000;
   most[1] = ns % 1000000000;
   syscall(ALPH_NR_PPOLL, (int64)&fd[0], 1, (int64)&most[0], 0, 0);

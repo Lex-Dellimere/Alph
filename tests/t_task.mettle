@@ -1,16 +1,5 @@
-// tasks, agents and alph_continue. one coordinator actor runs the cases in
-// turn and checks each answer. checks that:
-//   - alph_task answers ALPH_TAG_TASK_DONE with the ref it returned and the
-//     function's result; a task that crashes answers ALPH_TAG_DOWN; one that
-//     runs past its timeout answers ALPH_TAG_TIMEOUT and its late answer is
-//     dropped;
-//   - alph_task_map runs 1000 items with at most 8 tasks at once and answers
-//     once, with a result per item in order and a count of the failed ones; a
-//     map over no items answers at once;
-//   - an agent holds state: update answers with the function's result, cast
-//     then get sees the change, and an update that crashes answers DOWN;
-//   - alph_continue's message is handled before one already in the mailbox.
-// a watchdog timer ends the run if an answer never comes.
+// tasks, agents and alph_continue: answers, crashes, timeouts, map limits,
+// agent state and message order.
 
 import "std/io";
 import "std/mem";
@@ -43,7 +32,7 @@ struct TtCont {
 var g_node: AlphNode;
 var g_failures: int64 = 0;
 var tt_items: int64[1000];
-var tt_running: int64 = 0;  // map tasks inside their function now
+var tt_running: int64 = 0;  // map tasks currently inside their function
 var tt_peak: int64 = 0;     // the most there have been at once
 
 fn expect(ok: bool, what: string) {

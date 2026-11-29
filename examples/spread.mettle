@@ -1,6 +1,5 @@
-// counts the primes below a million on four cores at once. the boss hands
-// the range out in chunks. a worker that answers gets the next chunk, so a
-// core that is free does more of the work.
+// counts primes below a million on four cores, the chunks handed to whichever
+// core is free.
 //
 //   mettle --build --release examples/spread.mettle -I ports/host -o spread
 
@@ -13,8 +12,8 @@ const CHUNK: Word = 10000;
 const CHUNKS: Word = 100;
 
 const GO: Word = 1;
-const COUNT: Word = 2;  // arg: which chunk
-const DONE: Word = 3;   // arg: the primes in it
+const COUNT: Word = 2;
+const DONE: Word = 3;
 
 var g_cores: AlphCores;
 var g_core: AlphCore[4];

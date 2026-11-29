@@ -1,10 +1,10 @@
-// what is said to a door and what it says back. they are apart from the door
-// so that a board, which is too small for a door, can still answer.
+// what is said to a door and what it says back, apart from the door so a board
+// too small for a door can answer.
 
 import "port/port";
 
 export const ALPH_WHERE: Word = -10;  // to a door: arg is a name
-// from a door: arg is the pid with that name, or 0. it comes as from that
+// from a door: arg is the pid with that name, or 0; it comes as from that
 // actor.
 export const ALPH_HERE: Word = -11;
 

@@ -1,7 +1,6 @@
-// a second board for one computer, for tests/mcu/arm_test.mettle (mode
-// `two`): place 9, on a serial line of its own. it reads angles too, and
-// answers one more than the first board would, so the computer can tell
-// which board did a job.
+// a second board on its own serial line, for tests/mcu/arm_test.mettle (mode
+// two): place 9. it answers one more than the first board, so the computer can
+// tell which board did a job.
 
 import "port/board";
 import "alph/actor/actor";

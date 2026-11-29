@@ -1,6 +1,5 @@
-// a board that asks the computer on its line to count primes, six chunks,
-// and checks each answer against its own count, for
-// tests/mcu/arm_test.mettle (mode `asks`).
+// a board that asks the computer on its line for six prime counts, and checks
+// each answer, for tests/mcu/arm_test.mettle.
 
 import "port/board";
 import "alph/actor/actor";

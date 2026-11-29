@@ -1,8 +1,4 @@
-// threads, for src/cores: each core after the first runs on its own.
-//
-// a core keeps its thread from one run to the next: the thread waits
-// between runs and is not ended. so what belongs to a thread (a gpu a
-// handler opened) lasts, and running again costs a wake, not a new thread.
+// threads for src/cores: each core after the first runs on its own thread.
 
 import "std/thread";
 import "port/sys";
@@ -15,13 +11,13 @@ const KEPT: int32 = 64;
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
 extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
-// a kept thread: whose it is, what it runs next, and two words it and its
-// starter wait on.
+// a core keeps its thread between runs, so what belongs to a thread (a gpu a
+// handler opened) lasts.
 struct AlphKept {
   arg: cstring;  // what it was first started on: a core is known by it
   run: fn(cstring) -> uint32;
-  go: int32;     // 1: there is a run to do
-  done: int32;   // 1: the run has returned
+  go: int32;
+  done: int32;
   busy: int32;   // started and not yet joined
   used: int32;
 }
@@ -42,8 +38,8 @@ fn alph_cpu_kept(arg: cstring) -> uint32 {
   return 0;
 }
 
-// starts run(arg) on a thread of its own: the one that ran this arg
-// before, if there is one. returns a handle for alph_cpu_join.
+// reuses the thread that ran this arg before. returns a handle for
+// alph_cpu_join.
 export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring) -> int64 {
   var mine: int32 = -1;
   var fresh: bool = false;

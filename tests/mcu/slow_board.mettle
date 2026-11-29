@@ -1,6 +1,7 @@
 // a board whose one kind of work takes 700 milliseconds a job, for
-// tests/mcu/arm_test.mettle: four jobs out at once are then each answered
-// later than the last, the fourth nearly three seconds after it was sent.
+// tests/mcu/arm_test.mettle (mode slow). four jobs out at once are each
+// answered later than the last, the fourth nearly three seconds after it was
+// sent.
 
 import "port/board";
 import "port/alarm";

@@ -1,13 +1,6 @@
-// names under heavy concurrency. alph_whereis reads the name table from
-// handlers with no lock while writers (register, unregister, exit) take one;
-// removed entries are freed later and the table resizes as it fills. checks
-// that a name never has two holders (each key's atomic holder count goes from
-// 0 to 1 on every register), that no lookup crashes or returns a pid that is
-// not a slot of this node, that no name or count is left once everyone has
-// stopped, and that the table still works afterwards. 128 churners register,
-// unregister and sometimes stop while holding names; a supervisor respawns
-// them until told to stop. 64 readers look names up in a loop for about two
-// seconds.
+// names under heavy concurrency: lookups without a lock while writers register
+// and unregister. checks that no name has two holders, no lookup crashes, and
+// the table works afterwards.
 
 import "std/io";
 import "std/mem";
@@ -28,17 +21,22 @@ const RUN_MS: int64 = 2000;
 
 var g_node: AlphNode;
 var g_failures: int64 = 0;
-var tns_names: uint8[4096];      // key i is "k<i>" at offset i * 8
+// key i is "k<i>" at offset i * 8
+var tns_names: uint8[4096];
 var tns_lens: int64[512];
-var tns_holders: int64[512];     // live holders of each key; must stay 0 or 1
+// live holders of each key; must stay 0 or 1
+var tns_holders: int64[512];
 var tns_stop: int64 = 0;
 var tns_seed: int64 = 0;
 var tns_regs: int64 = 0;
 var tns_lookups: int64 = 0;
 var tns_hits: int64 = 0;
-var tns_uniq: int64 = 0;  // a register that found the key already counted
-var tns_bad_pid: int64 = 0;  // a lookup that returned a pid that is no slot
-var tns_final: int64 = 0;        // 1 ok, 2 failed: the fresh actor's checks
+// a register that found the key already counted
+var tns_uniq: int64 = 0;
+// a lookup that returned a pid that is no slot
+var tns_bad_pid: int64 = 0;
+// 1 ok, 2 failed: the fresh actor's checks
+var tns_final: int64 = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -268,7 +266,7 @@ fn wait_for(flag: int64*, want: int64, ms: int64) {
 fn main() -> int32 {
   for i: int64 in 0..KEYS {
     var digits: uint8[24];
-    tns_names[i * 8] = 107;  // 'k'
+    tns_names[i * 8] = 107;
     var n: int64 = (int64)int_to_dec(&digits[0], i);
     for j: int64 in 0..n {
       tns_names[i * 8 + 1 + j] = digits[j];

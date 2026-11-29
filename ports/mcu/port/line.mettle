@@ -1,7 +1,5 @@
-// a line of bytes to one other machine: the board's console, both ways.
-// the console's interrupt hands each byte that arrives to take. this file
-// has the board's external interrupt handler. other external sources are
-// handed to whatever alph_board_others was given.
+// a line of bytes to one other machine: the board's console, both ways, with
+// the board's external interrupt handler.
 
 import "port/port";
 
@@ -24,8 +22,7 @@ export fn alph_line_flush() {
 }
 
 // one hart, and nothing sends from an interrupt: no lock is needed, and
-// interrupts stay on while a message goes out, so bytes arriving meanwhile
-// are still taken.
+// interrupts stay on so bytes arriving meanwhile are taken.
 export fn alph_line_lock() {
 }
 
@@ -40,8 +37,8 @@ export fn alph_line_which() -> Word {
 export fn alph_line_use(line: Word) {
 }
 
-// what is called, in the interrupt, for an external interrupt that is not
-// the console's: see alph/board/irq, which makes a message of it.
+// called in the interrupt for an external interrupt that is not the console's:
+// see alph/board/irq.
 export fn alph_board_others(call: fn(int32) -> void) {
   g_other = call;
 }

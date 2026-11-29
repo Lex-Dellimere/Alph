@@ -1,12 +1,7 @@
-// a machine that shares work with a board (tests/mcu/sure_arm_board.mettle,
-// in qemu) over a sure line that loses and damages frames both ways: about a
-// frame in four that this side sends is not sent, and one in seven has a
-// byte changed. the machine's relay ticks the line. as in
-// examples/mcu/arm_host.mettle, the six angles go to the board and the
-// primes below 100,000 are shared. every piece must be answered, and none
-// given up on as lost.
-//
-//   sure_arm <port>
+// a machine that shares work with tests/mcu/sure_arm_board.mettle over a line
+// that loses and damages frames both ways. about a frame in four this side
+// sends is not sent, and one in seven has a byte changed. every piece must be
+// answered, and none given up on as lost.
 
 import "std/io";
 import "port/sys";
@@ -62,8 +57,8 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     g_late = 1;
     a->cores()->stop();
   } else if (m->tag == DONE) {
-    // the word to stop is kept until the board says it has it: wait for
-    // that, three seconds at most.
+    // the word to stop is kept until the board says it has it, three seconds at
+    // most.
     g_waited = g_waited + 1;
     if (g_sure.held == 0 || g_waited > 60) {
       a->cores()->stop();

@@ -1,9 +1,5 @@
-// three machines: a board, the machine on its serial line, and a third
-// machine on the network that asks the board for numbers. the middle one
-// passes the mail on both ways, so the asker reaches the board's actor by
-// its pid as it would reach any other. here the two linux machines run in
-// one process. the board is examples/mcu/tether.mettle, unchanged.
-// check.sh runs them together.
+// a board, the computer on its serial line, and a third machine that asks the
+// board for numbers.
 //
 //   mettle --build -s --release examples/mcu/relay_host.mettle -I ports/host -o relay_host
 //   ./relay_host 7431 &
@@ -29,7 +25,6 @@ const QUIT: Word = 3;
 const LATE: Word = 4;
 const ROUNDS: Word = 100;
 
-// the middle machine is place 0, the board is place 1, the asker is place 2.
 var g_mid: AlphCores;
 var g_mid_core: AlphCore[1];
 var g_mid_actors: AlphActor[2];
@@ -76,7 +71,6 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
   }
-  // the middle machine is up, or an answer came: ask for the next number.
   p->ref = a->ask(p->board, PING, p->rounds);
   return 0;
 }
@@ -113,16 +107,14 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     println("no board called");
     return 1;
   }
-  syscall(ALPH_NR_FCNTL, line, 4, 0);  // the line's thread reads it and waits
+  syscall(ALPH_NR_FCNTL, line, 4, 0);
   alph_line_open(line);
 
-  // the middle machine: on the link, with the board behind it.
   g_mid.init(&g_mid_core[0], 1, &g_mid_actors[0], 2, &g_mid_mail[0], 8);
   g_mid_link.init(&g_mid, 0, &g_mid_peers[0], 1);
   g_mid_link.peer(2, 1, here, port + 2);
   g_tether.relay(&g_mid_link, 1, 1);
 
-  // the asking machine: it knows the board is reached through the middle one.
   var p: Asker;
   p.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   p.rounds = 0;
@@ -142,9 +134,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
   var mid: int64 = CreateThread(0, 0, &mid_main, 0, 0, 0);
-  g_far.run();  // the asker starts when it hears the middle machine is up
+  g_far.run();
   g_time.stop();
-  Sleep(100);   // let the word to stop reach the board
+  Sleep(100);
   g_mid.stop();
   thread_join_infinite(mid);
   thread_close(mid);

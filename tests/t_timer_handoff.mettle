@@ -1,32 +1,5 @@
-// timers handed to scheduler 0: when a scheduler stops taking work, its
-// pending timers are handed whole to scheduler 0, which fires them on time.
-// two things stop a scheduler: its bound actor exits (the thread ends), and
-// compaction (an idle node lowers the number of active schedulers, and a
-// deactivated one sleeps instead of waking for each deadline). scheduler
-// threads are named alph-s0, alph-s1 and so on, so the test finds them in
-// /proc/self/task and counts their voluntary context switches. checks, in
-// order:
-//   c1. a bound actor starts alph_send_after timers for a collector (50 ms
-//       and 0 ms) and one timer of its own, then exits: the collector gets
-//       the 0 ms one within 30 ms and the 50 ms one between 50 and 100 ms
-//       after the start, and a scheduler handed timers over (timers_handed)
-//   c2. 200 bound actors, in batches of 10, each send_after 20 ms and exit:
-//       all 200 arrive, each exactly once
-//   c3. on a node of 4 schedulers, 16 actors start 20 timers each (about 200
-//       to 390 ms) and the node goes quiet, with only a heartbeat actor
-//       (compaction looks at the load when a scheduler ends a stretch of
-//       work, so a node with no work at all never compacts): all 320 arrive,
-//       none earlier than its span (5 ms of slack for the spawn spread) and
-//       none later than 30 ms after it; the threads alph-s1..s3 make only a
-//       few voluntary context switches between 150 and 450 ms (they sleep,
-//       and do not wake for each deadline); compaction left 1 scheduler
-//       active and handed timers over
-//   c4. 16 clients each request a slow server (timeout 400 ms) while 3 busy
-//       actors load the node, which then idles: the server answers all 16
-//       after 250 ms, and no TIMEOUT arrives, not within 500 ms of the
-//       requests either
-//   c5. after the node idled again and load returned, 8 new actors start a
-//       timer of 20 ms: all 8 arrive within 20 to 60 ms
+// timers handed to scheduler 0 when a scheduler stops, and compaction lets idle
+// schedulers sleep.
 
 import "std/io";
 import "std/thread";
@@ -48,9 +21,8 @@ const MS: int64 = 1000000;
 const NTIMERS: int64 = 320;
 
 // the most voluntary context switches the three sleeping schedulers of c3 may
-// make together in 300 ms. each wakes once, at the first deadline it still
-// held, to hand the rest over; schedulers that woke for every deadline would
-// make about 40.
+// make in 300 ms. a scheduler that woke for every deadline would make about 40,
+// so this limit catches it.
 const C3_CTXSW_LIMIT: int64 = 10;
 
 var g_node: AlphNode;
@@ -59,24 +31,19 @@ var g_collector: int64 = 0;
 var g_slow: int64 = 0;
 var g_beating: int64 = 0;
 
-// c1
 var g_c1_t0: int64 = 0;
 var g_c1_at1: int64 = 0;
 var g_c1_at2: int64 = 0;
 var g_c1_got: int64 = 0;
-// c2
 var g_c2_next: int64 = 0;
 var g_c2_exited: int64 = 0;
 var g_c2_got: int64 = 0;
 var g_c2_seen: int64[200];
-// c3
 var g_c3_t0: int64 = 0;
 var g_c3_n: int64 = 0;
 var g_c3_late: int64[320];
-// c4
 var g_c4_ans: int64 = 0;
 var g_c4_to: int64 = 0;
-// c5
 var g_c5_n: int64 = 0;
 var g_c5_dt: int64[16];
 
@@ -138,7 +105,7 @@ fn task_path(out: uint8*, tid: int64, tail: string) {
   out[n] = 0;
 }
 
-// reads a file of a thread into buf (up to size - 1 bytes, a cstring), or
+// reads a file of a thread into buf (up to size minus 1 bytes, a cstring), or
 // returns -1.
 fn task_read(tid: int64, tail: string, buf: uint8*, size: int64) -> int64 {
   var path: uint8[96];
@@ -259,7 +226,6 @@ fn collector(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// c1
 fn c1_bound(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     alph_atomic_store(&g_c1_t0, alph_now_ns());
@@ -271,7 +237,6 @@ fn c1_bound(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// c2
 fn c2_bound(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     var i: int64 = alph_atomic_add(&g_c2_next, 1);
@@ -282,9 +247,9 @@ fn c2_bound(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// the node looks at its load only when a scheduler ends a stretch of work, so
-// a node with no work at all never compacts. this actor is the lightest work
-// there is: a tick every 3 ms, which gives compaction its looks.
+// the node looks at its load only when a scheduler ends a stretch of work, so a
+// node with no work never compacts. a tick every 3 ms is the lightest work
+// there is, and gives compaction its looks.
 fn heartbeat(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (alph_atomic_load(&g_beating) != 0) {
     alph_send_after(ctx, 3, ctx->self, BEAT, 0);
@@ -292,9 +257,9 @@ fn heartbeat(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// c3: 20 timers of 200 + 10 k + idx ms (idx is the actor's own, 0 to 15, so
-// that no two due together: a burst of messages makes the node activate
-// another scheduler), each recording how late it came
+// 20 timers of 200 + 10 k + idx ms, idx 0 to 15, so no two are due together: a
+// burst of messages would make the node activate another scheduler. each
+// records how late it came.
 struct C3State {
   idx: int64;
 }
@@ -326,7 +291,6 @@ fn busy(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// c4
 struct SlowState {
   n: int64;
   reqs: AlphMsg[16];
@@ -362,7 +326,6 @@ fn c4_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// c5
 struct C5State {
   t0: int64;
 }
@@ -393,14 +356,12 @@ fn config(schedulers: int64, max_actors: int64) -> AlphConfig {
 fn main() -> int32 {
   var st: AlphStats;
 
-  // c1 and c2: two schedulers
   var cfg: AlphConfig = config(2, 512);
   expect(alph_node_start(&g_node, &cfg), "node started");
   g_collector = alph_node_spawn(&g_node, 0, &collector);
   expect(g_collector != 0, "collector spawned");
   thread_sleep_ms(10);
 
-  // c1
   var c1: int64 = alph_node_spawn(&g_node, ALPH_BOUND, &c1_bound);
   expect(c1 != 0, "C1: bound actor spawned");
   thread_sleep_ms(20);
@@ -420,7 +381,6 @@ fn main() -> int32 {
   var handed1: int64 = st.timers_handed;
   expect(handed1 >= 1, "C1: the bound scheduler handed its timers over ({handed1})");
 
-  // c2
   for b: int64 in 0..20 {
     for k: int64 in 0..10 {
       var pid: int64 = 0;
@@ -449,7 +409,6 @@ fn main() -> int32 {
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
 
-  // c3 to c5: four schedulers
   cfg = config(4, 256);
   expect(alph_node_start(&g_node, &cfg), "second node started");
   var tids: int64[3];
@@ -518,7 +477,6 @@ fn main() -> int32 {
   expect(handed3 >= 1, "C3: compaction handed timers over ({handed3})");
   expect(active3 == 1, "C3: one scheduler left active at 450 ms ({active3})");
 
-  // c4
   thread_sleep_ms(100);
   alph_node_stats(&g_node, &st);
   var active_idle: int64 = st.active;
@@ -560,7 +518,6 @@ fn main() -> int32 {
   expect(ans4 == 16, "C4: 16 answers ({ans4})");
   expect(to4 == 0, "C4: no TIMEOUT after 500 ms ({to4})");
 
-  // c5
   thread_sleep_ms(150);
   for i: int64 in 0..3 {
     for j: int64 in 0..10 {

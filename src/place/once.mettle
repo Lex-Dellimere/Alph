@@ -1,19 +1,5 @@
-// what a worker remembers so that a job is never done twice. an asker that
-// wants that sends its jobs as ALPH_WORK_ONCE and says ALPH_HELLO first. the
-// worker keeps, for each of eight askers, the last four jobs it did for it
-// and what each gave. a job sent again is answered from that memory and not
-// done again.
-//
-// a ref is a run of jobs and a number in it: the run in the high bits, the
-// number in the low twelve. a hello starts a new run and wipes what was
-// remembered of that asker. a job of any other run is a stranger's: the
-// worker says it does not know it, and the asker then counts the job as lost
-// (done or not, it cannot tell) and says hello again. a ref at or under the
-// floor is an old copy and is dropped.
-//
-// checked by exploring every order of loss, delay, restart and reboot for
-// small sizes. it holds as long as the way between the two delivers no
-// message twice, which the link and the tether do not.
+// what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done
+// twice.
 
 import "port/port";
 
@@ -21,7 +7,7 @@ import "port/port";
 export const ALPH_ONCE_RUN: Word = 0;
 // done before: answer again with what it gave.
 export const ALPH_ONCE_DONE: Word = 1;
-// being done now: say nothing, the answer is coming.
+// being done now: say nothing.
 export const ALPH_ONCE_BUSY: Word = 2;
 // an old copy: say nothing.
 export const ALPH_ONCE_OLD: Word = 3;
@@ -29,19 +15,19 @@ export const ALPH_ONCE_OLD: Word = 3;
 export const ALPH_ONCE_STRANGER: Word = 4;
 const RUN_BITS: Word = 12;
 
-// what one worker remembers: eight askers, and four jobs for each.
+// eight askers, four jobs each. a ref is a run in the high bits and a number
+// in the low twelve. the way must deliver no message twice.
 export struct AlphOnce {
-  asker: Word[8];   // who, 0 for a free row
-  floor: Word[8];   // refs at or under it are old
-  // when the row was last used: the least is given up for a ninth asker.
+  asker: Word[8];
+  floor: Word[8];
   last: Word[8];
-  ref: Word[32];    // four for each asker, 0 for none
+  ref: Word[32];
   out: Word[32];
   busy: Word[32];
   clock: Word;
 }
 
-// forgets everything: no asker is known.
+// no asker is known after this.
 export fn AlphOnce_init__ptr(o: AlphOnce*) {
   o->clock = 0;
   for i in 0..8 {
@@ -60,11 +46,8 @@ export fn AlphOnce_init__ptr(o: AlphOnce*) {
   return -1;
 }
 
-// an asker's hello: a new run of refs starts at h, and what was remembered of
-// that asker is forgotten. with eight askers known already, the one heard
-// from longest ago is given up, unless a job of its is being done right now.
-// returns false when no row can be had: the hello is then not answered, and
-// the asker says it again.
+// a new run of refs starts at h and that asker's jobs are forgotten. false when
+// no row is free: say hello again.
 export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool {
   var row: Word = alph_once_row(o, from);
   if (row < 0) {
@@ -120,9 +103,8 @@ export fn AlphOnce_seen__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word*) ->
   return ALPH_ONCE_RUN;
 }
 
-// remembers a job as being done. if that makes five for its asker, the oldest
-// is forgotten and the floor moves up to it. call it only after seen said
-// ALPH_ONCE_RUN.
+// call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the
+// floor up.
 export fn AlphOnce_begin__ptr(o: AlphOnce*, from: Word, ref: Word) {
   var row: Word = alph_once_row(o, from);
   if (row < 0) {
@@ -147,7 +129,7 @@ export fn AlphOnce_begin__ptr(o: AlphOnce*, from: Word, ref: Word) {
   o->out[at] = 0;
 }
 
-// the job is done and gave out.
+// records what the job gave.
 export fn AlphOnce_done__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word) {
   var row: Word = alph_once_row(o, from);
   for i in 0..4 {
@@ -158,8 +140,7 @@ export fn AlphOnce_done__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word) {
   }
 }
 
-// the job was not done after all (no room for it): it is forgotten, so a copy
-// sent again may be done.
+// forgets a job that had no room, so a copy sent again may run.
 export fn AlphOnce_undo__ptr(o: AlphOnce*, from: Word, ref: Word) {
   var row: Word = alph_once_row(o, from);
   for i in 0..4 {

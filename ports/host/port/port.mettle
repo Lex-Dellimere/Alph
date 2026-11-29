@@ -3,7 +3,7 @@
 import "port/sys";
 
 export type Word = int64;
-export const ALPH_INDEX_BITS: Word = 24;   // 16 million actors in a node
+export const ALPH_INDEX_BITS: Word = 24;
 // 24 bits of generation, then 15 of place
 export const ALPH_PLACE_SHIFT: Word = 48;
 // messages a node runs between gathers while it is busy
@@ -13,12 +13,10 @@ export const ALPH_ON_RUN: Word = 1;
 
 const FUTEX_WAIT: int64 = 128;  // private
 const FUTEX_WAKE: int64 = 129;
-const SPINS: int32 = 100;      // tries at the lock before giving up the cpu
-// microseconds a node looks for new mail before sleeping: IDLE_SPINS to begin
-// with, MOST_SPINS at most, for a node whose mail keeps coming just after it
-// sleeps, and LEAST_SPINS at least, for one whose mail does not come while it
-// looks. a sleep shorter than SOON_NS was not worth its system calls, and one
-// longer than LONG_NS was.
+const SPINS: int32 = 100;
+// spin times in microseconds. a sleep shorter than SOON_NS was not worth its
+// system calls, and one longer than LONG_NS was.
+
 const IDLE_SPINS: int32 = 4;
 const MOST_SPINS: int32 = 32;
 const LEAST_SPINS: int32 = 1;
@@ -36,29 +34,23 @@ export struct AlphGate {
   wakes: int32;
   state: int32;
   owed: int32;  // a wake to make once the lock is free
-  // brings in mail that came another way (src/cores/lanes)
   collect: fn(rawptr) -> void;
   // whether such mail is waiting; with true, before a sleep
   look: fn(rawptr, bool) -> bool;
-  near: rawptr;  // whoever set them
-  // sends what was held back for this node's next look (src/link)
+  near: rawptr;
   send: fn(rawptr) -> void;
   sender: rawptr;
   unsent: int32*;    // not 0: something is held back,
   unsent_at: Word*;  // since this many ns
-  // about where the stack of the thread that runs this node is
   stack: int64;
-  // how many microseconds this node looks for mail before it sleeps, and
-  // the most it ever does: 0 for a node that sleeps at once (AlphCores_look)
+  // microseconds this node looks for mail before it sleeps, and the most ever:
+  // 0 sleeps at once (AlphCores_look)
   spins: int32;
   most: int32;
-  // nanoseconds this node has slept in all: what is left of the time is how
-  // busy it is
   slept: int64;
-  // a node that waits on descriptors too (src/poll) sleeps there, where
-  // both a ready descriptor and a wake end the sleep. nap(napper, 1) is
-  // the sleep, called outside the gate. nap(napper, 0) only looks, inside
-  // the gate, and brings in what is ready. rouse(napper) ends a nap.
+  // a node that also waits on descriptors (src/poll) sleeps there, where a
+  // ready descriptor or a wake ends the sleep. nap(napper, 1) sleeps, outside
+  // the gate. nap(napper, 0) only looks, inside the gate. rouse ends a nap.
   nap: fn(rawptr, int32) -> void;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
@@ -85,12 +77,9 @@ export fn AlphGate_init__ptr(g: AlphGate*) {
   g->napper = 0;
 }
 
-// called by the node between two messages when mail is held back (the node's
-// held), inside the gate, and returns inside it. mail for other machines that
-// was held back, to go several to a datagram, is sent here: at once when the
-// node has nothing more to run (hold is false), and while it has, once the
-// oldest has waited a twentieth of a millisecond. the gate is open while it
-// is sent.
+// called inside the gate between two messages when mail is held back: sends it
+// to other machines, several to a datagram, at once when hold is false, else
+// once the oldest has waited 50 microseconds. the gate is open meanwhile.
 export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   if (g->send == 0 || *g->unsent == 0) {
     return was;
@@ -107,22 +96,21 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   return g->enter();
 }
 
-// the node's thread has stopped running it: no thread is its runner now.
+// the node's thread has stopped running it.
 export fn AlphGate_done__ptr(g: AlphGate*) {
   g->stack = 0;
 }
 
-// whether the calling thread is the one that runs this gate's node: its
-// stack is where that thread's was when it last passed.
+// whether the calling thread runs this gate's node: its stack is near where
+// that thread's was at its last pass.
 export fn AlphGate_mine__ptr(g: AlphGate*) -> bool {
   var here: int32 = 0;
   var apart: int64 = (int64)&here - g->stack;
   return g->stack != 0 && apart > -65536 && apart < 65536;
 }
 
-// called inside the gate by the node that sleeps on it. it also notes about
-// where that thread's stack is (mine), written only when it changes:
-// senders read this line of memory.
+// called inside the gate by the sleeping node. the stack note is written only
+// when it changes, since senders read it.
 export fn AlphGate_gather__ptr(g: AlphGate*) {
   var here: int32 = 0;
   if (g->stack != (int64)&here) {
@@ -136,8 +124,8 @@ export fn AlphGate_gather__ptr(g: AlphGate*) {
   }
 }
 
-// a compare-and-swap, not an exchange: on every cpu it makes what was
-// written inside the gate visible before the lock reads as free.
+// a compare-and-swap, not an exchange: it makes what was written inside the
+// gate visible before the lock reads as free.
 fn alph_unlock(g: AlphGate*) {
   mettle_atomic_compare_exchange_i32(&g->lock, 0, 1);
 }
@@ -168,10 +156,8 @@ export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
   }
 }
 
-// how fast the port's stamp goes, measured once
 var g_stamps_per_us: int64 = 0;
 
-// measures the stamp against the clock over a fifth of a millisecond.
 fn alph_gate_rate() {
   var ts: int64[2];
   syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
@@ -189,21 +175,10 @@ fn alph_gate_rate() {
   g_stamps_per_us = rate;
 }
 
-// mail usually comes back within microseconds, so look for a while first:
-// a sleep and its wake cost two system calls. a wake between the leave and
-// the wait changes wakes, so the wait returns. mail that comes without a
-// wake (src/cores' lanes) is found by look, and look(true) tells its sender
-// to wake this from here on.
-//
-// how long to look is learnt, and never much longer than a sleep and its
-// wake cost, which is some tens of microseconds: looking longer than that
-// for mail spends more than the sleep it saves. a node that was woken a
-// moment after it went to sleep should have looked longer: it looks twice
-// as long next time, up to that limit. so a node that waits for answers
-// from another machine, which take tens of microseconds, stops sleeping
-// between them. one that looked in vain and then slept long looks half as
-// long next time, so a node whose mail comes now and then does not keep a
-// cpu busy between.
+// looks for mail before sleeping, since a sleep and its wake cost two system
+// calls. look(true) tells a lanes sender to wake this node. the look time
+// doubles after a wake just after a sleep, and halves after a long sleep that
+// followed a vain look.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var seen: int32 = g->wakes;
   g->state = LOOKING;
@@ -261,7 +236,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   }
 }
 
-// called inside the gate. costs nothing while the node is running.
+// called inside the gate.
 export fn AlphGate_wake__ptr(g: AlphGate*) {
   if (g->state != AWAKE) {
     if (g->state == ASLEEP) {

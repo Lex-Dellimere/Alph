@@ -1,7 +1,4 @@
-// counts the primes below two million on two machines. the boss hands the
-// range out in chunks, and alph sends each chunk to one of this machine's
-// cores or to the other machine, wherever it should be done first. if the
-// other machine is not there, or is lost on the way, the work is done here.
+// counts the primes below two million, with the chunks shared by two machines.
 //
 // with no arguments both machines run in this one process, so it can be
 // tried on one computer:
@@ -27,8 +24,8 @@ import "alph/place/place";
 
 const CHUNK: Word = 10000;
 const CHUNKS: Word = 200;
-const PRIMES: Word = 0;     // the kind of job: in is a chunk, out its primes
-const HELPER: Word = 1;     // the name the helper machine gives its worker
+const PRIMES: Word = 0;
+const HELPER: Word = 1;
 const GO: Word = 1;
 const QUIT: Word = 2;
 const BOSS_PORT: int64 = 7401;
@@ -77,13 +74,11 @@ fn count_primes(chunk: Word) -> Word {
   return found;
 }
 
-// the same work two ways: on a core here,
 fn primes_here(job: AlphJob*) -> Word {
   job->out = count_primes(job->in);
   return 0;
 }
 
-// or by the helper machine's worker, which answers a chunk with its count.
 fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_WORK) {
     a->reply(m, ALPH_WORKED, count_primes(m->arg));
@@ -93,8 +88,6 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// a machine as far as its door: its places start at first, and the other
-// machine's three places start at other.
 fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
   m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
   m->link.init(&m->cores, first, &m->peers[0], 1);
@@ -118,11 +111,8 @@ struct Boss {
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   var b: Boss* = (Boss*)a->state;
   if (m->tag == ALPH_UP) {
-    // the helper machine is there: ask its door for the worker.
     g_boss_machine.door.find(a, m->arg, HELPER);
   } else if (m->tag == ALPH_HERE && m->arg != 0) {
-    // found: from now on a chunk can go to it, and if it ends or its
-    // machine is lost the far place hears and the work stays here.
     b->helper = m->arg;
     g_places.far(PRIMES, b->helper);
     g_boss_machine.door.watch(b->far_place, b->helper);
@@ -137,7 +127,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
         b->here = b->here + 1;
       }
     } else {
-      b->sent = b->sent - 1;  // not sent across: asked again below
+      b->sent = b->sent - 1;
     }
     done->next = b->free;
     b->free = done;
@@ -148,7 +138,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     job->kind = PRIMES;
     job->size = CHUNK;
     job->home = ALPH_NOWHERE;
-    job->in = CHUNKS - 1 - b->sent;  // big numbers first: they take longest
+    job->in = CHUNKS - 1 - b->sent;
     if (g_places.ask(a, job) < 0) {
       job->next = b->free;
       b->free = job;
@@ -187,7 +177,6 @@ fn run_boss(helper_ip: uint32) -> int32 {
   }
   g_boss_machine.cores.send(boss_pid, GO, 0);
   g_boss_machine.cores.run();
-  // the last word to the helper is still to cross: give it a moment.
   thread_sleep_ms(100);
   g_boss_machine.link.stop();
   println("{g_boss.primes} primes below {CHUNK * CHUNKS}: {g_boss.here} chunks counted here, {g_boss.there} on the other machine");
@@ -209,7 +198,6 @@ fn helper_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the address a.b.c.d in text as one number, 0 when it is not one.
 fn address(text: cstring) -> uint32 {
   var part: int64[4];
   var at: int32 = 0;
@@ -239,7 +227,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       println("the address should look like 192.168.1.10");
       return 2;
     }
-    if (argv[1][0] == 104) {  // h: the helper
+    if (argv[1][0] == 104) {
       if (!start_helper(ip)) {
         println("port {HELPER_PORT} is taken");
         return 1;
@@ -251,7 +239,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     return run_boss(ip);
   }
-  // both machines in this process.
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   if (!start_helper(here)) {
     println("port {HELPER_PORT} is taken");

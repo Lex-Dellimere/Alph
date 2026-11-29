@@ -1,11 +1,5 @@
-// long messages (src/link long buffers), between two machines in one process:
-// forty messages of 1,025 to 68,000 bytes cross with messages being lost on
-// the way, and each arrives once, whole and in order, with short messages
-// getting through in between; one longer than the other machine's buffers
-// arrives with no bytes; one longer than this machine's is refused; a machine
-// with no long buffer free takes no more until one is given back; and long
-// messages on their way to a machine that is no longer heard are given up, so
-// their buffers are free again.
+// long messages between two machines: whole and in order, refused when too big,
+// given up when lost.
 
 import "std/io";
 import "std/thread";
@@ -15,12 +9,14 @@ import "alph/link/link";
 import "port/sys";
 
 const GO: Word = 1;
-const DATA: Word = 2;   // with a long buffer: ref is its number
+// with a long buffer: ref is its number
+const DATA: Word = 2;
 // the answer: arg is the sum of its bytes, ref its number
 const SUM: Word = 3;
 const MORE: Word = 4;
 const GIVE_BACK: Word = 5;
-const NOTE: Word = 6;   // a short message between two long ones
+// a short message between two long ones
+const NOTE: Word = 6;
 const TOTAL: Word = 40;
 const A_EACH: Word = 100000;
 const B_EACH: Word = 70000;
@@ -83,7 +79,8 @@ struct Checker {
   next: Word;
   bad: Word;
   notes: Word;
-  none: Word;     // messages that arrived with no bytes
+  // messages that arrived with no bytes
+  none: Word;
   hoard: Word;
   kept: AlphLong*[2];
   keeping: Word;
@@ -315,11 +312,8 @@ fn main() -> int32 {
   g_a.run();
   expect(s.back == TOTAL + 4 && s.bad == 0 && c.bad == 0, "once B gives them back the rest arrive, none lost ({s.back - TOTAL} of 4, {s.bad} and {c.bad} bad)");
 
-  // machine a stops hearing machine b with long messages on their way to it.
-  // it takes b for lost and gives them up: its buffers are free again, not
-  // kept for a machine that may never be back. when b is heard again it is
-  // told to drop what had arrived of them, and what follows crosses as
-  // before.
+  // machine a gives up long messages on their way to b, freeing their buffers.
+  // when b is heard again, it is told to drop what had arrived of them.
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);
@@ -329,7 +323,8 @@ fn main() -> int32 {
   for i in 0..3 {
     var given_up: AlphLong* = g_a_link.long();
     if (given_up == 0) {
-      break;  // half the pool is kept for what arrives
+      // half the pool is kept for what arrives
+      break;
     }
     given_up->count = 60000;
     g_a_link.send_long(sender_pid, g_checker, DATA, 500 + (Word)i, given_up);

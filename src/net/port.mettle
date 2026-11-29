@@ -1,13 +1,11 @@
-// alph/net/port: wait until a tcp port accepts connections, such as a server
-// newly started as a child process. the waiter closes its test connection and
-// exits after telling its parent; to stop it early, send it an exit signal.
+// alph/net/port: wait until a tcp port accepts connections.
 
 import "std/mem";
 import "alph/core/mailbox";
 import "alph/core/node";
 
-// the waiter's answer to its parent: from is the waiter, arg is 1 when a
-// connection was accepted, 0 after tries failed attempts.
+// the waiter's answer to its parent: arg is 1 when a connection was accepted, 0
+// after tries failed attempts.
 export const ALPH_TAG_PORT_READY: int64 = 24;
 
 const ALPH_TAG_PORT_RETRY: int64 = 25;
@@ -16,11 +14,10 @@ struct AlphPortWait {
   ip4: int64;
   port: int64;
   interval_ms: int64;
-  tries: int64;      // attempts left
+  tries: int64;
   h: int64;          // the connection being tried, or 0
 }
 
-// one more attempt, or the answer 0 when none are left.
 fn alph_port_try(ctx: AlphCtx*, w: AlphPortWait*) -> int64 {
   if (w->tries <= 0) {
     alph_send(ctx, alph_parent(ctx), ALPH_TAG_PORT_READY, 0);
@@ -56,12 +53,10 @@ fn alph_port_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns an actor that waits for ip4:port (alph_ip4) to accept tcp
-// connections, trying every interval_ms at most tries times (each at least
-// 1), and answers the caller once with ALPH_TAG_PORT_READY. it is linked to
-// the caller, so it stops if the caller exits; its own normal exit does not
-// reach the caller. returns its pid, or 0 when an argument is out of range or
-// the node is full. thread: a handler.
+// spawns an actor, linked to the caller, that tries ip4:port (alph_ip4) every
+// interval_ms, at most tries times (each at least 1), and answers once with
+// ALPH_TAG_PORT_READY. an exit signal stops it early. returns its pid, or 0
+// when an argument is out of range or the node is full.
 export fn alph_spawn_port_wait(ctx: AlphCtx*, ip4: int64, port: int64, interval_ms: int64,
                                tries: int64) -> int64 {
   if (interval_ms < 1 || tries < 1 || port < 1 || port > 65535) {

@@ -1,7 +1,5 @@
-// a record of what a node ran (src/record): the last messages in order, the
-// oldest forgotten, the message that crashed an actor, a record read again
-// from its memory and from a file, entries with times, and the records of a
-// machine's cores read as one.
+// records of what a node ran: last messages, forgetting, reads from memory and
+// file, times, machines.
 
 import "std/io";
 import "port/sys";
@@ -112,7 +110,6 @@ fn main() -> int32 {
   expect(g_record.back(0)->arg == 2 && g_record.back(2)->arg == 0 && g_record.back(0)->to == who && g_record.back(0)->tag == NOTE && g_record.back(0)->from == 0,
          "the last one is first, and each says who it was for");
 
-  // the oldest are forgotten.
   for i in 3..23 {
     g_node.send(who, NOTE, (Word)i);
     g_node.turn();
@@ -125,7 +122,6 @@ fn main() -> int32 {
   }
   expect(in_order, "after 23 messages the record holds the last eight in order");
 
-  // the message that crashes an actor is the last one in the record.
   g_node.on_end(&ended, 0);
   g_node.send(who, NOTE, 100);
   g_node.send(who, CRASH, 77);
@@ -133,7 +129,6 @@ fn main() -> int32 {
   expect(g_ended == ALPH_CRASHED && g_record.back(0)->tag == CRASH && g_record.back(0)->arg == 77 && g_record.back(1)->arg == 100,
          "the message that crashed the actor is the last one held");
 
-  // the memory says how to read itself.
   expect(g_again.open(&g_memory[0], 500) == 8 && g_again.back(0)->arg == 77 && g_again.count() == 25, "a record is read again from its memory");
   expect(g_again.open(&g_three_memory[0], 1024) == -1, "memory that is no record is not read as one");
   expect(g_again.open(&g_memory[0], 400) == -1, "nor a record cut short");
@@ -151,11 +146,9 @@ fn main() -> int32 {
   g_node.turn();
   expect(g_record.when(g_record.back(0)) == 9000000 && g_record.when(g_record.back(3)) == 6000000, "each message says when it ran");
 
-  // several records one after another.
   expect(alph_records_init(&g_three[0], 3, &g_three_memory[0], 1024) == 4 && g_three[0].bytes() == 256, "three records share 1,024 bytes, four messages each");
   expect(alph_records_open(&g_read[0], 4, &g_three_memory[0], 1024) == 3, "and are found there again");
 
-  // a file keeps the record.
   var name: uint8[64];
   path(&name[0]);
   var length: Word = 0;

@@ -1,8 +1,5 @@
-// a node that waits on its own descriptors (src/poll init_own and hear):
-// eight connections each send 200,000 bytes and get every one back, through a
-// server that is one actor with no thread between it and the kernel; a
-// message from another thread reaches the node while it sleeps on its
-// sockets; and a core told not to look before it sleeps still does all of it.
+// a node waiting on its own descriptors: echo over tcp, wakeups from threads,
+// and a core that sleeps at once.
 
 import "std/io";
 import "std/thread";
@@ -12,16 +9,20 @@ import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/poll/poll";
 
-const READY: Word = 1;     // from the poll: a connection is ready
-const KNOCK: Word = 2;     // from the poll: the listener is ready
-const NOTE: Word = 3;      // from another thread
+// from the poll: a connection is ready
+const READY: Word = 1;
+// from the poll: the listener is ready
+const KNOCK: Word = 2;
+// from another thread
+const NOTE: Word = 3;
 const CONNS: int32 = 8;
 const EACH: int64 = 200000;
 const HOLD: int64 = 65536;
 
 struct Echo {
   open: int32;
-  held: int64;        // bytes read and not yet written back
+  // bytes read and not yet written back
+  held: int64;
   bytes: uint8[65536];
 }
 
@@ -57,7 +58,8 @@ fn serve(fd: int64) {
         break;
       }
       if (put <= 0) {
-        return;  // full: the poll says when it can be written again
+        // full: the poll says when it can be written again
+        return;
       }
       for i in 0..e->held - put {
         e->bytes[i] = e->bytes[i + put];
@@ -67,7 +69,8 @@ fn serve(fd: int64) {
     }
     var got: int64 = alph_read(fd, &e->bytes[0], HOLD);
     if (got == ALPH_LATER) {
-      return;  // empty: the poll says when more arrives
+      // empty: the poll says when more arrives
+      return;
     }
     if (got <= 0) {
       e->open = 0;
@@ -232,7 +235,8 @@ fn run(look: Word) {
 
 fn main() -> int32 {
   run(-1);
-  run(0);  // a core that sleeps at once
+  // a core that sleeps at once
+  run(0);
   if (g_failures != 0) {
     return 1;
   }

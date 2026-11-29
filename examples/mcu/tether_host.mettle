@@ -1,7 +1,5 @@
-// the other end of examples/mcu/tether.mettle: a linux process tied to the
-// board by its serial line, here a tcp connection that qemu makes. an actor
-// here asks the board's actor for the next number 200 times, then tells it
-// to stop. check.sh runs the two together.
+// the computer end of a board's serial line: asks the board for the next number
+// 200 times, then stops it.
 //
 //   mettle --build -s --release examples/mcu/tether_host.mettle -I ports/host -o tether_host
 //   ./tether_host 7421 &
@@ -72,8 +70,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
 
-  // this machine is place 0. the board is place 1, and its one actor is the
-  // first it spawned.
   var p: Pinger;
   p.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   p.rounds = 0;
@@ -84,11 +80,11 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_time.init(&g_node, &g_timers[0], 2);
   var me: Word = g_node.spawn(&pinger, (rawptr)&p);
   g_time.after(10000, me, LATE, 0);
-  Sleep(200);  // the board is still starting
+  Sleep(200);
   g_node.send(me, GO, 0);
   g_node.run();
   g_time.stop();
-  Sleep(100);  // let the word to stop reach the board
+  Sleep(100);
   alph_close(line);
   println("{p.rounds} numbers answered by the board, {p.bad} wrong, {g_tether.dropped} messages dropped");
   if (p.rounds != ROUNDS || p.bad != 0 || p.late != 0) {

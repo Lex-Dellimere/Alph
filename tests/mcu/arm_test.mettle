@@ -1,26 +1,11 @@
-// harder cases for a board that shares work (examples/mcu/arm.mettle is
-// the board, in qemu). check.sh runs each.
-//
-//   arm_test <port> lost    the board is stopped in the middle of a batch:
-//                           every piece is still answered, and the program
-//                           hears that the board is down
-//   arm_test <port> beyond  the board is on another machine's line: a
-//                           machine that reaches it only through that one
-//                           still shares work with it
-//   arm_test <port> asks    the board is tests/mcu/asking_board.mettle, which
-//                           asks this machine to count primes: the board
-//                           checks the answers, this side that six were asked
-//   arm_test <port> quiet   the board is tests/mcu/safe_board.mettle: this
-//                           machine shares with it for a second and a half,
-//                           then says nothing more but keeps the line open.
-//                           the board must notice and stop by itself
-//   arm_test <port> two     two boards on two serial lines of this one
-//                           machine (the second is tests/mcu/second_board,
-//                           calling in on port + 1): work only a board can
-//                           do goes to both
-//   arm_test <port> slow    the board is tests/mcu/slow_board.mettle, whose
-//                           jobs take 700 ms each: all are answered, and
-//                           none is taken for lost while the board works
+// harder cases for a board that shares work. check.sh runs each mode, the board
+// in qemu.
+//   lost     the board stops mid-batch: every piece is still answered, and the program hears it is down
+//   beyond   the board is on another machine's line: a machine that reaches it only through that one still shares work with it
+//   asks     tests/mcu/asking_board.mettle asks this machine for six prime counts, and the board checks the answers
+//   quiet    tests/mcu/safe_board.mettle: the line goes silent, and the board must stop by itself
+//   two      two boards on two serial lines, the second is tests/mcu/second_board on port + 1
+//   slow     tests/mcu/slow_board.mettle, 700 ms a job: all are answered, and none is taken for lost
 
 import "std/io";
 import "std/thread";
@@ -38,8 +23,8 @@ const JOINTS: Word = 6;
 const CHUNKS: Word = 400;
 const BOARD: Word = 8;
 
-var g_near: AlphMachine;  // has the board on its line
-var g_far: AlphMachine;   // reaches the board through g_near
+var g_near: AlphMachine;
+var g_far: AlphMachine;
 var g_batch: AlphBatch;
 var g_primes: Word = 0;
 var g_angles: Word = 0;
@@ -53,8 +38,6 @@ var g_beyond: bool = false;
 var g_asks: bool = false;
 var g_quiet: bool = false;
 var g_two: bool = false;
-// the board asks a machine that has no way to do the work: it is passed on
-// to another.
 var g_passes: bool = false;
 var g_ups: Word = 0;
 var g_by_first: Word = 0;
@@ -67,8 +50,8 @@ fn now_ns() -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]);
 }
 
-// two milliseconds a chunk here, so the board gets a share and the batch
-// lasts long enough to lose the board in.
+// two milliseconds a chunk, so the batch lasts long enough to lose the board
+// in.
 fn primes_job(job: AlphJob*) -> Word {
   // sleeps where real work would compute: a busy machine cannot stretch it.
   var rest: int64[2];
@@ -86,8 +69,7 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   if (job->status != ALPH_OK) {
     g_wrong = g_wrong + 1;
   } else if (g_two) {
-    // the first board answers a joint's number times 3 plus 1, the second
-    // plus 2.
+    // the first board answers times 3 plus 1, the second plus 2.
     if (job->out == (Word)(piece * 3) + 1) {
       g_by_first = g_by_first + 1;
     } else if (job->out == (Word)(piece * 3) + 2) {
@@ -117,14 +99,12 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (g_quiet) {
-    // shares with the board for a second and a half, then stops for good.
     if (m->tag == TICK) {
       a->cores()->stop();
     }
     return 0;
   }
   if (g_two) {
-    // begins when both boards are heard, and stops both at the end.
     if (m->tag == ALPH_UP && (m->arg == BOARD || m->arg == BOARD + 1)) {
       g_ups = g_ups + 1;
       if (g_ups == 2) {
@@ -138,7 +118,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (g_passes) {
-    // only waits, on the machine the work is passed on to.
     if (m->tag == TICK) {
       if (g_far.served >= 6) {
         a->cores()->stop();
@@ -149,7 +128,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (g_asks) {
-    // only waits: the board does the asking. looks every tenth of a second.
     if (m->tag == TICK) {
       if (g_near.served >= 6) {
         a->cores()->stop();
@@ -172,7 +150,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   var mine: bool = g_batch.took(a, m);
   if (g_lost) {
-    // stop the board once it has done some of the work and more is out.
     if (g_quit == 0 && g_batch.by_way[ALPH_FAR] >= 2) {
       quit_board(a);
     }
@@ -189,7 +166,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       quit_board(a);
       a->cores()->stop();
     } else {
-      // what went away went to the board or to the machine it is tied to.
       g_on_board = g_batch.by_way[ALPH_FAR] - g_near.served;
       quit_board(a);
       a->cores()->stop();
@@ -214,13 +190,13 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     port = port * 10 + (int64)(argv[1][i] - 48);
     i = i + 1;
   }
-  g_lost = argv[2][0] == 108;    // l
-  g_slow = argv[2][0] == 115;    // s
-  g_beyond = argv[2][0] == 98;   // b
-  g_asks = argv[2][0] == 97;     // a
-  g_quiet = argv[2][0] == 113;   // q
-  g_two = argv[2][0] == 116;     // t
-  g_passes = argv[2][0] == 112;  // p
+  g_lost = argv[2][0] == 108;
+  g_slow = argv[2][0] == 115;
+  g_beyond = argv[2][0] == 98;
+  g_asks = argv[2][0] == 97;
+  g_quiet = argv[2][0] == 113;
+  g_two = argv[2][0] == 116;
+  g_passes = argv[2][0] == 112;
   var listening: int64 = alph_tcp_listen(port);
   if (listening < 0) {
     println("port {port} is taken");
@@ -240,11 +216,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   syscall(ALPH_NR_FCNTL, line, 4, 0);
   alph_line_open(line);
 
-  // the machine with the board on its line: places 0 and 1.
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   g_near.init(2, 0, false);
   if (g_passes) {
-    // no way here: what the board asks for is done by the other machine.
     g_near.kind(PRIMES, 0, 0);
   } else {
     g_near.kind(PRIMES, &primes_job, 0);
@@ -260,7 +234,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var listening2: int64 = -1;
   var line2: int64 = ALPH_LATER;
   if (g_two) {
-    // the second board calls in on the next port: a second line.
     listening2 = alph_tcp_listen(port + 1);
     waited = 0;
     while (listening2 >= 0 && line2 < 0 && waited < 2000) {
@@ -280,7 +253,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
   }
   if (g_passes) {
-    // the other machine: places 4 and 5. it can count primes.
     asking = &g_far;
     g_far.init(2, 4, false);
     g_far.kind(PRIMES, &primes_job, 0);
@@ -292,7 +264,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
   }
   if (g_beyond) {
-    // the machine that asks: places 4 and 5, the board through the other.
     asking = &g_far;
     g_far.init(2, 4, false);
     g_far.kind(PRIMES, &primes_job, 0);
@@ -325,8 +296,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   asking->run();
   if (g_quiet) {
-    // nothing more is said. the line stays open until the board has had
-    // time to notice, and its exit code says whether it did.
+    // the line stays open until the board has had time to notice, and the exit
+    // code says whether it did.
     Sleep(4000);
     alph_close(line);
     alph_close(listening);

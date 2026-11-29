@@ -1,14 +1,4 @@
-// a picture drawn by however many machines run this program. each row is a
-// job: its number goes out, and its pixels come back as bytes. the machine
-// started as the boss hands the rows out, and alph sends each to one of
-// its own cores or to another machine, wherever it should be done first.
-// a row drawn here is written straight into the picture. a row drawn on
-// another machine comes back over the link and is put in the same place.
-//
-// the helper has a gpu way for the same work, so a machine with no gpu
-// uses another machine's: the boss sends a row, the helper's own places
-// send it to its gpu or a core, whichever should be done first, and the
-// pixels are the same either way. a helper with no gpu draws on its cores.
+// draws a picture one row per job, by however many machines run it.
 //
 // with no arguments two machines run in this one process:
 //
@@ -29,7 +19,7 @@ import "alph/batch/batch";
 
 const WIDE: Word = 1000;
 const HIGH: Word = 1200;
-const ROW: Word = 0;  // the kind of job: in is a row's number, out its pixels
+const ROW: Word = 0;
 const GO: Word = 1;
 const BOSS_PORT: int64 = 7471;
 const HELPER_PORT: int64 = 7472;
@@ -38,18 +28,15 @@ var g_boss: AlphMachine;
 var g_helper: AlphMachine;
 var g_batch: AlphBatch;
 var g_picture: uint8[1200000];
-var g_short: Word = 0;  // rows that came back with too few pixels
-var g_device: int64 = 0;      // one row on the gpu
-var g_row: int32[1000];      // and brought back
-var g_gpu_state: int32 = 0;  // 0 not tried, 1 ready, 2 none
+var g_short: Word = 0;
+var g_device: int64 = 0;
+var g_row: int32[1000];
+var g_gpu_state: int32 = 0;
 var g_gpu_rows: Word = 0;
-var g_warm_job: AlphJob;     // a helper draws one row for itself first,
-var g_warm_row: uint8[1000]; // so its gpu is open before work arrives
+var g_warm_job: AlphJob;
+var g_warm_row: uint8[1000];
 var g_warmed: int32 = 0;
 
-// one pixel of the mandelbrot set: how many steps until the point leaves.
-// a core and the gpu both call this, so the picture is the same bits
-// wherever it is drawn.
 fn pixel(i: int32) -> int32 {
   var cr: float32 = (float32)(i % 1000) * (float32)3 / (float32)1000 - (float32)2;
   var ci: float32 = (float32)(i / 1000) * (float32)2 / (float32)1200 - (float32)1;
@@ -72,7 +59,6 @@ kernel(block = 256) row_kernel(row: int32*, first: int32, count: int32) {
   }
 }
 
-// the work on a core: draws one row into the bytes the job gives back.
 fn draw_row(job: AlphJob*) -> Word {
   if (job->back == 0 || job->back_room < WIDE) {
     return 0;
@@ -85,8 +71,6 @@ fn draw_row(job: AlphJob*) -> Word {
   return 0;
 }
 
-// the same work on the gpu. it runs on the gpu's own core, which is the
-// thread that opens the gpu.
 fn draw_row_gpu(job: AlphJob*) -> Word {
   if (g_gpu_state == 0) {
     g_gpu_state = 2;
@@ -98,7 +82,7 @@ fn draw_row_gpu(job: AlphJob*) -> Word {
     }
   }
   if (g_gpu_state != 1 || job->back == 0 || job->back_room < WIDE) {
-    return 1;  // no gpu: alph sends the row to a core and stops trying this
+    return 1;
   }
   dispatch row_kernel[work: 1000](g_device, (int32)job->in * 1000, 1000);
   if (gpu_sync() != 0 || gpu_to_host((uint8*)&g_row[0], g_device, 4000) != 0) {
@@ -112,8 +96,6 @@ fn draw_row_gpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// what every machine does: three cores, the one kind of work, shared. with
-// gpu, the last core is the gpu's and the kind has a gpu way.
 fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64, gpu: bool) {
   m->init(3, first, gpu);
   m->peer(other, 3, ip, port);
@@ -125,7 +107,6 @@ fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64, g
   m->share(ROW);
 }
 
-// each row's pixels go where that row is in the picture.
 fn each_row(b: AlphBatch*, job: AlphJob*, row: Word) {
   job->back = &g_picture[row * WIDE];
   job->back_room = WIDE;
@@ -147,7 +128,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn run_boss(helper_ip: uint32) -> int32 {
-  // the boss has no gpu.
   machine(&g_boss, 0, 3, helper_ip, HELPER_PORT, false);
   g_boss.batch(&g_batch);
   var pid: Word = g_boss.cores.spawn_on(0, &boss, 0);
@@ -155,11 +135,10 @@ fn run_boss(helper_ip: uint32) -> int32 {
     println("port {BOSS_PORT} is taken");
     return 1;
   }
-  thread_sleep_ms(150);  // time for the helper to be heard, if there is one
+  thread_sleep_ms(150);
   g_boss.cores.send(pid, GO, 0);
   g_boss.run();
   g_boss.shut();
-  // every pixel is checked against the same function run here.
   var wrong: Word = 0;
   var inside: Word = 0;
   for i in 0..1200000 {
@@ -178,9 +157,6 @@ fn run_boss(helper_ip: uint32) -> int32 {
   return 0;
 }
 
-// on a helper: draws row 0 once through the helper's own places, which
-// try the gpu first. opening a gpu takes a good part of a second, and the
-// first job would otherwise pay for it.
 fn warm(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
     g_warm_job.kind = ROW;
@@ -216,7 +192,6 @@ fn helper_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the address a.b.c.d in text as one number, 0 when it is not one.
 fn address(text: cstring) -> uint32 {
   var part: int64[4];
   var at: int32 = 0;
@@ -246,7 +221,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       println("the address should look like 192.168.1.10");
       return 2;
     }
-    if (argv[1][0] == 104) {  // h: a helper waits for work until stopped
+    if (argv[1][0] == 104) {
       if (!start_helper(ip)) {
         return 1;
       }
@@ -263,7 +238,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
   while (g_warmed == 0 && waited < 300) {
-    thread_sleep_ms(10);  // until the helper's gpu is open, or it has none
+    thread_sleep_ms(10);
     waited = waited + 1;
   }
   var out: int32 = run_boss(here);

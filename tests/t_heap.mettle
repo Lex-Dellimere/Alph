@@ -1,8 +1,5 @@
-// alph/core/heap on its own: every size class, reuse after free, blocks
-// mapped on their own, the byte limit, release back to the pool, scratch, and
-// the purge: slabs left empty after a peak give their pages back once they
-// stayed empty for the decay time, all but the newest of each size, and are
-// carved again, from zeroed pages, when needed.
+// alph/core/heap: size classes, reuse, mapped blocks, byte limit, scratch and
+// the purge.
 
 import "std/io";
 import "std/mem";
@@ -32,7 +29,8 @@ fn check_classes(pool: AlphPool*) {
   sizes[4] = 1000;
   sizes[5] = 4000;
   sizes[6] = 30000;
-  sizes[7] = 200000;  // mapped on its own
+  // mapped on its own
+  sizes[7] = 200000;
   var blocks: int64[8];
   for i: int64 in 0..8 {
     var p: rawptr = alph_heap_alloc(&heap, pool, sizes[i]);
@@ -112,8 +110,7 @@ fn rss_kb() -> int64 {
 }
 
 fn check_purge(pool: AlphPool*) {
-  // a peak: 4000 heaps of one 1 KiB block each live at once (4000 chunks
-  // of 2 KiB, 8 MiB), written, then all released.
+  // a peak of 4000 heaps of 1 KiB blocks, about 8 MiB, written then released.
   var n: int64 = 4000;
   var heaps: AlphHeap* = (AlphHeap*)calloc(n, (int64)sizeof(AlphHeap));
   for i: int64 in 0..n {

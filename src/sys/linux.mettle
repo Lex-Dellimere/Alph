@@ -1,6 +1,4 @@
 // alph/sys/linux: the linux x86-64 system call numbers and flags alph uses.
-// every raw syscall in the runtime goes through these names, so a port to
-// another platform starts here.
 
 // system call numbers.
 export const ALPH_SYS_READ: int64 = 0;

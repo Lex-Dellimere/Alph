@@ -1,8 +1,5 @@
-// the machine (src/machine) with sharing: two machines in one process run the
-// same setup, and both hand out a batch at the same moment. every piece is
-// answered rightly on both, work crosses in both directions, a job taken for
-// another machine is not sent on again, and a kind whose jobs carry bytes is
-// shared the same way.
+// the machine with sharing: two machines run the same setup and hand out
+// batches at once.
 
 import "std/io";
 import "std/thread";
@@ -12,8 +9,10 @@ import "alph/batch/batch";
 import "port/sys";
 
 const GO: Word = 1;
-const SQUARE: Word = 0;   // out is in times in, after a moment's work
-const LENGTH: Word = 1;   // out is the sum of the job's bytes
+// out is in times in, after a moment's work
+const SQUARE: Word = 0;
+// out is the sum of the job's bytes
+const LENGTH: Word = 1;
 const PIECES: Word = 200;
 
 var g_a: AlphMachine;

@@ -1,9 +1,5 @@
-// bytes with a message (src/link parcels), between two machines in one
-// process: three hundred parcels of every size cross with messages being lost
-// on the way, each arrives once, whole and in order; a machine with no parcel
-// free takes no more until one is given back, and nothing is lost; bytes for
-// an actor on the same machine arrive the same way; too many bytes are
-// refused.
+// parcels between two machines in one process: sizes, loss, pools, same-machine
+// bytes and refusals.
 
 import "std/io";
 import "std/thread";
@@ -46,7 +42,6 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// parcel n has this many bytes, and byte i of it is this.
 fn size_of(n: Word) -> Word {
   return (Word)(1 + (n * 37) % 1024);
 }
@@ -191,7 +186,6 @@ fn main() -> int32 {
   g_b_link.parcels(&g_b_parcels[0], 4);
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
-  // no parcels given to A's link yet, and too many bytes.
   var few: uint8[8];
   expect(g_a_link.send_bytes(0, g_checker, DATA, 0, &few[0], 8) == ALPH_GONE, "bytes for a machine not yet heard are refused");
   g_a_link.parcels(&g_a_parcels[0], 8);
@@ -207,7 +201,6 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
-  // three hundred parcels of every size, with messages lost on the way.
   g_a_link.lose = 4;
   g_b_link.lose = 5;
   s.to = g_checker;
@@ -271,7 +264,6 @@ fn main() -> int32 {
     waited = waited + 1;
   }
 
-  // bytes for an actor on the same machine.
   var near: Word = g_a.spawn_on(1, &checker, (rawptr)&local);
   var bytes: uint8[1024];
   for i in 0..size_of(0) {

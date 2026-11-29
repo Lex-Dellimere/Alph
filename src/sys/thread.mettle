@@ -1,8 +1,5 @@
-// alph/sys/thread: threads that survive their own crashes. each gets a guard
-// page at the bottom of its stack, an alternate signal stack and a recovery
-// registration over its stack, so an overflow faults on the guard page, the
-// handler runs on the alternate stack and alph/sys/recover resumes the
-// thread.
+// alph/sys/thread: threads with a guard page, an alternate signal stack and a
+// crash recovery registration.
 
 import "std/thread";
 import "alph/sys/atomic";
@@ -12,11 +9,8 @@ import "alph/sys/recover";
 const ALPH_ALTSTACK_SIZE: int64 = 65536;
 const ALPH_MIN_STACK: int64 = 65536;
 
-// a thread started by alph_thread_start. keep it alive and in place until
-// alph_thread_join returns; the thread reads and writes it.
-//
-//   result   what body returned, valid after alph_thread_join
-//   recover  the thread's recovery registration, for alph_recover_save
+// keep it in place until alph_thread_join returns. result is what body
+// returned.
 export struct AlphThread {
   body: fn(int64) -> int64;
   arg: int64;
@@ -68,16 +62,8 @@ fn alph_thread_main(raw: cstring) -> uint32 {
   return 0;
 }
 
-// starts body(arg) on a new thread.
-//
-//   t           storage for the thread; it belongs to the thread until joined
-//   body        the thread's work; its return value lands in t->result
-//   arg         passed to body
-//   stack_size  bytes of stack, at least 64 kib (smaller values are raised)
-//
-// returns the thread's handle, or 0 when it could not start. keep the handle:
-// the thread owns t, so the handle is what the caller holds on to. thread:
-// any.
+// at least 64 kib of stack (smaller values are raised). t belongs to the thread
+// until joined. returns the handle, or 0 when it could not start.
 export fn alph_thread_start(t: AlphThread*, body: fn(int64) -> int64, arg: int64,
                             stack_size: int64) -> int64 {
   t->body = body;
@@ -90,20 +76,15 @@ export fn alph_thread_start(t: AlphThread*, body: fn(int64) -> int64, arg: int64
   return CreateThread(0, (uint64)t->stack_size, &alph_thread_main, (cstring)t, 0, 0);
 }
 
-// waits for a thread to finish and returns what its body returned.
-//
-//   handle  from alph_thread_start
-//   t       the same storage given to alph_thread_start
-//
-// thread: any thread except the one being joined.
+// returns what body returned. handle is from alph_thread_start and t is the
+// same storage. thread: any but the joined one.
 export fn alph_thread_join(handle: int64, t: AlphThread*) -> int64 {
   thread_join_infinite(handle);
   thread_close(handle);
   return t->result;
 }
 
-// the number of cpus this process may run on, at least 1. the node uses it as
-// the default scheduler count. thread: any.
+// the number of cpus this process may run on, at least 1.
 export fn alph_cpu_count() -> int64 {
   var mask: int64[16];
   for i: int64 in 0..16 {

@@ -1,8 +1,5 @@
-// node shutdown and os signals: an orderly shutdown stops top-level actors
-// newest first and a supervisor's children before the supervisor; an actor
-// that ignores ALPH_SHUTDOWN is killed at the deadline; os signals reach a
-// registered actor as messages, and with nobody registered the node shuts
-// itself down with 128 + signal.
+// node shutdown: orderly stop order, deadlines for stubborn actors, and os
+// signals as messages.
 
 import "std/io";
 import "alph/sys/atomic";
@@ -47,9 +44,9 @@ struct Who {
   id: int64;
 }
 
-// a top-level actor (A) or a supervisor child (K1, K2): logs its id when it
-// is told to stop. a top-level actor gets the exit signal from 0, a
-// supervisor's child gets ALPH_SHUTDOWN from the supervisor.
+// a top-level actor or a supervisor child: logs its id when told to stop.
+// top-level actors get the exit signal from 0, supervisor children
+// ALPH_SHUTDOWN from their supervisor.
 fn member(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var w: Who* = (Who*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -72,7 +69,6 @@ fn last(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     alph_send_after(ctx, 20, ctx->self, TAG_GO, 0);
   } else if (m->tag == TAG_GO) {
     if (alph_atomic_load(&g_started) < 4) {
-      // the others are not up yet
       alph_send_after(ctx, 5, ctx->self, TAG_GO, 0);
     } else {
       expect(alph_shutdown(ctx, 2000, 7), "the first shutdown begins");

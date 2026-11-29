@@ -1,33 +1,29 @@
-// a limiter and child processes: five jobs each run `sh -c "echo job N"`,
-// but a limiter with two permits lets only two run at a time. each job asks
-// for a permit and starts its process when one is granted. it reads the
-// output from the process's stdout pipe, gives the permit back when the
-// process has ended, and reports to the boss, which prints the results in
-// job order.
+// runs five shell commands as child processes, two at a time, through a
+// limiter.
 
 import "std/io";
 import "std/mem";
 import "std/conv";
 import "alph/alph";
 
-const TAG_RESULT: int64 = ALPH_TAG_USER;  // job to boss: one JobResult
+const TAG_RESULT: int64 = ALPH_TAG_USER;
 const JOBS: int64 = 5;
 const PERMITS: int64 = 2;
 const TEXT: int64 = 32;
 
 struct JobResult {
   n: int64;
-  code: int64;    // the process's exit code
-  len: int64;     // bytes of text
+  code: int64;
+  len: int64;
   text: uint8[32];
 }
 
 struct Job {
   limiter: int64;
   boss: int64;
-  permit: int64;  // ref of the acquire
-  proc: int64;    // the process handle
-  out: int64;     // the stdout handle, 0 once closed
+  permit: int64;
+  proc: int64;
+  out: int64;
   ended: bool;
   result: JobResult;
 }
@@ -49,7 +45,7 @@ fn job(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     var spec: AlphProcSpec;
     memset((rawptr)&spec, 0, (int64)sizeof(AlphProcSpec));
     spec.argv = &argv[0];
-    spec.flags = ALPH_PROC_OUT;  // pipe stdout; stderr stays the node's
+    spec.flags = ALPH_PROC_OUT;
     j->proc = alph_proc_spawn(ctx, &spec);
     if (j->proc < 0) {
       return alph_stop(ctx, ALPH_REASON_USER);
@@ -65,7 +61,7 @@ fn job(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       j->result.len = j->result.len + got;
     }
     if (got == 0 || (got < 0 && got != ALPH_IO_AGAIN)) {
-      alph_io_close(ctx, j->out);  // end of output
+      alph_io_close(ctx, j->out);
       j->out = 0;
     } else {
       alph_io_arm(ctx, j->out, ALPH_IO_IN);
@@ -91,7 +87,6 @@ struct Boss {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    // the limiter is linked: its exit must not end the boss.
     alph_trap_exits(ctx, true);
     b->limiter = alph_spawn_limiter(ctx, PERMITS);
     for n: int64 in 0..JOBS {

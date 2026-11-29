@@ -1,42 +1,5 @@
-// links: other machines as places. each machine owns a run of place numbers,
-// so a pid says which machine its actor is on, and an actor sends to it the
-// way it sends next door.
-//
-// a message crosses in one datagram. messages to a machine are numbered, the
-// machine says how far it has them, and what it has not got in a twenty-fifth
-// of a second is sent again: so between two machines messages arrive once and
-// in the order they were sent, for as long as both are up. a message for an
-// actor whose mailbox is full is not taken: it is sent again, and what is
-// behind it waits, so a full mailbox slows a sender down and loses nothing.
-// an actor that has had no room for half a second is not reading: its message
-// is then dropped, so it cannot hold up the rest. every machine tells its
-// peers it is alive 20 times a second. one that stays quiet for half a second
-// is down: sends to it return ALPH_GONE and the watcher is told. if it was
-// only out of reach, what was on its way is sent again when it is back. a
-// machine that was restarted is a new one, with a new life: what was on its
-// way to the old one is lost, and mail meant for the old one is not handed to
-// the new.
-//
-// a message can carry bytes: up to 1,024 of them, in a parcel. they cross
-// with the same numbering as every other message, so they too arrive once and
-// in order. the parcels are the caller's memory: a pool the link is given. a
-// parcel that arrives belongs to the actor it was sent to, which gives it
-// back with release when it has read it.
-//
-// more bytes than that go as a long message, if the link is given long
-// buffers (longs): it is cut into pieces of 1,024 bytes that cross like any
-// other message, and put together again at the other end in a long buffer of
-// that machine. the actor gets the whole at once, and gives the buffer back
-// with free. a long message takes its place among the others when its last
-// piece goes, so a short message sent after it can arrive before it. one on
-// its way to or from a machine that goes down is given up, and its buffers
-// are free again at once.
-//
-// a message that arrives too early shows that the one before it was lost. the
-// sender is told at once and sends again from there, so a loss costs one
-// round trip and not the wait of a clock.
-//
-// a link is in the clear unless it is sealed: see src/seal.
+// links: other machines as places. messages to a machine are numbered and sent
+// again until it has them, so they arrive once and in order.
 
 import "std/thread";
 import "port/port";
@@ -48,9 +11,9 @@ import "alph/cores/cores";
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
 
-// to the watcher: arg is the first place of a machine now reachable.
+// to the watcher: arg is the first place of a machine that is reachable.
 export const ALPH_UP: Word = -4;
-// to the watcher: arg is the first place of a machine now lost.
+// to the watcher: arg is the first place of a machine that is lost.
 export const ALPH_DOWN: Word = -5;
 const MAGIC: uint32 = 1095520328;   // "ALPH"
 const BEAT: uint32 = 1;
@@ -62,14 +25,12 @@ const WAIT: uint32 = 4;
 // bytes of a long message: `unused` says how many, arg where they go, ref how
 // many in all.
 const PART: uint32 = 5;
-// the mail that ends a long message: `unused` says how many bytes it had, arg
-// is the word that goes with them.
+// the mail that ends a long message: `unused` is its byte count, arg the word
+// that goes with them.
 const LONG: uint32 = 6;
-// a beat that says a message did not arrive: send again from the one after
-// ack, now.
+// a beat that says a message did not arrive: send again from the one after ack.
 const MISSED: uint32 = 7;
-// what is left of a piece of a long message that was given up: taken, and
-// nothing done.
+// what is left of a given up piece of a long message: taken, nothing done.
 const VOID: uint32 = 8;
 const SOON_MS: Word = 5;
 // messages without bytes that fit one datagram.
@@ -77,7 +38,7 @@ const BUNDLE: uint32 = 13;
 // how long after a datagram the next is looked for without sleeping.
 const WARM_NS: Word = 50000;
 // the first wait before sending again what found a mailbox full, and the
-// longest, each wait twice the one before.
+// longest; each is twice the last.
 const HURRY_NS: Word = 100000;
 const HURRY_MOST: Word = 4000000;
 const BEAT_MS: Word = 50;
@@ -86,9 +47,8 @@ const BEAT_BYTES: int64 = 24;
 const MAIL_BYTES: int64 = 80;
 // messages to one machine that may be waiting for its word.
 const WINDOW: uint32 = 64;
-// how long that word is waited for before sending again.
 const AGAIN_MS: Word = 40;
-const ACK_EVERY: Word = 16;  // messages taken before saying so at once
+const ACK_EVERY: Word = 16;
 // the most bytes one message can carry.
 export const ALPH_PARCEL_BYTES: Word = 1024;
 // the most a datagram holds before it is sealed.
@@ -97,39 +57,38 @@ export const ALPH_BIG: Word = -25;  // more bytes than a long buffer holds
 
 // bytes that travel with a message.
 export struct AlphParcel {
-  count: Word;  // how many of the bytes are in use
-  used: Word;   // taken from the pool
+  count: Word;
+  used: Word;
   bytes: uint8[1024];
   word: Word;   // a word that came with the bytes (send_with), 0 for none
 }
 
 // the bytes of a long message, and while it is on its way out, the message.
 export struct AlphLong {
-  count: Word;   // how many of the bytes are in use
-  room: Word;    // how many fit
-  used: Word;    // taken from the pool
+  count: Word;
+  room: Word;
+  used: Word;
   bytes: uint8*;
   to: Word;
   from: Word;
   tag: Word;
   ref: Word;
-  at: Word;      // how many bytes have gone
+  at: Word;
   next: AlphLong*;
-  // a word that goes with the bytes: set it before send_long, read it at the
-  // other end.
+  // a word that goes with the bytes: set it before send_long.
   word: Word;
 }
 
-// a pid on the wire is its three parts, because machines of different word
-// sizes pack them differently. the first six fields are a beat.
+// a pid on the wire is its three parts: machines of different word sizes pack
+// them differently.
 struct AlphPacket {
   magic: uint32;
   kind: uint32;
-  from_place: uint32;  // the sender's first place
+  from_place: uint32;
   from_life: uint32;
   to_life: uint32;
   ack: uint32;         // the sender has every message up to this one
-  seq: uint32;         // this message's number
+  seq: uint32;
   to_place: uint32;
   to_gen: uint32;
   to_index: uint32;
@@ -142,10 +101,10 @@ struct AlphPacket {
   ref: int64;
 }
 
-// another machine: its places, its address, and how far the messages to it
-// and from it have got.
+// another machine: its places, its address, and how far messages to and from it
+// have got.
 export struct AlphPeer {
-  first: Word;   // its places are first, first + 1, ...
+  first: Word;
   count: Word;
   // places reached through it, such as a board on its serial line.
   more_first: Word;
@@ -154,19 +113,19 @@ export struct AlphPeer {
   port: int64;
   life: uint32;  // which run of that machine this is, 0 before it is heard
   alive: Word;
-  told: Word;    // the watcher was told it is up,
-  told_life: uint32;  // and this was its life then
+  told: Word;
+  told_life: uint32;
   seen: Word;
   gate: AlphGate;     // the rest is shared by senders and the link's thread
-  sent: uint32;       // the number of the last message sent to it
-  acked: uint32;      // it has every message up to this one
+  sent: uint32;
+  acked: uint32;
   // on a sealed link: the count of the last datagram taken from it, and when
   // the latest run of it ever heard began, so nothing recorded can be played
   // again.
   heard: Word;
   newest: Word;
-  got: uint32;        // every message from it up to this one was taken
-  owed: Word;         // messages taken since it was last told so
+  got: uint32;
+  owed: Word;
   waiting_since: Word;
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
@@ -175,26 +134,27 @@ export struct AlphPeer {
   missed: uint32;
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
-  hurry_wait: Word;   // how long that wait is now
+  hurry_wait: Word;
   // the message being refused because its actor has no room, and since when.
   stuck: uint32;
   stuck_at: Word;
-  again_ms: Word;     // how long its word is waited for before sending again
-  // the messages it has not yet said it has, and the bytes of those that
-  // carry any, or, for a piece of a long message, where its bytes are, and
-  // for the mail that ends one, the long to give back.
+  again_ms: Word;
+  // the messages it has not yet said it has, with the bytes of those that carry
+  // any (for a piece of a long message where its bytes are, for the mail that
+  // ends one the long to give back).
   window: AlphPacket[64];
   held: AlphParcel*[64];
   part: uint8*[64];
   ends: AlphLong*[64];
-  longs: AlphLong*;        // long messages waiting to go, the next first
+  longs: AlphLong*;
   longs_last: AlphLong*;
-  filling: AlphLong*;      // a long message arriving
+  filling: AlphLong*;
   // one is arriving that cannot be taken: its bytes are dropped.
   skipping: Word;
 }
 
-// this machine's link to the others.
+// this machine's link to the others. a peer quiet for half a second is down:
+// sends to it return ALPH_GONE and the watcher is told.
 export struct AlphLink {
   wire: AlphWire;
   cores: AlphCores*;
@@ -207,39 +167,38 @@ export struct AlphLink {
   thread: int64;
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
-  resent: Word;   // messages sent again
+  resent: Word;
   // for tests: one in so many messages is not sent the first time.
   lose: Word;
   lost: Word;
   deaf: Word;     // for tests: hears nothing while this is set
-  // a sealed link: seal turns a datagram into one only the holders of the key
-  // can read or make, open turns it back and says who sent it and which
-  // datagram of theirs it is. set by src/seal. 0 for a link in the clear.
+  // a sealed link: seal makes a datagram only holders of the key can read or
+  // make, open reverses it and says who sent it and which datagram of theirs it
+  // is. set by src/seal, 0 for a link in the clear.
   seal: fn(rawptr, uint8*, uint8*, int64) -> int64;
   open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
   sealer: rawptr;
-  refused: Word;  // datagrams not sealed with the key, or already heard
+  refused: Word;
   // messages left to be sent again because their actor had no room, and
-  // messages dropped because it had none for half a second.
+  // messages dropped after half a second of it.
   full: Word;
   shed: Word;
-  // mail for a place that is neither on these cores nor a peer's goes to
-  // beyond, if it is set: a board on this machine's serial line, say.
+  // mail for a place that is neither on these cores nor a peer's goes to beyond
+  // if it is set (a board on a serial line).
   beyond: fn(AlphLink*, Word, AlphMsg*) -> Word;
   beyond_ctx: rawptr;
   parcels: AlphParcel*;
   parcel_room: Word;
-  parcel_free: Word;  // how many are free,
-  parcel_next: Word;  // and where the search for one starts
+  parcel_free: Word;
+  parcel_next: Word;
   parcel_gate: AlphGate;
   longs: AlphLong*;
   long_room: Word;
-  // long messages that arrived with no long buffer big enough here.
   skipped: Word;
   // not 0: short messages are held back, to go several to a datagram.
   unsent: int32;
-  unsent_at: Word;  // since this many ns
-  shared: Word;   // messages that went in a datagram with others
+  unsent_at: Word;
+  shared: Word;
 }
 
 fn alph_link_ns() -> Word {
@@ -248,7 +207,6 @@ fn alph_link_ns() -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]);
 }
 
-// sends a datagram to a peer, sealed if the link is.
 fn alph_link_out(l: AlphLink*, p: AlphPeer*, bytes: uint8*, count: int64) {
   if (l->seal == 0) {
     l->wire.send(p->ip, p->port, bytes, count);
@@ -261,16 +219,13 @@ fn alph_link_out(l: AlphLink*, p: AlphPeer*, bytes: uint8*, count: int64) {
   }
 }
 
-// a parcel from the pool, or 0 when no more than `keep` are free. what is
-// sent keeps half the pool free for what arrives: two machines that each
-// filled their pools with their own unanswered bytes could never take the
-// other's, and so never answer.
+// what is sent keeps half the pool free for what arrives: two machines that
+// each filled their pools with their own unanswered bytes could never take the
+// other's.
 fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
   var mine: AlphParcel* = 0;
   var was: int32 = l->parcel_gate.enter();
   if (l->parcel_free > keep) {
-    // the search starts after the one taken last, so it is short while some
-    // are free.
     var at: Word = l->parcel_next;
     for i in 0..l->parcel_room {
       if (at >= l->parcel_room) {
@@ -293,10 +248,9 @@ fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
   return mine;
 }
 
-// gives a parcel back to the pool. the actor a parcel was sent to calls this
-// when it has read it, on the link of its own machine. a machine whose actors
-// keep every parcel can take no more bytes, and since messages arrive in
-// order, nothing else from that sender either until one is given back.
+// gives a parcel back to the pool. the actor it was sent to calls this on its
+// own machine's link when it has read it. a machine whose actors keep every
+// parcel takes no more bytes.
 export fn AlphLink_release__ptr(l: AlphLink*, parcel: AlphParcel*) {
   var was: int32 = l->parcel_gate.enter();
   if (parcel->used != 0) {
@@ -306,7 +260,6 @@ export fn AlphLink_release__ptr(l: AlphLink*, parcel: AlphParcel*) {
   l->parcel_gate.leave(was);
 }
 
-// a long buffer from the pool, or 0 when no more than `keep` are free.
 fn alph_link_long(l: AlphLink*, keep: Word) -> AlphLong* {
   var mine: AlphLong* = 0;
   var free: Word = 0;
@@ -332,16 +285,14 @@ fn alph_link_long(l: AlphLink*, keep: Word) -> AlphLong* {
 }
 
 // gives a long buffer back to the pool. the actor a long message was sent to
-// calls it when it has read the bytes, and so does a program that took a
-// buffer (long) and did not send it.
+// calls it when it has read the bytes, and so does a program that took a buffer
+// (long) and did not send it.
 export fn AlphLink_free__ptr(l: AlphLink*, buffer: AlphLong*) {
   var was: int32 = l->parcel_gate.enter();
   buffer->used = 0;
   l->parcel_gate.leave(was);
 }
 
-// sends a numbered message to a peer, with its bytes if it has any: a
-// parcel's, or those of a piece of a long message.
 fn alph_link_post(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, parcel: AlphParcel*) {
   var bytes: uint8* = p->part[k->seq % WINDOW];
   if (parcel != 0) {
@@ -362,10 +313,8 @@ fn alph_link_post(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, parcel: AlphParcel
   alph_link_out(l, p, &whole[0], MAIL_BYTES + (int64)k->unused);
 }
 
-// puts messages first to last of a peer's window on the wire, in order. those
-// without bytes go several to a datagram, as many as fit. one with bytes goes
-// alone. with fresh, this is their first sending. called inside the peer's
-// gate.
+// messages without bytes go several to a datagram, one with bytes goes alone.
+// called inside the peer's gate.
 fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh: bool) {
   var room: int64[138];
   var whole: uint8* = (uint8*)&room[0];
@@ -410,10 +359,8 @@ fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh
   p->owed = 0;
 }
 
-// sends as much of the long messages waiting for a peer as may be sent now.
-// their pieces leave a quarter of the window to other messages, which would
-// otherwise wait for as long as a long message takes. called inside the
-// peer's gate.
+// their pieces leave a quarter of the window to other messages. called inside
+// the peer's gate.
 fn alph_link_push(l: AlphLink*, p: AlphPeer*) {
   while (p->longs != 0 && p->alive != 0 && p->sent - p->acked < WINDOW - WINDOW / 4) {
     var g: AlphLong* = p->longs;
@@ -466,10 +413,8 @@ fn alph_link_push(l: AlphLink*, p: AlphPeer*) {
   }
 }
 
-// starts the numbering with a peer afresh, because it is a new run of its
-// machine or this is a new run of ours: both sides see that and start again
-// together. a peer that only went quiet for a while keeps its numbers, and
-// what was waiting for it is sent again when it is back.
+// a new run of the peer or of ours: both sides start again together. a peer
+// that only went quiet keeps its numbers.
 fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   var was: int32 = p->gate.enter();
   p->life = life;
@@ -493,7 +438,6 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
     }
     p->part[i] = 0;
   }
-  // long messages on their way to the old run, or from it, are lost with it.
   while (p->longs != 0) {
     var g: AlphLong* = p->longs;
     p->longs = g->next;
@@ -536,17 +480,16 @@ fn alph_pid_of(place: uint32, gen: uint32, index: uint32) -> Word {
   return (Word)(((int64)place << ALPH_PLACE_SHIFT) | ((int64)gen << ALPH_INDEX_BITS) | (int64)index);
 }
 
-// whether three parts off the wire fit a pid here. one that does not would
-// spill into its neighbour and name some other actor.
+// one that does not fit would spill into its neighbour and name some other
+// actor.
 fn alph_pid_fits(place: uint32, gen: uint32, index: uint32) -> bool {
   return (int64)place < ((int64)1 << (62 - (int64)ALPH_PLACE_SHIFT)) * 2
       && (int64)gen < ((int64)1 << (int64)(ALPH_PLACE_SHIFT - ALPH_INDEX_BITS))
       && (int64)index < ((int64)1 << (int64)ALPH_INDEX_BITS);
 }
 
-// numbers a message for a peer, keeps it until the peer says it has it, and
-// sends it. ALPH_FULL when too many messages to that machine are still
-// waiting for its word, or there is no parcel left for its bytes.
+// ALPH_FULL when too many messages to that machine wait for its word, or no
+// parcel is left for its bytes.
 fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint8*, count: Word) -> Word {
   var parcel: AlphParcel* = 0;
   if (count > 0) {
@@ -603,10 +546,9 @@ fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint
   if (p->sent - p->acked == 1) {
     p->waiting_since = alph_now();
   }
-  // a short message from an actor is held back until its node next looks for
-  // mail, a moment from now, so that what the node sends meanwhile goes with
-  // it in one datagram. thirteen fill one, and go at once. everything else
-  // goes now, inside the gate, so messages reach the wire in their order.
+  // a short message from an actor is held until its node next looks for mail,
+  // so what the node sends meanwhile goes in one datagram. thirteen fill one
+  // and go at once. the rest goes inside the gate, in order.
   if (parcel == 0 && p->sent - p->wired < BUNDLE && alph_link_runs(l)) {
     if (l->unsent == 0) {
       l->unsent_at = alph_link_ns();
@@ -620,8 +562,8 @@ fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint
   return ALPH_OK;
 }
 
-// whether the calling thread runs one of this machine's nodes: then that node
-// will send what is held back when it next looks for mail.
+// whether the calling thread runs one of this machine's nodes: it sends what is
+// held back when it looks for mail.
 fn alph_link_runs(l: AlphLink*) -> bool {
   for i in 0..l->cores->count {
     if (l->cores->cores[i].node.gate.mine()) {
@@ -632,9 +574,8 @@ fn alph_link_runs(l: AlphLink*) -> bool {
 }
 
 // sends what is held back for every peer. a node calls it when it next looks
-// for mail, and the link's own thread within a few milliseconds if no node
-// did. a handler that runs long and wants what it sent to leave before it
-// returns calls it itself.
+// for mail, and the link's thread within a few milliseconds. a handler that
+// runs long calls it to get what it sent out before it returns.
 export fn AlphLink_flush__ptr(l: AlphLink*) {
   mettle_atomic_exchange_i32(&l->unsent, 0);
   for i in 0..l->count {
@@ -653,7 +594,6 @@ fn alph_link_pass(near: rawptr) {
   l->flush();
 }
 
-// mail for a place that is not on this machine.
 fn alph_link_far(c: AlphCores*, to: Word, m: AlphMsg*) -> Word {
   var l: AlphLink* = (AlphLink*)c->world;
   var p: AlphPeer* = alph_link_peer(l, (Word)(to >> ALPH_PLACE_SHIFT));
@@ -666,7 +606,6 @@ fn alph_link_far(c: AlphCores*, to: Word, m: AlphMsg*) -> Word {
   return alph_link_send(l, p, to, m, 0, 0);
 }
 
-// tells a peer this machine is alive and how far it has the peer's messages.
 fn alph_link_say_as(l: AlphLink*, p: AlphPeer*, kind: uint32) {
   var k: AlphPacket;
   k.magic = MAGIC;
@@ -674,8 +613,8 @@ fn alph_link_say_as(l: AlphLink*, p: AlphPeer*, kind: uint32) {
   k.from_place = (uint32)l->cores->first;
   k.from_life = l->life;
   k.to_life = p->life;
-  // sent inside the gate, as every datagram to a peer is: on a sealed link
-  // they must reach the wire in the order they were sealed.
+  // sent inside the gate, as every datagram to a peer is: on a sealed link they
+  // must reach the wire in the order sealed.
   var was: int32 = p->gate.enter();
   k.ack = p->got;
   p->owed = 0;
@@ -687,9 +626,7 @@ fn alph_link_say(l: AlphLink*, p: AlphPeer*) {
   alph_link_say_as(l, p, BEAT);
 }
 
-// brings the watcher up to date: down for a machine it thinks is up that is
-// lost or has become a new one, then up for one that is reachable. a full
-// mailbox is tried again next beat.
+// a full mailbox is tried again next beat.
 fn alph_link_tell(l: AlphLink*, p: AlphPeer*) {
   if (p->told != 0 && (p->alive == 0 || p->told_life != p->life)) {
     if (l->watcher != 0 && l->cores->send(l->watcher, ALPH_DOWN, p->first) == ALPH_FULL) {
@@ -713,9 +650,8 @@ fn alph_link_again(l: AlphLink*, p: AlphPeer*) {
   p->waiting_since = alph_now();
 }
 
-// whether a datagram on a sealed link is new. each datagram of a run is taken
-// once, and no run before the latest one heard is taken at all: what was
-// recorded cannot be played again. k is its first message.
+// each datagram of a run is taken once, and no run before the latest one heard,
+// so recorded datagrams cannot be played again. k is its first message.
 fn alph_link_new(l: AlphLink*, k: AlphPacket*, got: int64, born: Word, count: Word) -> bool {
   if (got < BEAT_BYTES || k->magic != MAGIC) {
     return false;
@@ -741,8 +677,8 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   if (p == 0 || p->first != (Word)(int64)k->from_place) {
     return;
   }
-  // a life is the time its machine started, so a later one is newer. mail
-  // still on its way from the run before must not bring that run back.
+  // a life is the time its machine started: mail still on its way from the run
+  // before must not bring that run back.
   if (p->alive != 0 && k->from_life != p->life && (int32)(k->from_life - p->life) < 0) {
     return;
   }
@@ -750,10 +686,8 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     alph_link_fresh(l, p, k->from_life);
   }
   if (k->to_life != l->life) {
-    // it has not heard this run of ours yet, or this was said to an earlier
-    // one. its run is noted, so our next beat names it, but it does not count
-    // as alive until it answers this run: something recorded before we
-    // started cannot do that.
+    // not counted as alive until it answers this run: something recorded before
+    // we started cannot do that.
     return;
   }
   p->seen = alph_now();
@@ -761,7 +695,6 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   alph_link_tell(l, p);
   var was: int32 = p->gate.enter();
   if ((int32)(k->ack - p->acked) > 0 && (int32)(p->sent - k->ack) >= 0) {
-    // it has them: their bytes go back to the pool.
     while (p->acked != k->ack) {
       p->acked = p->acked + 1;
       if (p->held[p->acked % WINDOW] != 0) {
@@ -769,7 +702,6 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
         p->held[p->acked % WINDOW] = 0;
       }
       if (p->ends[p->acked % WINDOW] != 0) {
-        // the whole long message has arrived.
         l->free(p->ends[p->acked % WINDOW]);
         p->ends[p->acked % WINDOW] = 0;
       }
@@ -782,24 +714,19 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     alph_link_push(l, p);
   }
   if (k->kind == MISSED && k->ack == p->acked && p->sent != p->acked) {
-    // a message after the last one it has did not arrive, and it has dropped
-    // what came behind: all of it is sent again now, not when the clock says
-    // so.
+    // a message after the last one it has did not arrive: send all again at
+    // once, not when the clock says so.
     alph_link_again(l, p);
   }
   if (k->kind == WAIT && p->hurry == 0 && p->sent != p->acked) {
-    // the next message found its actor's mailbox full, most often for a
-    // moment: the actor was asleep and is awake now. it is sent again a tenth
-    // of a millisecond on, and if it is refused again each wait is twice the
-    // one before.
+    // the actor was most often asleep: send again a tenth of a millisecond on,
+    // each refusal doubling the wait.
     p->hurry = alph_link_ns() + p->hurry_wait;
     if (p->hurry_wait < HURRY_MOST) {
       p->hurry_wait = (Word)(p->hurry_wait * 2);
     }
   }
   if (k->kind == WAIT && p->again_ms == AGAIN_MS) {
-    // the next message found its actor's mailbox full. it is sent again soon,
-    // and if it is refused again the wait doubles as for any other.
     p->waiting_since = alph_now();
     p->again_ms = SOON_MS;
   }
@@ -811,9 +738,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     return;
   }
   if (k->seq != p->got + 1) {
-    // one again, or one too early. the next chase says where we are: once,
-    // however many of these come. one too early means the one before it was
-    // lost: the sender is told at once, the first time.
+    // the next chase says where we are, once however many of these come. one
+    // too early means the one before it was lost: the sender is told at once,
+    // the first time.
     var tell: bool = false;
     was = p->gate.enter();
     if (p->owed == 0) {
@@ -830,7 +757,6 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     return;
   }
   if (k->kind == VOID) {
-    // the sender gave a long message up: what has arrived of it goes too.
     if (p->filling != 0) {
       l->free(p->filling);
       p->filling = 0;
@@ -843,10 +769,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     return;
   }
   if (k->kind == PART) {
-    // a piece of a long message. the first piece takes a long buffer. with
-    // none free it is not taken, and is sent again, as bytes with no parcel
-    // are. with none big enough here the pieces are taken and dropped, and
-    // the mail that ends them arrives with no bytes.
+    // the first piece takes a long buffer. with none free it is sent again.
+    // with none big enough here the pieces are taken and dropped, and the mail
+    // that ends them arrives with no bytes.
     var n: Word = (Word)(int64)k->unused;
     if (k->arg == 0) {
       if (p->filling != 0) {
@@ -876,7 +801,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
       }
       g->count = g->count + n;
     } else if (g != 0) {
-      l->free(g);  // a piece is missing: the whole is dropped
+      l->free(g);
       p->filling = 0;
       p->skipping = 1;
     }
@@ -902,10 +827,8 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
       l->skipped = l->skipped + 1;
     }
   }
-  // bytes need a parcel to arrive in. with none free the message is not
-  // taken: it is sent again, and by then one may have been given back. a
-  // machine given no parcels at all can never take one, so there the message
-  // is taken and its bytes dropped, and nothing waits behind it.
+  // with no parcel free the message is sent again. a machine given no parcels
+  // can never take one: there the message is taken and its bytes dropped.
   var parcel: AlphParcel* = 0;
   var bytes_dropped: bool = k->kind == PARCEL && l->parcel_room == 0;
   if (k->kind == PARCEL && !bytes_dropped) {
@@ -925,11 +848,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
       parcel->bytes[i] = payload[i];
     }
   }
-  // it is taken unless the actor it is for has no room: then, like bytes with
-  // no parcel, it is left to be sent again, and what is behind it waits with
-  // it. so a full mailbox slows a sender down and loses nothing. one that
-  // cannot be delivered at all (no such actor, or pids that do not fit a word
-  // here) is taken and dropped, so it does not hold up the ones behind it.
+  // taken unless the actor has no room: then it is left to be sent again with
+  // what is behind it. one that cannot be delivered at all is taken and
+  // dropped, so it does not hold up the ones behind it.
   var full: bool = false;
   if (!bytes_dropped && alph_pid_fits(k->to_place, k->to_gen, k->to_index) && alph_pid_fits(k->src_place, k->src_gen, k->src_index)) {
     var m: AlphMsg = { tag: (Word)k->tag, from: alph_pid_of(k->src_place, k->src_gen, k->src_index), arg: (Word)k->arg,
@@ -937,11 +858,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     var to: Word = alph_pid_of(k->to_place, k->to_gen, k->to_index);
     var core: Word = (Word)(int64)k->to_place - l->cores->first;
     if (parcel != 0) {
-      // the actor reads the bytes and gives the parcel back.
       m.arg = (Word)(int64)parcel;
     }
     if (k->kind == LONG) {
-      // the same with a long buffer, or 0: it was too long for this machine.
       m.arg = (Word)(int64)whole_long;
       if (whole_long != 0) {
         whole_long->word = (Word)k->arg;
@@ -952,26 +871,24 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
       if (put == ALPH_OK) {
         parcel = 0;
         if (k->kind == LONG) {
-          p->filling = 0;  // the actor has it now
+          p->filling = 0;
           whole_long = 0;
         }
       }
       full = put == ALPH_FULL;
     } else if (parcel == 0 && l->beyond != 0 && alph_link_peer(l, (Word)(int64)k->to_place) == 0) {
-      // passed on, to a board on our line. if the board's queue is full the
-      // message is dropped there: a board that has stopped must not hold up
-      // this machine's mail.
+      // if the board's queue is full the message is dropped: a stopped board
+      // must not hold up this machine's mail.
       l->beyond(l, to, &m);
     }
   }
   if (parcel != 0) {
-    l->release(parcel);  // nobody took it
+    l->release(parcel);
   }
   was = p->gate.enter();
   if (full) {
-    // not for ever: an actor with no room for half a second is not reading,
-    // and one such actor must not hold up everything else its machine is
-    // sent. its message is then taken and dropped.
+    // an actor with no room for half a second is not reading: its message is
+    // taken and dropped so that it does not hold up its machine's other mail.
     if (p->stuck != k->seq) {
       p->stuck = k->seq;
       p->stuck_at = alph_now();
@@ -985,7 +902,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     l->shed = l->shed + 1;
   }
   if (whole_long != 0) {
-    l->free(whole_long);  // nobody took it
+    l->free(whole_long);
     p->filling = 0;
   }
   p->got = k->seq;
@@ -997,8 +914,6 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   }
 }
 
-// sends again what a peer has not said it has, when that has waited long
-// enough, and says what is owed.
 fn alph_link_chase(l: AlphLink*, p: AlphPeer*) {
   var now: Word = alph_now();
   var owed: Word = 0;
@@ -1007,15 +922,14 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) {
     alph_link_again(l, p);
     p->waiting_since = now;
     p->owed = 0;
-    // sent again with no word since: wait twice as long next time, up to a
-    // second. a peer that cannot take more now is not flooded.
+    // wait twice as long next time, up to a second, so a peer that cannot take
+    // more is not flooded.
     p->again_ms = p->again_ms * 2;
     if (p->again_ms > 1000) {
       p->again_ms = 1000;
     }
   }
   if (p->alive != 0 && p->longs != 0) {
-    // one that found the peer down for a moment, or the window full.
     alph_link_push(l, p);
   }
   owed = p->owed;
@@ -1025,13 +939,11 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) {
   }
 }
 
-// a peer went down: the long messages on their way to it and from it are
-// given up, so their buffers do not wait for a machine that may never be
-// back. what is in the window of them becomes void, which the peer takes and
-// ignores if it does come back. short messages wait as before.
+// long messages to and from a peer that went down are given up so their buffers
+// do not wait for a machine that may never be back. their part of the window
+// becomes void, which the peer ignores if it comes back.
 fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) {
   var was: int32 = p->gate.enter();
-  // the peer may have pieces of one that will now never end.
   var begun: bool = false;
   var seq: uint32 = p->acked + 1;
   while ((int32)(p->sent - seq) >= 0) {
@@ -1056,8 +968,8 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) {
     l->free(g);
   }
   if (begun && p->sent - p->acked < WINDOW) {
-    // one more, after every piece it may have taken, so that it lets go of
-    // them when it is back. it goes out with what is sent again.
+    // one more, after every piece it may have taken, so that it lets go of them
+    // when it is back.
     p->sent = p->sent + 1;
     var last: uint32 = p->sent % WINDOW;
     var k: AlphPacket* = &p->window[last];
@@ -1122,9 +1034,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
     var got: int64 = 0;
     var count: Word = 0;
     var born: Word = 0;
-    // with a message waiting to be sent again in a moment, what has come is
-    // taken, and if nothing has, the link waits for a datagram no longer than
-    // until that moment.
+    // with a message to be sent again soon, the link waits for a datagram no
+    // longer than until then.
     var hurry: Word = 0;
     for i in 0..l->count {
       if (l->peers[i].hurry != 0 && (hurry == 0 || l->peers[i].hurry < hurry)) {
@@ -1139,7 +1050,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
       }
       if (got == 0) {
         var now_ns: Word = alph_link_ns();
-        var next: Word = 0;  // when the next of them is due
+        var next: Word = 0;
         for i in 0..l->count {
           var late: AlphPeer* = &l->peers[i];
           var was: int32 = late->gate.enter();
@@ -1154,19 +1065,17 @@ fn alph_link_main(arg: cstring) -> uint32 {
           late->gate.leave(was);
         }
         if (next != 0) {
-          // until then, or until a datagram comes: no looking in between.
           var wait: Word = next - now_ns;
           if (wait > HURRY_MOST) {
             wait = HURRY_MOST;
           }
           l->wire.wait((int64)wait);
         }
-        count = -1;  // not a quiet moment: the chase keeps its own pace
+        count = -1;
       }
     } else if ((Word)(alph_link_ns() - warm) < WARM_NS) {
-      // a datagram came a moment ago, and the next most often follows at
-      // once: an answer to what was sent, or the rest of a burst. looking for
-      // it costs less than sleeping and being woken.
+      // a datagram came a moment ago and the next often follows at once:
+      // looking costs less than sleeping and being woken.
       if (l->open == 0) {
         got = l->wire.recv_now(whole, ALPH_DATAGRAM, &ip, &port);
       } else {
@@ -1196,10 +1105,9 @@ fn alph_link_main(arg: cstring) -> uint32 {
       }
     }
     if (got > 0 && l->deaf == 0) {
-      // a datagram is one message, or several without bytes one after
-      // another, all from one run of one machine to this run of ours. on a
-      // sealed link born is when the sender's run began and count is which
-      // datagram of that run this is: one played again is dropped whole.
+      // a datagram is one message, or several without bytes, all from one run
+      // of one machine to this run of ours. on a sealed link one played again
+      // is dropped whole.
       var at: int64 = 0;
       if (l->open != 0 && !alph_link_new(l, k, got, born, count)) {
         at = got;
@@ -1217,7 +1125,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
         at = at + size;
       }
       if (l->unsent != 0 && (Word)(alph_link_ns() - l->unsent_at) > 1000000) {
-        l->flush();  // no node has looked for a millisecond
+        l->flush();
       }
     } else if (l->unsent != 0) {
       l->flush();
@@ -1236,7 +1144,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// makes the cores one machine among several. its places start at first. peers
+// makes the cores one machine among several; its places start at first. peers
 // holds room peers. call it before the first spawn.
 export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*, room: Word) {
   l->cores = cores;
@@ -1276,7 +1184,7 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
 }
 
 // another machine: where its places start, how many it has, and where it
-// listens. returns ALPH_FULL when there is no room for it.
+// listens. returns ALPH_FULL when there is no room.
 export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32, port: int64) -> Word {
   if (l->count == l->room) {
     return ALPH_FULL;
@@ -1322,13 +1230,11 @@ export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel*, room: Word) 
   }
 }
 
-// sends a message with bytes, up to ALPH_PARCEL_BYTES of them, to an actor on
-// this machine or another. the actor gets the message with a parcel in arg
-// ((AlphParcel*)m->arg): it reads the bytes and gives the parcel back with
-// release. from and ref are what the message carries. returns ALPH_OK,
-// ALPH_FULL when too few parcels are free (half the pool is kept for what
-// arrives) or too much is waiting for that machine, ALPH_GONE when the actor
-// or its machine cannot be reached or the bytes are too many.
+// sends a message with up to ALPH_PARCEL_BYTES bytes; the actor gets a parcel
+// in arg and gives it back with release. returns ALPH_FULL when parcels are
+// short (half the pool is kept for arrivals) or too much waits for that
+// machine, ALPH_GONE when the actor cannot be reached or the bytes are too
+// many.
 export fn AlphLink_send_bytes__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, bytes: uint8*, count: Word) -> Word {
   return alph_link_bytes(l, from, to, tag, ref, 0, bytes, count);
 }
@@ -1366,9 +1272,8 @@ fn alph_link_bytes(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, wor
 }
 
 // gives the link its long buffers: room of them, each of `each` bytes, in
-// `memory`, which must hold room times each. without any, no message carries
-// more than ALPH_PARCEL_BYTES, and a longer one from another machine arrives
-// with no bytes. call it before start.
+// `memory`, which must hold room times each. without any, nothing over
+// ALPH_PARCEL_BYTES is carried. call it before start.
 export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory: uint8*, each: Word) {
   l->longs = longs;
   l->long_room = room;
@@ -1380,21 +1285,18 @@ export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory
   }
 }
 
-// a long buffer to fill and send (send_long), or 0 when too few are free:
-// half the pool is kept for what arrives. put the bytes in ->bytes, up to
-// ->room of them, and how many in ->count. give it back with free if it is
-// not sent after all.
+// a long buffer to fill and send (send_long), or 0 when too few are free (half
+// the pool is kept for arrivals). put the bytes in ->bytes, up to ->room, and
+// how many in ->count. give it back with free if it is not sent.
 export fn AlphLink_long__ptr(l: AlphLink*) -> AlphLong* {
   return alph_link_long(l, (Word)(l->long_room / 2));
 }
 
-// sends a message with the bytes of a long buffer to an actor on another
-// machine. the actor gets the message with a long buffer of its own machine
-// in arg ((AlphLong*)m->arg), reads ->count bytes at ->bytes and gives it
-// back with free. arg is 0 when that machine has no long buffer big enough.
-// from ALPH_OK on the buffer is the link's, which gives it back when the
-// whole has arrived. returns ALPH_GONE, with the buffer still the caller's,
-// when the actor's machine cannot be reached.
+// sends the bytes of a long buffer to an actor on another machine, which gets a
+// long buffer of its own in arg (0 when none there is big enough) and gives it
+// back with free. the buffer is the link's from ALPH_OK on. a short message
+// sent after it can arrive before it. returns ALPH_GONE, buffer still the
+// caller's, when the machine cannot be reached.
 export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, buffer: AlphLong*) -> Word {
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var p: AlphPeer* = alph_link_peer(l, place);
@@ -1423,16 +1325,15 @@ export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
   return out;
 }
 
-// sends a message with any number of bytes: in a parcel when they fit one
-// (send_bytes), in a long buffer when not, into which they are copied here.
-// returns as send_bytes does, and ALPH_BIG when this machine has no long
-// buffer that holds them.
+// sends a message with any number of bytes: in a parcel when they fit, else
+// copied into a long buffer. returns as send_bytes does, and ALPH_BIG when no
+// long buffer here holds them.
 export fn AlphLink_send_much__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, bytes: uint8*, count: Word) -> Word {
   return l->send_with(from, to, tag, ref, 0, bytes, count);
 }
 
-// as send_much, with a word that goes with the bytes: the actor reads it from
-// the parcel's or the long buffer's ->word.
+// as send_much, with a word the actor reads from the parcel's or the long
+// buffer's ->word.
 export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, word: Word, bytes: uint8*, count: Word) -> Word {
   if (count <= ALPH_PARCEL_BYTES) {
     return alph_link_bytes(l, from, to, tag, ref, word, bytes, count);
@@ -1457,8 +1358,8 @@ export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 }
 
 // says that places first, first + 1, ... are reached through the peer whose
-// own places start at peer: a board on that machine's serial line, which it
-// passes mail on to. returns ALPH_GONE when there is no such peer.
+// places start at peer (a board on its serial line). returns ALPH_GONE when
+// there is no such peer.
 export fn AlphLink_through__ptr(l: AlphLink*, peer: Word, first: Word, count: Word) -> Word {
   for i in 0..l->count {
     if (l->peers[i].first == peer) {
@@ -1470,14 +1371,13 @@ export fn AlphLink_through__ptr(l: AlphLink*, peer: Word, first: Word, count: Wo
   return ALPH_GONE;
 }
 
-// the actor told when a machine becomes reachable (ALPH_UP) or is lost
-// (ALPH_DOWN). set it before start.
+// the actor told on ALPH_UP and ALPH_DOWN. set it before start.
 export fn AlphLink_watch__ptr(l: AlphLink*, pid: Word) {
   l->watcher = pid;
 }
 
-// listens on a port and starts telling the peers this machine is alive. add
-// the peers first. returns ALPH_GONE when the port cannot be had.
+// listens on a port and starts telling the peers this machine is alive. add the
+// peers first. returns ALPH_GONE when the port cannot be had.
 export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
   var ts: int64[2];
   if (l->port != port) {
@@ -1487,8 +1387,8 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
     }
     l->port = port;
   }
-  // this run's life: the time now in milliseconds, so a later run has a later
-  // life, and never 0.
+  // the life is the time in milliseconds, never 0, so a later run has a later
+  // life.
   syscall(ALPH_NR_CLOCK_GETTIME, 0, (int64)&ts[0]);
   l->born = (Word)(ts[0] * 1000 + ts[1] / 1000000);
   if ((Word)(l->born & 4294967295) == 0) {
@@ -1514,8 +1414,7 @@ export fn AlphLink_first_of__ptr(l: AlphLink*, place: Word) -> Word {
   if (place >= l->cores->first && place < l->cores->first + l->cores->count) {
     return l->cores->first;
   }
-  // only a machine's own places: a board reached through one is not that
-  // machine, and has no door.
+  // only a machine's own places: a board reached through one has no door.
   for i in 0..l->count {
     var p: AlphPeer* = &l->peers[i];
     if (place >= p->first && place < p->first + p->count) {
@@ -1534,20 +1433,19 @@ export fn AlphLink_count_of__ptr(l: AlphLink*, first: Word) -> Word {
   return p->count;
 }
 
-// whether a place on another machine can be reached now.
+// whether a place on another machine is reachable.
 export fn AlphLink_reaches__ptr(l: AlphLink*, place: Word) -> bool {
   var p: AlphPeer* = alph_link_peer(l, place);
   return p != 0 && p->alive != 0;
 }
 
-// goes quiet. to its peers this machine is down half a second later. the port
-// stays open, because an actor may be in the middle of a send: start uses it
-// again, close gives it up.
+// goes quiet: peers see this machine down half a second later. the port stays
+// open, as an actor may be mid-send. start uses it again, close gives it up.
 export fn AlphLink_stop__ptr(l: AlphLink*) {
   if (l->thread == 0) {
-    return;  // not started, or stopped already
+    return;
   }
-  l->flush();  // what was held back still goes
+  l->flush();
   for i in 0..l->count {
     l->peers[i].alive = 0;
   }
@@ -1562,8 +1460,7 @@ export fn AlphLink_stop__ptr(l: AlphLink*) {
   }
 }
 
-// gives the port up. only once nothing can send: after stop, with the cores
-// stopped too.
+// gives the port up. call it only after stop, with the cores stopped too.
 export fn AlphLink_close__ptr(l: AlphLink*) {
   if (l->port != 0) {
     l->wire.close();

@@ -1,8 +1,5 @@
-// Noise_XXpsk3_25519_ChaChaPoly_SHA256: with fixed keys, every handshake
-// message and the first transport message each way match an independent
-// reference implementation byte for byte; a wrong pre-shared key, a changed
-// byte and an out-of-turn message are all refused; random keys complete a
-// handshake and carry data both ways.
+// Noise_XXpsk3_25519_ChaChaPoly_SHA256 handshake and transport against
+// reference vectors, and refusals.
 
 import "std/io";
 import "std/mem";
@@ -46,8 +43,8 @@ fn fill(k: CrX25519Secret*, v: int64) {
   }
 }
 
-// runs a handshake between two fresh states. with fixed, the reference keys
-// are used and the messages compared. returns true when it completed.
+// with fixed, uses the reference keys and compares each message to its vector.
+// returns true when it completed.
 fn handshake(i: AlphNoise*, r: AlphNoise*, psk_i: uint8*, psk_r: uint8*, fixed: bool,
              tamper: int64) -> bool {
   var si: CrX25519Secret;

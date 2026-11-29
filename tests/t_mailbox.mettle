@@ -1,6 +1,5 @@
-// alph/core/mailbox and alph/core/queue: several producers, one consumer.
-// checks that nothing is lost or duplicated, that each sender's messages stay
-// in order, and that a full mailbox refuses instead of overwriting.
+// alph/core/mailbox and queue: several producers, one consumer, no loss, order
+// kept, refusal when full.
 
 import "std/io";
 import "std/thread";
@@ -19,7 +18,8 @@ struct Node {
 
 var g_mailbox: AlphMailbox;
 var g_queue: AlphQueue;
-var g_nodes: int64 = 0;   // Node array, PRODUCERS * PER_PRODUCER
+// node array of PRODUCERS * PER_PRODUCER
+var g_nodes: int64 = 0;
 var g_failures: int64 = 0;
 
 fn expect(ok: bool, what: string) {

@@ -1,7 +1,5 @@
-// a batch tied to its machine (AlphMachine_batch), which gives it room for
-// all the cores at work, and two helpers of eight working cores each: more
-// than sixteen pieces are out at once, never more than two wait for each core
-// at work, and every piece is answered once and rightly.
+// a batch on a machine with two wide helpers: more than sixteen pieces out at
+// once, each answered rightly.
 
 import "std/io";
 import "std/thread";

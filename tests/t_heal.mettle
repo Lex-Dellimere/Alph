@@ -1,6 +1,5 @@
-// alph/heal/medic with alph/heal/supervisor: proactive repairs that nobody
-// else sees (resume, retry, reset), and passive restarts when the medic gives
-// up, is over its repair limit, or is gone.
+// alph/heal/medic with alph/heal/supervisor: medic repairs and passive
+// restarts.
 
 import "std/io";
 import "std/mem";

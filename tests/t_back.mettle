@@ -1,8 +1,5 @@
-// jobs that give bytes back from another machine (src/machine, src/place):
-// the machine that asks has no way of its own to do the kind, so every job
-// goes to the other, and its bytes come back whole: none, one, some, and as
-// many as fit. then a kind done at most once, on a machine: every piece is
-// done exactly once there.
+// batch jobs that return bytes from another machine, and a step done at most
+// once.
 
 import "std/io";
 import "port/sys";
@@ -12,20 +9,20 @@ import "alph/machine/machine";
 import "alph/batch/batch";
 
 const GO: Word = 1;
-// in is how many bytes to give back: byte i is (i * 7 + in) & 255,
-// out is in * 3
 const FILL: Word = 0;
 const PIECES: Word = 40;
-const STEP: Word = 1;  // done at most once: out is in + 7
+// the step kind: done at most once.
+const STEP: Word = 1;
 const STEPS: Word = 60;
 
 var g_m: AlphMachine[2];
 var g_batch: AlphBatch;
-var g_back: uint8[40640];  // 1,016 bytes a piece
+// 1,016 bytes a piece.
+var g_back: uint8[40640];
 var g_wrong: Word = 0;
 var g_bytes: Word = 0;
 var g_failures: int32 = 0;
-var g_stepped: Word[60];  // times each step was done
+var g_stepped: Word[60];
 var g_steps_right: Word = 0;
 
 fn expect(ok: bool, what: string) {
@@ -35,7 +32,6 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// the sizes asked for: 0, 1, the most that fit, and a spread between.
 fn wanted(piece: Word) -> Word {
   if (piece == 0) {
     return 0;
@@ -120,7 +116,8 @@ fn main() -> int32 {
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   g_m[0].init(2, 0, false);
   g_m[0].peer(2, 2, here, port + 1);
-  g_m[0].kind(FILL, 0, 0);  // the one that asks has no way of its own
+  // the asking machine has no way of its own to do the kind
+  g_m[0].kind(FILL, 0, 0);
   g_m[1].init(2, 2, false);
   g_m[1].peer(0, 2, here, port);
   g_m[1].kind(FILL, &fill_job, 0);

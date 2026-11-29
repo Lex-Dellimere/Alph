@@ -1,7 +1,5 @@
-// the line to a board, as the computer's side of these examples is told on
-// its command line. a path such as /dev/ttyUSB0 is a real board's serial
-// device, opened at 115200 baud. a number, or nothing, is a tcp port to
-// wait on for 20 seconds: qemu's serial line calls in over tcp.
+// opens the computer's side of a board's serial line: a device path, or a tcp
+// port to wait on.
 
 import "std/io";
 import "std/thread";
@@ -10,8 +8,6 @@ import "port/line";
 import "port/serial";
 import "port/sys";
 
-// opens the line and gives it to the port. returns its descriptor, or a
-// negative number after printing why not.
 export fn host_line(argc: int32, argv: cstring*, port: int64) -> int64 {
   var line: int64 = ALPH_LATER;
   if (argc > 1 && argv[1][0] == 47) {
@@ -47,7 +43,7 @@ export fn host_line(argc: int32, argv: cstring*, port: int64) -> int64 {
       return -1;
     }
   }
-  syscall(ALPH_NR_FCNTL, line, 4, 0);  // the line's thread reads it and waits
+  syscall(ALPH_NR_FCNTL, line, 4, 0);
   alph_line_open(line);
   return line;
 }

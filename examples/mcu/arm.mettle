@@ -1,11 +1,4 @@
-// a board that takes part in a bigger machine's work: the chip in a robot's
-// arm, say, on the serial line of the computer that plans. it shares
-// three kinds of work. counting primes is work the computer can do too, so
-// alph sends the board some of it. reading a joint's angle is work only
-// this board can do, so all of that comes here. moving the arm is work
-// that must never be done twice, whatever is lost on the line: the board
-// remembers what it did and answers a job sent again without moving again.
-// arm_host.mettle is the computer.
+// a board that shares three kinds of work with the computer on its serial line.
 //
 //   mettle --release examples/mcu/arm.mettle --target riscv32-none \
 //       --board qemu-virt --emit-flat arm.bin -I ports/mcu
@@ -18,18 +11,16 @@ import "arm_work";
 
 var g_board: AlphBoard;
 var g_moves: AlphBoardOnce;
-var g_at: Word = 0;  // where the arm is
+var g_at: Word = 0;
 
 @interrupt fn mettle_trap() {
   mettle_board_exit(99);
 }
 
-// stands for reading a sensor.
 fn angle(joint: Word) -> Word {
   return (Word)(joint * 3) + 1;
 }
 
-// stands for driving a motor: turns the arm and says where it is now.
 fn move(by: Word) -> Word {
   g_at = g_at + by;
   return g_at;
@@ -42,7 +33,6 @@ fn quitter(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// the board is place 8. the computer's places are below it.
 fn main() -> int32 {
   alph_board_start();
   g_board.init(8, 0, 8);

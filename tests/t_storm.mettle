@@ -1,9 +1,5 @@
-// a crash storm: many actors on every scheduler crash at the same moment,
-// round after round, mixing trapped checks (divide by zero) and faults (a
-// write through a wild pointer). every crash must end only its own actor,
-// reach its monitor, and leave the node running. two crashes at the same
-// moment end the whole process unless the mettle runtime serializes crash
-// reports (alph/reports/001).
+// a crash storm: victims crash together on every scheduler, and each crash ends
+// only its own actor.
 
 import "std/io";
 import "std/mem";
@@ -11,7 +7,7 @@ import "alph/sys/atomic";
 import "alph/alph";
 
 const TAG_ARM: int64 = ALPH_TAG_USER;     // to a victim: wait for the go
-const TAG_GO: int64 = ALPH_TAG_USER + 1;  // to a victim: crash now; arg = how
+const TAG_GO: int64 = ALPH_TAG_USER + 1;  // to a victim: crash once the round reaches arg
 const VICTIMS: int64 = 64;
 const ROUNDS: int64 = 30;
 
@@ -28,9 +24,8 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// spins until the boss opens the round, so all victims crash together, then
-// crashes one of two ways. bound, so each has its own thread and the spin
-// blocks nobody else.
+// spins until the boss opens the round, then crashes one of two ways.
+// bound, so each victim has its own thread and the spin blocks no other actor.
 fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == TAG_GO) {
     while (alph_atomic_load(&g_go) < m->arg) {
@@ -82,6 +77,8 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
+// two crashes at the same moment end the process unless crash reports are
+// serialized (alph/reports/001).
 fn main() -> int32 {
   var cfg: AlphConfig;
   alph_config(&cfg);

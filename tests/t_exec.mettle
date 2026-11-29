@@ -1,9 +1,5 @@
-// alph/sched/exec on its own, with no node and no actors: 100000 grouped
-// tasks from the main thread, a recursive fork-join sum with alph_task_help,
-// work spreading over 8 workers, alph_exec_wait_idle, a task timer (runs
-// once, not early) and a cancelled one, alph_task_on_ready on a pipe, 4
-// outside threads spawning at once, idle workers using almost no cpu, and
-// stop followed by a second executor.
+// alph/sched/exec on its own: grouped tasks, fork-join sums, timers, cancel,
+// pipes and restarts.
 
 import "std/io";
 import "std/thread";
@@ -48,9 +44,8 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// globals shared with workers are only touched with alph_atomic_ functions: a
-// plain store to a global in a function can be flushed late from a register
-// and wipe out concurrent atomic updates.
+// workers touch shared globals only through alph_atomic_ functions. a plain
+// store can be flushed late from a register and wipe out atomic updates.
 
 // waits up to 3 s for *flag to become non-zero.
 fn tex_wait_flag(flag: int64*) -> bool {
@@ -73,7 +68,7 @@ fn tex_inc(tc: AlphTaskCtx*, a: int64) -> int64 {
   return 0;
 }
 
-// 1: many tasks from the main thread into one group.
+// many tasks from the main thread into one group.
 fn tex_many() {
   var g: AlphGroup;
   alph_group_init(&g);
@@ -90,7 +85,7 @@ fn tex_many() {
   expect(alph_group_pending(&g) == 0, "group has nothing pending");
 }
 
-// 2: recursive parallel sum with local groups and alph_task_help.
+// recursive parallel sum with local groups and alph_task_help.
 fn tex_sum(tc: AlphTaskCtx*, a: int64) -> int64 {
   var r: TexRange* = (TexRange*)a;
   if (r->hi - r->lo <= 2000) {
@@ -131,7 +126,7 @@ fn tex_forkjoin() {
   expect(root.out == (int64)499999500000, "fork-join sum of 0..1000000 is 499999500000");
 }
 
-// 3: work spreads over workers.
+// work spreads over workers.
 fn tex_spin(tc: AlphTaskCtx*, a: int64) -> int64 {
   var until: int64 = alph_now_ns() + 200000;
   while (alph_now_ns() < until) {
@@ -165,7 +160,7 @@ fn tex_spread() {
   println("workers used: {used} of {TEX_WORKERS}");
 }
 
-// 4: wait_idle after plain spawns.
+// wait_idle after plain spawns.
 fn tex_idle_wait() {
   alph_atomic_store(&tex_count, 0);
   for i: int64 in 0..5000 {
@@ -175,7 +170,7 @@ fn tex_idle_wait() {
   expect(alph_atomic_load(&tex_count) == 5000, "wait_idle returns after 5000 plain tasks finished");
 }
 
-// 5: task timers.
+// task timers.
 fn tex_timer_run(tc: AlphTaskCtx*, a: int64) -> int64 {
   alph_atomic_store(&tex_timer_at, alph_now_ns());
   alph_atomic_add(&tex_timer_fired, 1);
@@ -217,7 +212,7 @@ fn tex_timers() {
   expect(alph_atomic_load(&tex_never) == 0, "a cancelled timer never ran");
 }
 
-// 6: alph_task_on_ready on a pipe.
+// alph_task_on_ready on a pipe.
 fn tex_on_read(tc: AlphTaskCtx*, a: int64) -> int64 {
   alph_atomic_store(&tex_ready_events, tc->events);
   var b: uint8[8];
@@ -257,7 +252,7 @@ fn tex_ready() {
   alph_sys_close(tex_pipe_w);
 }
 
-// 7: spawning from several outside threads at once.
+// spawning from several outside threads at once.
 var tex_group: AlphGroup;
 
 fn tex_spawner(arg: cstring) -> uint32 {
@@ -283,7 +278,7 @@ fn tex_threads() {
   expect(alph_group_pending(&tex_group) == 0, "group drained");
 }
 
-// 8: idle workers sleep. process cpu (user + system) in microseconds.
+// idle workers sleep. process cpu (user + system) in microseconds.
 fn tex_cpu_us() -> int64 {
   var ru: int64[18];
   for i: int64 in 0..18 {
@@ -295,7 +290,8 @@ fn tex_cpu_us() -> int64 {
 
 fn tex_cpu() {
   alph_exec_wait_idle(&tex_ex);
-  thread_sleep_ms(50);  // let spinners fall asleep
+  // let spinners fall asleep
+  thread_sleep_ms(50);
   var c0: int64 = tex_cpu_us();
   thread_sleep_ms(200);
   var used: int64 = tex_cpu_us() - c0;
@@ -303,7 +299,7 @@ fn tex_cpu() {
   expect(used < 20000, "idle workers use under 20 ms of CPU in 200 ms");
 }
 
-// 9: stop, then a second executor.
+// stop, then a second executor.
 fn tex_restart() {
   alph_exec_stop(&tex_ex);
   expect(tex_ex.count == 0, "stop joined and released the workers");

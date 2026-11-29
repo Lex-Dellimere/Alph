@@ -1,12 +1,5 @@
-// a kind of work a board does at most once, whatever is lost on the way:
-// work that changes something, such as moving an arm. it is apart from
-// alph/board/board so that a board with no such kind pays nothing for it.
-//
-// the board remembers the last jobs it did for each asker (alph/place/once
-// says how). a job sent again is answered from that memory and not done
-// again. a job from an asker the board does not know, because the board
-// was restarted since, is refused as lost: that asker then knows it cannot
-// tell whether the job was done.
+// a kind of work a board does at most once, such as moving an arm, apart from
+// alph/board/board so a board with no such kind pays nothing.
 
 import "port/port";
 import "alph/actor/actor";
@@ -14,8 +7,8 @@ import "alph/board/board";
 import "alph/place/words";
 import "alph/place/once";
 
-// one such kind: how it is done and what is remembered. the program hands
-// it in.
+// one such kind. a job sent again is answered from memory (alph/place/once);
+// one from an asker the board does not know is refused as lost.
 export struct AlphBoardOnce {
   board: AlphBoard*;
   run: fn(Word) -> Word;
@@ -51,12 +44,10 @@ fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// does a kind of work (0 to 7) for the other machines, each job at most
-// once: run is given a job's in and returns its out, and `once` is the
-// memory for it. the machines must ask for the kind the same way
-// (AlphMachine_once). returns ALPH_OK, ALPH_FULL when there is no actor
-// left for it, ALPH_GONE for a kind that is not 0 to 7 or is shared
-// already.
+// as AlphBoard_share, with each job done at most once: `once` is its memory.
+// the machines must ask for the kind the same way (AlphMachine_once). returns
+// ALPH_OK, ALPH_FULL when no actor is left, or ALPH_GONE for a kind outside 0
+// to 7 or one shared already.
 export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word, once: AlphBoardOnce*) -> Word {
   if (kind < 0 || kind >= 8 || b->workers[kind] != 0) {
     return ALPH_GONE;

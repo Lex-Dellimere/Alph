@@ -1,8 +1,5 @@
-// an interrupt as a message (alph/board/irq), on the qemu board. the
-// board's real-time clock can raise an alarm: each alarm is an external
-// interrupt, which becomes a message to an actor, which sets the next. five
-// alarms 20 ms apart, then the board stops. it returns 0 when the five
-// messages came, in order, from the clock's source.
+// the board's clock alarm as an interrupt message: five alarms 20 ms apart,
+// then the board stops.
 
 import "port/board";
 import "alph/actor/actor";
@@ -31,7 +28,6 @@ fn reg(at: int64) -> volatile uint32* {
   return (volatile uint32*)(RTC + at);
 }
 
-// sets the clock's alarm 20 ms from now.
 fn alarm_in_20ms() {
   var low: int64 = (int64)*reg(0);
   var high: int64 = (int64)*reg(4);
@@ -41,7 +37,6 @@ fn alarm_in_20ms() {
   *reg(16) = 1;
 }
 
-// in the interrupt: the clock stops asking.
 fn quiet(source: Word) {
   *reg(28) = 1;
 }

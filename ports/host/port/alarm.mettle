@@ -34,8 +34,7 @@ export fn alph_ms(ms: Word) -> Word {
   return ms;
 }
 
-// ring re-arms the alarm from what is still waiting, so clearing armed here
-// cannot lose a set made by another thread a moment before.
+// ring re-arms from what still waits, so clearing armed here loses no set.
 fn alph_alarm_main(arg: cstring) -> uint32 {
   var al: AlphAlarm* = (AlphAlarm*)arg;
   var ts: int64[2];

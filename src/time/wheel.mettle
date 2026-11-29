@@ -1,20 +1,5 @@
-// timers for programs with thousands of them: a timer wheel. it behaves as
-// AlphTime does, but setting and cancelling a timer take the same time
-// however many wait.
-//
-// the wheel is a ring of spokes, one per tick, that goes round every
-// spoke_count ticks. a timer waits in the spoke of the tick it is due in, in
-// a list threaded through the timers themselves. when the alarm rings the
-// wheel steps tick by tick from where it stopped up to now, and in each spoke
-// sends the timers due by then. a timer due a turn or more later shares the
-// spoke and stays. free timers wait on a list of their own.
-//
-// a timer's ref says which slot it is in, so cancel goes straight to it.
-//
-// a turn of the wheel should be longer than most delays, or the alarm rings
-// once a turn for a far timer and sends nothing. a ring more than a whole
-// turn late sends what is that overdue with its spoke, so among those the
-// soonest may not go first.
+// a timer wheel for programs with thousands of timers: as AlphTime, but setting
+// and cancelling take constant time.
 
 import "port/port";
 import "port/alarm";
@@ -22,8 +7,8 @@ import "alph/actor/actor";
 
 const NONE: Word = -1;
 
-// one timer on the wheel: the message it will send, when, and its
-// neighbours in its spoke.
+// one timer on the wheel: the message it will send, when, and its neighbours in
+// its spoke.
 export struct AlphWheelTimer {
   at: Word;    // in the port's ticks
   to: Word;
@@ -46,14 +31,13 @@ export struct AlphWheel {
   mask: Word;
   free: Word;
   waiting: Word;
-  done: Word;     // the last tick whose spoke was sent
+  done: Word;
   armed: Word;
-  next: Word;     // the tick the alarm is set for, while armed
+  next: Word;
   serial: Word;
   serials: Word;  // serial stays below this, so a ref never overflows
 }
 
-// adds slot i at the end of the ring whose first is at *head.
 fn alph_wheel_append(w: AlphWheel*, head: Word*, i: Word) {
   var x: AlphWheelTimer* = &w->slots[i];
   if (*head == NONE) {
@@ -70,8 +54,7 @@ fn alph_wheel_append(w: AlphWheel*, head: Word*, i: Word) {
   first->prev = i;
 }
 
-// doubly linked, so cancel takes a timer out without walking its spoke:
-// a busy spoke can hold hundreds.
+// doubly linked, so cancel takes a timer out without walking its spoke.
 fn alph_wheel_unlink(w: AlphWheel*, i: Word) {
   var x: AlphWheelTimer* = &w->slots[i];
   var head: Word* = &w->spokes[(Word)(x->at & w->mask)];
@@ -109,7 +92,6 @@ fn alph_wheel_empty(w: AlphWheel*) {
   w->armed = 0;
 }
 
-// sets the alarm for the next tick whose spoke holds a timer, or clears it.
 fn alph_wheel_rearm(w: AlphWheel*) {
   if (w->waiting == 0) {
     w->armed = 0;
@@ -128,12 +110,12 @@ fn alph_wheel_rearm(w: AlphWheel*) {
   w->alarm.set(t);
 }
 
-// the alarm rang: steps from the last tick sent up to now. tick by tick
-// sends the soonest first; each spoke's list is in the order its timers
-// were set, so equal deadlines go in that order. a timer whose actor's
-// mailbox is full is tried again a tick later, before the timers due then.
-// the gate is held for the whole ring, so the retried ones can wait on a
-// list of their own and still be cancelled.
+// the alarm rang: steps tick by tick from the last tick sent up to the current
+// one. a timer whose actor's mailbox is full is tried again a tick later,
+// before the timers due then; the gate is held for the whole ring, so the
+// retried ones can wait on a list of their own and still be cancelled. a ring
+// more than a whole turn late sends what is that overdue with its spoke, so
+// among those the soonest may not go first.
 fn alph_wheel_ring(ctx: rawptr) {
   var w: AlphWheel* = (AlphWheel*)ctx;
   var was: int32 = w->gate.enter();
@@ -170,7 +152,6 @@ fn alph_wheel_ring(ctx: rawptr) {
     }
   }
   if (again != NONE) {
-    // splice the retried ones in front of the spoke for now + 1.
     var head: Word* = &w->spokes[(Word)((now + 1) & w->mask)];
     if (*head != NONE) {
       var a_last: Word = w->slots[again].prev;
@@ -186,9 +167,10 @@ fn alph_wheel_ring(ctx: rawptr) {
   w->gate.leave(was);
 }
 
-// timers holds room timers. spokes holds spoke_count list heads, at least
-// one; a count that is not a power of two is rounded down to one. messages
-// go out through node.
+// timers holds room timers. spokes holds spoke_count list heads (at least one,
+// rounded down to a power of two); pick it so a turn is longer than most
+// delays, or the alarm rings once a turn for a far timer and sends nothing.
+// messages go out through node.
 export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelTimer*, room: Word,
     spokes: Word*, spoke_count: Word) {
   w->gate.init();
@@ -212,9 +194,9 @@ export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelT
   w->alarm.start(&alph_wheel_ring, (rawptr)w);
 }
 
-// sends tag and arg to an actor ms milliseconds from now: never sooner, and
-// up to a tick later. the message carries the ref this returns (above 0)
-// and comes from pid 0. returns ALPH_FULL when every timer is in use.
+// sends tag and arg to an actor ms milliseconds after the call, up to a tick
+// late. the message comes from pid 0 and carries the ref this returns (above
+// 0); returns ALPH_FULL when every timer is in use.
 export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
   var was: int32 = w->gate.enter();
   var i: Word = w->free;
@@ -235,7 +217,7 @@ export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg
   }
   x->at = now + alph_ms(ms);
   if (ms > 0) {
-    x->at = x->at + 1;  // the tick now is partly gone: never early
+    x->at = x->at + 1;  // the running tick is partly gone: never early
   }
   if ((Word)(x->at - w->done) <= 0) {
     x->at = w->done + 1;  // that spoke was sent already

@@ -1,8 +1,5 @@
-// a sure tether (src/tether, sure) on its own: the test is the other end of
-// the line and speaks its frames by hand. it checks the numbering, the acks,
-// what is not heeded from a side that does not know this run, a full kept
-// array, sending again on tick and when asked, and a restart of the other
-// side.
+// a sure tether on its own: the test speaks the line by hand and checks
+// numbers, acks, resends and restarts.
 
 import "std/io";
 import "port/sys";
@@ -260,7 +257,8 @@ fn main() -> int32 {
   }
   expect(g_sure.held == 4, "nothing is heeded from a side that does not know this run");
 
-  // now it knows: two are had, two kept, and a new one is number 5.
+  // with the other side's life known, two are had, two kept, and a new one is
+  // number 5.
   header(ACK, 0, 2, 9, 1);
   settle();
   expect(g_sure.held == 2, "two are dropped once had ({g_sure.held} kept)");

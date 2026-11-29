@@ -1,21 +1,18 @@
-// proactive healing: the same bad input, but a medic repairs the worker in
-// place. the worker keeps its pid and its state, and nobody else sees the
-// crash.
+// a worker that crashes on bad input, repaired in place by a medic that keeps
+// its state.
 
 import "std/io";
 import "alph/alph";
 
-const TAG_SHARE: int64 = ALPH_TAG_USER;       // arg = the number of shares
-const TAG_RESULT: int64 = ALPH_TAG_USER + 1;   // arg = the share
+const TAG_SHARE: int64 = ALPH_TAG_USER;
+const TAG_RESULT: int64 = ALPH_TAG_USER + 1;
 
 struct Worker {
   root: int64;
-  pot: int64;      // what gets shared
+  pot: int64;
   handled: int64;
 }
 
-// called by the medic when the worker crashes. a share of zero is bad input:
-// drop that message and let the worker go on with its state as it is.
 fn repair(ctx: AlphCtx*, r: AlphRepair*) -> int64 {
   if (r->message->tag == TAG_SHARE && r->message->arg == 0) {
     println("medic: dropped a share of zero, worker resumes");
@@ -31,7 +28,7 @@ fn worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     alph_medic_init(&spec, &repair);
     alph_attach_medic(ctx, &spec);
   } else if (m->tag == TAG_SHARE) {
-    var share: int64 = w->pot / m->arg;  // arg 0 crashes; the medic repairs
+    var share: int64 = w->pot / m->arg;
     w->handled = w->handled + 1;
     alph_send(ctx, w->root, TAG_RESULT, share);
   }

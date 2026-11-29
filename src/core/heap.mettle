@@ -1,24 +1,5 @@
-// alph/core/heap: per-actor heaps, per-scheduler chunk pools and scratch.
-//
-// every actor owns an AlphHeap. only that actor allocates from it, so
-// allocation takes no lock: blocks come from size-class free lists or are
-// carved from the heap's current chunk. when the actor exits, its chunks go
-// back to a pool as a whole. nothing is collected and nothing ever pauses
-// other actors.
-//
-// chunks come from an AlphPool, one per scheduler. a pool carves them from
-// slabs of 1 MiB, each holding chunks of one size, cut from one region of
-// address space that every pool shares (reserved, not committed). a chunk is
-// taken from the pool's lowest-address slab that has one, so live chunks pack
-// low and slabs at the top empty out after a peak; the watchdog then gives an
-// empty slab's pages back to the system once it has stayed empty for the
-// decay time (alph_pool_purge_all), as jemalloc's dirty decay does. a pool
-// has a spin lock, but only its scheduler uses it in the normal course, so it
-// is uncontended. blocks over 32 KiB bypass chunks and are mapped on their
-// own.
-//
-// internal to the runtime: actors use alph_alloc, alph_free, alph_realloc and
-// alph_scratch from alph/core/node.
+// alph/core/heap: per-actor heaps and per-scheduler chunk pools (internal;
+// actors use alph_alloc from alph/core/node).
 
 import "std/mem";
 import "alph/sys/atomic";
@@ -29,14 +10,12 @@ const ALPH_HEADER: int64 = 16;
 // blocks of 32 << class bytes, 32 B to 32 KiB
 const ALPH_CLASSES: int64 = 11;
 const ALPH_CHUNK_SIZES: int64 = 3;       // 2 KiB, 8 KiB, 64 KiB
-// pools carve slabs of 1 MiB from the region
 const ALPH_SLAB_SIZE: int64 = 1048576;
 // 64 GiB of address space, reserved but not committed
 const ALPH_REGION_SLABS: int64 = 65536;
 // ALPH_REGION_SLABS / 64: a pool's bitmap per chunk size
 const ALPH_SLAB_WORDS: int64 = 1024;
 const ALPH_CHUNK_HEADER: int64 = 16;     // next chunk, chunk size
-// header class of a block mapped on its own
 const ALPH_LARGE_MARK: int64 = -1;
 const ALPH_LARGE_HEADER: int64 = 32;     // next, prev, mark, mapped size
 
@@ -44,43 +23,44 @@ const ALPH_LARGE_HEADER: int64 = 32;     // next, prev, mark, mapped size
 // ALPH_LARGE_MARK for a block mapped on its own. a free block keeps its
 // free-list link in the header's second word.
 
-// chunks of each size, ready for reuse. one per scheduler; zeroed memory is
-// an empty pool.
+// chunks of each size, ready for reuse, one pool per scheduler; zeroed memory
+// is an empty pool. a chunk comes from the lowest-address slab that has one, so
+// slabs at the top empty out after a peak and the watchdog purges them.
 export struct AlphPool {
   lock: int64;
-  // per chunk size: a bitmap over the region's slabs that have a chunk to
-  // give, or 0 before the first
+  // per chunk size: a bitmap over the region's slabs that have a chunk to give,
+  // or 0 before the first
   bits: int64[3];
   hint: int64[3];      //   no set bit below this word
   empty_head: int64;   // empty slabs not yet purged, oldest first
   empty_tail: int64;
-  empties: int64[3];   //   how many, per chunk size
+  empties: int64[3];
   next_pool: int64;    // every pool, for alph_pool_purge_all
 }
 
 // the header at the start of every slab, in its first page; the slab's chunks
 // start after it.
 struct AlphSlab {
-  owner: int64;       // the AlphPool that hands its chunks out
-  index: int64;       // the size of its chunks
-  used: int64;        // chunks handed out
+  owner: int64;
+  index: int64;
+  used: int64;
   free: int64;        // chunks given back, linked through their first word
   // offset of the first chunk never handed out, or ALPH_SLAB_SIZE
   carve: int64;
-  empty_next: int64;  // the owner's list of empty slabs
+  empty_next: int64;
   empty_prev: int64;
   empty_at: int64;    // alph_pool_epoch when it last became empty
-  listed: int64;      // 1 while on that list
+  listed: int64;
   // 1 while its pages are the system's again, 2 while being purged
   purged: int64;
 }
 
 // the region's first slab, 1 MiB aligned, or 0 before the first
 var g_region: int64 = 0;
-var g_region_slabs: int64 = 0; // slabs it has room for
-var g_region_used: int64 = 0;  // slabs carved from it
+var g_region_slabs: int64 = 0;
+var g_region_used: int64 = 0;
 var g_region_lock: int64 = 0;
-var g_pools: int64 = 0;        // every pool, linked through next_pool
+var g_pools: int64 = 0;
 var g_pools_lock: int64 = 0;
 
 // advanced by the watchdog every 100 ms (alph_pool_tick).
@@ -90,14 +70,16 @@ export var alph_pool_decay: int64 = 100;
 // bytes given back to the system so far
 export var alph_pool_purged: int64 = 0;
 
-// one actor's memory.
+// one actor's memory. only that actor allocates from it, so there is no lock;
+// blocks over 32 KiB are mapped on their own, and on exit the chunks go back to
+// the pool as a whole.
 export struct AlphHeap {
-  free: int64[11];  // a free list per size class
-  cur: int64;       // bump pointer in the current chunk
+  free: int64[11];
+  cur: int64;
   end: int64;
   chunks: int64;    // every chunk the heap owns, linked through their headers
-  next_size: int64; // index of the next chunk size to take
-  large: int64;     // blocks mapped on their own, a doubly linked list
+  next_size: int64;
+  large: int64;
   used: int64;      // bytes in blocks handed out, headers included
   limit: int64;     // 0 for none
 }
@@ -107,7 +89,7 @@ export struct AlphScratch {
   first: int64;     // the chunk kept across resets
   cur: int64;
   end: int64;
-  extra: int64;     // further chunks, returned on reset
+  extra: int64;
 }
 
 // the first chunk holds a 1 KiB block (a state of 497 to 1008 bytes rounds up
@@ -152,8 +134,8 @@ fn alph_slab_first(index: int64) -> int64 {
   return size;
 }
 
-// reserves the region: address space only, no memory, no commit charge.
-// returns false when the system refuses. thread: any, holding g_region_lock.
+// address space only, no commit charge. returns false when the system refuses.
+// thread: holding g_region_lock.
 fn alph_region_reserve() -> bool {
   // 64 GiB, or less where address space is limited (RLIMIT_AS, 32-bit or
   // small-va systems): 16, 4, then 1 GiB.
@@ -172,14 +154,13 @@ fn alph_region_reserve() -> bool {
     return false;
   }
   g_region_slabs = slabs;
-  // small pages: a 2 MiB huge page would span two slabs, and a purge would
-  // have to split it.
+  // small pages: a 2 MiB huge page would span two slabs, and a purge would have
+  // to split it.
   syscall(ALPH_SYS_MADVISE, got, span, ALPH_MADV_NOHUGEPAGE);
   g_region = (got + ALPH_SLAB_SIZE - 1) & -ALPH_SLAB_SIZE;
   return true;
 }
 
-// a new slab of chunks of the given size for pool, or 0.
 fn alph_slab_new(pool: AlphPool*, index: int64) -> AlphSlab* {
   alph_spin(&g_region_lock);
   if (g_region == 0 && !alph_region_reserve()) {
@@ -208,7 +189,7 @@ fn alph_slab_no(slab: AlphSlab*) -> int64 {
   return ((int64)slab - g_region) / ALPH_SLAB_SIZE;
 }
 
-// marks slab as having a chunk to give. thread: holding its owner's lock.
+// called holding its owner's lock.
 fn alph_slab_offer(pool: AlphPool*, slab: AlphSlab*) {
   var n: int64 = alph_slab_no(slab);
   var bits: int64* = (int64*)pool->bits[slab->index];
@@ -241,8 +222,7 @@ fn alph_slab_unlist(pool: AlphPool*, slab: AlphSlab*) {
   pool->empties[slab->index] = pool->empties[slab->index] - 1;
 }
 
-// the pool's lowest-address slab of the given size with a chunk to give, or
-// 0. thread: holding the pool's lock.
+// called holding the pool's lock.
 fn alph_slab_lowest(pool: AlphPool*, index: int64) -> AlphSlab* {
   var bits: int64* = (int64*)pool->bits[index];
   var w: int64 = pool->hint[index];
@@ -261,7 +241,6 @@ fn alph_slab_lowest(pool: AlphPool*, index: int64) -> AlphSlab* {
   return (AlphSlab*)(g_region + (w * 64 + b) * ALPH_SLAB_SIZE);
 }
 
-// a pool's first use: its bitmaps, and its place on the list of pools.
 fn alph_pool_open(pool: AlphPool*) -> bool {
   for i: int64 in 0..ALPH_CHUNK_SIZES {
     if (pool->bits[i] == 0) {
@@ -279,8 +258,7 @@ fn alph_pool_open(pool: AlphPool*) -> bool {
   return true;
 }
 
-// hands out a chunk of the given size index, or 0 when memory ran out.
-// thread: any; the pool's lock is taken.
+// returns a chunk of the given size index, or 0 when memory ran out.
 export fn alph_pool_take(pool: AlphPool*, index: int64) -> int64 {
   var size: int64 = alph_chunk_size(index);
   alph_spin(&pool->lock);
@@ -310,7 +288,7 @@ export fn alph_pool_take(pool: AlphPool*, index: int64) -> int64 {
     alph_slab_unlist(pool, slab);
   }
   if (slab->free == 0 && slab->carve + size > ALPH_SLAB_SIZE) {
-    alph_slab_withdraw(pool, slab);  // full
+    alph_slab_withdraw(pool, slab);
   }
   alph_atomic_store(&pool->lock, 0);
   *alph_word(chunk) = 0;
@@ -318,9 +296,8 @@ export fn alph_pool_take(pool: AlphPool*, index: int64) -> int64 {
   return chunk;
 }
 
-// gives back a list of chunks linked through their first word, each to the
-// pool its slab belongs to (an actor that moved returns its chunks here).
-// thread: any; each owner's lock is taken.
+// gives back chunks linked through their first word, each to the pool its slab
+// belongs to (an actor that moved returns its chunks here).
 export fn alph_pool_give(pool: AlphPool*, chunks: int64) {
   var chunk: int64 = chunks;
   while (chunk != 0) {
@@ -329,7 +306,7 @@ export fn alph_pool_give(pool: AlphPool*, chunks: int64) {
     var owner: AlphPool* = (AlphPool*)slab->owner;
     alph_spin(&owner->lock);
     if (slab->free == 0 && slab->carve + alph_chunk_size(slab->index) > ALPH_SLAB_SIZE) {
-      alph_slab_offer(owner, slab);  // it was full
+      alph_slab_offer(owner, slab);
     }
     *alph_word(chunk) = slab->free;
     slab->free = chunk;
@@ -352,10 +329,9 @@ export fn alph_pool_give(pool: AlphPool*, chunks: int64) {
   }
 }
 
-// gives back to the system the pages of pool's slabs that have stayed empty
-// for alph_pool_decay epochs, keeping the newest empty slab of each size for
-// the next burst. one madvise per slab: about 255 pages, a batch where it is
-// cheap. returns the bytes purged. thread: the watchdog.
+// gives back to the system the pages of slabs that stayed empty for
+// alph_pool_decay epochs, keeping the newest empty slab of each size for the
+// next burst. returns the bytes purged. thread: the watchdog.
 fn alph_pool_purge(pool: AlphPool*, epoch: int64, decay: int64) -> int64 {
   var taken: int64 = 0;
   alph_spin(&pool->lock);
@@ -364,7 +340,7 @@ fn alph_pool_purge(pool: AlphPool*, epoch: int64, decay: int64) -> int64 {
     var slab: AlphSlab* = (AlphSlab*)at;
     var next: int64 = slab->empty_next;
     if (epoch - slab->empty_at < decay) {
-      break;  // the list is oldest first
+      break;
     }
     if (pool->empties[slab->index] > 1) {
       alph_slab_unlist(pool, slab);
@@ -376,7 +352,8 @@ fn alph_pool_purge(pool: AlphPool*, epoch: int64, decay: int64) -> int64 {
     at = next;
   }
   alph_atomic_store(&pool->lock, 0);
-  // out of the bitmap and holding no chunk, nobody touches these now.
+  // taken slabs are out of the bitmap and hold no chunk: nobody touches them
+  // now.
   var bytes: int64 = 0;
   var p: int64 = taken;
   while (p != 0) {
@@ -405,7 +382,6 @@ fn alph_pool_purge(pool: AlphPool*, epoch: int64, decay: int64) -> int64 {
 
 // advances the purge clock one epoch (the watchdog calls it every 100 ms) and
 // purges every pool. decay: epochs a slab must stay empty, 0 for never.
-// thread: the watchdog.
 export fn alph_pool_tick(decay: int64) {
   var epoch: int64 = alph_atomic_add(&alph_pool_epoch, 1) + 1;
   if (decay <= 0) {
@@ -414,8 +390,8 @@ export fn alph_pool_tick(decay: int64) {
   alph_spin(&g_pools_lock);
   var pool: int64 = g_pools;
   alph_atomic_store(&g_pools_lock, 0);
-  // pools are never freed and only ever pushed at the head, so walking the
-  // list as it was is safe.
+  // pools are never freed and only ever pushed at the head, so walking the list
+  // as it was is safe.
   while (pool != 0) {
     var got: int64 = alph_pool_purge((AlphPool*)pool, epoch, decay);
     if (got > 0) {
@@ -425,8 +401,6 @@ export fn alph_pool_tick(decay: int64) {
   }
 }
 
-// the size class whose blocks fit total bytes, or ALPH_CLASSES when none
-// does.
 fn alph_class_of(total: int64) -> int64 {
   var class: int64 = 0;
   var size: int64 = 32;
@@ -441,13 +415,12 @@ fn alph_class_size(class: int64) -> int64 {
   return (int64)32 << class;
 }
 
-// makes heap empty with the given byte limit (0 for none). it owns nothing.
+// makes heap empty with the given byte limit (0 for none).
 export fn alph_heap_init(heap: AlphHeap*, limit: int64) {
   memset((rawptr)heap, 0, (int64)sizeof(AlphHeap));
   heap->limit = limit;
 }
 
-// takes a new chunk big enough for need bytes into the heap.
 fn alph_heap_grow(heap: AlphHeap*, pool: AlphPool*, need: int64) -> bool {
   var index: int64 = heap->next_size;
   while (index < ALPH_CHUNK_SIZES - 1 && alph_chunk_size(index) - ALPH_CHUNK_HEADER < need) {
@@ -489,8 +462,7 @@ fn alph_heap_large(heap: AlphHeap*, size: int64) -> rawptr {
 }
 
 // allocates size bytes, 16-byte aligned and not zeroed. returns 0 when the
-// heap's limit would be passed or memory ran out.
-// thread: the heap's owner.
+// heap's limit would be passed or memory ran out. thread: the heap's owner.
 export fn alph_heap_alloc(heap: AlphHeap*, pool: AlphPool*, size: int64) -> rawptr {
   if (size < 0) {
     return (rawptr)0;
@@ -557,9 +529,9 @@ export fn alph_heap_free(heap: AlphHeap*, ptr: rawptr) {
   heap->used = heap->used - alph_class_size(mark);
 }
 
-// releases everything the heap owns: chunks go back to pool, mapped blocks to
-// the system. the heap is empty afterwards, with the same limit.
-// thread: any thread that is the only one touching heap.
+// chunks go back to pool, mapped blocks to the system. the heap is empty
+// afterwards, with the same limit. thread: any thread that is the only one
+// touching heap.
 export fn alph_heap_release(heap: AlphHeap*, pool: AlphPool*) {
   var block: int64 = heap->large;
   while (block != 0) {
@@ -573,9 +545,8 @@ export fn alph_heap_release(heap: AlphHeap*, pool: AlphPool*) {
   alph_heap_init(heap, heap->limit);
 }
 
-// allocates size bytes valid until the next alph_scratch_reset, 16-byte
-// aligned and not zeroed. returns 0 when memory ran out.
-// thread: the scratch's owner.
+// allocates size bytes valid until the next alph_scratch_reset, 16-byte aligned
+// and not zeroed. returns 0 when memory ran out. thread: the scratch's owner.
 export fn alph_scratch_alloc(s: AlphScratch*, pool: AlphPool*, size: int64) -> rawptr {
   var total: int64 = (size + 15) & -16;
   if (s->cur + total <= s->end) {
@@ -584,7 +555,7 @@ export fn alph_scratch_alloc(s: AlphScratch*, pool: AlphPool*, size: int64) -> r
     return (rawptr)at;
   }
   if (total > alph_chunk_size(2) - ALPH_CHUNK_HEADER) {
-    // too big for a chunk: map it on its own, unmapped at the next reset.
+    // too big for a chunk: mapped on its own, unmapped at the next reset.
     var block: int64 = alph_map(total + ALPH_CHUNK_HEADER);
     if (block == 0) {
       return (rawptr)0;

@@ -1,12 +1,5 @@
-// two boards of one device working as one, with no bigger machine: the two
-// chips of a robot's arm, say, joined by a serial line. each board does one
-// kind of work for the other and asks the other for the kind it cannot do
-// itself. neither knows the other's actors: a board asks for a kind, and
-// alph finds who does it at the other end of the line.
-//
-// this file is the whole program for both boards. two_a.mettle and
-// two_b.mettle only say which board each is. check.sh runs the pair in two
-// qemus.
+// two boards of one device working as one, each asking the other for the work
+// it cannot do.
 //
 //   mettle --release examples/mcu/two_a.mettle --target riscv32-none \
 //       --board qemu-virt --emit-flat two_a.bin -I ports/mcu
@@ -17,8 +10,8 @@ import "alph/actor/actor";
 import "alph/time/time";
 import "alph/board/board";
 
-const LIFT: Word = 0;  // board 0 does it: out is in plus 100
-const GRIP: Word = 1;  // board 1 does it: out is twice in
+const LIFT: Word = 0;
+const GRIP: Word = 1;
 const TICK: Word = 1;
 const ASKS: Word = 6;
 
@@ -27,13 +20,13 @@ var g_time: AlphTime;
 var g_timers: AlphTimer[2];
 
 struct Asker {
-  kind: Word;      // the kind this board asks the other for
-  next: Word;      // the number it asks about next
-  first: Word;     // the ref this number was first asked about with
-  answered: Word;  // an answer came since the last tick
+  kind: Word;
+  next: Word;
+  first: Word;
+  answered: Word;
   wrong: Word;
-  served: Word;    // jobs done for the other board by the last tick
-  idle: Word;      // ticks since the other board last asked for one
+  served: Word;
+  idle: Word;
 }
 
 var g_asker: Asker;
@@ -50,15 +43,11 @@ fn grip(n: Word) -> Word {
   return (Word)(n * 2);
 }
 
-// asks for one number at a time. the line sends nothing again, so a
-// question with no answer by the next tick is asked once more, and the
-// answer to any asking of it will do. the board stops when it has its six
-// answers and the other board has asked for nothing for a second.
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   var s: Asker* = (Asker*)a->state;
   if (m->tag == ALPH_WORKED) {
     if (s->first <= 0 || m->ref < s->first || s->next >= ASKS) {
-      return 0;  // an answer about a number already done with
+      return 0;
     }
     var right: Word = s->next + 100;
     if (s->kind == GRIP) {
@@ -98,8 +87,6 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// board `place` (0 or 1) does the kind with its own number and asks for
-// the other.
 export fn two(place: Word) -> int32 {
   alph_board_start();
   g_board.init(place, 1 - place, 1);

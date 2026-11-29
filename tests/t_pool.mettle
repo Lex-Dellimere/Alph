@@ -1,8 +1,5 @@
-// worker pool: a job runs on a thread of its own and may block while the
-// shared scheduler keeps running; the answer carries the job's ref, result
-// and bytes; two jobs run in parallel; a full queue answers ALPH_FULL; a trap
-// or alph_exit_now in a job is answered and the worker replaced; a job that
-// times out gets no result afterwards.
+// worker pool: jobs run on their own threads, failures are answered, and
+// timeouts drop late results.
 
 import "std/io";
 import "std/mem";
@@ -120,7 +117,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // 1: the answer carries ref, result and bytes
   if (b->step == 0 && m->tag == ALPH_TAG_DONE) {
     expect(m->ref == b->refs[0], "the answer has the offload's ref");
     expect(m->arg == 7, "the answer has the work function's result");
@@ -142,7 +138,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // 2: two blocking jobs run in parallel while the scheduler keeps going
   if (b->step == 1 && m->tag == TAG_GO) {
     var ms: int64 = 100;
     b->ticks = alph_atomic_load(&g_ticks);
@@ -168,7 +163,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // 3: both workers busy, four jobs queued, the seventh is refused
   if (b->step == 3 && m->tag == TAG_GO) {
     var slow: int64 = 200;
     var quick: int64 = 10;
@@ -214,7 +208,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // 4: a trap in the work is answered; the pool still works
   if (b->step == 5 && m->tag == TAG_GO) {
     var ms: int64 = 0;
     b->refs[0] = alph_offload(ctx, b->pool, (rawptr)&ms, 8, 0, &crasher);
@@ -236,7 +229,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // 5: alph_exit_now in the work is answered with its reason
   if (b->step == 8 && m->tag == TAG_GO) {
     var ms: int64 = 0;
     b->refs[0] = alph_offload(ctx, b->pool, (rawptr)&ms, 8, 0, &exiter);
@@ -258,7 +250,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // 6: a timeout is answered once, and the late result is dropped
   if (b->step == 11 && m->tag == TAG_GO) {
     var ms: int64 = 300;
     b->refs[0] = alph_offload(ctx, b->pool, (rawptr)&ms, 8, 50, &sleeper);

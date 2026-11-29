@@ -1,7 +1,8 @@
 // one hart, no os: a microcontroller. the gate masks interrupts.
 
 export type Word = int32;
-export const ALPH_INDEX_BITS: Word = 10;   // 1,024 actors in a node
+export const ALPH_INDEX_BITS: Word = 10;
+
 // 13 bits of generation, then 8 of place
 export const ALPH_PLACE_SHIFT: Word = 23;
 export const ALPH_GATHER: Word = 0;  // no mail comes but through put

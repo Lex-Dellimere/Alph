@@ -1,33 +1,6 @@
-// timer lanes: timers of one span fall due in start order from a fifo per
-// span, a ninth span goes to the heap, and stopped timers leave no trace.
-// part A runs on one scheduler, so the timing is deterministic; part B on
-// four. checks, in order:
-//   A1. 300 requests (timeout 40 ms) to a server that never answers, sent in
-//       one handler: exactly 300 TIMEOUTs, in ref order, the first no earlier
-//       than 40 ms after the sends began, the last within 100 ms more
-//   A2. 1000 requests (timeout 30 ms) to a server that answers at once:
-//       1000 answers and no TIMEOUT
-//   A3. 12 timers of 12 distinct spans started in one handler (more than the
-//       8 lanes, so some go to the heap), then the handler sleeps until all
-//       are due: they arrive in deadline order across lanes and heap; the
-//       two lanes A1 and A2 left empty are claimed again, so exactly 4 go
-//       to the heap (stats: timers_heaped), and none before
-//   A4. a timer cancelled at once, and one cancelled while due and the
-//       scheduler busy, never arrive; an uncancelled control timer does
-//   A5. all 8 lanes claimed by spans of 500 ms and cancelled, then a timer of
-//       a new 11 ms span: it arrives after 11 ms, not after the old
-//       deadlines; the same again once the stopped timers have been popped
-//       and the lanes are empty (a new 13 ms span)
-//   A6. a request sent after a handler that slept 100 ms times out 20 ms
-//       after it was sent, not at once
-//   A7. an actor that exits with 500 requests and 50 timers pending, and its
-//       slot reused by new actors: the new actors get none of the old
-//       timeouts or timers, and the node still answers requests
-//   B.  8 clients send 2000 requests each (timeout 100 ms) over 4 servers on
-//       4 schedulers, each server ignoring every 7th request: per client,
-//       answers + TIMEOUTs == 2000 exactly, and the TIMEOUTs in all equal the
-//       requests the servers ignored
-
+// timer lanes: timers of one span fall due in start order from a fifo per span.
+// a ninth span goes to the heap, stopped timers leave no trace, and part A runs
+// on one scheduler.
 import "std/io";
 import "std/thread";
 import "alph/sys/atomic";
@@ -47,7 +20,6 @@ var g_failures: int64 = 0;
 var g_mute: int64 = 0;
 var g_echo: int64 = 0;
 
-// A1
 var g_a1_t0: int64 = 0;
 var g_a1_n: int64 = 0;
 var g_a1_prev: int64 = 0;
@@ -55,27 +27,20 @@ var g_a1_disorder: int64 = 0;
 var g_a1_first: int64 = 0;
 var g_a1_last: int64 = 0;
 var g_a1_sent: int64 = 0;
-// A2
 var g_answers: int64 = 0;
 var g_timeouts: int64 = 0;
-// A3
 var g_a3_n: int64 = 0;
 var g_a3_args: int64[16];
-// A4
 var g_victims: int64 = 0;
 var g_ctrls: int64 = 0;
-// A5
 var g_a5_t0: int64 = 0;
 var g_a5_at: int64 = 0;
 var g_a5_got: int64 = 0;
-// A6
 var g_a6_ts: int64 = 0;
 var g_a6_at: int64 = 0;
 var g_a6_got: int64 = 0;
-// A7
 var g_a7_done: int64 = 0;
 var g_stray: int64 = 0;
-// B
 var g_srv: int64[4];
 var g_c_ans: int64[8];
 var g_c_to: int64[8];
@@ -109,7 +74,6 @@ fn echo(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A1
 fn a1_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     alph_atomic_store(&g_a1_t0, alph_now_ns());
@@ -133,7 +97,7 @@ fn a1_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A2, and the check after A7: GO sends arg requests to the echo server.
+// GO sends arg requests to the echo server.
 fn a2_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     for i: int64 in 0..m->arg {
@@ -147,7 +111,6 @@ fn a2_client(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A3
 fn a3_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     var spans: int64[12];
@@ -177,8 +140,8 @@ fn a3_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A4: GO 1 starts a timer and cancels it at once; GO 2 lets one fall due
-// while the handler sleeps, then cancels it. both start a control.
+// GO 1 cancels a timer at once; GO 2 lets one fall due, then cancels it.
+// both start an uncancelled control timer.
 fn a4_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     if (m->arg == 1) {
@@ -199,8 +162,8 @@ fn a4_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A5: GO 1 claims every lane with a 500 ms span and cancels all; GO 2 and GO
-// 3 start one timer of a new span each (arg = ms) and time it.
+// GO 1 claims every lane with a 500 ms span and cancels all.
+// GO 2 and GO 3 start one timer of a new span each (arg = ms) and time it.
 fn a5_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     if (m->arg == 1) {
@@ -222,7 +185,6 @@ fn a5_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A6
 fn a6_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     thread_sleep_ms(100);
@@ -235,7 +197,6 @@ fn a6_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// A7
 fn a7_exiter(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     for i: int64 in 0..500 {
@@ -334,7 +295,6 @@ fn main() -> int32 {
   expect(g_mute != 0 && g_echo != 0 && a1 != 0 && a2 != 0 && a3 != 0 && a4 != 0 && a5 != 0 && a6 != 0, "actors spawned");
   thread_sleep_ms(10);
 
-  // A1
   alph_node_send(&g_node, a1, GO, 0);
   wait_for(&g_a1_n, 300, 3000);
   thread_sleep_ms(50);
@@ -347,7 +307,6 @@ fn main() -> int32 {
   expect(g_a1_first >= g_a1_t0 + 40 * MS, "A1: the first TIMEOUT no earlier than 40 ms ({first_us} us)");
   expect(g_a1_last <= g_a1_t0 + 140 * MS, "A1: the last TIMEOUT within 100 ms more ({last_us} us)");
 
-  // A2
   for b: int64 in 0..10 {
     alph_node_send(&g_node, a2, GO, 100);
   }
@@ -361,7 +320,6 @@ fn main() -> int32 {
   alph_node_stats(&g_node, &st);
   expect(st.timers_heaped == 0, "A2: every timer so far took a lane ({st.timers_heaped} heaped)");
 
-  // A3
   alph_node_send(&g_node, a3, GO, 0);
   wait_for(&g_a3_n, 12, 3000);
   thread_sleep_ms(20);
@@ -386,14 +344,12 @@ fn main() -> int32 {
   alph_node_stats(&g_node, &st);
   expect(st.timers_heaped == 4, "A3: 4 of the 12 went to the heap ({st.timers_heaped})");
 
-  // A4
   alph_node_send(&g_node, a4, GO, 1);
   alph_node_send(&g_node, a4, GO, 2);
   thread_sleep_ms(100);
   expect(alph_atomic_load(&g_victims) == 0, "A4: cancelled timers never arrive ({g_victims})");
   expect(alph_atomic_load(&g_ctrls) == 2, "A4: the control timers arrived ({g_ctrls})");
 
-  // A5
   alph_atomic_store(&g_a5_got, 0);
   alph_node_send(&g_node, a5, GO, 1);
   alph_node_send(&g_node, a5, GO, 11);
@@ -411,7 +367,6 @@ fn main() -> int32 {
   expect(g_a5_at - g_a5_t0 >= 13 * MS, "A5: empty lane: not before 13 ms ({late5b} us)");
   expect(g_a5_at - g_a5_t0 <= 80 * MS, "A5: empty lane: within 80 ms ({late5b} us)");
 
-  // A6
   alph_node_send(&g_node, a6, GO, 0);
   wait_for(&g_a6_got, 1, 1000);
   var late6: int64 = (g_a6_at - g_a6_ts) / 1000;
@@ -419,7 +374,7 @@ fn main() -> int32 {
   expect(g_a6_at - g_a6_ts >= 20 * MS, "A6: not before 20 ms ({late6} us)");
   expect(g_a6_at - g_a6_ts <= 120 * MS, "A6: within 120 ms ({late6} us)");
 
-  // A7: 9 actors alive (mute, echo, a1..a6, and the exiter) of 16 slots; the
+  // 9 actors alive (mute, echo, a1..a6, and the exiter) of 16 slots; the
   // 8 probes cannot all fit unless they reuse the exiter's slot.
   var ex: int64 = alph_node_spawn(&g_node, 0, &a7_exiter);
   expect(ex != 0, "A7: exiter spawned");
@@ -450,7 +405,6 @@ fn main() -> int32 {
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
 
-  // part B: four schedulers
   cfg = config(4, 64);
   expect(alph_node_start(&g_node, &cfg), "second node started");
   for s: int64 in 0..4 {

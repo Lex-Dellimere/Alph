@@ -1,6 +1,4 @@
-// alph/sys/atomic: single-thread results, contended counters, and a spin-wait
-// that must see another thread's store (an optimizer that hoisted the load
-// out of the loop would hang here, and check.sh's timeout would fail it).
+// alph/sys/atomic: atomic ops, contended counters and a cross-thread flag.
 
 import "std/io";
 import "std/thread";
@@ -75,6 +73,7 @@ fn main() -> int32 {
   expect(g_cas_total == THREADS * CASES, "contended cas loop");
 
   var h: int64 = CreateThread(0, 0, &publisher, 0, 0, 0);
+// an optimizer that hoists this load out of the loop hangs here.
   while (alph_atomic_load(&g_flag) == 0) {
     alph_cpu_relax();
   }

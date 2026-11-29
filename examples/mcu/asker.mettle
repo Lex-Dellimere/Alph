@@ -1,10 +1,5 @@
-// two boards as one. this board asks the board at the other end of its
-// serial line, which runs examples/mcu/tether.mettle, for the next number
-// fifty times, then tells it to stop. no other machine is involved: each
-// board's actor reaches the other's by its pid.
-//
-// the line sends nothing again, so the asker does: a question with no
-// answer after a tenth of a second is asked once more.
+// one board asks the board at the other end of its serial line for fifty
+// numbers.
 //
 //   mettle --release examples/mcu/asker.mettle --target riscv32-none \
 //       --board qemu-virt --emit-flat asker.bin -I ports/mcu
@@ -32,7 +27,7 @@ var g_timers: AlphTimer[2];
 }
 
 struct Asker {
-  other: Word;    // the actor on the other board
+  other: Word;
   number: Word;
   ref: Word;
   answered: Word;
@@ -43,7 +38,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   var s: Asker* = (Asker*)a->state;
   if (m->tag == PONG) {
     if (m->ref != s->ref) {
-      return 0;  // the answer to a question already asked again
+      return 0;
     }
     if (m->arg != s->number + 1) {
       s->wrong = s->wrong + 1;
@@ -59,7 +54,6 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
     s->answered = 0;
     return 0;
   }
-  // a tick: ask if nothing came back since the last one.
   if (s->answered == 0) {
     s->ref = a->ask(s->other, PING, s->number);
   }
@@ -70,8 +64,6 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
 
 var g_asker: Asker;
 
-// this board is place 0. the other board is place 1, and its one actor is
-// the first it spawned.
 fn main() -> int32 {
   alph_board_start();
   g_asker.other = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));

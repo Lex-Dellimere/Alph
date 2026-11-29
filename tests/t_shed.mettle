@@ -1,16 +1,5 @@
-// load shedding by waiting time (alph_mailbox_shed). a slow server sheds
-// messages that waited over 1 ms once waits stayed above it for 20 ms; a shed
-// request is answered at once with ALPH_TAG_BUSY, and every drop counts in
-// alph_node_stats' shed. checks, in order:
-//   1. a flood of requests from 8 clients: every request gets exactly one
-//      answer (reply or BUSY, matched by ref), some of each, and the shed
-//      counter equals the BUSY answers
-//   2. after the flood drained, requests sent one at a time all get replies
-//   3. with shedding off, another flood is served in full, no BUSY
-//   4. with shedding on for plain sends too (alph_mailbox_shed_casts), a
-//      flood of plain sends: the server handles fewer than were sent, and the
-//      shed counter grows by the difference
-
+// load shedding by waiting time: floods get BUSY answers, recovery is served in
+// full, plain sends are shed.
 import "std/io";
 import "std/mem";
 import "std/thread";
@@ -281,7 +270,6 @@ fn main() -> int32 {
   expect(alph_atomic_load(&tsh_ready) == 1, "server started");
   var total: int64 = CLIENTS * PER_CLIENT;
 
-  //   1. a flood of requests with shedding on
   var shed0: int64 = shed_count();
   tsh_run(CLIENTS, 0, PER_CLIENT);
   wait_done(CLIENTS, 30000);
@@ -295,7 +283,6 @@ fn main() -> int32 {
   expect(shed_count() - shed0 + refused == busy,
          "flood: shed by the server plus refused by senders equals the BUSY answers");
 
-  //   2. recovery: one request at a time, no BUSY
   shed0 = shed_count();
   tsh_run(1, 1, SEQ_COUNT);
   wait_done(1, 10000);
@@ -305,7 +292,6 @@ fn main() -> int32 {
   expect(alph_atomic_load(&tsh_busy) == 0, "recovery: no BUSY after the load is gone");
   expect(shed_count() == shed0, "recovery: nothing was shed");
 
-  //   3. shedding off: a flood is served in full
   control(TSH_OFF);
   shed0 = shed_count();
   tsh_run(CLIENTS, 0, PER_CLIENT);
@@ -316,7 +302,6 @@ fn main() -> int32 {
   expect(alph_atomic_load(&tsh_reply) == total, "off: every request was served");
   expect(shed_count() == shed0, "off: nothing was shed");
 
-  //   4. shedding on again: a flood of plain sends
   control(TSH_ON);
   shed0 = shed_count();
   tsh_run(CLIENTS, 2, PER_CLIENT);

@@ -1,10 +1,4 @@
-// a picture rendered in tiles on the cores and the gpu of one machine, the
-// short way. one function, escape(), is the work. a tile is a job that can
-// run on a core or on the gpu, both calling escape(), so the pixels are the
-// same either way. alph times the two and sends each tile where it should
-// finish first. tiles rendered on the gpu stay there until the picture is
-// asked for, and then cross to the host once. without a gpu it all runs on
-// the cores.
+// renders a picture in tiles on the cores and the gpu of one machine.
 //
 //   mettle --build -s --release examples/tiles.mettle -I ports/host -o tiles
 
@@ -17,13 +11,11 @@ import "alph/batch/batch";
 const WIDTH: int32 = 512;
 const PIXELS: int32 = 262144;
 const TILE: int32 = 4096;
-const TILES: Word = 64;       // in a picture
-const PICTURES: Word = 16;    // the picture is rendered this many times over
+const TILES: Word = 64;
+const PICTURES: Word = 16;
 const DEPTH: int32 = 256;
 
-const RENDER: Word = 0;  // a tile: in is which one of the picture's
-// FETCH runs only on a core, on data that is on the gpu: alph brings the
-// data over.
+const RENDER: Word = 0;
 const FETCH: Word = 1;
 const GO: Word = 1;
 
@@ -34,9 +26,8 @@ var g_image: int32[262144];
 var g_fetched: int32[262144];
 var g_on_gpu: uint8[64];
 var g_device: int64 = 0;
-var g_gpu_state: int32 = 0;  // 0 not tried, 1 ready, 2 none
+var g_gpu_state: int32 = 0;
 
-// how many steps the point of pixel i takes to leave the mandelbrot set.
 fn escape(i: int32) -> int32 {
   var cr: float32 = (float32)(i % WIDTH) * (float32)3 / (float32)WIDTH - (float32)2;
   var ci: float32 = (float32)(i / WIDTH) * (float32)3 / (float32)WIDTH - (float32)3 / (float32)2;
@@ -67,7 +58,6 @@ fn tile_on_core(job: AlphJob*) -> Word {
   return 0;
 }
 
-// runs on the gpu's own core, which is the thread that opens the gpu.
 fn tile_on_gpu(job: AlphJob*) -> Word {
   if (g_gpu_state == 0) {
     g_gpu_state = 2;
@@ -79,7 +69,7 @@ fn tile_on_gpu(job: AlphJob*) -> Word {
     }
   }
   if (g_gpu_state != 1) {
-    return 1;  // no gpu: alph sends the tile to a core and stops trying this
+    return 1;
   }
   dispatch tile_kernel[work: TILE](g_device, (int32)job->in * TILE, TILE);
   if (gpu_sync() != 0) {
@@ -104,7 +94,6 @@ fn each_tile(b: AlphBatch*, job: AlphJob*, piece: Word) {
   job->size = (Word)TILE;
 }
 
-// where a tile's pixels are now: where it was rendered last.
 fn rendered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   g_on_gpu[job->in] = 0;
   if (job->way == ALPH_GPU) {
@@ -123,7 +112,6 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
         a->cores()->stop();
         return 0;
       }
-      // the picture is asked for on the host: alph has the gpu bring it.
       g_fetch.kind = FETCH;
       g_fetch.size = (Word)PIXELS;
       g_fetch.home = ALPH_GPU;

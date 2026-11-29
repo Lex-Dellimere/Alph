@@ -1,8 +1,5 @@
-// nested supervision trees. a top supervisor (one for one) holds a worker, a
-// static supervisor (one for all, intensity 1) with two workers, a worker
-// started with ALPH_BOUND, and a dynamic supervisor added as a static child.
-// workers count their starts in globals; the main thread waits for the counts
-// with deadlines and sends commands by registered name.
+// nested supervision trees with static and dynamic supervisors, restarts and
+// shutdown.
 
 import "std/io";
 import "std/mem";
@@ -11,11 +8,8 @@ import "alph/sys/atomic";
 import "alph/alph";
 
 const TN_CRASH: int64 = ALPH_TAG_USER;
-// driver: dyn starts "e" with its own handler
 const TN_START_E: int64 = ALPH_TAG_USER + 1;
-// driver: dyn starts "d" with the spec handler
 const TN_START_D: int64 = ALPH_TAG_USER + 2;
-// driver: dyn starts a static supervisor
 const TN_START_SUP: int64 = ALPH_TAG_USER + 3;
 
 // worker kinds, the index into tn_starts and the key of tn_name.
@@ -39,7 +33,7 @@ var tn_workers: Worker[8];
 // the arg of each kind's latest INIT: starts before it
 var tn_last_init: int64[8];
 var tn_replies: int64 = 0;  // ALPH_TAG_STARTED answers the driver has seen
-var tn_started_pid: int64 = 0;  // the pid in the latest one
+var tn_started_pid: int64 = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -70,9 +64,8 @@ fn tn_name(idx: int64) -> string {
   return "f";
 }
 
-// registers its name, records INIT's arg, counts the start (last, so a waiter
-// that sees the count sees the rest), traps exits (so it stops instead of
-// being killed when its supervisor shuts it down) and crashes on TN_CRASH.
+// counts the start last, so a waiter that sees the count sees the rest.
+// traps exits, so a shutdown stops the worker instead of killing it.
 fn tn_work(ctx: AlphCtx*, m: AlphMsg*, idx: int64) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_trap_exits(ctx, true);
@@ -91,13 +84,11 @@ fn tn_work(ctx: AlphCtx*, m: AlphMsg*, idx: int64) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// the static workers take their kind from their state.
 fn tn_worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var w: Worker* = (Worker*)ctx->state;
   return tn_work(ctx, m, w->idx);
 }
 
-// the dynamic supervisor's two kinds of child differ only in their handler.
 fn tn_handler_d(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return tn_work(ctx, m, W_D);
 }
@@ -285,9 +276,8 @@ fn check_inner_restart() {
   expect(wait_new_pid("b2", b2) != 0, "b2 is a new actor");
 }
 
-// the crash comes within 5000 ms of the previous one, so the nested
-// supervisor (one restart allowed) gives up. it exits with SHUTDOWN and the
-// top supervisor restarts it, which starts both workers again.
+// a second crash within 5000 ms exhausts the nested supervisor's one restart.
+// it exits with SHUTDOWN, and the top supervisor restarts it.
 fn check_inner_gives_up() {
   var b1: int64 = alph_node_whereis(&g_node, "b1");
   crash("b1");

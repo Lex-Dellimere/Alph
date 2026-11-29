@@ -1,7 +1,4 @@
-// one time for several machines (src/machine now and apart): three machines
-// whose own clocks are seconds apart read the same time to within a fraction
-// of a millisecond, the one the others follow can be lost without the time
-// jumping, and a machine alone reads its own clock.
+// shared time across several machines, with skewed clocks and a lost leader.
 
 import "std/io";
 import "std/thread";
@@ -41,8 +38,7 @@ fn worst(a: AlphMachine*, b: AlphMachine*) -> Word {
     var first: Word = a->now();
     var second: Word = b->now();
     var third: Word = a->now();
-    // b was read between two readings of a: it should lie between them, give
-    // or take what the two are apart.
+    // b should lie between two readings of a, give or take their gap.
     var off: Word = 0;
     if (second < first) {
       off = first - second;
@@ -69,8 +65,7 @@ fn main() -> int32 {
       }
     }
   }
-  // their own clocks are far apart: the second is seven seconds ahead of the
-  // first, the third three seconds behind.
+  // the second clock is seven seconds ahead, the third three seconds behind.
   g_m[1].time_skew = 7000000000;
   g_m[2].time_skew = -3000000000;
   for i in 0..3 {
@@ -90,8 +85,7 @@ fn main() -> int32 {
   expect(g_m[1].apart() > 0 && g_m[1].apart() < 500000, "and each of the others says how far off it may be ({g_m[1].apart() / 1000} us)");
   expect(g_m[0].time_rounds == 0, "the one the others follow asks nobody ({g_m[0].time_rounds})");
 
-  // the first machine is lost. the second, now the lowest, goes on from the
-  // time it had, and the third follows it.
+  // the second machine goes on from its time, and the third follows it.
   var before: Word = g_m[1].now();
   var own_before: Word = g_m[0].now();
   g_m[0].link.deaf = 1;
@@ -104,7 +98,6 @@ fn main() -> int32 {
   expect(d3 < 500000, "and the two that are left still read one time ({d3 / 1000} us off)");
   expect(apart(g_m[1].now() - own_before, g_m[0].now() - own_before) < 2000000, "which is still the time the lost machine keeps ({apart(g_m[1].now(), g_m[0].now()) / 1000} us off)");
 
-  // a machine alone reads its own clock.
   g_alone.init(2, 40, false);
   var ts: int64[2];
   syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);

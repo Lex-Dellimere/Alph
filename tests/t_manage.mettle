@@ -1,8 +1,5 @@
-// managing running supervisors: alph_sup_which, alph_sup_terminate,
-// alph_sup_restart, the per-child options of a dynamic supervisor, and
-// alph_node_dyn_start_bytes from the main thread. each scenario has a
-// coordinator actor that sends one request at a time and checks each answer;
-// the main thread waits for it with a deadline.
+// supervisor management from the main thread: which, terminate, restart and
+// per-child options.
 
 import "std/io";
 import "std/mem";
@@ -17,10 +14,12 @@ const TM_HELLO: int64 = ALPH_TAG_USER + 1;
 // the bound child blocks, then answers
 const TM_PING: int64 = ALPH_TAG_USER + 2;
 const TM_PONG: int64 = ALPH_TAG_USER + 3;
-const TM_TICK: int64 = ALPH_TAG_USER + 4;   // a coordinator's note to itself
+// a coordinator's note to itself
+const TM_TICK: int64 = ALPH_TAG_USER + 4;
 
 // worker kinds, the index into tm_starts and tm_exits.
-const K_STATIC: int64 = 0;    // 0..2
+// K_STATIC + 0 to + 2 are the static children.
+const K_STATIC: int64 = 0;
 const K_STUBBORN: int64 = 3;
 const K_DYN: int64 = 4;
 const K_TEMP: int64 = 5;
@@ -53,7 +52,8 @@ var tm_starts: int64[16];
 var tm_exits: int64[16];
 // K_BACKOFF: time of each start, by starts before it
 var tm_init_at: int64[4];
-var tm_crash_at: int64[4];  // K_BACKOFF: time of each exit
+// K_BACKOFF: time of each exit
+var tm_crash_at: int64[4];
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -410,7 +410,8 @@ fn main() -> int32 {
   var spec: AlphSupSpec;
   alph_sup_init(&spec, ALPH_ONE_FOR_ONE);
   spec.max_restarts = 5;
-  var kids: TmKid[3];  // read when the supervisor is spawned
+  // read when the supervisor is spawned
+  var kids: TmKid[3];
   for i: int64 in 0..3 {
     kids[i] = kid_spec(K_STATIC + i);
     alph_sup_add_value<TmKid>(&spec, &kids[i], &tm_work);

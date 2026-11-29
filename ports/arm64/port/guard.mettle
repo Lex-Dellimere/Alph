@@ -1,6 +1,5 @@
-// no guard on 64-bit arm: saving a place to resume needs inline assembly,
-// and mettle's aarch64 backend has none. a handler that crashes ends the
-// process here, as it would with no guard at all.
+// no guard on 64-bit arm: the aarch64 backend has no inline assembly, so a
+// crashing handler ends the process.
 
 export struct AlphGuard {
   unused: int32;

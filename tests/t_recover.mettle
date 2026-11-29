@@ -1,6 +1,5 @@
-// alph/sys/recover and alph/sys/thread: each crash kind is caught and the
-// thread keeps going, on an alph thread and on the main thread. in release
-// builds the bounds check is compiled out, so that case may return instead.
+// crashes are recovered on an alph thread and on main. release builds drop the
+// bounds check.
 
 import "std/io";
 import "alph/sys/atomic";
