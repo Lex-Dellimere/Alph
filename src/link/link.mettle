@@ -42,6 +42,8 @@ const WARM_NS: Word = 50000;
 const HURRY_NS: Word = 100000;
 const HURRY_MOST: Word = 4000000;
 const BEAT_MS: Word = 50;
+const BEACON_MS: Word = 1000;
+const BEACON_MAGIC: Word = 1634496616;
 const DOWN_MS: Word = 500;
 const BEAT_BYTES: int64 = 24;
 const MAIL_BYTES: int64 = 80;
@@ -172,12 +174,23 @@ export struct AlphLink {
   lose: Word;
   lost: Word;
   deaf: Word;     // for tests: hears nothing while this is set
-  // a sealed link: seal makes a datagram only holders of the key can read or
-  // make, open reverses it and says who sent it and which datagram of theirs it
-  // is. set by src/seal, 0 for a link in the clear.
-  seal: fn(rawptr, uint8*, uint8*, int64) -> int64;
+  // a sealed link: seal makes a datagram for the machine whose first place is
+  // given, open reverses it and says who sent it and which datagram of theirs
+  // it is, or -1 for one the seal kept for itself. set by src/seal.
+  seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64;
   open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
   sealer: rawptr;
+  // beacons: this machine's address said on a shared port once a second, and
+  // others' heard there. find is told of a machine heard of for the first
+  // time; without it the link adds the machine itself.
+  beacon: AlphWire;
+  beacon_port: int64;
+  beacon_ip: uint32;
+  beacon_at: Word;
+  find: fn(rawptr, Word, Word, uint32, int64) -> void;
+  finder: rawptr;
+  told_of: Word[8];
+  told_count: Word;
   refused: Word;
   // messages left to be sent again because their actor had no room, and
   // messages dropped after half a second of it.
@@ -213,7 +226,7 @@ fn alph_link_out(l: AlphLink*, p: AlphPeer*, bytes: uint8*, count: int64) {
     return;
   }
   var sealed: uint8[1200];
-  var n: int64 = l->seal(l->sealer, &sealed[0], bytes, count);
+  var n: int64 = l->seal(l->sealer, p->first, &sealed[0], bytes, count);
   if (n > 0) {
     l->wire.send(p->ip, p->port, &sealed[0], n);
   }
@@ -1018,6 +1031,58 @@ fn alph_link_beat(l: AlphLink*) {
   }
 }
 
+// says this machine's places and port, and takes what others said.
+fn alph_link_beacons(l: AlphLink*) {
+  var said: uint32[4];
+  var ip: uint32 = 0;
+  var port: int64 = 0;
+  var now: Word = alph_now();
+  if ((Word)(now - l->beacon_at) >= alph_ms(BEACON_MS)) {
+    l->beacon_at = now;
+    said[0] = (uint32)BEACON_MAGIC;
+    said[1] = (uint32)l->cores->first;
+    said[2] = (uint32)l->cores->count;
+    said[3] = (uint32)l->port;
+    l->beacon.send(l->beacon_ip, l->beacon_port, (uint8*)&said[0], 16);
+  }
+  while (l->beacon.recv_now((uint8*)&said[0], 16, &ip, &port) == 16) {
+    var first: Word = (Word)said[1];
+    if (said[0] != (uint32)BEACON_MAGIC || first == l->cores->first) {
+      continue;
+    }
+    alph_link_heard_of(l, first, (Word)said[2], ip, (int64)said[3]);
+  }
+}
+
+// a machine said where it is: a peer not up yet moves there, and one not known
+// is reported once, or added.
+fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: int64) {
+  for i in 0..l->count {
+    var p: AlphPeer* = &l->peers[i];
+    if (p->first == first) {
+      if (p->alive == 0 && (p->ip != ip || p->port != port)) {
+        p->ip = ip;
+        p->port = port;
+      }
+      return;
+    }
+  }
+  for i in 0..l->told_count {
+    if (l->told_of[i] == first) {
+      return;
+    }
+  }
+  if (l->find == 0) {
+    l->peer(first, count, ip, port);
+    return;
+  }
+  if (l->told_count < 8) {
+    l->told_of[l->told_count] = first;
+    l->told_count = l->told_count + 1;
+    l->find(l->finder, first, count, ip, port);
+  }
+}
+
 fn alph_link_main(arg: cstring) -> uint32 {
   var l: AlphLink* = (AlphLink*)arg;
   // 1,104 bytes, where a packet's words fall on their boundaries.
@@ -1097,7 +1162,10 @@ fn alph_link_main(arg: cstring) -> uint32 {
         var place: uint32 = 0;
         got = l->open(l->sealer, whole, &raw[0], got, &place, &born, &count);
         // the sender named outside the seal must be the one named inside.
-        if (got < BEAT_BYTES || place != k->from_place || (uint32)(born & 4294967295) != k->from_life) {
+        if (got == -1) {
+          got = 0;
+          count = -1;
+        } else if (got < BEAT_BYTES || place != k->from_place || (uint32)(born & 4294967295) != k->from_life) {
           l->refused = l->refused + 1;
           got = 0;
           count = -1;
@@ -1140,8 +1208,24 @@ fn alph_link_main(arg: cstring) -> uint32 {
       beat = alph_now();
       alph_link_beat(l);
     }
+    if (l->beacon_port != 0) {
+      alph_link_beacons(l);
+    }
   }
   return 0;
+}
+
+// says this machine's address once a second to ip (255.255.255.255 for the
+// lan, 127.255.255.255 for this machine) on port, and learns others' there.
+// call it before start. ALPH_GONE when the port cannot be had.
+export fn AlphLink_beacon__ptr(l: AlphLink*, port: int64, ip: uint32) -> Word {
+  if (!l->beacon.open_shared(port)) {
+    return ALPH_GONE;
+  }
+  l->beacon_port = port;
+  l->beacon_ip = ip;
+  l->beacon_at = alph_now() - alph_ms(BEACON_MS);
+  return ALPH_OK;
 }
 
 // makes the cores one machine among several; its places start at first. peers
@@ -1177,6 +1261,10 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
   l->seal = 0;
   l->open = 0;
   l->sealer = 0;
+  l->beacon_port = 0;
+  l->find = 0;
+  l->finder = 0;
+  l->told_count = 0;
   l->refused = 0;
   l->full = 0;
   l->shed = 0;
@@ -1214,6 +1302,8 @@ export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32,
   p->filling = 0;
   p->skipping = 0;
   alph_link_fresh(l, p, 0);
+  var fence: int32 = 0;
+  mettle_atomic_exchange_i32(&fence, 1);
   l->count = l->count + 1;
   return ALPH_OK;
 }
@@ -1381,7 +1471,9 @@ export fn AlphLink_watch__ptr(l: AlphLink*, pid: Word) {
 export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
   var ts: int64[2];
   if (l->port != port) {
-    l->close();
+    if (l->port != 0) {
+      l->wire.close();
+    }
     if (!l->wire.open(port, 10)) {
       return ALPH_GONE;
     }
@@ -1465,5 +1557,9 @@ export fn AlphLink_close__ptr(l: AlphLink*) {
   if (l->port != 0) {
     l->wire.close();
     l->port = 0;
+  }
+  if (l->beacon_port != 0) {
+    l->beacon.close();
+    l->beacon_port = 0;
   }
 }

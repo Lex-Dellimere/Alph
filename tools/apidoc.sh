@@ -80,6 +80,7 @@ NEW_MODULES=(
   src/door/words.mettle
   src/link/link.mettle
   src/seal/seal.mettle
+  src/seal/pairs.mettle
   src/poll/poll.mettle
   src/file/file.mettle
   ports/host/port/net.mettle

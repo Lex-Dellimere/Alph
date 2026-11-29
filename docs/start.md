@@ -59,6 +59,7 @@ fn main() -> int32 {
 - `kind(kind, cpu, gpu)` and `work(kind, total, fill, took, ctx)` are for jobs that carry data or have a GPU way. A kind is 0 to 7, and 0 stands for a way a kind does not have.
 - The sizes are fixed: 1 to 16 cores, 32 actors a core, 16 messages a mailbox, 8 kinds.
 - `peer(first, count, ip, port)` adds another machine, up to eight, and `start(port)` joins them. `share(kind)` shares a kind with them. `board(first, count)` adds a microcontroller.
+- `find(port, ip)` before `start` finds the other machines with no `peer` calls. Each machine says where it is once a second on that UDP port, sent to `ip`: `alph_ip4(255, 255, 255, 255)` for the LAN or `alph_ip4(127, 255, 255, 255)` for one host. See [tests/t_find.mettle](../tests/t_find.mettle).
 - `now()` is one time in nanoseconds on all machines, and `apart()` is how far it may be off, or -1 before the first answer. Measure a span with two readings on one machine.
 
 A program that does other things while the work runs has an actor own an `AlphBatch`, as [examples/share.mettle](../examples/share.mettle) does:
@@ -241,6 +242,7 @@ After this, spawn your actors and call `link.start(port)`.
 - A message for a full mailbox is sent again for half a second at most, then dropped.
 - Call `parcels(pool, room)` and `longs(array, room, memory, each)` before `start`.
 - `AlphSeal` encrypts and signs every datagram with one 32-byte key held by every machine. Call `g_a_seal.init(&g_a_link, &key[0])` after the link's `init` and before `start`. It needs the cryptex package in `mettle.deps`.
+- `AlphSealPairs` gives each machine a secret key of its own. Two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. Call `pairs.init(&link, &secret[0], &pair[0], room)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. See [tests/t_pairs.mettle](../tests/t_pairs.mettle).
 - `door.find(a, place, name)` answers `ALPH_HERE` with the pid in `arg`, or 0 when there is no such name.
 - `door.watch(watcher, target)` works for an actor on any machine. If that machine is lost, the target ended with `ALPH_LOST`.
 
@@ -350,7 +352,7 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 
 ## Limits
 
-- A sealed link has one key for the whole network: any holder can speak as any machine.
+- With `AlphSeal`, a machine that holds the key can speak as any machine. `AlphSealPairs` agrees keys when a machine starts and keeps them for its whole run.
 - A job for another machine carries at most 1,024 bytes and gives back at most 1,016 unless the machines have long buffers.
 - A job of a kind done at most once gives a word back, and to a board it carries a word. When its worker is lost the program is told `ALPH_LOST`.
 - Sockets, files and lanes are Linux only.
@@ -358,7 +360,7 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - A microcontroller joins through a serial line to one machine. A lost byte is sent again only when both ends make the line sure.
 - A board's jobs are one word in and one word out, one at a time.
 - A machine has room for 128 pieces out over all its batches and takes 32 jobs for others at once.
-- Peers are listed by hand.
+- Beacons are not signed. Without `AlphSealPairs`, any machine that sends one on the port joins. A machine finds at most eight others.
 - A watch cannot be dropped across machines.
 - Restart limits are counted in all, not over time, and there are no groups that restart together.
 - A crash in a handler ends only its actor on Linux, in a program built with `-s`. On a microcontroller it is the board's trap.

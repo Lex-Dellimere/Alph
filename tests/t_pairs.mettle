@@ -1,0 +1,250 @@
+// links sealed with a key per machine: a lossy handshake, an impostor, a restart.
+
+import "std/io";
+import "std/thread";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+import "alph/seal/pairs";
+import "port/sys";
+
+const PING: Word = 1;
+const PONG: Word = 2;
+const GO: Word = 3;
+const ROUNDS: Word = 100;
+const MORE: Word = 20;
+
+var g_a: AlphCores;
+var g_a_core: AlphCore[2];
+var g_a_actors: AlphActor[4];
+var g_a_mail: AlphMsg[32];
+var g_a_link: AlphLink;
+var g_a_peers: AlphPeer[1];
+var g_a_pair: AlphPair[1];
+var g_a_pairs: AlphSealPairs;
+
+var g_b: AlphCores;
+var g_b_core: AlphCore[2];
+var g_b_actors: AlphActor[4];
+var g_b_mail: AlphMsg[32];
+var g_b_link: AlphLink;
+var g_b_peers: AlphPeer[1];
+var g_b_pair: AlphPair[1];
+var g_b_pairs: AlphSealPairs;
+
+var g_b2: AlphCores;
+var g_b2_core: AlphCore[2];
+var g_b2_actors: AlphActor[4];
+var g_b2_mail: AlphMsg[32];
+var g_b2_link: AlphLink;
+var g_b2_peers: AlphPeer[1];
+var g_b2_pair: AlphPair[1];
+var g_b2_pairs: AlphSealPairs;
+
+var g_m: AlphCores;
+var g_m_core: AlphCore[1];
+var g_m_actors: AlphActor[2];
+var g_m_mail: AlphMsg[16];
+var g_m_link: AlphLink;
+var g_m_peers: AlphPeer[1];
+var g_m_pair: AlphPair[1];
+var g_m_pairs: AlphSealPairs;
+
+var g_ponger: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn same(x: uint8*, y: uint8*) -> bool {
+  for i in 0..32 {
+    if (x[i] != y[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->reply(m, PONG, m->arg + 1);
+  return 0;
+}
+
+struct Driver {
+  want: Word;
+  rounds: Word;
+  ref: Word;
+  bad: Word;
+  started: Word;
+}
+
+fn ping(a: AlphActor*, d: Driver*) {
+  d->ref = a->ask(g_ponger, PING, d->rounds);
+  if (d->ref <= 0) {
+    d->bad = d->bad + 1;
+    a->cores()->stop();
+  }
+}
+
+fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
+  var d: Driver* = (Driver*)a->state;
+  if (m->tag == GO || (m->tag == ALPH_UP && d->started == 0)) {
+    d->started = 1;
+    ping(a, d);
+  } else if (m->tag == PONG) {
+    if (m->ref != d->ref || m->arg != d->rounds + 1) {
+      d->bad = d->bad + 1;
+    }
+    d->rounds = m->arg;
+    if (d->rounds >= d->want) {
+      a->cores()->stop();
+      return 0;
+    }
+    ping(a, d);
+  }
+  return 0;
+}
+
+fn b_main(arg: cstring) -> uint32 {
+  g_b.run();
+  return 0;
+}
+
+fn b2_main(arg: cstring) -> uint32 {
+  g_b2.run();
+  return 0;
+}
+
+fn main() -> int32 {
+  var port_a: int64 = 6000 + (syscall(ALPH_NR_GETPID) % 300) * 4;
+  var port_b: int64 = port_a + 1;
+  var port_m: int64 = port_a + 2;
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var secret_a: uint8[32];
+  var secret_b: uint8[32];
+  var secret_m: uint8[32];
+  var public_a: uint8[32];
+  var public_b: uint8[32];
+  var out: uint8[32];
+  for i in 0..32 {
+    secret_a[i] = (uint8)(i * 7 + 1);
+    secret_b[i] = (uint8)(i * 11 + 3);
+    secret_m[i] = (uint8)(i * 13 + 5);
+  }
+  expect(alph_seal_public(&secret_a[0], &public_a[0]) == ALPH_OK, "A's public key is made");
+  expect(alph_seal_public(&secret_b[0], &public_b[0]) == ALPH_OK, "B's public key is made");
+
+  var d: Driver;
+  d.want = ROUNDS;
+  d.rounds = 0;
+  d.ref = 0;
+  d.bad = 0;
+  d.started = 0;
+
+  g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
+  g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
+  g_a_link.peer(2, 2, here, port_b);
+  var driver_pid: Word = g_a.spawn_on(0, &driver, (rawptr)&d);
+  g_a_link.watch(driver_pid);
+  expect(g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_OK, "A's link is sealed");
+  expect(g_a_pairs.add(2, &public_b[0]) == ALPH_OK, "A takes B's key");
+
+  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
+  g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
+  g_b_link.peer(0, 2, here, port_a);
+  g_ponger = g_b.spawn_on(1, &ponger, 0);
+  expect(g_b_pairs.init(&g_b_link, &secret_b[0], &g_b_pair[0], 1) == ALPH_OK, "B's link is sealed");
+  expect(g_b_pairs.add(0, &public_a[0]) == ALPH_OK, "B takes A's key");
+
+  expect(g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_GONE,
+         "a link is sealed once");
+  expect(g_a_pairs.add(2, &public_b[0]) == ALPH_FULL, "a pair past the room is refused");
+  g_a_pairs.public(&out[0]);
+  expect(same(&out[0], &public_a[0]), "A gives its public key");
+
+  g_a_link.lose = 13;
+  g_b_link.lose = 17;
+  expect(g_a_link.start(port_a) == ALPH_OK, "A listens");
+  expect(g_b_link.start(port_b) == ALPH_OK, "B listens");
+  var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
+  g_a.run();
+  expect(d.rounds == ROUNDS && d.bad == 0,
+         "requests and replies cross on a lossy link ({d.rounds} rounds, {d.bad} bad)");
+  expect(g_a_pair[0].ready == 1 && g_b_pair[0].ready == 1, "both sides hold keys");
+  g_a_link.lose = 0;
+  g_b_link.lose = 0;
+
+  g_m.init(&g_m_core[0], 1, &g_m_actors[0], 2, &g_m_mail[0], 8);
+  g_m_link.init(&g_m, 0, &g_m_peers[0], 1);
+  g_m_link.peer(2, 2, here, port_b);
+  expect(g_m_pairs.init(&g_m_link, &secret_m[0], &g_m_pair[0], 1) == ALPH_OK, "M's link is sealed");
+  expect(g_m_pairs.add(2, &public_b[0]) == ALPH_OK, "M takes B's key");
+  var refused: Word = g_b_pairs.refused;
+  expect(g_m_link.start(port_m) == ALPH_OK, "M listens");
+  thread_sleep_ms(300);
+  expect(g_b_pairs.refused > refused,
+         "B refuses the impostor's hello ({g_b_pairs.refused} refused, {refused} before)");
+  d.want = d.want + MORE;
+  g_a.send(driver_pid, GO, 0);
+  g_a.run();
+  expect(d.rounds == ROUNDS + MORE && d.bad == 0,
+         "A and B still talk with the impostor about ({d.rounds} rounds, {d.bad} bad)");
+  g_m_link.stop();
+  g_m_link.close();
+
+  var old: uint8[32];
+  for i in 0..32 {
+    old[i] = g_a_pair[0].send.b[i];
+  }
+  g_b.stop();
+  thread_join_infinite(b_thread);
+  thread_close(b_thread);
+  g_b_link.stop();
+  g_b_link.close();
+  thread_sleep_ms(20);
+  var stale: Word = g_a_peers[0].seen;
+
+  g_b2.init(&g_b2_core[0], 2, &g_b2_actors[0], 2, &g_b2_mail[0], 8);
+  g_b2_link.init(&g_b2, 2, &g_b2_peers[0], 1);
+  g_b2_link.peer(0, 2, here, port_a);
+  g_ponger = g_b2.spawn_on(1, &ponger, 0);
+  expect(g_b2_pairs.init(&g_b2_link, &secret_b[0], &g_b2_pair[0], 1) == ALPH_OK,
+         "B's second link is sealed");
+  expect(g_b2_pairs.add(0, &public_a[0]) == ALPH_OK, "B's second run takes A's key");
+  expect(g_b2_link.start(port_b) == ALPH_OK, "B's second run listens");
+  var b2_thread: int64 = CreateThread(0, 0, &b2_main, 0, 0, 0);
+  var waited: int64 = 0;
+  while (waited < 10000 && (g_a_peers[0].life != g_b2_link.life || g_a_peers[0].seen == stale)) {
+    thread_sleep_ms(10);
+    waited = waited + 10;
+  }
+  expect(waited < 10000, "A hears the new run of B ({waited} ms)");
+  d.want = d.want + MORE;
+  g_a.send(driver_pid, GO, 0);
+  g_a.run();
+  expect(d.rounds == ROUNDS + 2 * MORE && d.bad == 0,
+         "requests cross after the restart ({d.rounds} rounds, {d.bad} bad)");
+  expect(g_b2_pair[0].ready == 1, "B's second run holds keys");
+  expect(same(&g_a_pair[0].send.b[0], &g_b2_pair[0].recv.b[0]) &&
+         same(&g_a_pair[0].recv.b[0], &g_b2_pair[0].send.b[0]), "both sides hold the same keys");
+  expect(!same(&old[0], &g_a_pair[0].send.b[0]), "the keys are new");
+
+  g_b2_link.stop();
+  g_b2.stop();
+  thread_join_infinite(b2_thread);
+  thread_close(b2_thread);
+  g_b2_link.close();
+  g_a_link.stop();
+  g_a_link.close();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("pairs ok: {ROUNDS} requests on a lossy link sealed with a key per machine, " +
+          "an impostor refused, keys agreed again after a restart");
+  return 0;
+}

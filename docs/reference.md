@@ -23,6 +23,8 @@ export struct AlphMachine {
   far_place: Word;
   far_places: Word[8];
   peer_count: Word;
+  found: AlphFound[8];
+  found_count: Word;
   steward: Word;
   told: Word;        // the program's actor told of machines up and down
   served: Word;
@@ -123,8 +125,6 @@ export struct AlphMachine {
   kinds: AlphKind[8];
 }
 ```
-
-one machine: its layers, what it shares, and the memory they work in.
 
 ### `AlphMachine_init__ptr`
 
@@ -276,6 +276,18 @@ Call it as `m->tell(pid)`, or `m.tell(pid)` on a value.
 
 the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come
 and go.
+
+### `AlphMachine_find__ptr`
+
+```mettle
+export fn AlphMachine_find__ptr(m: AlphMachine*, port: int64, ip: uint32) -> Word
+```
+
+Call it as `m->find(port, ip)`, or `m.find(port, ip)` on a value.
+
+finds the other machines on a lan, or on this machine, without peer: each
+says where it is once a second to ip on port (see AlphLink_beacon). call it
+before start. ALPH_GONE when the port cannot be had.
 
 ### `AlphMachine_start__ptr`
 
@@ -2603,12 +2615,23 @@ export struct AlphLink {
   lose: Word;
   lost: Word;
   deaf: Word;     // for tests: hears nothing while this is set
-  // a sealed link: seal makes a datagram only holders of the key can read or
-  // make, open reverses it and says who sent it and which datagram of theirs it
-  // is. set by src/seal, 0 for a link in the clear.
-  seal: fn(rawptr, uint8*, uint8*, int64) -> int64;
+  // a sealed link: seal makes a datagram for the machine whose first place is
+  // given, open reverses it and says who sent it and which datagram of theirs
+  // it is, or -1 for one the seal kept for itself. set by src/seal.
+  seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64;
   open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
   sealer: rawptr;
+  // beacons: this machine's address said on a shared port once a second, and
+  // others' heard there. find is told of a machine heard of for the first
+  // time; without it the link adds the machine itself.
+  beacon: AlphWire;
+  beacon_port: int64;
+  beacon_ip: uint32;
+  beacon_at: Word;
+  find: fn(rawptr, Word, Word, uint32, int64) -> void;
+  finder: rawptr;
+  told_of: Word[8];
+  told_count: Word;
   refused: Word;
   // messages left to be sent again because their actor had no room, and
   // messages dropped after half a second of it.
@@ -2671,6 +2694,18 @@ Call it as `l->flush()`, or `l.flush()` on a value.
 sends what is held back for every peer. a node calls it when it next looks
 for mail, and the link's thread within a few milliseconds. a handler that
 runs long calls it to get what it sent out before it returns.
+
+### `AlphLink_beacon__ptr`
+
+```mettle
+export fn AlphLink_beacon__ptr(l: AlphLink*, port: int64, ip: uint32) -> Word
+```
+
+Call it as `l->beacon(port, ip)`, or `l.beacon(port, ip)` on a value.
+
+says this machine's address once a second to ip (255.255.255.255 for the
+lan, 127.255.255.255 for this machine) on port, and learns others' there.
+call it before start. ALPH_GONE when the port cannot be had.
 
 ### `AlphLink_init__ptr`
 
@@ -2907,6 +2942,99 @@ export fn AlphSeal_make__ptr(s: AlphSeal*, out: uint8*, plain: uint8*, count: in
 Call it as `s->make(out, plain, count)`, or `s.make(out, plain, count)` on a value.
 
 a datagram sealed as this machine would seal it: for tests.
+
+## alph/seal/pairs
+
+seals with a key per machine: each pair of machines agrees its keys with a
+noise kk handshake (Noise_KK_25519_ChaChaPoly_SHA256) when one of them first
+has something to send.
+
+### `AlphPair`
+
+```mettle
+export struct AlphPair {
+  first: Word;
+  public: CrX25519Public;
+  ss: CrX25519Shared;
+  ready: Word;
+  send: CrKey32;
+  recv: CrKey32;
+  // a responder's keys, used once a datagram under them shows the initiator
+  // holds them too.
+  next: Word;
+  next_send: CrKey32;
+  next_recv: CrKey32;
+  asking: Word;
+  asked: Word;
+  ck: uint8[32];
+  h: uint8[32];
+  e_sk: CrX25519Secret;
+  e_pk: CrX25519Public;
+  stamp: Word;
+}
+```
+
+one other machine, known by its first place and its public key.
+
+### `AlphSealPairs`
+
+```mettle
+export struct AlphSealPairs {
+  link: AlphLink*;
+  s_sk: CrX25519Secret;
+  s_pk: CrX25519Public;
+  pairs: AlphPair*;
+  room: Word;
+  count: Word;
+  salt: uint8[4];
+  lock: int32;
+  sealed: int64;
+  refused: Word;
+}
+```
+
+### `AlphSealPairs_init__ptr`
+
+```mettle
+export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: uint8*,
+                                  pairs: AlphPair*, room: Word) -> Word
+```
+
+Call it as `p->init(link, secret, pairs, room)`, or `p.init(link, secret, pairs, room)` on a value.
+
+seals a link with this machine's 32 byte secret key. pairs has room for
+that many other machines; give each with add. call it after the link's init
+and before its start. ALPH_GONE when the link is sealed already or the key
+or the system's random bytes fail.
+
+### `AlphSealPairs_add__ptr`
+
+```mettle
+export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*) -> Word
+```
+
+Call it as `p->add(first, public)`, or `p.add(first, public)` on a value.
+
+the machine whose places start at first holds the secret key of this 32
+byte public key. ALPH_FULL when there is no room, ALPH_GONE for a bad key.
+
+### `AlphSealPairs_public__ptr`
+
+```mettle
+export fn AlphSealPairs_public__ptr(p: AlphSealPairs*, out: uint8*)
+```
+
+Call it as `p->public(out)`, or `p.public(out)` on a value.
+
+this machine's public key, 32 bytes, for the others' add.
+
+### `alph_seal_public`
+
+```mettle
+export fn alph_seal_public(secret: uint8*, out: uint8*) -> Word
+```
+
+a public key for a secret key, both 32 bytes. ALPH_GONE when it fails.
 
 ## alph/poll/poll
 
@@ -3399,6 +3527,17 @@ Call it as `w->open(port, wait_ms)`, or `w.open(port, wait_ms)` on a value.
 
 listens on a port. recv gives up after wait_ms with nothing. false when
 the port cannot be had.
+
+### `AlphWire_open_shared__ptr`
+
+```mettle
+export fn AlphWire_open_shared__ptr(w: AlphWire*, port: int64) -> bool
+```
+
+Call it as `w->open_shared(port)`, or `w.open_shared(port)` on a value.
+
+a socket that sends and hears broadcasts on a port other sockets on this
+machine may listen on too.
 
 ### `AlphWire_send__ptr`
 

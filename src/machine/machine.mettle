@@ -23,6 +23,7 @@ const TAKEN: Word = 32;   // jobs taken for other machines at once: 2 a core
 const ROOM: Word = 16;
 const ALPH_ROUND: Word = -19;  // the steward's timer: ask the boards again
 const WORK_BEGIN: Word = 1;
+const FOUND: Word = -30;
 // one machine's timekeeper to another's: what time is it?
 const ALPH_TIME: Word = -26;
 const ALPH_TIME_IS: Word = -27;  // the answer: the time in arg
@@ -75,6 +76,13 @@ struct AlphServing {
 }
 
 // one machine: its layers, what it shares, and the memory they work in.
+struct AlphFound {
+  first: Word;
+  count: Word;
+  ip: uint32;
+  port: int64;
+}
+
 export struct AlphMachine {
   cores: AlphCores;
   link: AlphLink;
@@ -88,6 +96,8 @@ export struct AlphMachine {
   far_place: Word;
   far_places: Word[8];
   peer_count: Word;
+  found: AlphFound[8];
+  found_count: Word;
   steward: Word;
   told: Word;        // the program's actor told of machines up and down
   served: Word;
@@ -330,6 +340,19 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
     return 0;
   }
   if (msg->tag == ALPH_HERE && alph_machine_board_said(a, m, msg)) {
+    return 0;
+  }
+  if (msg->tag == FOUND) {
+    var f: AlphFound* = &m->found[msg->arg];
+    var known: bool = false;
+    for i in 0..m->peer_count {
+      if (m->peers[i].first == f->first) {
+        known = true;
+      }
+    }
+    if (!known && m->peer(f->first, f->count, f->ip, f->port) == ALPH_OK && m->peer_count == 1) {
+      a->send(m->timekeeper, TIME_TICK, 0);
+    }
     return 0;
   }
   if (msg->tag == ALPH_UP) {
@@ -595,6 +618,7 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
     m->gives[k] = 0;
   }
   m->peer_count = 0;
+  m->found_count = 0;
   m->board_count = 0;
   m->round_at = 0;
   m->lines = 0;
@@ -841,6 +865,30 @@ export fn AlphMachine_once__ptr(m: AlphMachine*, kind: Word) {
 // and go.
 export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: Word) {
   m->told = pid;
+}
+
+// a machine the link heard of on its beacon port, passed to the steward.
+fn alph_machine_found(ctx: rawptr, first: Word, count: Word, ip: uint32, port: int64) {
+  var m: AlphMachine* = (AlphMachine*)ctx;
+  if (m->found_count >= 8) {
+    return;
+  }
+  var f: AlphFound* = &m->found[m->found_count];
+  f->first = first;
+  f->count = count;
+  f->ip = ip;
+  f->port = port;
+  m->cores.send(m->steward, FOUND, m->found_count);
+  m->found_count = m->found_count + 1;
+}
+
+// finds the other machines on a lan, or on this machine, without peer: each
+// says where it is once a second to ip on port (see AlphLink_beacon). call it
+// before start. ALPH_GONE when the port cannot be had.
+export fn AlphMachine_find__ptr(m: AlphMachine*, port: int64, ip: uint32) -> Word {
+  m->link.find = &alph_machine_found;
+  m->link.finder = (rawptr)m;
+  return m->link.beacon(port, ip);
 }
 
 // listens on a port and joins the other machines. returns ALPH_GONE when

@@ -40,7 +40,7 @@ fn alph_seal_get(from: uint8*, bytes: int64) -> int64 {
 }
 
 // returns the sealed length, 0 when it could not be sealed.
-fn alph_seal_seal(ctx: rawptr, out: uint8*, plain: uint8*, count: int64) -> int64 {
+fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int64) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
   var nonce: CrNonce24;
   var sealed: int64 = 0;
@@ -115,5 +115,5 @@ export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word
 
 // a datagram sealed as this machine would seal it: for tests.
 export fn AlphSeal_make__ptr(s: AlphSeal*, out: uint8*, plain: uint8*, count: int64) -> int64 {
-  return alph_seal_seal((rawptr)s, out, plain, count);
+  return alph_seal_seal((rawptr)s, 0, out, plain, count);
 }

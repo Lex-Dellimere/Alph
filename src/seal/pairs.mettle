@@ -1,0 +1,546 @@
+// seals with a key per machine: each pair of machines agrees its keys with a
+// noise kk handshake (Noise_KK_25519_ChaChaPoly_SHA256) when one of them first
+// has something to send.
+
+import "cryptex/cryptex";
+import "port/port";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+
+const HEAD: int64 = 24;
+const TAG: int64 = 16;
+const HELLO: int64 = 1;
+const ANSWER: int64 = 2;
+const HELLO_BYTES: int64 = 80;
+const ANSWER_BYTES: int64 = 72;
+const RETRY_NS: Word = 250000000;
+const NAME: string = "Noise_KK_25519_ChaChaPoly_SHA256";
+
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+
+// one other machine, known by its first place and its public key.
+export struct AlphPair {
+  first: Word;
+  public: CrX25519Public;
+  ss: CrX25519Shared;
+  ready: Word;
+  send: CrKey32;
+  recv: CrKey32;
+  // a responder's keys, used once a datagram under them shows the initiator
+  // holds them too.
+  next: Word;
+  next_send: CrKey32;
+  next_recv: CrKey32;
+  asking: Word;
+  asked: Word;
+  ck: uint8[32];
+  h: uint8[32];
+  e_sk: CrX25519Secret;
+  e_pk: CrX25519Public;
+  stamp: Word;
+}
+
+export struct AlphSealPairs {
+  link: AlphLink*;
+  s_sk: CrX25519Secret;
+  s_pk: CrX25519Public;
+  pairs: AlphPair*;
+  room: Word;
+  count: Word;
+  salt: uint8[4];
+  lock: int32;
+  sealed: int64;
+  refused: Word;
+}
+
+// the noise symmetric state during one handshake.
+struct AlphKK {
+  ck: uint8[32];
+  h: uint8[32];
+  k: CrKey32;
+  n: int64;
+}
+
+fn alph_pairs_enter(p: AlphSealPairs*) {
+  while (mettle_atomic_exchange_i32(&p->lock, 1) != 0) {
+  }
+}
+
+fn alph_pairs_leave(p: AlphSealPairs*) {
+  mettle_atomic_compare_exchange_i32(&p->lock, 0, 1);
+}
+
+fn alph_pairs_now() -> Word {
+  var ts: int64[2];
+  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
+  return (Word)(ts[0] * 1000000000 + ts[1]);
+}
+
+fn alph_pairs_put(out: uint8*, value: int64, bytes: int64) {
+  for i in 0..bytes {
+    out[i] = (uint8)((value >> ((int64)i * 8)) & 255);
+  }
+}
+
+fn alph_pairs_get(from: uint8*, bytes: int64) -> int64 {
+  var value: int64 = 0;
+  for i in 0..bytes {
+    value = value | ((int64)from[i] << ((int64)i * 8));
+  }
+  return value;
+}
+
+fn alph_kk_mix_hash(s: AlphKK*, data: uint8*, len: int64) -> bool {
+  var buf: uint8[128];
+  var out: CrSha256;
+  for i in 0..32 {
+    buf[i] = s->h[i];
+  }
+  for i in 0..len {
+    buf[32 + i] = data[i];
+  }
+  if (cr_sha256(&out, &buf[0], 32 + len) != CR_OK) {
+    return false;
+  }
+  for i in 0..32 {
+    s->h[i] = out.b[i];
+  }
+  return true;
+}
+
+// HKDF with HMAC-SHA256, as noise section 4.3 has it: two outputs.
+fn alph_kk_hkdf(ck: uint8*, ikm: uint8*, len: int64, one: uint8*, two: uint8*) -> bool {
+  var temp: CrHmacSha256;
+  var out: CrHmacSha256;
+  var input: uint8[33];
+  if (cr_hmac_sha256(&temp, ck, 32, ikm, len) != CR_OK) {
+    return false;
+  }
+  input[0] = 1;
+  if (cr_hmac_sha256(&out, &temp.b[0], 32, &input[0], 1) != CR_OK) {
+    return false;
+  }
+  for i in 0..32 {
+    one[i] = out.b[i];
+    input[i] = out.b[i];
+  }
+  input[32] = 2;
+  if (cr_hmac_sha256(&out, &temp.b[0], 32, &input[0], 33) != CR_OK) {
+    return false;
+  }
+  for i in 0..32 {
+    two[i] = out.b[i];
+  }
+  return true;
+}
+
+fn alph_kk_mix_key(s: AlphKK*, ikm: uint8*) -> bool {
+  var k: uint8[32];
+  if (!alph_kk_hkdf(&s->ck[0], ikm, 32, &s->ck[0], &k[0])) {
+    return false;
+  }
+  for i in 0..32 {
+    s->k.b[i] = k[i];
+  }
+  s->n = 0;
+  return true;
+}
+
+fn alph_kk_dh(s: AlphKK*, sk: CrX25519Secret*, pk: CrX25519Public*) -> bool {
+  var shared: CrX25519Shared;
+  if (cr_x25519_shared(&shared, sk, pk) != CR_OK) {
+    return false;
+  }
+  return alph_kk_mix_key(s, &shared.b[0]);
+}
+
+fn alph_kk_nonce(s: AlphKK*, nonce: CrNonce12*) {
+  for i in 0..4 {
+    nonce.b[i] = 0;
+  }
+  alph_pairs_put(&nonce.b[4], s->n, 8);
+}
+
+// encrypts len bytes of plain into out (len + 16 bytes) and mixes them in.
+fn alph_kk_encrypt(s: AlphKK*, out: uint8*, plain: uint8*, len: int64) -> bool {
+  var nonce: CrNonce12;
+  var made: int64 = 0;
+  alph_kk_nonce(s, &nonce);
+  var got: int32 = cr_chacha20poly1305_encrypt(out, len + TAG, &made, plain, len, &s->h[0], 32,
+                                               &nonce, &s->k);
+  if (got != CR_OK) {
+    return false;
+  }
+  s->n = s->n + 1;
+  return alph_kk_mix_hash(s, out, len + TAG);
+}
+
+fn alph_kk_decrypt(s: AlphKK*, out: uint8*, sealed: uint8*, len: int64) -> bool {
+  var nonce: CrNonce12;
+  var made: int64 = 0;
+  alph_kk_nonce(s, &nonce);
+  var got: int32 = cr_chacha20poly1305_decrypt(out, len - TAG + 1, &made, sealed, len, &s->h[0], 32,
+                                               &nonce, &s->k);
+  if (got != CR_OK) {
+    return false;
+  }
+  s->n = s->n + 1;
+  return alph_kk_mix_hash(s, sealed, len);
+}
+
+// the state both sides start from: the name, then the initiator's static key
+// and the responder's.
+fn alph_kk_start(s: AlphKK*, initiator: CrX25519Public*, responder: CrX25519Public*) -> bool {
+  for i in 0..32 {
+    s->h[i] = (uint8)NAME.chars[i];
+    s->ck[i] = s->h[i];
+  }
+  s->n = 0;
+  return alph_kk_mix_hash(s, &s->h[0], 0) && alph_kk_mix_hash(s, &initiator.b[0], 32) &&
+         alph_kk_mix_hash(s, &responder.b[0], 32);
+}
+
+fn alph_kk_split(s: AlphKK*, first: CrKey32*, second: CrKey32*) -> bool {
+  var none: uint8[1];
+  return alph_kk_hkdf(&s->ck[0], &none[0], 0, &first.b[0], &second.b[0]);
+}
+
+fn alph_pairs_find(p: AlphSealPairs*, first: Word) -> AlphPair* {
+  for i in 0..p->count {
+    if (p->pairs[i].first == first) {
+      return &p->pairs[i];
+    }
+  }
+  return 0;
+}
+
+fn alph_pairs_head(p: AlphSealPairs*, out: uint8*, count: int64, salt: int64) {
+  alph_pairs_put(&out[0], (int64)p->link->cores->first, 4);
+  alph_pairs_put(&out[4], (int64)p->link->born, 8);
+  alph_pairs_put(&out[12], count, 8);
+  alph_pairs_put(&out[20], salt, 4);
+}
+
+fn alph_pairs_raw(p: AlphSealPairs*, first: Word, bytes: uint8*, count: int64) {
+  var l: AlphLink* = p->link;
+  for i in 0..l->count {
+    if (l->peers[i].first == first) {
+      l->wire.send(l->peers[i].ip, l->peers[i].port, bytes, count);
+      return;
+    }
+  }
+}
+
+// whether this machine's public key sorts below the other's: the lower one's
+// hello wins when two cross.
+fn alph_pairs_lower(p: AlphSealPairs*, x: AlphPair*) -> bool {
+  for i in 0..32 {
+    if (p->s_pk.b[i] != x->public.b[i]) {
+      return p->s_pk.b[i] < x->public.b[i];
+    }
+  }
+  return false;
+}
+
+// a hello: e, es, ss, and the time it was made. called inside the lock.
+fn alph_pairs_hello(p: AlphSealPairs*, x: AlphPair*, out: uint8*) -> bool {
+  var s: AlphKK;
+  var stamp: uint8[8];
+  var now: Word = alph_pairs_now();
+  if (!alph_kk_start(&s, &p->s_pk, &x->public) || cr_x25519_keypair(&x->e_pk, &x->e_sk) != CR_OK) {
+    return false;
+  }
+  alph_pairs_head(p, out, 0, HELLO);
+  for i in 0..32 {
+    out[HEAD + i] = x->e_pk.b[i];
+  }
+  alph_pairs_put(&stamp[0], (int64)alph_pairs_wall(), 8);
+  if (!alph_kk_mix_hash(&s, &x->e_pk.b[0], 32) || !alph_kk_dh(&s, &x->e_sk, &x->public) ||
+      !alph_kk_mix_key(&s, &x->ss.b[0]) || !alph_kk_encrypt(&s, &out[HEAD + 32], &stamp[0], 8)) {
+    return false;
+  }
+  for i in 0..32 {
+    x->ck[i] = s.ck[i];
+    x->h[i] = s.h[i];
+  }
+  x->asking = 1;
+  x->asked = now;
+  return true;
+}
+
+fn alph_pairs_wall() -> Word {
+  var ts: int64[2];
+  syscall(ALPH_NR_CLOCK_GETTIME, 0, (int64)&ts[0]);
+  return (Word)(ts[0] * 1000000000 + ts[1]);
+}
+
+// a hello from x: answers it and keeps the keys as next. false when it is not
+// from x, or is no newer than the last one heard. called inside the lock.
+fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*) -> bool {
+  var s: AlphKK;
+  var e_i: CrX25519Public;
+  var e_sk: CrX25519Secret;
+  var e_pk: CrX25519Public;
+  var stamp: uint8[8];
+  var none: uint8[1];
+  if (!alph_kk_start(&s, &x->public, &p->s_pk)) {
+    return false;
+  }
+  for i in 0..32 {
+    e_i.b[i] = hello[HEAD + i];
+  }
+  if (!alph_kk_mix_hash(&s, &e_i.b[0], 32) || !alph_kk_dh(&s, &p->s_sk, &e_i) ||
+      !alph_kk_mix_key(&s, &x->ss.b[0]) ||
+      !alph_kk_decrypt(&s, &stamp[0], &hello[HEAD + 32], 8 + TAG)) {
+    return false;
+  }
+  var when: Word = (Word)alph_pairs_get(&stamp[0], 8);
+  if (when <= x->stamp) {
+    return false;
+  }
+  if (cr_x25519_keypair(&e_pk, &e_sk) != CR_OK) {
+    return false;
+  }
+  alph_pairs_head(p, out, 0, ANSWER);
+  for i in 0..32 {
+    out[HEAD + i] = e_pk.b[i];
+  }
+  if (!alph_kk_mix_hash(&s, &e_pk.b[0], 32) || !alph_kk_dh(&s, &e_sk, &e_i) ||
+      !alph_kk_dh(&s, &e_sk, &x->public) || !alph_kk_encrypt(&s, &out[HEAD + 32], &none[0], 0) ||
+      !alph_kk_split(&s, &x->next_recv, &x->next_send)) {
+    return false;
+  }
+  x->stamp = when;
+  x->next = 1;
+  if (x->ready == 0) {
+    x->send = x->next_send;
+    x->recv = x->next_recv;
+    x->ready = 1;
+    x->next = 0;
+  }
+  x->asking = 0;
+  return true;
+}
+
+// an answer to this machine's hello: the keys are good from here on.
+fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool {
+  var s: AlphKK;
+  var e_r: CrX25519Public;
+  var none: uint8[1];
+  if (x->asking == 0) {
+    return false;
+  }
+  for i in 0..32 {
+    s.ck[i] = x->ck[i];
+    s.h[i] = x->h[i];
+    e_r.b[i] = answer[HEAD + i];
+  }
+  s.n = 0;
+  if (!alph_kk_mix_hash(&s, &e_r.b[0], 32) || !alph_kk_dh(&s, &x->e_sk, &e_r) ||
+      !alph_kk_dh(&s, &p->s_sk, &e_r) || !alph_kk_decrypt(&s, &none[0], &answer[HEAD + 32], TAG) ||
+      !alph_kk_split(&s, &x->send, &x->recv)) {
+    return false;
+  }
+  x->ready = 1;
+  x->next = 0;
+  x->asking = 0;
+  return true;
+}
+
+fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int64) -> int64 {
+  var p: AlphSealPairs* = (AlphSealPairs*)ctx;
+  var key: CrKey32;
+  var hello: uint8[96];
+  var send_hello: bool = false;
+  var mine: int64 = 0;
+  alph_pairs_enter(p);
+  var x: AlphPair* = alph_pairs_find(p, to);
+  var ready: Word = 0;
+  if (x != 0) {
+    ready = x->ready;
+    if (ready != 0) {
+      key = x->send;
+      p->sealed = p->sealed + 1;
+      mine = p->sealed;
+    } else if (x->asking == 0 || alph_pairs_now() - x->asked > RETRY_NS) {
+      send_hello = alph_pairs_hello(p, x, &hello[0]);
+    }
+  }
+  alph_pairs_leave(p);
+  if (send_hello) {
+    alph_pairs_raw(p, to, &hello[0], HELLO_BYTES);
+  }
+  if (ready == 0) {
+    return 0;
+  }
+  var nonce: CrNonce24;
+  var sealed: int64 = 0;
+  alph_pairs_head(p, out, mine, 0);
+  for i in 0..4 {
+    out[20 + i] = p->salt[i];
+  }
+  for i in 0..24 {
+    nonce.b[i] = out[i];
+  }
+  var got: int32 = cr_aead_encrypt(&out[HEAD], count + TAG, &sealed, plain, count, &out[0], HEAD,
+                                   &nonce, &key);
+  if (got != CR_OK) {
+    return 0;
+  }
+  return HEAD + sealed;
+}
+
+fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*,
+                   born: Word*, which: Word*) -> int64 {
+  var p: AlphSealPairs* = (AlphSealPairs*)ctx;
+  if (count < HEAD + TAG) {
+    return -1;
+  }
+  var from: Word = (Word)alph_pairs_get(&sealed[0], 4);
+  var number: Word = (Word)alph_pairs_get(&sealed[12], 8);
+  var kind: int64 = alph_pairs_get(&sealed[20], 4);
+  var reply: uint8[96];
+  var send_reply: bool = false;
+  alph_pairs_enter(p);
+  var x: AlphPair* = alph_pairs_find(p, from);
+  if (x == 0) {
+    p->refused = p->refused + 1;
+    alph_pairs_leave(p);
+    return -1;
+  }
+  if (number == 0) {
+    var ok: bool = false;
+    if (kind == HELLO && count == HELLO_BYTES) {
+      // two hellos crossed: the one from the lower key goes on.
+      if (x->asking == 0 || !alph_pairs_lower(p, x)) {
+        ok = alph_pairs_answer(p, x, sealed, &reply[0]);
+        send_reply = ok;
+      } else {
+        ok = true;
+      }
+    } else if (kind == ANSWER && count == ANSWER_BYTES) {
+      ok = alph_pairs_answered(p, x, sealed);
+    }
+    if (!ok) {
+      p->refused = p->refused + 1;
+    }
+    alph_pairs_leave(p);
+    if (send_reply) {
+      alph_pairs_raw(p, from, &reply[0], ANSWER_BYTES);
+    }
+    return -1;
+  }
+  var ready: Word = x->ready;
+  var next: Word = x->next;
+  var key: CrKey32 = x->recv;
+  var next_key: CrKey32 = x->next_recv;
+  alph_pairs_leave(p);
+  var nonce: CrNonce24;
+  var plain: int64 = 0;
+  for i in 0..24 {
+    nonce.b[i] = sealed[i];
+  }
+  var opened: bool = ready != 0 &&
+      cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD,
+                      &nonce, &key) == CR_OK;
+  if (!opened && next != 0 &&
+      cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD,
+                      &nonce, &next_key) == CR_OK) {
+    opened = true;
+    alph_pairs_enter(p);
+    if (x->next != 0) {
+      x->send = x->next_send;
+      x->recv = x->next_recv;
+      x->ready = 1;
+      x->next = 0;
+    }
+    alph_pairs_leave(p);
+  }
+  if (!opened) {
+    return 0;
+  }
+  *place = (uint32)from;
+  *born = (Word)alph_pairs_get(&sealed[4], 8);
+  *which = number;
+  if (*born <= 0) {
+    return 0;
+  }
+  return plain;
+}
+
+// seals a link with this machine's 32 byte secret key. pairs has room for
+// that many other machines; give each with add. call it after the link's init
+// and before its start. ALPH_GONE when the link is sealed already or the key
+// or the system's random bytes fail.
+export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: uint8*,
+                                  pairs: AlphPair*, room: Word) -> Word {
+  if (link->sealer != 0) {
+    return ALPH_GONE;
+  }
+  for i in 0..32 {
+    p->s_sk.b[i] = secret[i];
+  }
+  if (cr_x25519_public_from_secret(&p->s_pk, &p->s_sk) != CR_OK ||
+      cr_random_bytes(&p->salt[0], 4) != CR_OK) {
+    return ALPH_GONE;
+  }
+  p->link = link;
+  p->pairs = pairs;
+  p->room = room;
+  p->count = 0;
+  p->lock = 0;
+  p->sealed = 0;
+  p->refused = 0;
+  link->seal = &alph_pairs_seal;
+  link->open = &alph_pairs_open;
+  link->sealer = (rawptr)p;
+  return ALPH_OK;
+}
+
+// the machine whose places start at first holds the secret key of this 32
+// byte public key. ALPH_FULL when there is no room, ALPH_GONE for a bad key.
+export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*) -> Word {
+  if (p->count == p->room) {
+    return ALPH_FULL;
+  }
+  var x: AlphPair* = &p->pairs[p->count];
+  x->first = first;
+  for i in 0..32 {
+    x->public.b[i] = public[i];
+  }
+  if (cr_x25519_shared(&x->ss, &p->s_sk, &x->public) != CR_OK) {
+    return ALPH_GONE;
+  }
+  x->ready = 0;
+  x->next = 0;
+  x->asking = 0;
+  x->stamp = 0;
+  p->count = p->count + 1;
+  return ALPH_OK;
+}
+
+// this machine's public key, 32 bytes, for the others' add.
+export fn AlphSealPairs_public__ptr(p: AlphSealPairs*, out: uint8*) {
+  for i in 0..32 {
+    out[i] = p->s_pk.b[i];
+  }
+}
+
+// a public key for a secret key, both 32 bytes. ALPH_GONE when it fails.
+export fn alph_seal_public(secret: uint8*, out: uint8*) -> Word {
+  var sk: CrX25519Secret;
+  var pk: CrX25519Public;
+  for i in 0..32 {
+    sk.b[i] = secret[i];
+  }
+  if (cr_x25519_public_from_secret(&pk, &sk) != CR_OK) {
+    return ALPH_GONE;
+  }
+  for i in 0..32 {
+    out[i] = pk.b[i];
+  }
+  return ALPH_OK;
+}

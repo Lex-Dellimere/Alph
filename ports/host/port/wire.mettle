@@ -6,6 +6,8 @@ const AF_INET: int64 = 2;
 const SOCK_DGRAM: int64 = 2;
 const SOL_SOCKET: int64 = 1;
 const SO_RCVTIMEO: int64 = 20;
+const SO_REUSEADDR: int64 = 2;
+const SO_BROADCAST: int64 = 6;
 
 // a udp socket.
 export struct AlphWire {
@@ -42,6 +44,26 @@ export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool 
   wait[0] = wait_ms / 1000;
   wait[1] = (wait_ms % 1000) * 1000;
   syscall(ALPH_NR_SETSOCKOPT, w->fd, SOL_SOCKET, SO_RCVTIMEO, (int64)&wait[0], 16);
+  alph_wire_address(&address[0], 0, port);
+  if (syscall(ALPH_NR_BIND, w->fd, (int64)&address[0], 16) < 0) {
+    syscall(ALPH_NR_CLOSE, w->fd);
+    w->fd = -1;
+    return false;
+  }
+  return true;
+}
+
+// a socket that sends and hears broadcasts on a port other sockets on this
+// machine may listen on too.
+export fn AlphWire_open_shared__ptr(w: AlphWire*, port: int64) -> bool {
+  var address: uint8[16];
+  var one: int32 = 1;
+  w->fd = syscall(ALPH_NR_SOCKET, AF_INET, SOCK_DGRAM, 0);
+  if (w->fd < 0) {
+    return false;
+  }
+  syscall(ALPH_NR_SETSOCKOPT, w->fd, SOL_SOCKET, SO_REUSEADDR, (int64)&one, 4);
+  syscall(ALPH_NR_SETSOCKOPT, w->fd, SOL_SOCKET, SO_BROADCAST, (int64)&one, 4);
   alph_wire_address(&address[0], 0, port);
   if (syscall(ALPH_NR_BIND, w->fd, (int64)&address[0], 16) < 0) {
     syscall(ALPH_NR_CLOSE, w->fd);
