@@ -106,8 +106,8 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
 
 // watches holds watch_room watches, keeps holds keep_room keeps. call it
 // after the cores are set up and before they run.
-export fn AlphLife_init__ptr(l: AlphLife*, cores: AlphCores*, watches: AlphWatch*, watch_room: Word, keeps: AlphKeep*,
-                             keep_room: Word) {
+export fn AlphLife_init__ptr(l: AlphLife*, cores: AlphCores*, watches: AlphWatch*, watch_room: Word,
+                             keeps: AlphKeep*, keep_room: Word) {
   l->gate.init();
   l->cores = cores;
   l->watches = watches;
@@ -224,7 +224,8 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
 // same pid and mail, up to times times (keeping again sets times anew); then it
 // ends like any other. returns ALPH_FULL when every keep is in use, ALPH_GONE
 // when the actor is not on these cores or not alive.
-export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void, times: Word) -> Word {
+export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
+                             times: Word) -> Word {
   var out: Word = ALPH_FULL;
   var mine: AlphKeep* = 0;
   var was: int32 = l->gate.enter();

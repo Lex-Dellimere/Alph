@@ -1040,7 +1040,8 @@ fn alph_io_move(node: AlphNode*, p: AlphProc*, to: AlphSched*) {
 // here is the calling thread's scheduler (0 when none); p is QUEUED and on no
 // queue. returns false when an optional move (rehome, isolate) is refused while
 // p is damped. it does not push p.
-fn alph_place(node: AlphNode*, here: AlphSched*, p: AlphProc*, to: AlphSched*, reason: int64) -> bool {
+fn alph_place(node: AlphNode*, here: AlphSched*, p: AlphProc*, to: AlphSched*,
+              reason: int64) -> bool {
   var now: int64 = alph_now_ns();
   alph_flap_decay(p, now);
   if (reason == ALPH_PLACE_REHOME || reason == ALPH_PLACE_ISOLATE) {
@@ -1112,7 +1113,8 @@ fn alph_sched_give(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSched*)
 
 // as alph_sched_give, for a reason. returns false when the move was held back
 // (an optional one within the dwell): p is then still s's, unqueued.
-fn alph_sched_give_for(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSched*, reason: int64) -> bool {
+fn alph_sched_give_for(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSched*,
+                       reason: int64) -> bool {
   // p is QUEUED and off every queue: nobody else touches its home. set it
   // before the push makes it visible to the new home.
   if (!alph_place(node, s, p, to, reason)) {
@@ -1127,7 +1129,8 @@ fn alph_sched_give_for(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSch
 // activates one more scheduler at once when s has a queue and no active
 // scheduler is idle to take a share of it; see ALPH_RISE_QLEN.
 fn alph_sched_rise(s: AlphSched*, node: AlphNode*) {
-  if (s->bound != 0 || alph_atomic_load(&s->qlen) < ALPH_RISE_QLEN || alph_atomic_load(&node->hungry) != 0) {
+  if (s->bound != 0 || alph_atomic_load(&s->qlen) < ALPH_RISE_QLEN ||
+      alph_atomic_load(&node->hungry) != 0) {
     return;
   }
   var active: int64 = alph_atomic_load(&node->active);
@@ -1157,7 +1160,8 @@ fn alph_sched_working(s: AlphSched*) {
     }
     alph_atomic_store_sc(&s->work_at, t);
     var node: AlphNode* = (AlphNode*)s->node;
-    if (alph_atomic_load(&node->sysmon_idle) != 0 && alph_atomic_cas(&node->sysmon_idle, 1, 0) == 1) {
+    if (alph_atomic_load(&node->sysmon_idle) != 0 &&
+        alph_atomic_cas(&node->sysmon_idle, 1, 0) == 1) {
       // the watchdog backed off while the node idled: it looks again.
       alph_atomic_add(&node->sysmon_word, 1);
       alph_futex_wake(&node->sysmon_word, 1);
@@ -1277,7 +1281,8 @@ fn alph_wake_from(node: AlphNode*, p: AlphProc*, from: int64) {
                    alph_atomic_load(&s->sleeping) != 0) {
           var here: AlphSched* = alph_sender_sched(node, from);
           if (here != 0 && here != s && here->bound == 0 && alph_sched_active(node, here) &&
-              alph_atomic_load(&here->qlen) == 0 && alph_place(node, here, p, here, ALPH_PLACE_REHOME)) {
+              alph_atomic_load(&here->qlen) == 0 &&
+              alph_place(node, here, p, here, ALPH_PLACE_REHOME)) {
             s = here;
           }
         }
@@ -1461,7 +1466,8 @@ export fn alph_send_value<T>(ctx: AlphCtx*, to: int64, tag: int64, value: T*) ->
 
 // sends size bytes at data, copied, read with alph_msg_bytes. returns as
 // alph_send_value.
-export fn alph_send_bytes(ctx: AlphCtx*, to: int64, tag: int64, data: rawptr, size: int64) -> int64 {
+export fn alph_send_bytes(ctx: AlphCtx*, to: int64, tag: int64, data: rawptr,
+                          size: int64) -> int64 {
   return alph_send_raw(ctx->node, ctx->self, to, tag, 0, data, size);
 }
 
@@ -1505,7 +1511,8 @@ fn alph_request_from(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, data: raw
   }
   // a gone server needs no timer: the monitor delivers DOWN with ALPH_NOPROC.
   if (timeout_ms > 0) {
-    alph_hold_timer(alph_me(ctx), ref, alph_timer(ctx, timeout_ms, ctx->self, ALPH_TAG_TIMEOUT, ref, to));
+    alph_hold_timer(alph_me(ctx), ref,
+                    alph_timer(ctx, timeout_ms, ctx->self, ALPH_TAG_TIMEOUT, ref, to));
   }
   return ref;
 }
@@ -1530,7 +1537,8 @@ export fn alph_backlog(ctx: AlphCtx*) -> int64 {
 //
 // anything later for that ref is dropped. alph_demonitor(ctx, ref) gives up on
 // a request. the server answers with alph_reply.
-export fn alph_request(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, timeout_ms: int64) -> int64 {
+export fn alph_request(ctx: AlphCtx*, to: int64, tag: int64, arg: int64,
+                       timeout_ms: int64) -> int64 {
   return alph_request_raw(ctx, to, tag, arg, (rawptr)0, 0, timeout_ms);
 }
 
@@ -1768,10 +1776,12 @@ fn alph_timers_pop(h: AlphVec*) -> AlphSignal* {
     var left: int64 = i * 2 + 1;
     var right: int64 = left + 1;
     var least: int64 = i;
-    if (left < h->len && alph_timer_deadline(alph_vec_get(h, left)) < alph_timer_deadline(alph_vec_get(h, least))) {
+    if (left < h->len &&
+        alph_timer_deadline(alph_vec_get(h, left)) < alph_timer_deadline(alph_vec_get(h, least))) {
       least = left;
     }
-    if (right < h->len && alph_timer_deadline(alph_vec_get(h, right)) < alph_timer_deadline(alph_vec_get(h, least))) {
+    if (right < h->len &&
+        alph_timer_deadline(alph_vec_get(h, right)) < alph_timer_deadline(alph_vec_get(h, least))) {
       least = right;
     }
     if (least == i) {
@@ -2494,7 +2504,8 @@ fn alph_spawn_from(ctx: AlphCtx*, flags: int64, init_arg: int64, state: rawptr, 
   if ((flags & ALPH_MONITOR) != 0) {
     ref = alph_new_ref(ctx->node);
   }
-  var pid: int64 = alph_spawn_raw(ctx->node, ctx->self, flags, ref, 0, init_arg, state, size, handler);
+  var pid: int64 = alph_spawn_raw(ctx->node, ctx->self, flags, ref, 0, init_arg, state, size,
+                                  handler);
   if (pid == 0) {
     return 0;
   }
@@ -2524,42 +2535,51 @@ export fn alph_spawn(ctx: AlphCtx*, flags: int64,
 }
 
 // as alph_spawn, with a copy of *state as the state (read as (T*)ctx->state).
-export fn alph_spawn_value<T>(ctx: AlphCtx*, flags: int64, state: T*,
-                              handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_spawn_value<T>(
+    ctx: AlphCtx*, flags: int64, state: T*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   return alph_spawn_from(ctx, flags, 0, (rawptr)state, (int64)sizeof(T), handler);
 }
 
 // as alph_spawn, with a copy of size bytes at state as the state.
-export fn alph_spawn_bytes(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64,
-                           handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_spawn_bytes(
+    ctx: AlphCtx*, flags: int64, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   return alph_spawn_from(ctx, flags, 0, state, size, handler);
 }
 
 // spawns an actor whose INIT message carries arg: supervisors pass how many
 // times the child started before (0 the first time). otherwise as
 // alph_spawn_bytes.
-export fn alph_spawn_bytes_arg(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
-                               handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_spawn_bytes_arg(
+    ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   return alph_spawn_from(ctx, flags, arg, state, size, handler);
 }
 
 // spawns an actor with no state from outside the node: no parent, INIT from 0,
 // nothing linked. flags is 0 or ALPH_BOUND. returns the pid, or 0.
-export fn alph_node_spawn(node: AlphNode*, flags: int64,
-                          handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
-  return alph_root_add(node, alph_spawn_raw(node, 0, flags & ALPH_BOUND, 0, 0, 0, (rawptr)0, 0, handler));
+export fn alph_node_spawn(
+    node: AlphNode*, flags: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+  return alph_root_add(node, alph_spawn_raw(node, 0, flags & ALPH_BOUND, 0, 0, 0, (rawptr)0, 0,
+                                            handler));
 }
 
 // as alph_node_spawn, with a copy of *state as the state.
-export fn alph_node_spawn_value<T>(node: AlphNode*, flags: int64, state: T*,
-                                   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
-  return alph_root_add(node, alph_spawn_raw(node, 0, flags & ALPH_BOUND, 0, 0, 0, (rawptr)state, (int64)sizeof(T), handler));
+export fn alph_node_spawn_value<T>(
+    node: AlphNode*, flags: int64, state: T*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+  return alph_root_add(node, alph_spawn_raw(node, 0, flags & ALPH_BOUND, 0, 0, 0, (rawptr)state,
+                                            (int64)sizeof(T), handler));
 }
 
 // as alph_node_spawn, with a copy of size bytes at state as the state.
-export fn alph_node_spawn_bytes(node: AlphNode*, flags: int64, state: rawptr, size: int64,
-                                handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
-  return alph_root_add(node, alph_spawn_raw(node, 0, flags & ALPH_BOUND, 0, 0, 0, state, size, handler));
+export fn alph_node_spawn_bytes(
+    node: AlphNode*, flags: int64, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+  return alph_root_add(node, alph_spawn_raw(node, 0, flags & ALPH_BOUND, 0, 0, 0, state, size,
+                                            handler));
 }
 
 // a crash, or alph_exit_now, inside the hook ends the hook only.
@@ -2616,7 +2636,8 @@ fn alph_proc_exit(node: AlphNode*, p: AlphProc*, reason: int64) {
     alph_signal_link_exit(node, pid, alph_vec_get(&p->links, i), reason);
   }
   for i: int64 in 0..p->mon_refs.len {
-    alph_signal_down(node, pid, alph_vec_get(&p->mon_watchers, i), alph_vec_get(&p->mon_refs, i), reason);
+    alph_signal_down(node, pid, alph_vec_get(&p->mon_watchers, i), alph_vec_get(&p->mon_refs, i),
+                     reason);
   }
   var sig: int64 = alph_queue_pop(&p->signals);
   while (sig != 0) {
@@ -2981,7 +3002,8 @@ export fn alph_reg_update(ctx: AlphCtx*, reg: int64, key: string, value: int64) 
 
 // copies up to cap holders of key in reg into out and returns how many there
 // are (maybe more than cap). takes no lock; each may exit at any time.
-export fn alph_reg_lookup(ctx: AlphCtx*, reg: int64, key: string, out: AlphRegEntry*, cap: int64) -> int64 {
+export fn alph_reg_lookup(ctx: AlphCtx*, reg: int64, key: string, out: AlphRegEntry*,
+                          cap: int64) -> int64 {
   return alph_reg_find(ctx, ctx->node, (AlphReg*)reg, key, out, cap);
 }
 
@@ -2995,7 +3017,8 @@ export fn alph_reg_whereis(ctx: AlphCtx*, reg: int64, key: string) -> int64 {
   return one.pid;
 }
 
-fn alph_reg_gather(ctx: AlphCtx*, reg: int64, key: string, mask: int64, out: AlphRegEntry**) -> int64 {
+fn alph_reg_gather(ctx: AlphCtx*, reg: int64, key: string, mask: int64,
+                   out: AlphRegEntry**) -> int64 {
   var cap: int64 = 32;
   while (true) {
     var buf: AlphRegEntry* = (AlphRegEntry*)alph_scratch(ctx, cap * (int64)sizeof(AlphRegEntry));
@@ -4083,7 +4106,8 @@ export fn alph_ip4(a: int64, b: int64, c: int64, d: int64) -> int64 {
 // arm it with ALPH_IO_IN; on ALPH_TAG_IO call alph_tcp_accept until
 // ALPH_IO_AGAIN, then arm again. returns the handle, or a negative errno (-98
 // when the address is in use).
-export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64, flags: int64) -> int64 {
+export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64,
+                          flags: int64) -> int64 {
   var fd: int64 = alph_sys_tcp_socket();
   if (fd < 0) {
     return fd;
@@ -4240,7 +4264,8 @@ export fn alph_outq_init(q: AlphOutq*, limit: int64) {
 // crash, earlier handlers' bytes are still written but the crashing handler's
 // are dropped, as it may have corrupted them. returns ALPH_SENT, ALPH_FULL
 // (nothing queued), ALPH_NOMEM, or a negative errno from an early write.
-export fn alph_outq_send(ctx: AlphCtx*, q: AlphOutq*, h: int64, data: rawptr, size: int64) -> int64 {
+export fn alph_outq_send(ctx: AlphCtx*, q: AlphOutq*, h: int64, data: rawptr,
+                         size: int64) -> int64 {
   if (q->listed == 0) {
     q->mark = q->len;
   }
@@ -4565,7 +4590,8 @@ fn alph_raise_nofile() -> int64 {
   var lim: int64[2];
   lim[0] = 0;
   lim[1] = 0;
-  if (syscall(ALPH_SYS_PRLIMIT64, 0, ALPH_RLIMIT_NOFILE, 0, (int64)&lim[0]) != 0 || lim[0] >= lim[1]) {
+  if (syscall(ALPH_SYS_PRLIMIT64, 0, ALPH_RLIMIT_NOFILE, 0, (int64)&lim[0]) != 0 ||
+      lim[0] >= lim[1]) {
     return 0;
   }
   var old: int64 = lim[0];
@@ -4753,7 +4779,8 @@ export fn alph_proc_spawn(ctx: AlphCtx*, spec: AlphProcSpec*) -> int64 {
   if (err == 0) {
     pid = syscall(ALPH_SYS_CLONE, ALPH_SIGCHLD, 0, 0, 0, 0);
     if (pid == 0) {
-      alph_child_exec(path, (int64)spec->argv, env, (int64)spec->cwd, in_fd, out_fd, err_fd, own_group);
+      alph_child_exec(path, (int64)spec->argv, env, (int64)spec->cwd, in_fd, out_fd, err_fd,
+                      own_group);
     }
   }
   // the child has its ends; the parent closes its copies.
@@ -4868,8 +4895,9 @@ fn alph_drop_poison(p: AlphProc*) {
 // and its state as the crash left it, which may be corrupt. only _fail makes
 // the crash visible to links, monitors and supervisors. state is copied; a live
 // medic is kept. returns its pid, or 0.
-export fn alph_spawn_medic(ctx: AlphCtx*, state: rawptr, size: int64,
-                           handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_spawn_medic(
+    ctx: AlphCtx*, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   var p: AlphProc* = alph_me(ctx);
   var current: int64 = alph_atomic_load(&p->medic);
   if (current != 0 && alph_resolve(ctx->node, current) != 0) {
@@ -5110,7 +5138,8 @@ fn alph_signals_read(node: AlphNode*) {
   while (alph_sys_read(node->sigfd, (rawptr)&info[0], 128) == 128) {
     var signo: int64 = info[0] & (((int64)1 << 32) - 1);
     var pid: int64 = alph_atomic_load(&node->sig_pid);
-    if (pid != 0 && alph_signal(node, ALPH_SIG_TIMER, 0, pid, 0, signo, alph_atomic_load(&node->sig_tag))) {
+    if (pid != 0 &&
+        alph_signal(node, ALPH_SIG_TIMER, 0, pid, 0, signo, alph_atomic_load(&node->sig_tag))) {
       continue;
     }
     // nobody takes them: the first starts a shutdown, a second halts.
@@ -5744,7 +5773,8 @@ export fn alph_config(cfg: AlphConfig*) {
 
 // committed only when touched, so unused slots cost no memory.
 fn alph_map_zeroed(size: int64) -> int64 {
-  var got: int64 = syscall(ALPH_SYS_MMAP, 0, size, ALPH_PROT_READ_WRITE, ALPH_MAP_PRIVATE_ANONYMOUS, -1, 0);
+  var got: int64 = syscall(ALPH_SYS_MMAP, 0, size, ALPH_PROT_READ_WRITE, ALPH_MAP_PRIVATE_ANONYMOUS,
+                           -1, 0);
   if (got < 0) {
     return 0;
   }
@@ -5756,8 +5786,8 @@ fn alph_map_zeroed(size: int64) -> int64 {
 // starts the node; node must stay in place until alph_node_wait returns. cfg
 // is not kept. returns false when cfg is out of range or resources run out.
 export fn alph_node_start(node: AlphNode*, cfg: AlphConfig*) -> bool {
-  if (cfg->schedulers < 1 || cfg->max_actors < 1 || cfg->max_actors > 2147483647 || cfg->mailbox_size < 1 ||
-      cfg->max_handles < 1 || cfg->max_handles > 2147483647) {
+  if (cfg->schedulers < 1 || cfg->max_actors < 1 || cfg->max_actors > 2147483647 ||
+      cfg->mailbox_size < 1 || cfg->max_handles < 1 || cfg->max_handles > 2147483647) {
     return false;
   }
   memset((rawptr)node, 0, (int64)sizeof(AlphNode));
@@ -6036,7 +6066,8 @@ export fn alph_node_stats(node: AlphNode*, stats: AlphStats*) {
     stats->isolated = stats->isolated + ps->moves[ALPH_PLACE_ISOLATE];
     stats->stolen = stats->stolen + ps->moves[ALPH_PLACE_STEAL];
 
-    stats->moves_held = stats->moves_held + ps->held[ALPH_PLACE_REHOME] + ps->held[ALPH_PLACE_ISOLATE];
+    stats->moves_held = stats->moves_held + ps->held[ALPH_PLACE_REHOME] +
+                        ps->held[ALPH_PLACE_ISOLATE];
     stats->timers_heaped = stats->timers_heaped + ps->heaped;
     stats->isolate_no_spare = stats->isolate_no_spare + ps->no_spare;
   }

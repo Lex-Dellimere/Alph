@@ -358,7 +358,8 @@ fn alph_pool_purge(pool: AlphPool*, epoch: int64, decay: int64) -> int64 {
   var p: int64 = taken;
   while (p != 0) {
     var slab: AlphSlab* = (AlphSlab*)p;
-    syscall(ALPH_SYS_MADVISE, p + ALPH_PAGE_SIZE, ALPH_SLAB_SIZE - ALPH_PAGE_SIZE, ALPH_MADV_DONTNEED);
+    syscall(ALPH_SYS_MADVISE, p + ALPH_PAGE_SIZE, ALPH_SLAB_SIZE - ALPH_PAGE_SIZE,
+            ALPH_MADV_DONTNEED);
     bytes = bytes + ALPH_SLAB_SIZE - ALPH_PAGE_SIZE;
     p = slab->empty_next;
   }

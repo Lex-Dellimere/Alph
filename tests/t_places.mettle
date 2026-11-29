@@ -265,24 +265,28 @@ fn main() -> int32 {
   var ran1: Word = g_seats[0].ran;
   var ran2: Word = g_seats[1].ran;
   run(NO_GPU, SMALL, 40, 2, 0);
-  expect(g_boss.by_way[ALPH_CPU] == 40 && g_boss.gone == 0, "the cpu runs what the gpu cannot ({g_boss.by_way[ALPH_CPU]} of 40)");
+  expect(g_boss.by_way[ALPH_CPU] == 40 && g_boss.gone == 0,
+         "the cpu runs what the gpu cannot ({g_boss.by_way[ALPH_CPU]} of 40)");
   expect(g_gpu_tries == 1, "the gpu way is tried once ({g_gpu_tries})");
   expect(g_seats[0].ran > ran1 && g_seats[1].ran > ran2, "both cpu places take work");
 
   g_gpu_tries = 0;
   run(NOWHERE, SMALL, 3, 1, 0);
-  expect(g_boss.gone == 3 && g_boss.back == 3, "a kind no place can run is gone ({g_boss.gone} of 3)");
+  expect(g_boss.gone == 3 && g_boss.back == 3,
+         "a kind no place can run is gone ({g_boss.gone} of 3)");
   expect(g_gpu_tries == 1, "and its one way is tried once ({g_gpu_tries})");
 
   // twelve answers for a mailbox of eight: the rest wait at their places.
   run(QUICK, SMALL, 12, 12, 3000000);
-  expect(g_boss.back == 12 && g_boss.by_way[ALPH_CPU] == 12, "every answer arrives, the late ones too ({g_boss.back} of 12)");
+  expect(g_boss.back == 12 && g_boss.by_way[ALPH_CPU] == 12,
+         "every answer arrives, the late ones too ({g_boss.back} of 12)");
 
   // work travels, data stays. with its data on the host a job takes 20 us on
   // a core and 500 us on the gpu, sending the data up included.
   run_at(ALPH_CPU, HOMED, SMALL, 200, 2);
   var stayed_cpu: Word = g_boss.by_way[ALPH_CPU];
-  expect(stayed_cpu >= 120, "most jobs with their data on the host stay on the cores ({stayed_cpu} of 200)");
+  expect(stayed_cpu >= 120,
+         "most jobs with their data on the host stay on the cores ({stayed_cpu} of 200)");
 
   // with its data on the gpu the same job takes 100 us there and 420 us on a
   // core, bringing the data down included. a core never sees data still on the
@@ -290,25 +294,31 @@ fn main() -> int32 {
   g_brings = 0;
   run_at(ALPH_GPU, HOMED, SMALL, 200, 2);
   var stayed_gpu: Word = g_boss.by_way[ALPH_GPU];
-  expect(stayed_gpu >= 120, "most jobs with their data on the gpu stay on the gpu ({stayed_gpu} of 200)");
-  expect((Word)g_brings == g_boss.by_way[ALPH_CPU], "data is brought once for each job a core ran ({g_brings} for {g_boss.by_way[ALPH_CPU]})");
-  expect(g_cpu_saw_gpu_data == 0, "a core never runs on data still on the gpu ({g_cpu_saw_gpu_data} did)");
+  expect(stayed_gpu >= 120,
+         "most jobs with their data on the gpu stay on the gpu ({stayed_gpu} of 200)");
+  expect((Word)g_brings == g_boss.by_way[ALPH_CPU],
+         "data is brought once for each job a core ran ({g_brings} for {g_boss.by_way[ALPH_CPU]})");
+  expect(g_cpu_saw_gpu_data == 0,
+         "a core never runs on data still on the gpu ({g_cpu_saw_gpu_data} did)");
 
   // a kind only a core can run, on data that is on the gpu: this is how a
   // program asks for its data on the host.
   g_brings = 0;
   run_at(ALPH_GPU, TOUCH, SMALL, 10, 1);
-  expect(g_boss.by_way[ALPH_CPU] == 10 && g_brings == 10, "asking for data on the host brings it ({g_brings} of 10)");
+  expect(g_boss.by_way[ALPH_CPU] == 10 && g_brings == 10,
+         "asking for data on the host brings it ({g_brings} of 10)");
   expect(g_cpu_saw_gpu_data == 0, "and it is on the host when the core runs");
 
   run_at(ALPH_GPU, QUICK, SMALL, 3, 1);
-  expect(g_boss.gone == 3, "data that cannot be brought leaves no place to run ({g_boss.gone} of 3)");
+  expect(g_boss.gone == 3,
+         "data that cannot be brought leaves no place to run ({g_boss.gone} of 3)");
 
   g_brings = 0;
   g_places.kind(HOMED, &homed_cpu, &homed_gpu);
   g_places.bring(HOMED, &no_bring);
   run_at(ALPH_GPU, HOMED, LARGE, 30, 2);
-  expect(g_boss.by_way[ALPH_GPU] == 30 && g_boss.gone == 0, "when data cannot be brought the job runs where it is ({g_boss.by_way[ALPH_GPU]} of 30)");
+  expect(g_boss.by_way[ALPH_GPU] == 30 && g_boss.gone == 0,
+         "when data cannot be brought the job runs where it is ({g_boss.by_way[ALPH_GPU]} of 30)");
   expect(g_brings == 1, "a bring that fails is tried once ({g_brings})");
 
   var stray: AlphJob;
@@ -323,7 +333,8 @@ fn main() -> int32 {
   expect(g_places.on_core(&g_cores, 0, ALPH_CPU) == 0, "a full core gives no place");
   expect(g_places.count == 3, "and the places stay three ({g_places.count})");
   run(QUICK, SMALL, 40, 4, 0);
-  expect(g_boss.back == 40 && g_boss.by_way[ALPH_CPU] == 40, "jobs still run after a place could not be made ({g_boss.by_way[ALPH_CPU]} of 40)");
+  expect(g_boss.back == 40 && g_boss.by_way[ALPH_CPU] == 40,
+         "jobs still run after a place could not be made ({g_boss.by_way[ALPH_CPU]} of 40)");
 
   // a place with a limit holds no more than that. with eight asked for at once
   // and two places of one job each, the rest are refused at first, asked again,
@@ -332,8 +343,10 @@ fn main() -> int32 {
   g_places.limit(g_seats[1].pid, 1);
   g_over = 0;
   run(NO_GPU, SMALL, 30, 8, 0);
-  expect(g_boss.back == 30 && g_boss.by_way[ALPH_CPU] == 30, "every job is done by places with a limit ({g_boss.by_way[ALPH_CPU]} of 30)");
-  expect(g_boss.refused > 0, "a job that finds every place at its limit is refused for now ({g_boss.refused} times)");
+  expect(g_boss.back == 30 && g_boss.by_way[ALPH_CPU] == 30,
+         "every job is done by places with a limit ({g_boss.by_way[ALPH_CPU]} of 30)");
+  expect(g_boss.refused > 0,
+         "a job that finds every place at its limit is refused for now ({g_boss.refused} times)");
   expect(g_over == 0, "no place held more than its limit ({g_over} times)");
   expect(g_places.limit(12345, 1) == ALPH_GONE, "a limit for no place is gone");
   g_places.limit(g_seats[0].pid, 0);
@@ -342,6 +355,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("places ok: small jobs {small_cpu}/300 on the cpu, large jobs {large_gpu}/100 on the gpu, jobs stay with their data {stayed_cpu}/200 and {stayed_gpu}/200");
+  println("places ok: small jobs {small_cpu}/300 on the cpu, " +
+          "large jobs {large_gpu}/100 on the gpu, " +
+          "jobs stay with their data {stayed_cpu}/200 and {stayed_gpu}/200");
   return 0;
 }

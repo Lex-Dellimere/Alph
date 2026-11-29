@@ -222,7 +222,8 @@ fn alph_place_size(size: Word) -> Word {
 }
 
 // places holds room places, kinds holds count kinds.
-export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace*, room: Word, kinds: AlphKind*, count: Word) {
+export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace*, room: Word, kinds: AlphKind*,
+                               count: Word) {
   p->gate.init();
   p->places = places;
   p->room = room;
@@ -301,7 +302,8 @@ export fn AlphPlaces_bring__ptr(p: AlphPlaces*, kind: Word, bring: fn(AlphJob*) 
 
 // calls fit with the job, the place's way and ctx when a place is picked, on
 // the asking thread. it may change what the job carries. call it after kind.
-export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void, ctx: rawptr) {
+export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void,
+                              ctx: rawptr) {
   p->kinds[kind].fit = fit;
   p->kinds[kind].fit_ctx = ctx;
 }
@@ -475,7 +477,8 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
 // a new place on one core; a gpu's place needs a core to itself, as a gpu
 // belongs to the thread that opened it. returns its pid, 0 when the core or the
 // places are full. set places up one at a time.
-export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word, way: Word) -> Word {
+export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word,
+                                  way: Word) -> Word {
   var x: AlphPlace* = p->add(way);
   if (x == 0) {
     return 0;
@@ -580,7 +583,8 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
       // none.
       continue;
     }
-    if (x->way == ALPH_FAR && job->count > ALPH_PARCEL_BYTES && (p->link == 0 || (x->too_big != 0 && job->count >= x->too_big))) {
+    if (x->way == ALPH_FAR && job->count > ALPH_PARCEL_BYTES &&
+        (p->link == 0 || (x->too_big != 0 && job->count >= x->too_big))) {
       continue;
     }
     var row: Word = alph_place_row(job, x->way);
@@ -861,7 +865,8 @@ fn alph_place_send_once(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
     if (job->count > ALPH_PARCEL_BYTES) {
       with = ALPH_WORK_ONCE_LONG;
     }
-    return p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes, job->count);
+    return p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes,
+                              job->count);
   }
   var ask: AlphMsg = { tag: ALPH_WORK_ONCE, from: a->pid, arg: job->in, ref: job->far_ref };
   return a->node->put(job->far_to, &ask);
@@ -913,7 +918,8 @@ fn alph_place_shut_far(p: AlphPlaces*, x: AlphPlace*, kind: Word) {
 }
 
 fn alph_place_look_later(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
-  if (p->time != 0 && x->looking == 0 && x->open != 0 && p->time->after(LOOK_MS, a->pid, ALPH_LOOK, 0) > 0) {
+  if (p->time != 0 && x->looking == 0 && x->open != 0 &&
+      p->time->after(LOOK_MS, a->pid, ALPH_LOOK, 0) > 0) {
     x->looking = 1;
   }
 }
@@ -974,7 +980,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
     m->tag = ALPH_REFUSED;
     m->arg = ALPH_GONE;
   }
-  if (m->tag == ALPH_WORKED || m->tag == ALPH_REFUSED || m->tag == ALPH_WORKED_BYTES || m->tag == ALPH_WORKED_LONG) {
+  if (m->tag == ALPH_WORKED || m->tag == ALPH_REFUSED || m->tag == ALPH_WORKED_BYTES ||
+      m->tag == ALPH_WORKED_LONG) {
     var parcel: AlphParcel* = 0;
     var whole: AlphLong* = 0;
     var got: uint8* = 0;
@@ -998,7 +1005,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       before = job;
       job = job->next;
     }
-    if (job != 0 && job->far_ref >= ONCE && m->tag == ALPH_REFUSED && m->arg == ALPH_FULL && job->far_resent != 0) {
+    if (job != 0 && job->far_ref >= ONCE && m->tag == ALPH_REFUSED && m->arg == ALPH_FULL &&
+        job->far_resent != 0) {
       // another copy may have been taken: only an answer settles it.
       job = 0;
     }
@@ -1250,7 +1258,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         if (job->count > ALPH_PARCEL_BYTES) {
           with = ALPH_WORK_LONG;
         }
-        out = p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes, job->count);
+        out = p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes,
+                                 job->count);
       } else {
         out = a->node->put(job->far_to, &ask);
       }

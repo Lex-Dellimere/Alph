@@ -52,7 +52,8 @@ export fn alph_sys_epoll_wait(ep: int64, events: rawptr, max: int64, timeout_ms:
 
 // epoll_pwait2 (linux 5.11): the timeout is in nanoseconds (negative: no
 // limit). returns -38 (enosys) on older kernels.
-export fn alph_sys_epoll_wait_ns(ep: int64, events: rawptr, max: int64, timeout_ns: int64) -> int64 {
+export fn alph_sys_epoll_wait_ns(ep: int64, events: rawptr, max: int64,
+                                 timeout_ns: int64) -> int64 {
   if (timeout_ns < 0) {
     return syscall(ALPH_SYS_EPOLL_PWAIT2, ep, (int64)events, max, 0, 0, 8);
   }
@@ -96,7 +97,8 @@ export fn alph_sys_sockaddr(addr: uint8*, ip4: int64, port: int64) {
 
 // non-blocking, closed on exec. returns the descriptor or a negative errno.
 export fn alph_sys_tcp_socket() -> int64 {
-  return syscall(ALPH_SYS_SOCKET, ALPH_AF_INET, ALPH_SOCK_STREAM | ALPH_SOCK_NONBLOCK | ALPH_SOCK_CLOEXEC, 0);
+  return syscall(ALPH_SYS_SOCKET, ALPH_AF_INET,
+                 ALPH_SOCK_STREAM | ALPH_SOCK_NONBLOCK | ALPH_SOCK_CLOEXEC, 0);
 }
 
 // returns 0 or a negative errno.

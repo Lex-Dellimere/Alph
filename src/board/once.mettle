@@ -48,7 +48,8 @@ fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
 // the machines must ask for the kind the same way (AlphMachine_once). returns
 // ALPH_OK, ALPH_FULL when no actor is left, or ALPH_GONE for a kind outside 0
 // to 7 or one shared already.
-export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word, once: AlphBoardOnce*) -> Word {
+export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word,
+                                    once: AlphBoardOnce*) -> Word {
   if (kind < 0 || kind >= 8 || b->workers[kind] != 0) {
     return ALPH_GONE;
   }

@@ -214,7 +214,8 @@ fn main() -> int32 {
   var h: uint8[64];
   var tv: int64[2];
   s.notes = 0;
-  expect(syscall(ALPH_NR_SOCKETPAIR, 1, 1, 0, (int64)&ends[0]) == 0, "a pair of sockets for the line");
+  expect(syscall(ALPH_NR_SOCKETPAIR, 1, 1, 0, (int64)&ends[0]) == 0,
+         "a pair of sockets for the line");
   var mine: int64 = (int64)(*(int32*)&ends[0]);
   g_fd = (int64)(*((int32*)&ends[0] + 1));
   tv[0] = 1;
@@ -253,7 +254,8 @@ fn main() -> int32 {
   header(ACK, 0, 2, 9, 0);
   settle();
   if (hear_header(&h[0], "an answer to a side that does not know this run")) {
-    expect(h[0] == (uint8)ACK && h[3] == 1 && h[4] == 9, "this run is life 1, and the other is 9 ({h[3]}, {h[4]})");
+    expect(h[0] == (uint8)ACK && h[3] == 1 && h[4] == 9,
+           "this run is life 1, and the other is 9 ({h[3]}, {h[4]})");
   }
   expect(g_sure.held == 4, "nothing is heeded from a side that does not know this run");
 
@@ -330,7 +332,8 @@ fn main() -> int32 {
       }
     }
   }
-  expect(again == 3 && g_sure.resent == 3, "three kept are sent again on the second tick ({again}, {g_sure.resent})");
+  expect(again == 3 && g_sure.resent == 3,
+         "three kept are sent again on the second tick ({again}, {g_sure.resent})");
   expect(asked, "and the other side is asked to send again");
 
   // the other side asks: it has up to 4, so number 5 is sent again.
@@ -372,18 +375,21 @@ fn main() -> int32 {
     speak(&f2[0], message(&f2[0], 200 + (int64)i));
   }
   Sleep(100);
-  expect(g_sure.got == 9, "a message for a full mailbox is not said to be had (had up to {g_sure.got})");
+  expect(g_sure.got == 9,
+         "a message for a full mailbox is not said to be had (had up to {g_sure.got})");
   settle();
   expect(s.notes == 12, "the eight that fitted arrive ({s.notes - 4})");
   header(MSG, 10, 1, 2, 1);
   speak(&f2[0], message(&f2[0], 210));
   settle();
-  expect(s.notes == 13 && g_sure.got == 10, "and the ninth, sent again, arrives too ({s.notes - 4} of 9)");
+  expect(s.notes == 13 && g_sure.got == 10,
+         "and the ninth, sent again, arrives too ({s.notes - 4} of 9)");
 
   syscall(ALPH_NR_CLOSE, g_fd);
   if (g_failures != 0) {
     return 1;
   }
-  println("tether sure ok: numbered, acked, full at 4, sent again on tick and when asked, a new run started afresh, nothing lost to a full mailbox");
+  println("tether sure ok: numbered, acked, full at 4, sent again on tick and when asked, " +
+          "a new run started afresh, nothing lost to a full mailbox");
   return 0;
 }

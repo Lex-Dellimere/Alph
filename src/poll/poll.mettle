@@ -240,7 +240,8 @@ export fn AlphPoll_init__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room
 
 // as init, for a great many descriptors: an ear is set up when first reached,
 // so the array costs memory only as far as the descriptors go.
-export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room: Word) -> Word {
+export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
+                                  room: Word) -> Word {
   p->gate.init();
   p->node = node;
   p->ears = ears;
@@ -267,7 +268,8 @@ export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
 // on the descriptors when idle and looks between messages when busy. only this
 // node's own actors can be told, and want and forget are for its handlers. call
 // it before the node runs, and stop after it has stopped.
-export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room: Word) -> Word {
+export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
+                                 room: Word) -> Word {
   var event: AlphEpollEvent;
   p->gate.init();
   p->node = node;

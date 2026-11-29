@@ -132,7 +132,8 @@ export fn alph_mailbox_set_limit(mb: AlphMailbox*, limit: int64) {
 
 // messages waiting, roughly: senders may be mid-way.
 export fn alph_mailbox_count(mb: AlphMailbox*) -> int64 {
-  var n: int64 = alph_mb_count(alph_atomic_load(&mb->enq)) - alph_mb_count(alph_atomic_load(&mb->deq));
+  var n: int64 = alph_mb_count(alph_atomic_load(&mb->enq)) -
+                 alph_mb_count(alph_atomic_load(&mb->deq));
   if (n < 0) {
     return 0;
   }
@@ -168,7 +169,9 @@ fn alph_mailbox_put(mb: AlphMailbox*, m: AlphMsg*, limited: bool, sent_at: int64
       alph_cpu_relax();  // the end mark: the next segment is being linked
       continue;
     }
-    if (limited && alph_mb_count(pos) - alph_mb_count(alph_atomic_load(&mb->deq)) >= alph_atomic_load(&mb->limit)) {
+    if (limited &&
+        alph_mb_count(pos) - alph_mb_count(alph_atomic_load(&mb->deq)) >=
+            alph_atomic_load(&mb->limit)) {
       alph_seg_keep(mb, fresh);
       return false;
     }

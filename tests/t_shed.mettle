@@ -211,7 +211,8 @@ fn tsh_run(clients: int64, mode: int64, total: int64) {
     c.mode = mode;
     c.total = total;
     c.server = tsh_server;
-    expect(alph_node_spawn_value<TshClient>(&g_node, 0, &c, &client) != 0, "a client could be spawned");
+    expect(alph_node_spawn_value<TshClient>(&g_node, 0, &c, &client) != 0,
+           "a client could be spawned");
   }
 }
 
@@ -232,7 +233,8 @@ fn shed_count() -> int64 {
 
 fn control(tag: int64) {
   var want: int64 = alph_atomic_load(&tsh_ack) + 1;
-  expect(alph_node_send(&g_node, tsh_server, tag, 0) == ALPH_SENT, "a control message could be sent");
+  expect(alph_node_send(&g_node, tsh_server, tag, 0) == ALPH_SENT,
+         "a control message could be sent");
   for i: int64 in 0..2000 {
     if (alph_atomic_load(&tsh_ack) >= want) {
       break;
@@ -248,9 +250,12 @@ fn check_answers(total: int64, phase: string) {
   expect(alph_atomic_load(&tsh_unsent) == 0, "{phase}: no request was refused");
   expect(alph_atomic_load(&tsh_bad) == 0, "{phase}: no DOWN or TIMEOUT");
   expect(alph_atomic_load(&tsh_unknown) == 0, "{phase}: no duplicate or unknown answer");
-  expect(alph_atomic_load(&tsh_client_bad) == 0, "{phase}: every client got one answer per request");
-  expect(alph_atomic_load(&tsh_reply) + alph_atomic_load(&tsh_busy) == total, "{phase}: every request was answered");
-  expect(alph_atomic_load(&tsh_reply) == alph_atomic_load(&tsh_served), "{phase}: replies match what the server served");
+  expect(alph_atomic_load(&tsh_client_bad) == 0,
+         "{phase}: every client got one answer per request");
+  expect(alph_atomic_load(&tsh_reply) + alph_atomic_load(&tsh_busy) == total,
+         "{phase}: every request was answered");
+  expect(alph_atomic_load(&tsh_reply) == alph_atomic_load(&tsh_served),
+         "{phase}: replies match what the server served");
 }
 
 fn main() -> int32 {
@@ -325,7 +330,10 @@ fn main() -> int32 {
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
   if (g_failures != 0) {
-    println("flood: {served} served, {busy} busy; plain: {sent} sent, {handled} handled, {dropped} shed; last phase: reply {tsh_reply}, busy {tsh_busy}, bad {tsh_bad}, unknown {tsh_unknown}, unsent {tsh_unsent}, client_bad {tsh_client_bad}, done {tsh_done}");
+    println("flood: {served} served, {busy} busy; plain: {sent} sent, " +
+            "{handled} handled, {dropped} shed; last phase: reply {tsh_reply}, " +
+            "busy {tsh_busy}, bad {tsh_bad}, unknown {tsh_unknown}, " +
+            "unsent {tsh_unsent}, client_bad {tsh_client_bad}, done {tsh_done}");
     return 1;
   }
   println("shed ok: {served} served, {busy} busy ({refused} refused by their senders)");

@@ -85,7 +85,8 @@ fn alph_map_fill(ctx: AlphCtx*, mp: AlphTaskMap*) {
   while (mp->running < mp->max && mp->next < mp->count) {
     var i: int64 = mp->next;
     mp->next = mp->next + 1;
-    var ref: int64 = alph_task(ctx, alph_map_item(mp, ctx, i), mp->item_size, mp->item_timeout_ms, mp->work);
+    var ref: int64 = alph_task(ctx, alph_map_item(mp, ctx, i), mp->item_size, mp->item_timeout_ms,
+                               mp->work);
     if (ref <= 0) {
       mp->failed = mp->failed + 1;
       mp->finished = mp->finished + 1;
@@ -161,9 +162,10 @@ fn alph_map_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 // max_tasks at once, each given item_timeout_ms; timeout_ms bounds the whole
 // map (0 means no limit for both). answered by ALPH_TAG_TASK_ALL, or
 // ALPH_TAG_DOWN if the coordinator crashes. returns the ref, or as alph_task.
-export fn alph_task_map(ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
-                        item_timeout_ms: int64, timeout_ms: int64,
-                        work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_task_map(
+    ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
+    item_timeout_ms: int64, timeout_ms: int64,
+    work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {
   if (count < 0 || item_size < 0 || max_tasks < 1) {
     return 0;
   }

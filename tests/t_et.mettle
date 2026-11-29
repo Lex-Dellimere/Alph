@@ -279,7 +279,8 @@ fn main() -> int32 {
   var far4: int64 = setup(&p, 2);
   write_out(far4, 50, 50);
   wait_bytes(50, 3000);
-  expect(alph_atomic_load(&g_bytes) == 50, "raw-fd owner reading 1 byte at a time got all 50 ({g_bytes})");
+  expect(alph_atomic_load(&g_bytes) == 50,
+         "raw-fd owner reading 1 byte at a time got all 50 ({g_bytes})");
   var st1: AlphStats;
   alph_node_stats(&g_node, &st1);
   expect(st1.io_demoted == st0.io_demoted + 1, "the raw-fd handle counted as demoted");
@@ -289,7 +290,8 @@ fn main() -> int32 {
   write_out(far5, 10, 10);
   thread_sleep_ms(100);
   var ios: int64 = alph_atomic_load(&g_ios);
-  expect(ios >= 1 && ios < 10, "an owner ignoring readable was told a few times, not over and over ({ios})");
+  expect(ios >= 1 && ios < 10,
+         "an owner ignoring readable was told a few times, not over and over ({ios})");
   syscall(3, far5);
 
   var far6: int64 = setup(&p, 4);
@@ -316,7 +318,8 @@ fn main() -> int32 {
       thread_sleep_ms(1);
     }
   }
-  expect(got == 4194304 && alph_atomic_load(&g_sent_all) == 1, "the write finished once the peer read ({got} of 4194304)");
+  expect(got == 4194304 && alph_atomic_load(&g_sent_all) == 1,
+         "the write finished once the peer read ({got} of 4194304)");
   syscall(3, far7);
 
   var far8: int64 = setup(&p, 5);
@@ -332,7 +335,8 @@ fn main() -> int32 {
   var st3: AlphStats;
   alph_node_stats(&g_node, &st3);
   expect(st3.io_hup_rearms - st2.io_hup_rearms > 100,
-         "one arming again after a close spins, and io_hup_rearms shows it ({st3.io_hup_rearms - st2.io_hup_rearms})");
+         "one arming again after a close spins, and io_hup_rearms shows it " +
+         "({st3.io_hup_rearms - st2.io_hup_rearms})");
 
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);

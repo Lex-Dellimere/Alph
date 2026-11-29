@@ -117,9 +117,11 @@ fn main() -> int32 {
   for i in 0..1000 {
     answered = answered + (Word)t.seen[i];
   }
-  expect(answered == PIECES && t.twice == 0, "every piece is answered once ({answered} of {PIECES}, {t.twice} twice)");
+  expect(answered == PIECES && t.twice == 0,
+         "every piece is answered once ({answered} of {PIECES}, {t.twice} twice)");
   expect(t.wrong == 0, "with the right result ({t.wrong} wrong)");
-  expect(g_batch.by_way[ALPH_CPU] == PIECES, "all on this machine's cores ({g_batch.by_way[ALPH_CPU]})");
+  expect(g_batch.by_way[ALPH_CPU] == PIECES,
+         "all on this machine's cores ({g_batch.by_way[ALPH_CPU]})");
   expect(t.notes == 2, "mail that is not the batch's is left to the actor ({t.notes} of 2)");
   expect(g_m.seats[0].ran > 0 && g_m.seats[1].ran > 0, "both cores that take work took some");
 
@@ -131,14 +133,16 @@ fn main() -> int32 {
   for i in 0..1000 {
     answered = answered + (Word)t.seen[i];
   }
-  expect(answered == 100 && t.wrong == 0 && g_batch.over(), "a batch can be begun again ({answered} of 100)");
+  expect(answered == 100 && t.wrong == 0 && g_batch.over(),
+         "a batch can be begun again ({answered} of 100)");
 
   clear(&t);
   s.kind = NOWHERE;
   s.total = 5;
   g_m.cores.send(pid, GO, 0);
   g_m.run();
-  expect(t.gone == 5 && g_batch.gone == 5 && g_batch.over(), "pieces no place can run come back as gone ({t.gone} of 5)");
+  expect(t.gone == 5 && g_batch.gone == 5 && g_batch.over(),
+         "pieces no place can run come back as gone ({t.gone} of 5)");
 
   clear(&t);
   s.kind = DOUBLE;
@@ -146,7 +150,8 @@ fn main() -> int32 {
   g_m.cores.send(pid, GO, 0);
   g_m.run();
   expect(g_batch.over() && g_batch.back == 0, "a batch of no pieces is over at once");
-  expect(g_m.share(8) == ALPH_GONE && g_m.share(-1) == ALPH_GONE, "a kind that is not 0 to 7 cannot be shared");
+  expect(g_m.share(8) == ALPH_GONE && g_m.share(-1) == ALPH_GONE,
+         "a kind that is not 0 to 7 cannot be shared");
 
   // with 40 slots, a core is sent at most two waiting pieces.
   clear(&t);
@@ -159,7 +164,9 @@ fn main() -> int32 {
   for i in 0..1000 {
     answered = answered + (Word)t.seen[i];
   }
-  expect(answered == PIECES && t.twice == 0 && t.wrong == 0, "with more room every piece is still answered once ({answered} of {PIECES}, {t.twice} twice, {t.wrong} wrong)");
+  expect(answered == PIECES && t.twice == 0 && t.wrong == 0,
+         "with more room every piece is still answered once ({answered} of {PIECES}, {t.twice} " +
+         "twice, {t.wrong} wrong)");
   expect(g_most >= 1 && g_most <= 2, "and no more than two wait at a core ({g_most})");
 
   clear(&t);
@@ -168,8 +175,10 @@ fn main() -> int32 {
   for i in 0..1000 {
     answered = answered + (Word)t.seen[i];
   }
-  expect(undone == 0 && answered == 300 && t.twice == 0 && t.wrong == 0, "work does every piece and returns ({answered} of 300, {undone} not done)");
-  expect(g_m.worked.by_way[ALPH_CPU] == 300, "and its batch is the program's to read ({g_m.worked.by_way[ALPH_CPU]})");
+  expect(undone == 0 && answered == 300 && t.twice == 0 && t.wrong == 0,
+         "work does every piece and returns ({answered} of 300, {undone} not done)");
+  expect(g_m.worked.by_way[ALPH_CPU] == 300,
+         "and its batch is the program's to read ({g_m.worked.by_way[ALPH_CPU]})");
   clear(&t);
   undone = g_m.work(NOWHERE, 5, 0, &took, (rawptr)&t);
   expect(undone == 5 && t.gone == 5, "work says how many pieces were not done ({undone} of 5)");
@@ -178,12 +187,14 @@ fn main() -> int32 {
   expect(undone == 0, "work of no pieces returns at once");
   clear(&t);
   undone = g_m.work(DOUBLE, 40, &fill, &took, (rawptr)&t);
-  expect(undone == 0 && t.wrong == 0 && t.twice == 0, "and work can be called again ({t.wrong} wrong)");
+  expect(undone == 0 && t.wrong == 0 && t.twice == 0,
+         "and work can be called again ({t.wrong} wrong)");
 
   g_m.shut();
   if (g_failures != 0) {
     return 1;
   }
-  println("batch ok: {PIECES} pieces answered once each, then 100 more, then 5 that no place could run");
+  println("batch ok: {PIECES} pieces answered once each, then 100 more, then 5 that " +
+          "no place could run");
   return 0;
 }

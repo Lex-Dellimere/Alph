@@ -65,7 +65,8 @@ fn trx_kind_count(ev: AlphRxEvent*, n: int64, kind: int64) -> int64 {
 fn trx_begin() {
   expect(alph_rx_init(&trx_r), "reactor starts");
   var fds: int32[2];
-  expect(syscall(ALPH_SYS_PIPE2, (int64)&fds[0], ALPH_O_NONBLOCK | ALPH_O_CLOEXEC) == 0, "pipe created");
+  expect(syscall(ALPH_SYS_PIPE2, (int64)&fds[0], ALPH_O_NONBLOCK | ALPH_O_CLOEXEC) == 0,
+         "pipe created");
   trx_pipe_r = (int64)fds[0];
   trx_pipe_w = (int64)fds[1];
 }
@@ -96,11 +97,13 @@ fn trx_levels() {
   var ev: AlphRxEvent[16];
   trx_begin();
   expect(alph_rx_add(&trx_r, trx_pipe_r, ALPH_RX_READ, ALPH_RX_LEVEL, 11) == 0, "level add");
-  expect(alph_rx_add(&trx_r, trx_pipe_r, ALPH_RX_READ, ALPH_RX_LEVEL, 11) == -17, "adding twice is EEXIST");
+  expect(alph_rx_add(&trx_r, trx_pipe_r, ALPH_RX_READ, ALPH_RX_LEVEL, 11) == -17,
+         "adding twice is EEXIST");
   expect(trx_wait(&ev[0], 0) == 0, "level: nothing before a write");
   trx_put();
   var n: int64 = trx_wait(&ev[0], 100 * TRX_MS);
-  expect(trx_fd_count(&ev[0], n, 11) == 1 && ev[0].kind == ALPH_RX_FD, "level: reported after a write");
+  expect(trx_fd_count(&ev[0], n, 11) == 1 && ev[0].kind == ALPH_RX_FD,
+         "level: reported after a write");
   expect((trx_fd_mask(&ev[0], n, 11) & ALPH_RX_READ) != 0, "level: READ bit set");
   n = trx_wait(&ev[0], 100 * TRX_MS);
   expect(trx_fd_count(&ev[0], n, 11) == 1, "level: reported again without reading");
@@ -119,7 +122,8 @@ fn trx_oneshot() {
   expect(trx_fd_count(&ev[0], n, 12) == 1, "oneshot: reported once");
   n = trx_wait(&ev[0], 2 * TRX_MS);
   expect(trx_fd_count(&ev[0], n, 12) == 0, "oneshot: not reported again");
-  expect(alph_rx_modify(&trx_r, trx_pipe_r, ALPH_RX_READ, ALPH_RX_ONESHOT, 12) == 0, "oneshot: modify");
+  expect(alph_rx_modify(&trx_r, trx_pipe_r, ALPH_RX_READ, ALPH_RX_ONESHOT, 12) == 0,
+         "oneshot: modify");
   n = trx_wait(&ev[0], 100 * TRX_MS);
   expect(trx_fd_count(&ev[0], n, 12) == 1, "oneshot: reported again after re-arming");
   n = trx_wait(&ev[0], 2 * TRX_MS);
@@ -383,7 +387,8 @@ fn trx_fallback() {
     }
   }
   expect(worst < 5 * TRX_MS, "fallback: within 5 ms ({worst} ns)");
-  expect(trx_fds() == base + 3, "fallback: the timerfd is the third descriptor ({trx_fds() - base})");
+  expect(trx_fds() == base + 3,
+         "fallback: the timerfd is the third descriptor ({trx_fds() - base})");
   alph_rx_free(&r);
   expect(trx_fds() == base, "fallback: freed, none left ({trx_fds() - base})");
   println("fallback 300 us timer: worst {worst} ns");

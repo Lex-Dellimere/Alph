@@ -54,7 +54,8 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool {
     for i in 0..8 {
       var working: bool = false;
       for j in 0..4 {
-        if (o->asker[i] != 0 && o->ref[(Word)i * 4 + (Word)j] != 0 && o->busy[(Word)i * 4 + (Word)j] != 0) {
+        if (o->asker[i] != 0 && o->ref[(Word)i * 4 + (Word)j] != 0 &&
+            o->busy[(Word)i * 4 + (Word)j] != 0) {
           working = true;
         }
       }

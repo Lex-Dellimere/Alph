@@ -124,7 +124,8 @@ fn main() -> int32 {
     return 1;
   }
   if (hard <= LOW && hard >= 0) {
-    println("limits skipped: the hard limit is {hard}, too low to lower the soft limit meaningfully");
+    println("limits skipped: the hard limit is {hard}, too low to lower the soft " +
+            "limit meaningfully");
     return 0;
   }
   var cfg: AlphConfig;
@@ -147,19 +148,23 @@ fn main() -> int32 {
   cfg.keep_fd_limit = 0;
   expect(alph_node_start(&g_node, &cfg), "L2: node started");
   var s_raised: int64 = limits(&hard);
-  expect(s_raised == hard, "L2: the default config raised the soft limit to the hard one ({s_raised} of {hard})");
+  expect(s_raised == hard,
+         "L2: the default config raised the soft limit to the hard one ({s_raised} of {hard})");
 
   var b: Boss;
   memset((rawptr)&b, 0, (int64)sizeof(Boss));
   expect(alph_node_spawn_value<Boss>(&g_node, 0, &b, &boss) != 0, "L3: actor spawned");
   alph_node_wait(&g_node);
   var child: int64 = child_value();
-  expect(alph_atomic_load(&g_soft_in_child_done) == 1, "L3: the child ended and its output was read");
+  expect(alph_atomic_load(&g_soft_in_child_done) == 1,
+         "L3: the child ended and its output was read");
   expect(g_code == 0, "L3: the child exited with {g_code}");
   expect(child == LOW, "L3: the child's limit is {child}, the old soft limit {LOW} was expected");
-  expect(g_soft_after == hard, "L3: the parent's soft limit is {g_soft_after} after the child, {hard} expected");
+  expect(g_soft_after == hard,
+         "L3: the parent's soft limit is {g_soft_after} after the child, {hard} expected");
   var s_after: int64 = limits(&hard);
-  expect(s_after == hard, "L3: the parent's soft limit is {s_after} after the node, {hard} expected");
+  expect(s_after == hard,
+         "L3: the parent's soft limit is {s_after} after the node, {hard} expected");
 
   expect(alph_node_start(&g_node, &cfg), "L4: second node started");
   var s_second: int64 = limits(&hard);
@@ -172,6 +177,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("limits ok: hard {hard}, soft {soft0} -> {LOW} -> kept {s_keep} -> raised {s_raised}, child {child}, parent after child {g_soft_after}, second node {s_second}");
+  println("limits ok: hard {hard}, soft {soft0} -> {LOW} -> kept {s_keep} -> raised {s_raised}, " +
+          "child {child}, parent after child {g_soft_after}, second node {s_second}");
   return 0;
 }

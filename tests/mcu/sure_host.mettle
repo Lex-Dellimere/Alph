@@ -199,7 +199,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   if (listening >= 0) {
     alph_close(listening);
   }
-  println("{s.answered} answered in order, {s.bad} wrong, {s.fulls} sends refused while four were kept, {g_sure.resent} sent again, {g_tether.dropped} frames dropped");
+  println("{s.answered} answered in order, {s.bad} wrong, {s.fulls} sends refused while " +
+          "four were kept, {g_sure.resent} sent again, {g_tether.dropped} frames dropped");
   if (s.answered != s.rounds || s.bad != 0 || s.late != 0 || (mode == 108 && s.fulls == 0)) {
     println("FAIL");
     return 1;

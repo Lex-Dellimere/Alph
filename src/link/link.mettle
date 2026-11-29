@@ -490,7 +490,8 @@ fn alph_pid_index(pid: Word) -> uint32 {
 }
 
 fn alph_pid_of(place: uint32, gen: uint32, index: uint32) -> Word {
-  return (Word)(((int64)place << ALPH_PLACE_SHIFT) | ((int64)gen << ALPH_INDEX_BITS) | (int64)index);
+  return (Word)(((int64)place << ALPH_PLACE_SHIFT) | ((int64)gen << ALPH_INDEX_BITS) |
+                (int64)index);
 }
 
 // one that does not fit would spill into its neighbour and name some other
@@ -503,7 +504,8 @@ fn alph_pid_fits(place: uint32, gen: uint32, index: uint32) -> bool {
 
 // ALPH_FULL when too many messages to that machine wait for its word, or no
 // parcel is left for its bytes.
-fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint8*, count: Word) -> Word {
+fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint8*,
+                  count: Word) -> Word {
   var parcel: AlphParcel* = 0;
   if (count > 0) {
     parcel = alph_link_parcel(l, (Word)(l->parcel_room / 2));
@@ -744,10 +746,14 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     p->again_ms = SOON_MS;
   }
   p->gate.leave(was);
-  if ((k->kind != MAIL && k->kind != PARCEL && k->kind != PART && k->kind != LONG && k->kind != VOID) || got < MAIL_BYTES) {
+  if ((k->kind != MAIL && k->kind != PARCEL && k->kind != PART && k->kind != LONG &&
+       k->kind != VOID) ||
+      got < MAIL_BYTES) {
     return;
   }
-  if ((k->kind == PARCEL || k->kind == PART) && ((Word)(int64)k->unused > ALPH_PARCEL_BYTES || k->unused == 0 || got < MAIL_BYTES + (int64)k->unused)) {
+  if ((k->kind == PARCEL || k->kind == PART) &&
+      ((Word)(int64)k->unused > ALPH_PARCEL_BYTES || k->unused == 0 ||
+       got < MAIL_BYTES + (int64)k->unused)) {
     return;
   }
   if (k->seq != p->got + 1) {
@@ -865,9 +871,10 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   // what is behind it. one that cannot be delivered at all is taken and
   // dropped, so it does not hold up the ones behind it.
   var full: bool = false;
-  if (!bytes_dropped && alph_pid_fits(k->to_place, k->to_gen, k->to_index) && alph_pid_fits(k->src_place, k->src_gen, k->src_index)) {
-    var m: AlphMsg = { tag: (Word)k->tag, from: alph_pid_of(k->src_place, k->src_gen, k->src_index), arg: (Word)k->arg,
-                       ref: (Word)k->ref };
+  if (!bytes_dropped && alph_pid_fits(k->to_place, k->to_gen, k->to_index) &&
+      alph_pid_fits(k->src_place, k->src_gen, k->src_index)) {
+    var m: AlphMsg = { tag: (Word)k->tag, from: alph_pid_of(k->src_place, k->src_gen, k->src_index),
+                       arg: (Word)k->arg, ref: (Word)k->ref };
     var to: Word = alph_pid_of(k->to_place, k->to_gen, k->to_index);
     var core: Word = (Word)(int64)k->to_place - l->cores->first;
     if (parcel != 0) {
@@ -931,7 +938,8 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) {
   var now: Word = alph_now();
   var owed: Word = 0;
   var was: int32 = p->gate.enter();
-  if (p->alive != 0 && p->sent != p->acked && (Word)(now - p->waiting_since) >= alph_ms(p->again_ms)) {
+  if (p->alive != 0 && p->sent != p->acked &&
+      (Word)(now - p->waiting_since) >= alph_ms(p->again_ms)) {
     alph_link_again(l, p);
     p->waiting_since = now;
     p->owed = 0;
@@ -1165,7 +1173,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
         if (got == -1) {
           got = 0;
           count = -1;
-        } else if (got < BEAT_BYTES || place != k->from_place || (uint32)(born & 4294967295) != k->from_life) {
+        } else if (got < BEAT_BYTES || place != k->from_place ||
+                   (uint32)(born & 4294967295) != k->from_life) {
           l->refused = l->refused + 1;
           got = 0;
           count = -1;
@@ -1183,10 +1192,13 @@ fn alph_link_main(arg: cstring) -> uint32 {
       while (at + BEAT_BYTES <= got) {
         var one: AlphPacket* = (AlphPacket*)(whole + at);
         var size: int64 = got - at;
-        if (at != 0 && (one->from_place != k->from_place || one->from_life != k->from_life || one->to_life != k->to_life)) {
+        if (at != 0 &&
+            (one->from_place != k->from_place || one->from_life != k->from_life ||
+             one->to_life != k->to_life)) {
           break;
         }
-        if (size > MAIL_BYTES && one->magic == MAGIC && (one->kind == MAIL || one->kind == LONG || one->kind == VOID)) {
+        if (size > MAIL_BYTES && one->magic == MAGIC &&
+            (one->kind == MAIL || one->kind == LONG || one->kind == VOID)) {
           size = MAIL_BYTES;
         }
         alph_link_heard(l, one, size);
@@ -1230,7 +1242,8 @@ export fn AlphLink_beacon__ptr(l: AlphLink*, port: int64, ip: uint32) -> Word {
 
 // makes the cores one machine among several; its places start at first. peers
 // holds room peers. call it before the first spawn.
-export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*, room: Word) {
+export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*,
+                             room: Word) {
   l->cores = cores;
   l->peers = peers;
   l->room = room;
@@ -1273,7 +1286,8 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
 
 // another machine: where its places start, how many it has, and where it
 // listens. returns ALPH_FULL when there is no room.
-export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32, port: int64) -> Word {
+export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32,
+                             port: int64) -> Word {
   if (l->count == l->room) {
     return ALPH_FULL;
   }
@@ -1325,11 +1339,13 @@ export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel*, room: Word) 
 // short (half the pool is kept for arrivals) or too much waits for that
 // machine, ALPH_GONE when the actor cannot be reached or the bytes are too
 // many.
-export fn AlphLink_send_bytes__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, bytes: uint8*, count: Word) -> Word {
+export fn AlphLink_send_bytes__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
+                                   bytes: uint8*, count: Word) -> Word {
   return alph_link_bytes(l, from, to, tag, ref, 0, bytes, count);
 }
 
-fn alph_link_bytes(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, word: Word, bytes: uint8*, count: Word) -> Word {
+fn alph_link_bytes(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, word: Word,
+                   bytes: uint8*, count: Word) -> Word {
   var m: AlphMsg = { tag: tag, from: from, arg: word, ref: ref };
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var core: Word = place - l->cores->first;
@@ -1364,7 +1380,8 @@ fn alph_link_bytes(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, wor
 // gives the link its long buffers: room of them, each of `each` bytes, in
 // `memory`, which must hold room times each. without any, nothing over
 // ALPH_PARCEL_BYTES is carried. call it before start.
-export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory: uint8*, each: Word) {
+export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory: uint8*,
+                              each: Word) {
   l->longs = longs;
   l->long_room = room;
   for i in 0..room {
@@ -1387,7 +1404,8 @@ export fn AlphLink_long__ptr(l: AlphLink*) -> AlphLong* {
 // back with free. the buffer is the link's from ALPH_OK on. a short message
 // sent after it can arrive before it. returns ALPH_GONE, buffer still the
 // caller's, when the machine cannot be reached.
-export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, buffer: AlphLong*) -> Word {
+export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
+                                  buffer: AlphLong*) -> Word {
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var p: AlphPeer* = alph_link_peer(l, place);
   if (p == 0 || place < p->first || place >= p->first + p->count) {
@@ -1418,13 +1436,15 @@ export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 // sends a message with any number of bytes: in a parcel when they fit, else
 // copied into a long buffer. returns as send_bytes does, and ALPH_BIG when no
 // long buffer here holds them.
-export fn AlphLink_send_much__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, bytes: uint8*, count: Word) -> Word {
+export fn AlphLink_send_much__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
+                                  bytes: uint8*, count: Word) -> Word {
   return l->send_with(from, to, tag, ref, 0, bytes, count);
 }
 
 // as send_much, with a word the actor reads from the parcel's or the long
 // buffer's ->word.
-export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, word: Word, bytes: uint8*, count: Word) -> Word {
+export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
+                                  word: Word, bytes: uint8*, count: Word) -> Word {
   if (count <= ALPH_PARCEL_BYTES) {
     return alph_link_bytes(l, from, to, tag, ref, word, bytes, count);
   }

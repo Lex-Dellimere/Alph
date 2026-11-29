@@ -184,7 +184,8 @@ fn main() -> int32 {
     g_m[i].gives(BOTH, TOO_BIG);
     g_m[i].gives(MUCH, 60000);
     g_m[i].once(ONCE);
-    expect(g_m[i].share(FLIP) == ALPH_OK && g_m[i].share(BOTH) == ALPH_OK && g_m[i].share(MUCH) == ALPH_OK && g_m[i].share(ONCE) == ALPH_OK,
+    expect(g_m[i].share(FLIP) == ALPH_OK && g_m[i].share(BOTH) == ALPH_OK &&
+           g_m[i].share(MUCH) == ALPH_OK && g_m[i].share(ONCE) == ALPH_OK,
            "the machine shares the kinds");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
@@ -193,8 +194,9 @@ fn main() -> int32 {
   var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
-  while ((g_m[0].seats[1].workers[FLIP] == 0 || g_m[0].seats[1].workers[BOTH] == 0 || g_m[0].seats[1].workers[MUCH] == 0 ||
-          g_m[0].seats[1].workers[ONCE] == 0) && waited < 3000) {
+  while ((g_m[0].seats[1].workers[FLIP] == 0 || g_m[0].seats[1].workers[BOTH] == 0 ||
+          g_m[0].seats[1].workers[MUCH] == 0 || g_m[0].seats[1].workers[ONCE] == 0) &&
+         waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
@@ -207,8 +209,10 @@ fn main() -> int32 {
   g_m[0].run();
   g_m[0].link.lose = 0;
   g_m[1].link.lose = 0;
-  expect(g_batch.over() && g_wrong == 0, "every job comes back with its bytes, all right ({g_wrong} wrong)");
-  expect(g_batch.by_way[ALPH_FAR] == PIECES && g_m[1].served >= PIECES, "all done on the other machine ({g_batch.by_way[ALPH_FAR]} of {PIECES})");
+  expect(g_batch.over() && g_wrong == 0,
+         "every job comes back with its bytes, all right ({g_wrong} wrong)");
+  expect(g_batch.by_way[ALPH_FAR] == PIECES && g_m[1].served >= PIECES,
+         "all done on the other machine ({g_batch.by_way[ALPH_FAR]} of {PIECES})");
   expect(g_m[0].link.resent > 0, "though some pieces were sent again ({g_m[0].link.resent})");
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
@@ -222,9 +226,13 @@ fn main() -> int32 {
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, BOTH);
   g_m[0].run();
-  expect(g_batch.over() && g_wrong == 0, "jobs too big for the other machine are all done rightly ({g_wrong} wrong)");
-  expect(g_batch.by_way[ALPH_CPU] == PIECES && g_m[1].served == served, "on this machine ({g_batch.by_way[ALPH_CPU]} of {PIECES})");
-  expect(g_m[0].seats[1].too_big == TOO_BIG && g_m[1].link.skipped >= 1, "after one was sent and came back refused as too big ({g_m[0].seats[1].too_big}, {g_m[1].link.skipped} arrived with no bytes)");
+  expect(g_batch.over() && g_wrong == 0,
+         "jobs too big for the other machine are all done rightly ({g_wrong} wrong)");
+  expect(g_batch.by_way[ALPH_CPU] == PIECES && g_m[1].served == served,
+         "on this machine ({g_batch.by_way[ALPH_CPU]} of {PIECES})");
+  expect(g_m[0].seats[1].too_big == TOO_BIG && g_m[1].link.skipped >= 1,
+         "after one was sent and came back refused as too big ({g_m[0].seats[1].too_big}, " +
+         "{g_m[1].link.skipped} arrived with no bytes)");
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);
@@ -238,8 +246,11 @@ fn main() -> int32 {
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, MUCH);
   g_m[0].run();
-  expect(g_batch.over() && g_wrong == 0, "jobs of a kind the other machine cannot give back are all done rightly ({g_wrong} wrong)");
-  expect(g_batch.by_way[ALPH_CPU] == PIECES && g_m[1].served == served, "on this machine ({g_batch.by_way[ALPH_CPU]} of {PIECES})");
+  expect(g_batch.over() && g_wrong == 0,
+         "jobs of a kind the other machine cannot give back are all done rightly " +
+         "({g_wrong} wrong)");
+  expect(g_batch.by_way[ALPH_CPU] == PIECES && g_m[1].served == served,
+         "on this machine ({g_batch.by_way[ALPH_CPU]} of {PIECES})");
   expect(g_m[0].seats[1].workers[MUCH] == 0, "and the way there is shut for that kind");
 
   // jobs done at most once carry their bytes too, over a lossy link.
@@ -257,8 +268,10 @@ fn main() -> int32 {
     }
   }
   expect(g_batch.over() && g_wrong == 0 && twice == 0,
-         "jobs done at most once with 1 to 3,000 bytes are done once and answered rightly ({g_wrong} wrong, {twice} twice)");
-  expect(g_batch.by_way[ALPH_FAR] + g_lost == PIECES, "all on the other machine ({g_batch.by_way[ALPH_FAR]}, {g_lost} lost)");
+         "jobs done at most once with 1 to 3,000 bytes are done once and answered rightly " +
+         "({g_wrong} wrong, {twice} twice)");
+  expect(g_batch.by_way[ALPH_FAR] + g_lost == PIECES,
+         "all on the other machine ({g_batch.by_way[ALPH_FAR]}, {g_lost} lost)");
 
   g_m[1].stop();
   thread_join_infinite(helper);
@@ -269,6 +282,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("big ok: {PIECES} jobs of 1 to {MOST} bytes done on another machine and given back whole, {g_m[0].link.resent} pieces sent again; jobs of {TOO_BIG} bytes, too big for it, done here; {PIECES - g_lost} jobs done at most once with their bytes");
+  println("big ok: {PIECES} jobs of 1 to {MOST} bytes done on another machine and given back " +
+          "whole, {g_m[0].link.resent} pieces sent again; jobs of {TOO_BIG} bytes, too big for " +
+          "it, done here; {PIECES - g_lost} jobs done at most once with their bytes");
   return 0;
 }

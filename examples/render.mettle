@@ -300,9 +300,11 @@ fn main() -> int32 {
     var either: Step* = &g_steps[3 + i * 3];
     wrong = wrong + cores->wrong + gpu->wrong + either->wrong;
     if (gpu->gone != 0) {
-      println("{cores->tile}, {cores->total}: {cores->us} us, no gpu, {either->us} us ({either->on_cores} to cores, {either->on_gpu} to the gpu)");
+      println("{cores->tile}, {cores->total}: {cores->us} us, no gpu, {either->us} us " +
+              "({either->on_cores} to cores, {either->on_gpu} to the gpu)");
     } else {
-      println("{cores->tile}, {cores->total}: {cores->us} us, {gpu->us} us, {either->us} us ({either->on_cores} to cores, {either->on_gpu} to the gpu)");
+      println("{cores->tile}, {cores->total}: {cores->us} us, {gpu->us} us, " +
+              "{either->us} us ({either->on_cores} to cores, {either->on_gpu} to the gpu)");
     }
   }
   if (wrong != 0) {

@@ -190,7 +190,8 @@ fn check_down(o: TehObs*, reason: int64) {
   if (s > 3) {
     a_expected = 3;
   }
-  expect(alph_atomic_load(&g_a_runs) == a_expected, "the recording hook ran once per exit, never on a kill");
+  expect(alph_atomic_load(&g_a_runs) == a_expected,
+         "the recording hook ran once per exit, never on a kill");
   if (s <= 3 && s != 4) {
     expect(alph_atomic_load(&g_a_reason) == reason_of(s), "the hook got the exit reason");
     expect(alph_atomic_load(&g_a_id) == o->id, "the hook saw the actor's state");

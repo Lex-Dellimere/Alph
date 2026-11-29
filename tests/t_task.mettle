@@ -142,7 +142,8 @@ fn tt_check_map(m: AlphMsg*) {
     }
   }
   expect(bad == 0, "every result is in order, ok and double");
-  expect(alph_atomic_load(&tt_peak) <= MAX_TASKS && alph_atomic_load(&tt_peak) >= 2, "up to 8 tasks ran at once, never more");
+  expect(alph_atomic_load(&tt_peak) <= MAX_TASKS && alph_atomic_load(&tt_peak) >= 2,
+         "up to 8 tasks ran at once, never more");
 }
 
 // handles the answer to co->ref, then asks the next question.
@@ -161,7 +162,8 @@ fn tt_next(ctx: AlphCtx*, co: TtCo*, m: AlphMsg*) -> int64 {
     co->step = 3;
   } else if (co->step == 4) {
     tt_check_map(m);
-    tt_ask(co, alph_task_map(ctx, (rawptr)&tt_items[0], 0, 8, 4, 0, 1000, &tt_map_work), ALPH_TAG_TASK_ALL, 5);
+    tt_ask(co, alph_task_map(ctx, (rawptr)&tt_items[0], 0, 8, 4, 0, 1000, &tt_map_work),
+           ALPH_TAG_TASK_ALL, 5);
   } else if (co->step == 5) {
     var size: int64 = 0;
     alph_msg_bytes(m, &size);
@@ -210,7 +212,8 @@ fn tt_co(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     for i: int64 in 0..ITEMS {
       tt_items[i] = i;
     }
-    tt_ask(co, alph_task_map(ctx, (rawptr)&tt_items[0], ITEMS, 8, MAX_TASKS, 5000, 20000, &tt_map_work),
+    tt_ask(co, alph_task_map(ctx, (rawptr)&tt_items[0], ITEMS, 8, MAX_TASKS, 5000, 20000,
+                             &tt_map_work),
            ALPH_TAG_TASK_ALL, 4);
     return ALPH_CONTINUE;
   }

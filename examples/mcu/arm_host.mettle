@@ -111,8 +111,11 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   Sleep(100);
   g_m.shut();
   alph_close(line);
-  println("{g_angles} angles read by the board. {g_moved} moves made once each: the arm is at {g_arm_at}. {g_primes} primes below {CHUNK * CHUNKS}: {CHUNKS - g_on_board} chunks counted here, {g_on_board} on the board");
-  if (g_late != 0 || g_wrong != 0 || g_angles != JOINTS || g_moved != MOVES || g_arm_at != 50 || g_batch.lost != 0 || g_primes != 9592 || g_on_board < 1) {
+  println("{g_angles} angles read by the board. {g_moved} moves made once each: " +
+          "the arm is at {g_arm_at}. {g_primes} primes below {CHUNK * CHUNKS}: " +
+          "{CHUNKS - g_on_board} chunks counted here, {g_on_board} on the board");
+  if (g_late != 0 || g_wrong != 0 || g_angles != JOINTS || g_moved != MOVES || g_arm_at != 50 ||
+      g_batch.lost != 0 || g_primes != 9592 || g_on_board < 1) {
     return 1;
   }
   return 0;

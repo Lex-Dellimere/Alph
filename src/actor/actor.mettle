@@ -75,7 +75,8 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
 }
 
 // mail holds slots * room messages.
-export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail: AlphMsg*, room: Word) {
+export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail: AlphMsg*,
+                             room: Word) {
   n->actors = actors;
   n->slots = slots;
   n->room = room;
@@ -122,7 +123,8 @@ export fn AlphNode_join__ptr(n: AlphNode*, place: Word, far: fn(AlphNode*, Word,
 // has ended called whenever a handler returns non-zero, with the actor and what
 // the handler returned, before the actor is gone. if ended returns non-zero the
 // actor is not ended: it keeps its pid and mail.
-export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Word) -> Word, life: rawptr) {
+export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Word) -> Word,
+                               life: rawptr) {
   n->ended = ended;
   n->life = life;
 }
@@ -130,7 +132,8 @@ export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Wo
 // has seen called with each message right before its handler runs, on the
 // node's own thread. seen must not send. only in a port whose ALPH_ON_RUN is
 // not 0; a board's port leaves it out to stay small.
-export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void, seer: rawptr) {
+export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
+                               seer: rawptr) {
   n->seen = seen;
   n->seer = seer;
 }

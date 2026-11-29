@@ -177,7 +177,9 @@ fn main() -> int32 {
       g_m[i].piece_of(ROWS_THERE, &row_sum);
       g_m[i].piece_of(BIG_THERE, &row_sum);
     }
-    expect(g_m[i].share(ROWS) == ALPH_OK && g_m[i].share(ROWS_THERE) == ALPH_OK && g_m[i].share(BIG_THERE) == ALPH_OK, "the machine shares the kinds with bytes");
+    expect(g_m[i].share(ROWS) == ALPH_OK && g_m[i].share(ROWS_THERE) == ALPH_OK &&
+           g_m[i].share(BIG_THERE) == ALPH_OK,
+           "the machine shares the kinds with bytes");
     g_m[i].piece(SQUARE, &square);
     g_m[i].piece(SLOW, &slow);
     g_m[i].piece(ONCE, &square);
@@ -189,38 +191,57 @@ fn main() -> int32 {
       g_m[i].piece(THERE, &square);
     }
     expect(g_m[i].share(THERE) == ALPH_OK, "the machine shares the kind only one of them does");
-    expect(g_m[i].share(SQUARE) == ALPH_OK && g_m[i].share(SLOW) == ALPH_OK && g_m[i].share(ONCE) == ALPH_OK, "the machine shares the kinds");
+    expect(g_m[i].share(SQUARE) == ALPH_OK && g_m[i].share(SLOW) == ALPH_OK &&
+           g_m[i].share(ONCE) == ALPH_OK,
+           "the machine shares the kinds");
   }
 
   clear();
   var undone: Word = g_m[0].pieces(SQUARE, MANY, &took_square, 0);
-  expect(undone == 0 && seen() == MANY && g_twice == 0 && g_wrong == 0, "every piece is answered once and rightly on one machine ({seen()} of {MANY}, {g_twice} twice, {g_wrong} wrong)");
+  expect(undone == 0 && seen() == MANY && g_twice == 0 && g_wrong == 0,
+         "every piece is answered once and rightly on one machine " +
+         "({seen()} of {MANY}, {g_twice} twice, {g_wrong} wrong)");
   expect(g_m[0].run > 1, "pieces of little work go several to a job ({g_m[0].run})");
-  expect(g_m[0].worked.total < (Word)(MANY / 2), "so there are far fewer jobs than pieces ({g_m[0].worked.total})");
+  expect(g_m[0].worked.total < (Word)(MANY / 2),
+         "so there are far fewer jobs than pieces ({g_m[0].worked.total})");
 
   clear();
   expect(g_m[0].pieces(SQUARE, 0, &took_square, 0) == 0 && g_answers == 0, "no pieces is no work");
   clear();
-  expect(g_m[0].pieces(SQUARE, 10, &took_square, 0) == 0 && seen() == 10 && g_wrong == 0, "ten pieces are ten answers ({seen()})");
+  expect(g_m[0].pieces(SQUARE, 10, &took_square, 0) == 0 && seen() == 10 && g_wrong == 0,
+         "ten pieces are ten answers ({seen()})");
   clear();
-  expect(g_m[0].pieces(SQUARE, 33, &took_square, 0) == 0 && seen() == 33 && g_wrong == 0 && g_twice == 0, "thirty-three pieces are thirty-three answers ({seen()})");
+  expect(g_m[0].pieces(SQUARE, 33, &took_square, 0) == 0 && seen() == 33 && g_wrong == 0 &&
+         g_twice == 0,
+         "thirty-three pieces are thirty-three answers ({seen()})");
   clear();
-  expect(g_m[0].pieces(SQUARE, 229, &took_square, 0) == 0 && seen() == 229 && g_wrong == 0 && g_twice == 0, "a last job that is not full is answered too ({seen()})");
+  expect(g_m[0].pieces(SQUARE, 229, &took_square, 0) == 0 && seen() == 229 && g_wrong == 0 &&
+         g_twice == 0,
+         "a last job that is not full is answered too ({seen()})");
 
   clear();
-  expect(g_m[0].pieces(NONE, 40, &took_square, 0) == 40 && g_answers == 0, "pieces no place can do are counted as not done");
+  expect(g_m[0].pieces(NONE, 40, &took_square, 0) == 40 && g_answers == 0,
+         "pieces no place can do are counted as not done");
 
   clear();
   undone = g_m[0].pieces_of(ROWS, ROW_COUNT, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
   var rows_run: Word = g_m[0].run;
-  expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0, "every row is answered once and rightly on one machine ({seen()} of {ROW_COUNT}, {g_twice} twice, {g_wrong} wrong)");
-  expect(rows_run > 1 && (Word)(rows_run * ROW) <= ALPH_PARCEL_BYTES, "rows go several to a job, no more than fit a message ({rows_run})");
+  expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0,
+         "every row is answered once and rightly on one machine " +
+         "({seen()} of {ROW_COUNT}, {g_twice} twice, {g_wrong} wrong)");
+  expect(rows_run > 1 && (Word)(rows_run * ROW) <= ALPH_PARCEL_BYTES,
+         "rows go several to a job, no more than fit a message ({rows_run})");
   clear();
-  expect(g_m[0].pieces_of(ROWS, 0, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW) == 0 && g_answers == 0, "no rows is no work");
+  expect(g_m[0].pieces_of(ROWS, 0, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW) == 0 &&
+         g_answers == 0,
+         "no rows is no work");
   clear();
-  expect(g_m[0].pieces_of(ROWS, 33, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW) == 0 && seen() == 33 && g_wrong == 0 && g_twice == 0, "thirty-three rows are thirty-three answers ({seen()})");
+  expect(g_m[0].pieces_of(ROWS, 33, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW) == 0 &&
+         seen() == 33 && g_wrong == 0 && g_twice == 0,
+         "thirty-three rows are thirty-three answers ({seen()})");
   clear();
-  expect(g_m[0].pieces_of(ROWS, 50, 0, ROW, &took_row, (rawptr)(int64)ROW) == 50 && g_answers == 0, "rows with no bytes are not done");
+  expect(g_m[0].pieces_of(ROWS, 50, 0, ROW, &took_row, (rawptr)(int64)ROW) == 50 && g_answers == 0,
+         "rows with no bytes are not done");
 
   // gpu jobs are much bigger than a core's, and answers come back through
   // program memory. the loop runs twice, since the gpu's core must be the same
@@ -239,20 +260,32 @@ fn main() -> int32 {
     g_gpu_jobs = 0;
     g_gpu_most = 0;
     undone = g_g.pieces_of(ROWS, ROW_COUNT, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
-    expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0, "with a GPU every row is answered once and rightly ({seen()} of {ROW_COUNT}, {g_twice} twice, {g_wrong} wrong)");
-    expect(g_g.rows_by[ALPH_GPU] > 0 && g_g.rows_by[ALPH_GPU] + g_g.rows_by[ALPH_CPU] == ROW_COUNT - 32, "the GPU and the cores did them between them ({g_g.rows_by[ALPH_GPU]} and {g_g.rows_by[ALPH_CPU]})");
-    expect(g_gpu_most > g_g.run && g_gpu_most <= 2048, "a job for the GPU holds more rows than a core's, and no more than half its room ({g_gpu_most} against {g_g.run})");
+    expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0,
+           "with a GPU every row is answered once and rightly ({seen()} of {ROW_COUNT}, " +
+           "{g_twice} twice, {g_wrong} wrong)");
+    expect(g_g.rows_by[ALPH_GPU] > 0 &&
+           g_g.rows_by[ALPH_GPU] + g_g.rows_by[ALPH_CPU] == ROW_COUNT - 32,
+           "the GPU and the cores did them between them " +
+           "({g_g.rows_by[ALPH_GPU]} and {g_g.rows_by[ALPH_CPU]})");
+    expect(g_gpu_most > g_g.run && g_gpu_most <= 2048,
+           "a job for the GPU holds more rows than a core's, " +
+           "and no more than half its room ({g_gpu_most} against {g_g.run})");
   }
   var gpu_rows: Word = g_g.rows_by[ALPH_GPU];
   var gpu_most: Word = g_gpu_most;
   clear();
   g_gpu_jobs = 0;
   undone = g_g.pieces(SQUARE, MANY, &took_square, 0);
-  expect(undone == 0 && seen() == MANY && g_twice == 0 && g_wrong == 0 && g_g.rows_by[ALPH_GPU] > 0, "pieces that are numbers go to the GPU the same way ({seen()} of {MANY}, {g_g.rows_by[ALPH_GPU]} there)");
+  expect(undone == 0 && seen() == MANY && g_twice == 0 && g_wrong == 0 && g_g.rows_by[ALPH_GPU] > 0,
+         "pieces that are numbers go to the GPU the same way " +
+         "({seen()} of {MANY}, {g_g.rows_by[ALPH_GPU]} there)");
   clear();
   undone = g_g.pieces(NONE, 5000, &took_square, 0);
-  expect(undone == 0 && seen() == 5000 && g_twice == 0 && g_wrong == 0, "when there is no GPU after all the cores do every piece ({seen()} of 5000, {g_wrong} wrong)");
-  expect(g_gpu_asked > 0 && g_gpu_asked <= 2 && g_g.rows_by[ALPH_GPU] == 0, "and the GPU is asked no more ({g_gpu_asked} times)");
+  expect(undone == 0 && seen() == 5000 && g_twice == 0 && g_wrong == 0,
+         "when there is no GPU after all the cores do " +
+         "every piece ({seen()} of 5000, {g_wrong} wrong)");
+  expect(g_gpu_asked > 0 && g_gpu_asked <= 2 && g_g.rows_by[ALPH_GPU] == 0,
+         "and the GPU is asked no more ({g_gpu_asked} times)");
   g_g.shut();
 
   for i in 0..2 {
@@ -260,7 +293,9 @@ fn main() -> int32 {
   }
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
-  while ((g_m[0].seats[3].workers[SQUARE] == 0 || g_m[0].seats[3].workers[SLOW] == 0 || g_m[0].seats[3].workers[ONCE] == 0 || g_m[0].seats[3].workers[THERE] == 0) && waited < 3000) {
+  while ((g_m[0].seats[3].workers[SQUARE] == 0 || g_m[0].seats[3].workers[SLOW] == 0 ||
+          g_m[0].seats[3].workers[ONCE] == 0 || g_m[0].seats[3].workers[THERE] == 0) &&
+         waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
@@ -270,7 +305,8 @@ fn main() -> int32 {
   clear();
   undone = g_m[0].pieces(SLOW, 400, &took_slow, 0);
   var far_slow: Word = g_m[0].worked.by_way[ALPH_FAR];
-  expect(undone == 0 && g_answers == 400 && g_wrong == 0, "pieces that take long are all answered rightly ({g_answers} of 400, {g_wrong} wrong)");
+  expect(undone == 0 && g_answers == 400 && g_wrong == 0,
+         "pieces that take long are all answered rightly ({g_answers} of 400, {g_wrong} wrong)");
   expect(g_m[0].run == 1, "one to a job ({g_m[0].run})");
   expect(far_slow > 50, "and the other machine does a good part of them ({far_slow})");
 
@@ -282,7 +318,9 @@ fn main() -> int32 {
   undone = g_m[0].pieces(SQUARE, MANY, &took_square, 0);
   g_m[0].link.lose = 0;
   g_m[1].link.lose = 0;
-  expect(undone == 0 && seen() == MANY && g_twice == 0 && g_wrong == 0, "with a helper, and messages lost on the way, every piece is answered once and rightly ({seen()} of {MANY}, {g_twice} twice, {g_wrong} wrong)");
+  expect(undone == 0 && seen() == MANY && g_twice == 0 && g_wrong == 0,
+         "with a helper, and messages lost on the way, every piece is answered " +
+         "once and rightly ({seen()} of {MANY}, {g_twice} twice, {g_wrong} wrong)");
 
 // a kind only the other machine does: jobs cross there and back, with messages
 // lost.
@@ -293,8 +331,12 @@ fn main() -> int32 {
   g_m[0].link.lose = 0;
   g_m[1].link.lose = 0;
   var there_run: Word = g_m[0].run;
-  expect(undone == 0 && seen() == 6000 && g_twice == 0 && g_wrong == 0, "pieces only the other machine can do are all answered once and rightly ({seen()} of 6000, {g_twice} twice, {g_wrong} wrong)");
-  expect(g_m[0].worked.by_way[ALPH_CPU] == 0 && g_m[0].worked.by_way[ALPH_FAR] == g_m[0].worked.total, "all of them there ({g_m[0].worked.by_way[ALPH_FAR]} jobs of {there_run})");
+  expect(undone == 0 && seen() == 6000 && g_twice == 0 && g_wrong == 0,
+         "pieces only the other machine can do are all answered once and " +
+         "rightly ({seen()} of 6000, {g_twice} twice, {g_wrong} wrong)");
+  expect(g_m[0].worked.by_way[ALPH_CPU] == 0 &&
+         g_m[0].worked.by_way[ALPH_FAR] == g_m[0].worked.total,
+         "all of them there ({g_m[0].worked.by_way[ALPH_FAR]} jobs of {there_run})");
 
 // a job's bytes and the number of its first row cross together.
 // several rows go to a job when the way there and back allows.
@@ -302,24 +344,33 @@ fn main() -> int32 {
   g_m[0].link.lose = 11;
   g_m[1].link.lose = 13;
   undone = g_m[0].pieces_of(ROWS, ROW_COUNT, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
-  expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0, "with a helper, and messages lost, every row is answered once and rightly ({seen()} of {ROW_COUNT}, {g_twice} twice, {g_wrong} wrong)");
+  expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0,
+         "with a helper, and messages lost, every row is answered once and " +
+         "rightly ({seen()} of {ROW_COUNT}, {g_twice} twice, {g_wrong} wrong)");
   clear();
   undone = g_m[0].pieces_of(ROWS_THERE, 6000, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
   g_m[0].link.lose = 0;
   g_m[1].link.lose = 0;
   var rows_there: Word = g_m[0].run;
-  expect(undone == 0 && seen() == 6000 && g_twice == 0 && g_wrong == 0, "rows only the other machine can do are all answered once and rightly ({seen()} of 6000, {g_twice} twice, {g_wrong} wrong)");
-  expect(g_m[0].worked.by_way[ALPH_FAR] == g_m[0].worked.total, "all of them there ({g_m[0].worked.by_way[ALPH_FAR]} jobs of {rows_there})");
+  expect(undone == 0 && seen() == 6000 && g_twice == 0 && g_wrong == 0,
+         "rows only the other machine can do are all answered once and " +
+         "rightly ({seen()} of 6000, {g_twice} twice, {g_wrong} wrong)");
+  expect(g_m[0].worked.by_way[ALPH_FAR] == g_m[0].worked.total,
+         "all of them there ({g_m[0].worked.by_way[ALPH_FAR]} jobs of {rows_there})");
 
   // rows of 2,000 bytes: one to a job, each in a long buffer.
   clear();
   undone = g_m[0].pieces_of(BIG_THERE, BIG_COUNT, &g_big[0], BIG, &took_row, (rawptr)(int64)BIG);
-  expect(undone == 0 && seen() == BIG_COUNT && g_twice == 0 && g_wrong == 0 && g_m[0].run == 1, "rows of 2,000 bytes cross one to a job and are answered rightly ({seen()} of {BIG_COUNT}, {g_wrong} wrong)");
+  expect(undone == 0 && seen() == BIG_COUNT && g_twice == 0 && g_wrong == 0 && g_m[0].run == 1,
+         "rows of 2,000 bytes cross one to a job and are answered " +
+         "rightly ({seen()} of {BIG_COUNT}, {g_wrong} wrong)");
 
   // a kind done at most once gives no bytes back: one piece to a job.
   clear();
   undone = g_m[0].pieces(ONCE, 200, &took_square, 0);
-  expect(undone == 0 && seen() == 200 && g_wrong == 0 && g_twice == 0 && g_m[0].run == 1, "a kind done at most once goes one piece to a job ({seen()} of 200, {g_m[0].run} to a job)");
+  expect(undone == 0 && seen() == 200 && g_wrong == 0 && g_twice == 0 && g_m[0].run == 1,
+         "a kind done at most once goes one piece to a " +
+         "job ({seen()} of 200, {g_m[0].run} to a job)");
 
   g_m[1].stop();
   thread_join_infinite(helper);
@@ -330,6 +381,11 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("pieces ok: {MANY} pieces of little work answered once each, several to a job; 400 of a millisecond one to a job, {far_slow} of them on the other machine; 6000 only the other machine can do, {there_run} to a job; {ROW_COUNT} rows of {ROW} bytes {rows_run} to a job, and {rows_there} to a job on the other machine; with a GPU, {gpu_rows} of {ROW_COUNT} rows in jobs of up to {gpu_most}");
+  println("pieces ok: {MANY} pieces of little work answered once each, " +
+          "several to a job; 400 of a millisecond one to a job, " +
+          "{far_slow} of them on the other machine; 6000 only the other machine can do, " +
+          "{there_run} to a job; {ROW_COUNT} rows of {ROW} bytes {rows_run} to a job, " +
+          "and {rows_there} to a job on the other machine; with a GPU, " +
+          "{gpu_rows} of {ROW_COUNT} rows in jobs of up to {gpu_most}");
   return 0;
 }

@@ -43,7 +43,8 @@ fn main() -> int32 {
   g_m.piece(PRIMES, &primes_in);
   var undone: Word = g_m.pieces(PRIMES, CHUNKS, &counted, 0);
   g_m.shut();
-  println("{g_primes} primes below {CHUNKS * CHUNK}, counted in {CHUNKS} chunks on this machine's cores");
+  println("{g_primes} primes below {CHUNKS * CHUNK}, " +
+          "counted in {CHUNKS} chunks on this machine's cores");
   if (undone != 0 || g_primes != 78498) {
     return 1;
   }

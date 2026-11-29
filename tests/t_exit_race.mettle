@@ -208,7 +208,8 @@ fn watcher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     r.link = w->link;
     r.bad = w->bad;
     r.other = w->other;
-    if (alph_send_value<TerReport>(ctx, alph_atomic_load(&ter_coord), TER_REPORT, &r) != ALPH_SENT) {
+    if (alph_send_value<TerReport>(ctx, alph_atomic_load(&ter_coord), TER_REPORT,
+                                   &r) != ALPH_SENT) {
       alph_atomic_add(&ter_lost, 1);
       // keep the main thread from waiting for it
       alph_atomic_add(&ter_reports, 1);
@@ -314,7 +315,8 @@ fn main() -> int32 {
       alph_atomic_store(&ter_pids[base + i], pid);
     }
     for s: int64 in 0..SPAWNERS {
-      var sent: int64 = alph_node_send(&g_node, ter_spawners[s], TER_BATCH, base + s * (ROUND / SPAWNERS));
+      var sent: int64 = alph_node_send(&g_node, ter_spawners[s], TER_BATCH,
+                                       base + s * (ROUND / SPAWNERS));
       expect(sent == ALPH_SENT, "a batch could be sent");
     }
     made = made + ROUND;
@@ -341,9 +343,13 @@ fn main() -> int32 {
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
   if (g_failures != 0) {
-    println("made {made}, reports {reports}, monitors {mon_got} (dup {ter_mon_dup}), requests {req_got} (dup {ter_req_dup}, replies {ter_replies}, downs {ter_downs}, timeouts {ter_timeouts}), links {link_got} (dup {ter_link_dup}), bad reasons {ter_bad_reason} (last {ter_last_bad}), other {ter_other}, lost {ter_lost}");
+    println("made {made}, reports {reports}, monitors {mon_got} (dup {ter_mon_dup}), requests " +
+            "{req_got} (dup {ter_req_dup}, replies {ter_replies}, downs {ter_downs}, timeouts " +
+            "{ter_timeouts}), links {link_got} (dup {ter_link_dup}), bad reasons " +
+            "{ter_bad_reason} (last {ter_last_bad}), other {ter_other}, lost {ter_lost}");
     return 1;
   }
-  println("exit race ok: {rounds} rounds, {mon_got} monitors, {req_got} requests ({ter_replies} replies, {ter_downs} downs), {link_got} links");
+  println("exit race ok: {rounds} rounds, {mon_got} monitors, {req_got} requests ({ter_replies} " +
+          "replies, {ter_downs} downs), {link_got} links");
   return 0;
 }

@@ -52,7 +52,8 @@ export fn alph_tcp_listen_on(ip: uint32, port: int64, waiting: int64) -> int64 {
   }
   syscall(ALPH_NR_SETSOCKOPT, fd, SOL_SOCKET, SO_REUSEADDR, (int64)&one, 4);
   alph_net_address(&address[0], ip, port);
-  if (syscall(ALPH_NR_BIND, fd, (int64)&address[0], 16) < 0 || syscall(ALPH_NR_LISTEN, fd, waiting) < 0) {
+  if (syscall(ALPH_NR_BIND, fd, (int64)&address[0], 16) < 0 ||
+      syscall(ALPH_NR_LISTEN, fd, waiting) < 0) {
     syscall(ALPH_NR_CLOSE, fd);
     return ALPH_BROKEN;
   }

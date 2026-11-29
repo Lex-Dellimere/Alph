@@ -215,7 +215,8 @@ fn main() -> int32 {
   go(w4, 3);
   thread_sleep_ms(20);
   got = read_frames((int64)fds[1], 5, &eof, &order, &marker);
-  expect(got == 3 && order, "the 3 frames of the handler that returned arrived, not the crashing one's 2 ({got})");
+  expect(got == 3 && order,
+         "the 3 frames of the handler that returned arrived, not the crashing one's 2 ({got})");
 
   // sends then alph_io_give to another actor: the bytes arrive before the new
   // owner's.
@@ -226,7 +227,8 @@ fn main() -> int32 {
   go(w5, 8);
   thread_sleep_ms(20);
   got = read_frames((int64)fds[1], 9, &eof, &order, &marker);
-  expect(got == 9 && order && marker, "sends before a hand-off arrived first, then the new owner's ({got})");
+  expect(got == 9 && order && marker,
+         "sends before a hand-off arrived first, then the new owner's ({got})");
 
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);

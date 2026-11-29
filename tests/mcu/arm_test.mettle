@@ -112,7 +112,8 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       }
     } else if (g_batch.took(a, m) && g_batch.over()) {
       quit_board(a);
-      a->send((Word)(((BOARD + 1) << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1), QUIT, 0);
+      a->send((Word)(((BOARD + 1) << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1),
+              QUIT, 0);
       a->cores()->stop();
     }
     return 0;
@@ -316,19 +317,24 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   alph_close(listening);
   var failures: int32 = 0;
   if (g_two) {
-    if (g_late != 0 || g_wrong != 0 || g_by_first == 0 || g_by_second == 0 || g_by_first + g_by_second != 60) {
-      println("FAIL two boards: {g_by_first} and {g_by_second} of 60 jobs, {g_wrong} wrong, late {g_late}");
+    if (g_late != 0 || g_wrong != 0 || g_by_first == 0 || g_by_second == 0 ||
+        g_by_first + g_by_second != 60) {
+      println("FAIL two boards: {g_by_first} and {g_by_second} of 60 jobs, " +
+              "{g_wrong} wrong, late {g_late}");
       return 1;
     }
-    println("two boards ok: of 60 jobs only a board can do, {g_by_first} went to the first and {g_by_second} to the second");
+    println("two boards ok: of 60 jobs only a board can do, " +
+            "{g_by_first} went to the first and {g_by_second} to the second");
     return 0;
   }
   if (g_passes) {
     if (g_late != 0 || g_near.served < 6 || g_far.served < 6) {
-      println("FAIL the board asked for {g_near.served} jobs of 6 and {g_far.served} were passed on");
+      println("FAIL the board asked for {g_near.served} " +
+              "jobs of 6 and {g_far.served} were passed on");
       return 1;
     }
-    println("board passes ok: {g_near.served} jobs the board asked for, all done by another machine ({g_far.served})");
+    println("board passes ok: {g_near.served} jobs the board asked for, " +
+            "all done by another machine ({g_far.served})");
     return 0;
   }
   if (g_asks) {
@@ -367,11 +373,14 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
   if (g_slow) {
-    println("board slow ok: {g_angles} jobs of 700 ms each answered by the board, none taken for lost");
+    println("board slow ok: {g_angles} jobs of 700 ms each answered by the board, " +
+            "none taken for lost");
   } else if (g_lost) {
-    println("board lost ok: {g_on_board} chunks done by the board before it stopped, every one of {CHUNKS} answered, late {g_near.places.late}");
+    println("board lost ok: {g_on_board} chunks done by the board before it stopped, " +
+            "every one of {CHUNKS} answered, late {g_near.places.late}");
   } else {
-    println("board beyond ok: {g_angles} angles and {g_on_board} of {CHUNKS} chunks from a board on another machine's line, {g_near.served} chunks done by that machine");
+    println("board beyond ok: {g_angles} angles and {g_on_board} of {CHUNKS} chunks from " +
+            "a board on another machine's line, {g_near.served} chunks done by that machine");
   }
   return 0;
 }

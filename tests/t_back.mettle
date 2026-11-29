@@ -81,7 +81,8 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
     return;
   }
   var n: Word = wanted(piece);
-  var ok: bool = job->status == ALPH_OK && job->way == ALPH_FAR && job->out == (Word)(n * 3) && job->back_count == n;
+  var ok: bool = job->status == ALPH_OK && job->way == ALPH_FAR && job->out == (Word)(n * 3) &&
+                 job->back_count == n;
   for i in 0..n {
     if (g_back[piece * ALPH_BACK_BYTES + (Word)i] != (uint8)(((Word)i * 7 + n) & 255)) {
       ok = false;
@@ -133,7 +134,8 @@ fn main() -> int32 {
   var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
-  while ((g_m[0].seats[1].workers[FILL] == 0 || g_m[0].seats[1].workers[STEP] == 0) && waited < 3000) {
+  while ((g_m[0].seats[1].workers[FILL] == 0 || g_m[0].seats[1].workers[STEP] == 0) &&
+         waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
@@ -148,7 +150,8 @@ fn main() -> int32 {
       once_only = once_only + 1;
     }
   }
-  expect(g_batch.over() && g_steps_right == STEPS && g_batch.lost == 0, "every step is answered rightly by the other machine ({g_steps_right} of {STEPS})");
+  expect(g_batch.over() && g_steps_right == STEPS && g_batch.lost == 0,
+         "every step is answered rightly by the other machine ({g_steps_right} of {STEPS})");
   expect(once_only == STEPS, "and was done exactly once ({once_only} of {STEPS})");
   expect(g_wrong == 0, "every piece's bytes come back whole ({g_wrong} wrong)");
 
@@ -161,6 +164,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("back ok: {PIECES} jobs on another machine gave back {g_bytes} bytes, each whole, and {STEPS} steps were done once each");
+  println("back ok: {PIECES} jobs on another machine gave back {g_bytes} bytes, each whole, and " +
+          "{STEPS} steps were done once each");
   return 0;
 }

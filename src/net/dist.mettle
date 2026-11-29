@@ -353,7 +353,8 @@ fn alph_conn_proxy(ctx: AlphCtx*, c: AlphDistConn*, remote: int64) -> int64 {
   memset((rawptr)&px, 0, (int64)sizeof(AlphDistProxy));
   px.conn = ctx->self;
   px.remote = remote;
-  var pid: int64 = alph_spawn_value<AlphDistProxy>(ctx, ALPH_PROXY | ALPH_LINK, &px, &alph_proxy_handle);
+  var pid: int64 = alph_spawn_value<AlphDistProxy>(ctx, ALPH_PROXY | ALPH_LINK, &px,
+                                                   &alph_proxy_handle);
   if (pid == 0) {
     return 0;
   }
@@ -406,7 +407,8 @@ fn alph_conn_handshake_next(ctx: AlphCtx*, c: AlphDistConn*) -> bool {
   if (!alph_noise_done(&c->hs) && turn) {
     var msg: uint8[96];
     var len: int64 = 0;
-    if (!alph_noise_write(&c->hs, &msg[0], 96, &len) || !alph_conn_record_out(ctx, c, &msg[0], len)) {
+    if (!alph_noise_write(&c->hs, &msg[0], 96, &len) ||
+        !alph_conn_record_out(ctx, c, &msg[0], len)) {
       return false;
     }
   }
@@ -614,7 +616,8 @@ fn alph_conn_read(ctx: AlphCtx*, c: AlphDistConn*) -> bool {
     if (!alph_conn_room(ctx, &c->raw_data, c->raw_len, &c->raw_cap, ALPH_DIST_READ)) {
       return false;
     }
-    var n: int64 = alph_io_read(ctx, c->h, (rawptr)(c->raw_data + c->raw_len), c->raw_cap - c->raw_len);
+    var n: int64 = alph_io_read(ctx, c->h, (rawptr)(c->raw_data + c->raw_len),
+                                c->raw_cap - c->raw_len);
     if (n == ALPH_IO_AGAIN) {
       return true;
     }
@@ -730,7 +733,8 @@ fn alph_conn_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       if (m->arg == ALPH_NOPROC && alph_dist_find(c->linked, c->linked_len, 0, pid) >= 0) {
         return ALPH_CONTINUE;  // its linked proxy reports the true reason
       }
-      var f: int64 = alph_dist_frame(ctx, ALPH_F_GONE, 2, pid, m->arg, 0, 0, 0, 0, (rawptr)0, 0, &size);
+      var f: int64 = alph_dist_frame(ctx, ALPH_F_GONE, 2, pid, m->arg, 0, 0, 0, 0, (rawptr)0, 0,
+                                     &size);
       if (!alph_conn_send(ctx, c, f, size)) {
         return alph_conn_end(ctx, c);
       }

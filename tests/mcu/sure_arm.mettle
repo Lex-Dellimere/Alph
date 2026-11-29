@@ -125,8 +125,11 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_m.shut();
   alph_close(line);
   alph_close(listening);
-  println("{g_angles} angles read by the board, {g_primes} primes: {g_on_board} of {CHUNKS} chunks on the board, {g_m.places.late} taken for lost, {g_sure.resent} sent again, {g_m.tether.dropped} frames dropped");
-  if (g_late != 0 || g_wrong != 0 || g_angles != JOINTS || g_primes != 9592 || g_on_board < 1 || g_m.places.late != 0) {
+  println("{g_angles} angles read by the board, {g_primes} primes: " +
+          "{g_on_board} of {CHUNKS} chunks on the board, {g_m.places.late} taken for lost, " +
+          "{g_sure.resent} sent again, {g_m.tether.dropped} frames dropped");
+  if (g_late != 0 || g_wrong != 0 || g_angles != JOINTS || g_primes != 9592 || g_on_board < 1 ||
+      g_m.places.late != 0) {
     println("FAIL");
     return 1;
   }

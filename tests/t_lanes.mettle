@@ -292,7 +292,8 @@ fn main() -> int32 {
   var a4: int64 = alph_node_spawn(&g_node, 0, &a4_actor);
   var a5: int64 = alph_node_spawn(&g_node, 0, &a5_actor);
   var a6: int64 = alph_node_spawn(&g_node, 0, &a6_actor);
-  expect(g_mute != 0 && g_echo != 0 && a1 != 0 && a2 != 0 && a3 != 0 && a4 != 0 && a5 != 0 && a6 != 0, "actors spawned");
+  expect(g_mute != 0 && g_echo != 0 && a1 != 0 && a2 != 0 && a3 != 0 && a4 != 0 && a5 != 0 &&
+         a6 != 0, "actors spawned");
   thread_sleep_ms(10);
 
   alph_node_send(&g_node, a1, GO, 0);
@@ -303,8 +304,10 @@ fn main() -> int32 {
   var last_us: int64 = (g_a1_last - g_a1_t0) / 1000;
   expect(alph_atomic_load(&g_a1_sent) == 300, "A1: all 300 requests sent ({g_a1_sent})");
   expect(n1 == 300, "A1: exactly 300 TIMEOUTs ({n1})");
-  expect(alph_atomic_load(&g_a1_disorder) == 0, "A1: TIMEOUTs in ref order ({g_a1_disorder} out of order)");
-  expect(g_a1_first >= g_a1_t0 + 40 * MS, "A1: the first TIMEOUT no earlier than 40 ms ({first_us} us)");
+  expect(alph_atomic_load(&g_a1_disorder) == 0,
+         "A1: TIMEOUTs in ref order ({g_a1_disorder} out of order)");
+  expect(g_a1_first >= g_a1_t0 + 40 * MS,
+         "A1: the first TIMEOUT no earlier than 40 ms ({first_us} us)");
   expect(g_a1_last <= g_a1_t0 + 140 * MS, "A1: the last TIMEOUT within 100 ms more ({last_us} us)");
 
   for b: int64 in 0..10 {
@@ -396,11 +399,13 @@ fn main() -> int32 {
   }
   expect(probes == 8, "A7: 8 probes spawned ({probes})");
   thread_sleep_ms(150);
-  expect(alph_atomic_load(&g_stray) == 0, "A7: the probes got no message of the dead actor ({g_stray})");
+  expect(alph_atomic_load(&g_stray) == 0,
+         "A7: the probes got no message of the dead actor ({g_stray})");
   var before: int64 = alph_atomic_load(&g_answers);
   alph_node_send(&g_node, a2, GO, 20);
   wait_for(&g_answers, before + 20, 1000);
-  expect(alph_atomic_load(&g_answers) == before + 20, "A7: the node still answers ({g_answers} of {before + 20})");
+  expect(alph_atomic_load(&g_answers) == before + 20,
+         "A7: the node still answers ({g_answers} of {before + 20})");
 
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
@@ -438,7 +443,8 @@ fn main() -> int32 {
     var t: int64 = alph_atomic_load(&g_c_to[c]);
     total_to = total_to + t;
     expect(a + t == 2000, "B: client {c} settled {a} answers + {t} TIMEOUTs, wanted 2000");
-    expect(alph_atomic_load(&g_c_fail[c]) == 0, "B: client {c} had requests refused ({g_c_fail[c]})");
+    expect(alph_atomic_load(&g_c_fail[c]) == 0,
+           "B: client {c} had requests refused ({g_c_fail[c]})");
   }
   for s: int64 in 0..4 {
     total_ign = total_ign + alph_atomic_load(&g_s_ign[s]);
@@ -450,6 +456,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("lanes ok: A1 TIMEOUTs {first_us}..{last_us} us after the sends (due 40000), timers of 11 ms and requests of 20 ms arrived {late5} and {late6} us after start, B {total_to} of 16000 timed out");
+  println("lanes ok: A1 TIMEOUTs {first_us}..{last_us} us after the sends (due 40000), timers of " +
+          "11 ms and requests of 20 ms arrived {late5} and {late6} us after start, B {total_to} " +
+          "of 16000 timed out");
   return 0;
 }

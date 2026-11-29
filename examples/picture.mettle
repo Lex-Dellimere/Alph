@@ -150,7 +150,9 @@ fn run_boss(helper_ip: uint32) -> int32 {
       inside = inside + 1;
     }
   }
-  println("{HIGH} rows of {WIDE} pixels: {g_batch.by_way[ALPH_CPU]} rows drawn here, {g_batch.by_way[ALPH_FAR]} on another machine ({g_gpu_rows} of them on its GPU), {wrong} pixels wrong, {inside} inside the set");
+  println("{HIGH} rows of {WIDE} pixels: {g_batch.by_way[ALPH_CPU]} rows drawn here, " +
+          "{g_batch.by_way[ALPH_FAR]} on another machine " +
+          "({g_gpu_rows} of them on its GPU), {wrong} pixels wrong, {inside} inside the set");
   if (wrong != 0 || g_short != 0) {
     return 1;
   }

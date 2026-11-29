@@ -129,10 +129,13 @@ var g_at: int64 = 0;
 var g_bad: int64 = 0;
 
 fn want(parts: int64*, to_slot: int64, from_slot: int64, tag: int64, arg: int64, ref: int64) {
-  if (parts[0] != 0 || parts[1] != 1 || parts[2] != to_slot || parts[3] != BOARD || parts[4] != 1 || parts[5] != from_slot
-      || unfold(parts[6]) != tag || unfold(parts[7]) != arg || unfold(parts[8]) != ref) {
+  if (parts[0] != 0 || parts[1] != 1 || parts[2] != to_slot || parts[3] != BOARD ||
+      parts[4] != 1 || parts[5] != from_slot || unfold(parts[6]) != tag ||
+      unfold(parts[7]) != arg || unfold(parts[8]) != ref) {
     g_bad = g_bad + 1;
-    println("answer {g_at}: from slot {parts[5]} to slot {parts[2]}, tag {unfold(parts[6])} arg {unfold(parts[7])} ref {unfold(parts[8])}; wanted from slot {from_slot} to slot {to_slot}, tag {tag} arg {arg} ref {ref}");
+    println("answer {g_at}: from slot {parts[5]} to slot {parts[2]}, " +
+            "tag {unfold(parts[6])} arg {unfold(parts[7])} ref {unfold(parts[8])}; " +
+            "wanted from slot {from_slot} to slot {to_slot}, tag {tag} arg {arg} ref {ref}");
   }
 }
 
@@ -275,7 +278,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     var end: int64 = n - 2;
     var at: int64 = 0;
     var parts: int64[9];
-    var sound: bool = n >= 11 && n <= 47 && (int64)f[end] + (int64)f[end + 1] * 256 == sum_of(&f[0], end);
+    var sound: bool = n >= 11 && n <= 47 &&
+                      (int64)f[end] + (int64)f[end + 1] * 256 == sum_of(&f[0], end);
     for k in 0..9 {
       parts[k] = big(&f[0], &at, end);
     }
@@ -286,8 +290,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
         arm_answer(&parts[0]);
         wrong = g_bad;
       }
-    } else if (!sound || at != end || parts[0] != 0 || parts[1] != 1 || parts[2] != 0 || parts[3] != 1 || parts[4] != 1
-        || parts[5] != 0 || parts[6] != PONG * 2 || parts[7] != (answers * 7 + 1) * 2 || parts[8] != (answers + 1) * 2) {
+    } else if (!sound || at != end || parts[0] != 0 || parts[1] != 1 || parts[2] != 0 ||
+               parts[3] != 1 || parts[4] != 1 || parts[5] != 0 || parts[6] != PONG * 2 ||
+               parts[7] != (answers * 7 + 1) * 2 || parts[8] != (answers + 1) * 2) {
       // to the computer's actor, from the board's: tag PONG, arg the
       // question's number plus one, with the question's ref.
       wrong = wrong + 1;

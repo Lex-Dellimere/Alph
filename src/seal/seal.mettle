@@ -58,7 +58,8 @@ fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int6
   for i in 0..24 {
     nonce.b[i] = out[i];
   }
-  if (cr_aead_encrypt(&out[HEAD], count + TAG, &sealed, plain, count, &out[0], HEAD, &nonce, &s->key) != CR_OK) {
+  if (cr_aead_encrypt(&out[HEAD], count + TAG, &sealed, plain, count, &out[0], HEAD, &nonce,
+                      &s->key) != CR_OK) {
     return 0;
   }
   return HEAD + sealed;
@@ -68,8 +69,8 @@ fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int6
 // was played again, or is from a run earlier than the latest heard. a machine
 // whose clock was set back before a restart is not heard until its clock passes
 // its last start.
-fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*, born: Word*,
-                  which: Word*) -> int64 {
+fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*,
+                  born: Word*, which: Word*) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
   var nonce: CrNonce24;
   var plain: int64 = 0;
@@ -79,7 +80,8 @@ fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place:
   for i in 0..24 {
     nonce.b[i] = sealed[i];
   }
-  if (cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD, &nonce, &s->key) != CR_OK) {
+  if (cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD,
+                      &nonce, &s->key) != CR_OK) {
     return 0;
   }
   *place = (uint32)alph_seal_get(&sealed[0], 4);

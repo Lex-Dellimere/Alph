@@ -245,7 +245,8 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
       if (m->board_refs >= 1000000) {
         m->board_refs = 1;
       }
-      var ask: AlphMsg = { tag: ALPH_WHERE, from: a->pid, arg: ALPH_SHARED + (Word)k, ref: m->board_refs };
+      var ask: AlphMsg = { tag: ALPH_WHERE, from: a->pid, arg: ALPH_SHARED + (Word)k,
+                           ref: m->board_refs };
       b->asked[k] = a->node->put(alph_door_of(b->first), &ask);
       if (b->asked[k] == ALPH_OK) {
         b->asked[k] = m->board_refs;
@@ -434,7 +435,8 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
           t->whole_back = 0;  // the link owns it
         }
       } else {
-        sent = m->link.send_bytes(a->pid, t->from, ALPH_WORKED_BYTES, t->ref, back, t->job.back_count + 8);
+        sent = m->link.send_bytes(a->pid, t->from, ALPH_WORKED_BYTES, t->ref, back,
+                                  t->job.back_count + 8);
       }
     } else {
       sent = a->node->put(t->from, &answer);
@@ -461,7 +463,8 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     return 0;
   }
   var once: Word = 0;
-  if (msg->tag == ALPH_WORK_ONCE || msg->tag == ALPH_WORK_ONCE_BYTES || msg->tag == ALPH_WORK_ONCE_LONG) {
+  if (msg->tag == ALPH_WORK_ONCE || msg->tag == ALPH_WORK_ONCE_BYTES ||
+      msg->tag == ALPH_WORK_ONCE_LONG) {
     // a job that must not be done twice: one sent again is answered from what
     // is remembered, and one from an asker not known here is refused as lost.
     var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: 0, ref: msg->ref };
@@ -500,7 +503,8 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   var from_board: bool = false;
   var asker_place: Word = (Word)(msg->from >> ALPH_PLACE_SHIFT);
   for i in 0..m->board_count {
-    if (asker_place >= m->boards[i].first && asker_place < m->boards[i].first + m->boards[i].count) {
+    if (asker_place >= m->boards[i].first &&
+        asker_place < m->boards[i].first + m->boards[i].count) {
       from_board = true;
     }
   }
@@ -696,7 +700,8 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
 // another machine: where its places start, how many it has, and where it
 // listens. it gets a place of its own here, which work for it goes through.
 // returns ALPH_FULL after eight.
-export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: uint32, port: int64) -> Word {
+export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: uint32,
+                                port: int64) -> Word {
   if (m->peer_count >= 8 || m->link.peer(first, count, ip, port) != ALPH_OK) {
     return ALPH_FULL;
   }
@@ -807,7 +812,8 @@ export fn AlphMachine_beyond__ptr(m: AlphMachine*, peer: Word, first: Word, coun
 
 // says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way
 // it does not have.
-export fn AlphMachine_kind__ptr(m: AlphMachine*, kind: Word, cpu: fn(AlphJob*) -> Word, gpu: fn(AlphJob*) -> Word) {
+export fn AlphMachine_kind__ptr(m: AlphMachine*, kind: Word, cpu: fn(AlphJob*) -> Word,
+                                gpu: fn(AlphJob*) -> Word) {
   if (kind >= 0 && kind < 8) {
     m->places.kind(kind, cpu, gpu);
   }
@@ -1121,7 +1127,8 @@ const ROWS_MORE: Word = 2;
 
 // the job's bytes are its pieces' bytes one after another, the same number for
 // each.
-fn alph_machine_pieces_of(job: AlphJob*, with: fn(Word, uint8*, Word) -> Word, first: Word, count: Word) -> Word {
+fn alph_machine_pieces_of(job: AlphJob*, with: fn(Word, uint8*, Word) -> Word, first: Word,
+                          count: Word) -> Word {
   if (job->bytes == 0 || job->count <= 0) {
     return 1;
   }
@@ -1220,7 +1227,8 @@ export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> W
 // packet, a row): the function is given the piece's number, its bytes and how
 // many they are, and must read nothing else. call it on every machine, then
 // share.
-export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word, run: fn(Word, uint8*, Word) -> Word) {
+export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
+                                    run: fn(Word, uint8*, Word) -> Word) {
   if (kind >= 0 && kind < 8) {
     g_piece[kind].run = 0;
     g_piece[kind].with = run;
@@ -1238,8 +1246,9 @@ export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word, run: fn(Word, u
 // gpu's own core. outs is the program's memory for the answers, with room for
 // `room`: two jobs share it, so a job is at most half. call it after piece or
 // piece_of.
-export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word, run: fn(Word, uint8*, Word, Word, Word*) -> Word,
-                                     outs: Word*, room: Word) {
+export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word,
+                                     run: fn(Word, uint8*, Word, Word, Word*) -> Word, outs: Word*,
+                                     room: Word) {
   if (kind >= 0 && kind < 8) {
     g_piece[kind].gpu = run;
     m->gpu_outs[kind] = outs;
@@ -1465,7 +1474,8 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
   m->rows_out = m->rows_out - 1;
   b->slots[m->rows_free].free = slot;
   m->rows_free = m->rows_free + 1;
-  if (job->status == ALPH_LOST || (job->status == ALPH_OK && count > 0 && job->back_count != (Word)(len * 8))) {
+  if (job->status == ALPH_LOST ||
+      (job->status == ALPH_OK && count > 0 && job->back_count != (Word)(len * 8))) {
     m->run_undone = m->run_undone + len;
     b->lost = b->lost + 1;
   } else if (job->status != ALPH_OK) {
@@ -1488,7 +1498,8 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
     }
     // the gpu's jobs grow while one is done quickly: starting one costs the
     // same however many pieces it holds.
-    if (job->way == ALPH_GPU && len >= m->gpu_run && job->ns < GPU_NS && m->gpu_run < m->gpu_room[job->kind]) {
+    if (job->way == ALPH_GPU && len >= m->gpu_run && job->ns < GPU_NS &&
+        m->gpu_run < m->gpu_room[job->kind]) {
       m->gpu_run = m->gpu_run * 2;
     }
   }
@@ -1597,8 +1608,9 @@ export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
 // one after another, `each` for a piece, and must stay as it is until this
 // returns. pieces of more bytes than fit one message (ALPH_PARCEL_BYTES) go one
 // to a job and need long buffers (longs) to leave this machine.
-export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*, each: Word,
-                                     took: fn(Word, Word, rawptr) -> void, ctx: rawptr) -> Word {
+export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
+                                     each: Word, took: fn(Word, Word, rawptr) -> void,
+                                     ctx: rawptr) -> Word {
   if (bytes == 0 || each <= 0) {
     return total;
   }
@@ -1631,7 +1643,8 @@ fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
     // no way here: timed with the way to another machine.
     m->run_least = m->run_least_far;
   }
-  if (m->run_least > 0 && m->board_count == 0 && kind >= 0 && kind < 8 && m->kinds[kind].once == 0) {
+  if (m->run_least > 0 && m->board_count == 0 && kind >= 0 && kind < 8 &&
+      m->kinds[kind].once == 0) {
     m->run = (Word)(RUN_NS / m->run_least);
     if (m->run > RUN_MOST) {
       m->run = RUN_MOST;

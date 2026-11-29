@@ -132,7 +132,8 @@ fn camera(n: Word, to: uint8*) {
   }
 }
 
-fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64, gpu: bool, longs: uint8*) {
+fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64, gpu: bool,
+           longs: uint8*) {
   m->init(3, first, gpu);
   m->peer(other, 3, ip, port);
   if (gpu) {
@@ -214,7 +215,9 @@ fn run_boss(helper_ip: uint32) -> int32 {
       wrong = wrong + 1;
     }
   }
-  println("{FRAMES} frames of {WIDE} by {HIGH} in {ms} ms: {g_batch.by_way[ALPH_CPU]} worked on here, {g_batch.by_way[ALPH_FAR]} on another machine ({g_gpu_frames} of them on its GPU), {wrong} frames wrong");
+  println("{FRAMES} frames of {WIDE} by {HIGH} in {ms} ms: {g_batch.by_way[ALPH_CPU]} " +
+          "worked on here, {g_batch.by_way[ALPH_FAR]} on another machine " +
+          "({g_gpu_frames} of them on its GPU), {wrong} frames wrong");
   if (wrong != 0) {
     return 1;
   }

@@ -206,7 +206,8 @@ fn tex_timers() {
   expect(tex_wait_flag(&tex_timer_fired), "the 2 ms timer fired");
   thread_sleep_ms(30);
   expect(alph_atomic_load(&tex_timer_fired) == 1, "the timer ran exactly once");
-  expect(alph_atomic_load(&tex_timer_at) - alph_atomic_load(&tex_timer_t0) >= 2 * TEX_MS, "the timer did not run early");
+  expect(alph_atomic_load(&tex_timer_at) - alph_atomic_load(&tex_timer_t0) >= 2 * TEX_MS,
+         "the timer did not run early");
   expect(alph_atomic_load(&tex_cancel1) == 1, "cancelling a pending timer returns true");
   expect(alph_atomic_load(&tex_cancel2) == 0, "cancelling it again returns false");
   expect(alph_atomic_load(&tex_never) == 0, "a cancelled timer never ran");
@@ -234,7 +235,8 @@ fn tex_arm_pipe(tc: AlphTaskCtx*, a: int64) -> int64 {
 
 fn tex_ready() {
   var fds: int32[2];
-  expect(syscall(ALPH_SYS_PIPE2, (int64)&fds[0], ALPH_O_NONBLOCK | ALPH_O_CLOEXEC) == 0, "pipe created");
+  expect(syscall(ALPH_SYS_PIPE2, (int64)&fds[0], ALPH_O_NONBLOCK | ALPH_O_CLOEXEC) == 0,
+         "pipe created");
   tex_pipe_r = (int64)fds[0];
   tex_pipe_w = (int64)fds[1];
   expect(alph_exec_spawn(&tex_ex, 0, &tex_arm_pipe), "arming task spawned");
@@ -245,7 +247,8 @@ fn tex_ready() {
   b[0] = (uint8)90;
   expect(alph_sys_write(tex_pipe_w, (rawptr)&b[0], 1) == 1, "pipe write");
   expect(tex_wait_flag(&tex_ready_done), "continuation ran after the write");
-  expect((alph_atomic_load(&tex_ready_events) & ALPH_RX_READ) != 0, "continuation saw ALPH_RX_READ");
+  expect((alph_atomic_load(&tex_ready_events) & ALPH_RX_READ) != 0,
+         "continuation saw ALPH_RX_READ");
   expect(alph_atomic_load(&tex_ready_byte) == 90, "continuation read the byte");
   expect(alph_atomic_load(&tex_ready_removed) == 0, "fd removed from the worker's reactor");
   alph_sys_close(tex_pipe_r);

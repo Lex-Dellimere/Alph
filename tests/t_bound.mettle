@@ -144,7 +144,8 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
   if (b->step == 2 && m->tag == ALPH_TAG_EXIT) {
-    expect(m->from == b->target && m->arg == REASON_DEEP, "alph_exit_now ends the actor with its reason");
+    expect(m->from == b->target && m->arg == REASON_DEEP,
+           "alph_exit_now ends the actor with its reason");
     b->target = alph_spawn(ctx, ALPH_LINK | ALPH_BOUND, &deep);
     alph_send(ctx, b->target, TAG_DEEP, 0);
     b->step = 3;
@@ -394,9 +395,11 @@ fn churn_cases() {
   expect(spawned == B1_ACTORS, "B1: {B1_ACTORS} bound actors spawned ({spawned})");
   // a bound scheduler holds 2 descriptors, its epoll set and its eventfd.
   expect(f_warm == f_b1 + 2 * BATCH,
-         "B1: {BATCH} actors live at once took {(f_warm - f_b1) / 2} bound schedulers ({f_b1} descriptors before, {f_warm} after 1000 exits)");
+         "B1: {BATCH} actors live at once took {(f_warm - f_b1) / 2} bound schedulers ({f_b1} " +
+         "descriptors before, {f_warm} after 1000 exits)");
   expect(f_end == f_warm, "B1: descriptors {f_warm} after 1000 exits, {f_end} at the end");
-  expect(r_end - r_warm < 2048, "B1: resident memory grew {r_end - r_warm} KB from {r_warm} KB (limit 2048)");
+  expect(r_end - r_warm < 2048,
+         "B1: resident memory grew {r_end - r_warm} KB from {r_warm} KB (limit 2048)");
   expect(late == B1_ACTORS, "B1: {B1_ACTORS} LATE timers arrived ({late})");
   expect(g_unnamed == 0, "B1: every bound actor registered its name ({g_unnamed} did not)");
   var name_left: int64 = alph_node_whereis(&g_node, "churn-1");
@@ -445,15 +448,19 @@ fn churn_cases() {
   var other: int64 = g_send_other + g_fwd_other;
   expect(spawned2 == B2_ACTORS, "B2: {B2_ACTORS} bound actors spawned ({spawned2})");
   expect(sent + gone + full > 1000, "B2: the threads made {sent + gone + full} sends");
-  expect(other == 0, "B2: {other} sends returned something but ALPH_SENT, ALPH_GONE or ALPH_FULL (last {g_odd})");
+  expect(other == 0,
+         "B2: {other} sends returned something but ALPH_SENT, ALPH_GONE or " +
+         "ALPH_FULL (last {g_odd})");
   expect(stray == 0, "B2: the pipes held {stray} stray bytes (negative: a read error)");
   var f_b2_closed: int64 = fd_count();
   expect(f_b2_end <= f_b2 + 3, "B2: descriptors {f_b2} before the churn, {f_b2_end} after");
-  expect(f_b2_closed <= f_end + 3, "B2: descriptors {f_end} after B1, {f_b2_closed} after B2 and the pipes");
+  expect(f_b2_closed <= f_end + 3,
+         "B2: descriptors {f_end} after B1, {f_b2_closed} after B2 and the pipes");
   var pings0: int64 = alph_atomic_load(&g_pings);
   var normal: int64 = alph_node_spawn(&g_node, 0, &collector);
   expect(normal != 0, "B2: a normal actor spawned after the churn");
-  expect(alph_node_send(&g_node, normal, PING, 0) == ALPH_SENT, "B2: the normal actor takes a message");
+  expect(alph_node_send(&g_node, normal, PING, 0) == ALPH_SENT,
+         "B2: the normal actor takes a message");
   wait_for(&g_pings, pings0 + 1, 1000);
   expect(alph_atomic_load(&g_pings) == pings0 + 1, "B2: the node still answers after the churn");
 
@@ -463,11 +470,17 @@ fn churn_cases() {
   var halt_ms: int64 = (alph_now_ns() - t_halt) / 1000000;
   var f_halt: int64 = fd_count();
   expect(halt_ms < 1000, "B3: halt and wait took {halt_ms} ms (limit 1000)");
-  expect(f_ctrl == f_start, "B3: a waited node closed its descriptors ({f_start} before, {f_ctrl} after)");
+  expect(f_ctrl == f_start,
+         "B3: a waited node closed its descriptors ({f_start} before, {f_ctrl} after)");
   expect(f_halt <= f_start + 3,
          "B3: descriptors {f_start} before the node, {f_halt} after the node with spares");
 
-  println("churn ok: B1 {B1_ACTORS} exits in {b1_ms} ms, fds {f_warm} -> {f_end}, rss {r_warm} -> {r_end} KB, LATE {late} of {B1_ACTORS}; B2 {spawned2} exits in {b2_ms} ms, sends {g_send_sent} sent {g_send_gone} gone {g_send_full} full {g_send_other} other, forwards {g_fwd_sent} sent {g_fwd_gone} gone {g_fwd_full} full {g_fwd_other} other, pipes {stray} bytes, fds {f_b2} -> {f_b2_end}; B3 halt+wait {halt_ms} ms, fds {f_start} -> {f_ctrl} (control node, no bound actors) -> {f_halt}");
+  println("churn ok: B1 {B1_ACTORS} exits in {b1_ms} ms, fds {f_warm} -> {f_end}, rss {r_warm} " +
+          "-> {r_end} KB, LATE {late} of {B1_ACTORS}; B2 {spawned2} exits in {b2_ms} ms, sends " +
+          "{g_send_sent} sent {g_send_gone} gone {g_send_full} full {g_send_other} other, " +
+          "forwards {g_fwd_sent} sent {g_fwd_gone} gone {g_fwd_full} full {g_fwd_other} other, " +
+          "pipes {stray} bytes, fds {f_b2} -> {f_b2_end}; B3 halt+wait {halt_ms} ms, fds " +
+          "{f_start} -> {f_ctrl} (control node, no bound actors) -> {f_halt}");
 }
 
 // after a burst of blocked bound actors, the watchdog trims spare threads to a
@@ -590,15 +603,18 @@ fn b4_case() {
   }
   var f_end1: int64 = fd_count();
   expect(t_end1 <= t_node + B4_KEEP + 2,
-         "B4: after burst 1 threads {t_peak1} -> {t_end1} in {settle1} ms (limit {t_node + B4_KEEP + 2} within 4000 ms)");
-  expect(f_end1 == f_peak1, "B4: after burst 1 descriptors {f_peak1} at the peak, {f_end1} after the trim");
+         "B4: after burst 1 threads {t_peak1} -> {t_end1} in {settle1} ms (limit " +
+         "{t_node + B4_KEEP + 2} within 4000 ms)");
+  expect(f_end1 == f_peak1,
+         "B4: after burst 1 descriptors {f_peak1} at the peak, {f_end1} after the trim");
 
   var live2: int64 = b4_burst();
   var t_peak2: int64 = thread_count();
   var f_peak2: int64 = fd_count();
   expect(live2 == B4_ACTORS, "B4: burst 2 has {live2} of {B4_ACTORS} bound actors live");
   expect(f_peak2 <= f_peak1, "B4: burst 2 descriptors {f_peak2}, burst 1 had {f_peak1}");
-  expect(t_peak2 >= t_peak1 - 5 && t_peak2 <= t_peak1 + 10, "B4: burst 2 threads {t_peak2}, burst 1 had {t_peak1}");
+  expect(t_peak2 >= t_peak1 - 5 && t_peak2 <= t_peak1 + 10,
+         "B4: burst 2 threads {t_peak2}, burst 1 had {t_peak1}");
   b4_release();
   var b4_ms: int64 = (alph_now_ns() - t0) / 1000000;
 
@@ -615,7 +631,9 @@ fn b4_case() {
   var f_halt: int64 = fd_count();
   expect(t_halt == t_pre, "B4: threads {t_pre} before the node, {t_halt} after halt and wait");
   expect(f_halt == f_pre, "B4: descriptors {f_pre} before the node, {f_halt} after halt and wait");
-  println("trim ok: B4 threads {t_pre} -> {t_node} (node) -> {t_peak1} (peak) -> {t_end1} (+{settle1} ms) -> {t_peak2} (burst 2) -> {t_halt}, fds {f_pre} -> {f_node} -> {f_peak1} -> {f_end1} -> {f_peak2} -> {f_halt}, {b4_ms} ms");
+  println("trim ok: B4 threads {t_pre} -> {t_node} (node) -> {t_peak1} (peak) -> {t_end1} " +
+          "(+{settle1} ms) -> {t_peak2} (burst 2) -> {t_halt}, fds {f_pre} -> {f_node} -> " +
+          "{f_peak1} -> {f_end1} -> {f_peak2} -> {f_halt}, {b4_ms} ms");
 }
 
 const B5_SPAWNS: int64 = 300;
@@ -704,10 +722,12 @@ fn b5_case() {
   var wait_us: int64 = st.bound_wait_max_ns / 1000;
   expect(alph_atomic_load(&g_b5_ran) == B5_SPAWNS, "B5: {B5_SPAWNS} bound actors ran ({g_b5_ran})");
   expect(st.bound_waits > 0, "B5: spawns met spares on their way and waited ({st.bound_waits})");
-  expect(st.bound_wait_max_ns < 1000000, "B5: the longest wait from a handler was {wait_us} us (limit 1000; budget 30)");
+  expect(st.bound_wait_max_ns < 1000000,
+         "B5: the longest wait from a handler was {wait_us} us (limit 1000; budget 30)");
   alph_node_halt(&g_node, 0);
   alph_node_wait(&g_node);
-  println("spawn ok: B5 {B5_SPAWNS} bound spawns from a handler, {st.bound_waits} waits, longest {wait_us} us; longest ping gap {gap_us} us");
+  println("spawn ok: B5 {B5_SPAWNS} bound spawns from a handler, {st.bound_waits} waits, longest " +
+          "{wait_us} us; longest ping gap {gap_us} us");
 }
 
 fn main() -> int32 {

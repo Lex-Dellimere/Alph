@@ -109,7 +109,8 @@ fn alph_inj_push(ex: AlphExec*, job: AlphJob*) -> bool {
       return false;
     }
     for i: int64 in 0..ex->inj_len {
-      var from: AlphJob* = (AlphJob*)(ex->inj + ((ex->inj_head + i) % ex->inj_cap) * (int64)sizeof(AlphJob));
+      var from: AlphJob* = (AlphJob*)(
+          ex->inj + ((ex->inj_head + i) % ex->inj_cap) * (int64)sizeof(AlphJob));
       *(AlphJob*)(ring + i * (int64)sizeof(AlphJob)) = *from;
     }
     free((rawptr)ex->inj);
@@ -117,7 +118,8 @@ fn alph_inj_push(ex: AlphExec*, job: AlphJob*) -> bool {
     ex->inj_head = 0;
     ex->inj_cap = cap;
   }
-  var at: AlphJob* = (AlphJob*)(ex->inj + ((ex->inj_head + ex->inj_len) % ex->inj_cap) * (int64)sizeof(AlphJob));
+  var at: AlphJob* = (AlphJob*)(
+      ex->inj + ((ex->inj_head + ex->inj_len) % ex->inj_cap) * (int64)sizeof(AlphJob));
   *at = *job;
   alph_atomic_store(&ex->inj_len, ex->inj_len + 1);
   alph_exec_unlock(&ex->inj_lock);
@@ -469,7 +471,8 @@ export fn alph_exec_wait_idle(ex: AlphExec*) {
   }
 }
 
-fn alph_task_box(arg: int64, f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> AlphJob* {
+fn alph_task_box(arg: int64,
+                 f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> AlphJob* {
   var box: AlphJob* = (AlphJob*)malloc((int64)sizeof(AlphJob));
   if (box != 0) {
     box->f = f;
@@ -484,8 +487,9 @@ fn alph_task_box(arg: int64, f: fn(AlphTaskCtx*, int64) -> int64 with alloc, sys
 // previous wait on fd has run, or it is lost with its memory. fd must be
 // non-blocking; alph_rx_remove it before closing it. returns 0 or a negative
 // errno. thread: a task.
-export fn alph_task_on_ready(tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
-                             f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_task_on_ready(
+    tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
+    f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var w: AlphWorker* = (AlphWorker*)tc->self;
   var box: AlphJob* = alph_task_box(arg, f);
   if (box == 0) {

@@ -96,7 +96,8 @@ fn alph_rx_heap_put(r: AlphReactor*, i: int64, slot: int64) {
 }
 
 fn alph_rx_less(r: AlphReactor*, a: int64, b: int64) -> bool {
-  return alph_rx_slot(r, alph_rx_heap_at(r, a))->deadline < alph_rx_slot(r, alph_rx_heap_at(r, b))->deadline;
+  return alph_rx_slot(r, alph_rx_heap_at(r, a))->deadline <
+         alph_rx_slot(r, alph_rx_heap_at(r, b))->deadline;
 }
 
 fn alph_rx_swap(r: AlphReactor*, a: int64, b: int64) {
@@ -211,7 +212,8 @@ export fn alph_rx_init(r: AlphReactor*) -> bool {
     alph_rx_free(r);
     return false;
   }
-  if (alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_ADD, r->wakefd, ALPH_EPOLLIN, ALPH_RX_TAG_WAKE) != 0) {
+  if (alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_ADD, r->wakefd, ALPH_EPOLLIN,
+                         ALPH_RX_TAG_WAKE) != 0) {
     alph_rx_free(r);
     return false;
   }
@@ -224,7 +226,8 @@ fn alph_rx_need_timerfd(r: AlphReactor*) -> bool {
   if (r->timerfd >= 0) {
     return true;
   }
-  var fd: int64 = syscall(ALPH_SYS_TIMERFD_CREATE, ALPH_CLOCK_MONOTONIC, ALPH_O_NONBLOCK | ALPH_O_CLOEXEC);
+  var fd: int64 = syscall(ALPH_SYS_TIMERFD_CREATE, ALPH_CLOCK_MONOTONIC,
+                          ALPH_O_NONBLOCK | ALPH_O_CLOEXEC);
   if (fd < 0) {
     return false;
   }
@@ -291,13 +294,15 @@ fn alph_rx_bits(events: int64, mode: int64) -> int64 {
 // ALPH_RX_PEER_CLOSED; errors and hang-ups always come), armed by mode. data
 // comes back in each event and must not be negative. returns 0 or a negative
 // errno: -17 when fd is already watched, -1 for a regular file.
-export fn alph_rx_add(r: AlphReactor*, fd: int64, events: int64, mode: int64, data: int64) -> int64 {
+export fn alph_rx_add(r: AlphReactor*, fd: int64, events: int64, mode: int64,
+                      data: int64) -> int64 {
   return alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_ADD, fd, alph_rx_bits(events, mode), data);
 }
 
 // changes what fd is watched for, its mode or its data; for a one-shot fd this
 // arms it again. returns 0 or a negative errno.
-export fn alph_rx_modify(r: AlphReactor*, fd: int64, events: int64, mode: int64, data: int64) -> int64 {
+export fn alph_rx_modify(r: AlphReactor*, fd: int64, events: int64, mode: int64,
+                         data: int64) -> int64 {
   return alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_MOD, fd, alph_rx_bits(events, mode), data);
 }
 
@@ -383,13 +388,15 @@ export fn alph_rx_signals(r: AlphReactor*, mask: int64) -> bool {
   if (syscall(ALPH_SYS_RT_SIGPROCMASK, 0, (int64)&set, 0, 8) != 0) {
     return false;
   }
-  var fd: int64 = syscall(ALPH_SYS_SIGNALFD4, r->sigfd, (int64)&set, 8, ALPH_O_NONBLOCK | ALPH_O_CLOEXEC);
+  var fd: int64 = syscall(ALPH_SYS_SIGNALFD4, r->sigfd, (int64)&set, 8,
+                          ALPH_O_NONBLOCK | ALPH_O_CLOEXEC);
   if (fd < 0) {
     return false;
   }
   if (r->sigfd < 0) {
     r->sigfd = fd;
-    return alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_ADD, fd, ALPH_EPOLLIN, ALPH_RX_TAG_SIGNAL) == 0;
+    return alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_ADD, fd, ALPH_EPOLLIN,
+                              ALPH_RX_TAG_SIGNAL) == 0;
   }
   return true;
 }

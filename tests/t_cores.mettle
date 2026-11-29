@@ -175,7 +175,8 @@ fn main() -> int32 {
   }
   expect(ring_bad == 0, "every hop arrived, in order ({ring_bad} did not)");
   expect(hops[0].expect == LAPS * CORES + CORES, "the token went round {LAPS} times");
-  expect(g_cores.send(ring[0], TOKEN, 0) == ALPH_GONE, "an actor that ended on another core is gone");
+  expect(g_cores.send(ring[0], TOKEN, 0) == ALPH_GONE,
+         "an actor that ended on another core is gone");
 
   var drain: Sink;
   for i in 0..CORES {
@@ -203,7 +204,8 @@ fn main() -> int32 {
   g_cores.send(g_cores.spawn_on(1, &pinger, (rawptr)&asker), GO, 0);
   g_cores.run();
   expect(asker.rounds == ROUNDS, "every round ran ({asker.rounds})");
-  expect(asker.bad == 0, "every reply came from the ponger with its request's ref ({asker.bad} did not)");
+  expect(asker.bad == 0,
+         "every reply came from the ponger with its request's ref ({asker.bad} did not)");
 
   var woke: Word = 0;
   g_time.init(&g_core[0].node, &g_timers[0], 4);
@@ -243,11 +245,13 @@ fn main() -> int32 {
   thread = 0;
   g_cores.send(asked, GO, 0);
   g_cores.run();
-  expect(first_thread != 0 && thread == first_thread, "a core runs on the same thread in the next run");
+  expect(first_thread != 0 && thread == first_thread,
+         "a core runs on the same thread in the next run");
 
   if (g_failures != 0) {
     return 1;
   }
-  println("cores ok: {LAPS} laps of {CORES} cores, {drain.total} notes into one core ({refused} refused and sent again), {asker.rounds} requests");
+  println("cores ok: {LAPS} laps of {CORES} cores, {drain.total} notes into one core ({refused} " +
+          "refused and sent again), {asker.rounds} requests");
   return 0;
 }

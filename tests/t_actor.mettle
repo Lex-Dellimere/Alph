@@ -131,7 +131,8 @@ fn main() -> int32 {
   var wrapped: Word = 0;
   for i in 0..8 {
     var pid: Word = g_one.spawn(&idle, 0);
-    if (pid <= 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != 0 || (Word)(pid & (step - 1)) != 0 || pid == before) {
+    if (pid <= 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != 0 || (Word)(pid & (step - 1)) != 0 ||
+        pid == before) {
       bad_pids = bad_pids + 1;
     }
     if (pid == step) {
@@ -142,7 +143,8 @@ fn main() -> int32 {
     g_one.run();
     expect(g_one.send(pid, NOTE, 0) == ALPH_GONE, "the pid before is gone");
   }
-  expect(bad_pids == 0, "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)");
+  expect(bad_pids == 0,
+         "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)");
   expect(wrapped == 1, "after its last generation the slot starts again at 1");
 
   var state: Pinger;
@@ -164,6 +166,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("actor ok: {g_rounds} requests, {g_notes} messages from a thread ({g_refused} refused and sent again)");
+  println("actor ok: {g_rounds} requests, {g_notes} messages from a thread ({g_refused} " +
+          "refused and sent again)");
   return 0;
 }

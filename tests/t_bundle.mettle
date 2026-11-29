@@ -136,7 +136,8 @@ fn main() -> int32 {
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
   g_b_link.peer(0, 2, here, port_a);
   g_sink = g_b.spawn_on(1, &sink, 0);
-  expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK, "both machines listen");
+  expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK,
+         "both machines listen");
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
   var waited: int32 = 0;
   while (!g_a_link.reaches(2) && waited < 3000) {
@@ -147,7 +148,9 @@ fn main() -> int32 {
 
   burst(BURST);
   var shared: Word = g_a_link.shared;
-  expect(g_s.next == BURST && g_s.bad == 0, "a burst of short messages arrives whole and in order ({g_s.next} of {BURST}, {g_s.bad} out of place)");
+  expect(g_s.next == BURST && g_s.bad == 0,
+         "a burst of short messages arrives whole and in order ({g_s.next} of {BURST}, " +
+         "{g_s.bad} out of place)");
   expect(shared > BURST / 2, "most of them sharing a datagram ({shared} of {BURST})");
 
   g_a_link.lose = 9;
@@ -155,7 +158,9 @@ fn main() -> int32 {
   burst(BURST);
   g_a_link.lose = 0;
   g_b_link.lose = 0;
-  expect(g_s.next == BURST && g_s.bad == 0, "and with messages lost on the way ({g_s.next} of {BURST}, {g_s.bad} out of place, {g_a_link.resent} sent again)");
+  expect(g_s.next == BURST && g_s.bad == 0,
+         "and with messages lost on the way ({g_s.next} of {BURST}, {g_s.bad} out of place, " +
+         "{g_a_link.resent} sent again)");
 
 // without flush, the message waits for the node's next look, which is far off.
   g_src.flush = 0;
@@ -168,7 +173,9 @@ fn main() -> int32 {
     waited = waited + 1;
   }
   var kept: Word = g_s.note_at - g_src.sent_at;
-  expect(g_s.note_at != 0 && g_s.note_at < g_src.ended_at && kept < 150, "a message from an actor that then works for long is not kept back until it is done ({kept} ms)");
+  expect(g_s.note_at != 0 && g_s.note_at < g_src.ended_at && kept < 150,
+         "a message from an actor that then works for long is not kept back until it is " +
+         "done ({kept} ms)");
 
   g_src.flush = 1;
   g_s.note_at = 0;
@@ -192,6 +199,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("bundle ok: {BURST} short messages in order, {shared} of them sharing a datagram; one sent before 300 ms of work arrived after {kept} ms, and after {flushed} ms with flush");
+  println("bundle ok: {BURST} short messages in order, {shared} of them sharing a datagram; one " +
+          "sent before 300 ms of work arrived after {kept} ms, and after {flushed} ms with flush");
   return 0;
 }

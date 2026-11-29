@@ -80,7 +80,8 @@ export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> 
   var b: AlphBoard* = s->board;
   var to: Word = b->helpers[s->kind];
   if (to == 0) {
-    var where_is: AlphMsg = { tag: ALPH_WHERE, from: b->door, arg: ALPH_SHARED + s->kind, ref: s->kind + 1 };
+    var where_is: AlphMsg = { tag: ALPH_WHERE, from: b->door, arg: ALPH_SHARED + s->kind,
+                              ref: s->kind + 1 };
     b->node.put(alph_door_of(b->tether.first), &where_is);
     return ALPH_FULL;
   }

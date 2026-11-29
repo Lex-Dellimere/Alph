@@ -128,7 +128,8 @@ fn alph_noise_encrypt(c: AlphNoiseCipher*, out: uint8*, pt: uint8*, len: int64, 
   var nonce: CrNonce12;
   alph_noise_nonce(c, &nonce);
   var out_len: int64 = 0;
-  if (cr_chacha20poly1305_encrypt(out, len + 16, &out_len, pt, len, ad, ad_len, &nonce, &c->k) != CR_OK) {
+  if (cr_chacha20poly1305_encrypt(out, len + 16, &out_len, pt, len, ad, ad_len, &nonce,
+                                  &c->k) != CR_OK) {
     return false;
   }
   c->n = c->n + 1;
@@ -143,7 +144,8 @@ fn alph_noise_decrypt(c: AlphNoiseCipher*, out: uint8*, ct: uint8*, len: int64, 
   var nonce: CrNonce12;
   alph_noise_nonce(c, &nonce);
   var out_len: int64 = 0;
-  if (cr_chacha20poly1305_decrypt(out, len - 16, &out_len, ct, len, ad, ad_len, &nonce, &c->k) != CR_OK) {
+  if (cr_chacha20poly1305_decrypt(out, len - 16, &out_len, ct, len, ad, ad_len, &nonce,
+                                  &c->k) != CR_OK) {
     return false;
   }
   c->n = c->n + 1;
@@ -212,7 +214,8 @@ fn alph_noise_read_e(n: AlphNoise*, msg: uint8*) -> bool {
 // starts a handshake; initiator is true on the side that connects. psk is 32
 // bytes both sides share (alph uses the sha-256 of the cluster cookie). returns
 // false when cryptex fails. thread: any.
-export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*, psk: uint8*) -> bool {
+export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*,
+                          psk: uint8*) -> bool {
   memset((rawptr)n, 0, (int64)sizeof(AlphNoise));
   if (initiator) {
     n->initiator = 1;

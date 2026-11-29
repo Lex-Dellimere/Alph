@@ -200,9 +200,11 @@ fn main() -> int32 {
 
   // with no worker named, everything is done here.
   run(40);
-  expect(g_boss.by_way[ALPH_CPU] == 40 && g_boss.wrong == 0, "with no other machine the work is done here ({g_boss.by_way[ALPH_CPU]} of 40)");
+  expect(g_boss.by_way[ALPH_CPU] == 40 && g_boss.wrong == 0,
+         "with no other machine the work is done here ({g_boss.by_way[ALPH_CPU]} of 40)");
 
-  expect(g_a.link.start(port_a) == ALPH_OK && g_b.link.start(port_b) == ALPH_OK, "both machines listen");
+  expect(g_a.link.start(port_a) == ALPH_OK && g_b.link.start(port_b) == ALPH_OK,
+         "both machines listen");
   g_b_thread = CreateThread(0, 0, &b_main, 0, 0, 0);
   var waited: Word = now_ns();
   while (!g_a.link.reaches(3) && (Word)(now_ns() - waited) < 3000000000) {
@@ -227,8 +229,10 @@ fn main() -> int32 {
   g_forgetful = 1;
   run(12);
   g_forgetful = 0;
-  expect(g_boss.back == 12 && g_boss.wrong == 0, "jobs whose requests were forgotten are still answered ({g_boss.back} of 12)");
-  expect(g_places.late > 0, "because they were given up on and placed again ({g_places.late} times)");
+  expect(g_boss.back == 12 && g_boss.wrong == 0,
+         "jobs whose requests were forgotten are still answered ({g_boss.back} of 12)");
+  expect(g_places.late > 0,
+         "because they were given up on and placed again ({g_places.late} times)");
   var late: Word = g_places.late;
 
 // a job that takes 1.3 seconds once: given up on after a second, then done
@@ -240,7 +244,8 @@ fn main() -> int32 {
   g_slow_once = 1;
   run(12);
   expect(g_slow_once == 0, "the slow request was sent");
-  expect(g_boss.back == 12 && g_boss.wrong == 0, "a job that takes too long is still answered ({g_boss.back} of 12)");
+  expect(g_boss.back == 12 && g_boss.wrong == 0,
+         "a job that takes too long is still answered ({g_boss.back} of 12)");
   expect(g_places.late > late, "because it was given up on ({g_places.late - late} times)");
   waited = now_ns();
   while ((Word)(now_ns() - waited) < 800000000) {
@@ -252,7 +257,8 @@ fn main() -> int32 {
       learned = g_kinds[0].last[i];
     }
   }
-  expect(learned >= 1200000000, "its late answer says how long the work took ({learned / 1000000} ms)");
+  expect(learned >= 1200000000,
+         "its late answer says how long the work took ({learned / 1000000} ms)");
   late = g_places.late;
 
 // what machine b had is done here, and nothing more is sent to it.
@@ -268,7 +274,9 @@ fn main() -> int32 {
   g_b.link.deaf = 1;
   g_b.link.stop();
   g_a.cores.run();
-  expect(g_boss.back == 200 && g_boss.wrong == 0, "with B lost every job is still answered, and rightly ({g_boss.back} of 200, {g_boss.wrong} wrong)");
+  expect(g_boss.back == 200 && g_boss.wrong == 0,
+         "with B lost every job is still answered, and rightly ({g_boss.back} of 200, " +
+         "{g_boss.wrong} wrong)");
   waited = now_ns();
   while (g_kinds[0].off[ALPH_FAR] == 0 && (Word)(now_ns() - waited) < 3000000000) {
     // the jobs may all have been done here before machine b was missed
@@ -277,7 +285,8 @@ fn main() -> int32 {
   expect(g_kinds[0].off[ALPH_FAR] == 1, "and the way to B is shut");
   var after: Word = g_boss.by_way[ALPH_FAR];
   run(40);
-  expect(g_boss.by_way[ALPH_CPU] == 40, "after that everything is done here ({g_boss.by_way[ALPH_CPU]} of 40)");
+  expect(g_boss.by_way[ALPH_CPU] == 40,
+         "after that everything is done here ({g_boss.by_way[ALPH_CPU]} of 40)");
 
   g_b.cores.stop();
   thread_join_infinite(g_b_thread);
@@ -289,6 +298,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("far ok: {went} of 300 jobs went to the other machine, {late} forgotten jobs were placed again, and when it was lost all 200 jobs were still answered ({after} by it)");
+  println("far ok: {went} of 300 jobs went to the other machine, {late} forgotten jobs were " +
+          "placed again, and when it was lost all 200 jobs were still answered ({after} by it)");
   return 0;
 }

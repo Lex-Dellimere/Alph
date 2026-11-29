@@ -86,7 +86,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_time.stop();
   Sleep(100);
   alph_close(line);
-  println("{p.rounds} numbers answered by the board, {p.bad} wrong, {g_tether.dropped} messages dropped");
+  println("{p.rounds} numbers answered by the board, " +
+          "{p.bad} wrong, {g_tether.dropped} messages dropped");
   if (p.rounds != ROUNDS || p.bad != 0 || p.late != 0) {
     return 1;
   }

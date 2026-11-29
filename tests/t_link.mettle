@@ -205,7 +205,8 @@ fn main() -> int32 {
   // the ponger of machine b will be the first actor on b's second core.
   var there: Word = (Word)(((Word)3 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   expect(g_a.send(there, PING, 0) == ALPH_GONE, "a machine not yet heard is gone");
-  expect(g_a.send((Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS)), PING, 0) == ALPH_GONE,
+  expect(g_a.send((Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS)),
+                  PING, 0) == ALPH_GONE,
          "a place no machine has is gone");
   expect(!g_a_link.reaches(2), "B is not reachable before it starts");
 
@@ -248,8 +249,11 @@ fn main() -> int32 {
   d.want = 60;
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
   g_a.run();
-  expect(d.rounds == 60 && d.bad == 0, "with messages lost on the way every round still crosses ({d.rounds} rounds, {d.bad} bad)");
-  expect(g_a_link.resent > 0 && g_b_link.resent > 0, "because they were sent again ({g_a_link.resent} and {g_b_link.resent} times)");
+  expect(d.rounds == 60 && d.bad == 0,
+         "with messages lost on the way every round still crosses ({d.rounds} " +
+         "rounds, {d.bad} bad)");
+  expect(g_a_link.resent > 0 && g_b_link.resent > 0,
+         "because they were sent again ({g_a_link.resent} and {g_b_link.resent} times)");
   var resent: Word = g_a_link.resent + g_b_link.resent;
   g_a_link.lose = 0;
   g_b_link.lose = 0;
@@ -269,7 +273,8 @@ fn main() -> int32 {
   d.want = 100;
   g_a.run();
   expect(d.ups == ups + 1 && g_a_peers[0].life == b_run, "it is up again, the same run of it");
-  expect(d.rounds == 100 && d.bad == 0, "and requests cross as before ({d.rounds} rounds, {d.bad} bad)");
+  expect(d.rounds == 100 && d.bad == 0,
+         "and requests cross as before ({d.rounds} rounds, {d.bad} bad)");
 
   // forty messages at once for an actor whose mailbox holds eight and who is
   // slow to read them. none is dropped: what finds the mailbox full is left
@@ -291,9 +296,11 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(sent == 40 && g_slow_got == 40, "forty messages for a mailbox of eight all arrive ({g_slow_got} of {sent} sent)");
+  expect(sent == 40 && g_slow_got == 40,
+         "forty messages for a mailbox of eight all arrive ({g_slow_got} of {sent} sent)");
   expect(g_slow_bad == 0, "in the order they were sent ({g_slow_bad} out of order)");
-  expect(g_b_link.full > 0, "because the ones that found it full were sent again ({g_b_link.full} times)");
+  expect(g_b_link.full > 0,
+         "because the ones that found it full were sent again ({g_b_link.full} times)");
   var held: Word = g_b_link.full;
 
   // an actor that does not read at all: after half a second its message is
@@ -313,8 +320,10 @@ fn main() -> int32 {
   d.want = 20;
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
   g_a.run();
-  expect(d.rounds == 20 && d.bad == 0, "mail still crosses behind an actor that does not read ({d.rounds} of 20 rounds)");
-  expect(g_b_link.shed > 0, "because what it would not take was dropped after half a second ({g_b_link.shed})");
+  expect(d.rounds == 20 && d.bad == 0,
+         "mail still crosses behind an actor that does not read ({d.rounds} of 20 rounds)");
+  expect(g_b_link.shed > 0,
+         "because what it would not take was dropped after half a second ({g_b_link.shed})");
   g_slow_stuck = 0;
 
   // what a faulty machine might send, from a third socket claiming to be
@@ -380,7 +389,8 @@ fn main() -> int32 {
   third.close();
   expect(notes == 1, "of seven notes only the sound one arrives, once ({notes})");
   expect(g_a_peers[0].life == b_life, "mail from an earlier run of B does not bring that run back");
-  expect(d.ups == ups + 1 && d.downs == downs + 1, "and the watcher is told nothing new ({d.ups} ups, {d.downs} downs)");
+  expect(d.ups == ups + 1 && d.downs == downs + 1,
+         "and the watcher is told nothing new ({d.ups} ups, {d.downs} downs)");
 
   stop_b();
   g_a_link.stop();
@@ -388,6 +398,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("link ok: {ROUNDS} requests between two machines at {each_us} us each, {resent} lost messages sent again, {held} that found a mailbox full sent again, a lost machine noticed in {took} ms");
+  println("link ok: {ROUNDS} requests between two machines at {each_us} us each, {resent} lost " +
+          "messages sent again, {held} that found a mailbox full sent again, a lost machine " +
+          "noticed in {took} ms");
   return 0;
 }

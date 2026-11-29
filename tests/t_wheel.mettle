@@ -138,7 +138,8 @@ fn main() -> int32 {
   g_wheel.after(40, log, DUE, 40);
   expect(r50 > 0 && r10 > 0 && r50 != r10, "after returns a ref of its own");
   g_node.run();
-  expect(l.got == 5 && l.out_of_order == 0, "five timers arrive soonest first ({l.out_of_order} out of order)");
+  expect(l.got == 5 && l.out_of_order == 0,
+         "five timers arrive soonest first ({l.out_of_order} out of order)");
   expect(l.early == 0, "none arrives early ({l.early} did)");
   expect(l.refs[0] == r10 && l.refs[4] == r50, "each message carries its timer's ref");
   expect(g_wheel.cancel(r10) == ALPH_GONE, "a timer that was sent cannot be cancelled");
@@ -175,7 +176,8 @@ fn main() -> int32 {
   while ((Word)(now_us() - l.start) < 5000) {
   }
   g_node.run();
-  expect(l.got == 1 && l.notes_before == 64, "a timer waits for room in a full mailbox ({l.notes_before} notes came first)");
+  expect(l.got == 1 && l.notes_before == 64,
+         "a timer waits for room in a full mailbox ({l.notes_before} notes came first)");
 
   // on a wheel of 8 spokes, 3, 11 and 19 ms share a spoke a turn apart.
   g_small.init(&g_node, &g_small_timers[0], 16, &g_small_spokes[0], 8);
@@ -184,7 +186,8 @@ fn main() -> int32 {
   g_small.after(3, log, DUE, 3);
   g_small.after(11, log, DUE, 11);
   g_node.run();
-  expect(l.got == 3 && l.out_of_order == 0 && l.last == 19, "timers turns apart arrive in order ({l.out_of_order} out of order)");
+  expect(l.got == 3 && l.out_of_order == 0 && l.last == 19,
+         "timers turns apart arrive in order ({l.out_of_order} out of order)");
   expect(l.early == 0, "and none early ({l.early} were)");
   g_small.stop();
 
@@ -238,7 +241,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("wheel ok: {MANY} timers at once on {SPOKES} spokes, 3 a turn apart, 5 beats in {took} ms");
+  println("wheel ok: {MANY} timers at once on {SPOKES} spokes, " +
+          "3 a turn apart, 5 beats in {took} ms");
   println("after + cancel with {MANY} waiting: wheel {wheel_ns} ns, time {time_ns} ns");
   return 0;
 }

@@ -191,8 +191,10 @@ fn main() -> int32 {
   expect(g_b_link.start(port_b) == ALPH_OK, "B listens");
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS && d.bad == 0, "with the same key, requests and replies cross ({d.rounds} rounds, {d.bad} bad)");
-  expect(g_a_link.refused == 0 && g_b_link.refused == 0, "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})");
+  expect(d.rounds == ROUNDS && d.bad == 0,
+         "with the same key, requests and replies cross ({d.rounds} rounds, {d.bad} bad)");
+  expect(g_a_link.refused == 0 && g_b_link.refused == 0,
+         "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})");
 
   var bytes: uint8[1024];
   var want: Word = 1024;
@@ -201,7 +203,8 @@ fn main() -> int32 {
     want = want + (Word)bytes[i];
   }
   d.sum = 0;
-  expect(g_a_link.send_bytes(driver_pid, g_ponger, BYTES, 0, &bytes[0], 1024) == ALPH_OK, "1,024 bytes are taken for a sealed link");
+  expect(g_a_link.send_bytes(driver_pid, g_ponger, BYTES, 0, &bytes[0], 1024) == ALPH_OK,
+         "1,024 bytes are taken for a sealed link");
   g_a.run();
   expect(d.sum == want, "and arrive whole ({d.sum} for {want})");
 
@@ -248,7 +251,9 @@ fn main() -> int32 {
   n = g_b_seal.make(&sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);
   g_a.run();
-  expect(d.notes == 1, "of five notes only the one sealed with the key and not played before arrives ({d.notes})");
+  expect(d.notes == 1,
+         "of five notes only the one sealed with the key and not played before " +
+         "arrives ({d.notes})");
   expect(g_a_link.refused == 4, "the other four are refused ({g_a_link.refused})");
 
   // the old run's beat again, after the real B is known: refused, since it
@@ -259,7 +264,8 @@ fn main() -> int32 {
   third.send(here, port_a, &sealed[0], n);
   thread_sleep_ms(50);
   third.close();
-  expect(g_a_link.refused == 5, "a beat from a run before the latest is refused ({g_a_link.refused})");
+  expect(g_a_link.refused == 5,
+         "a beat from a run before the latest is refused ({g_a_link.refused})");
 
   g_b_link.stop();
   g_b.stop();
@@ -271,6 +277,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("seal ok: {ROUNDS} requests on a sealed link, 5 false datagrams refused, a recorded run not taken for alive");
+  println("seal ok: {ROUNDS} requests on a sealed link, " +
+          "5 false datagrams refused, a recorded run not taken for alive");
   return 0;
 }

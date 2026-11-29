@@ -135,7 +135,8 @@ fn ten_inspect(ctx: AlphCtx*, w: TenWatcher*, m: AlphMsg*) {
   ten_check(m->tag == tag && m->from == w->victim && m->arg == reason, k, 2);
   ten_check(alph_whereis(ctx, name) == 0, k, 3);
   var e: AlphRegEntry[4];
-  ten_check(alph_reg_whereis(ctx, ten_uniq, key) == 0 && alph_reg_lookup(ctx, ten_uniq, key, &e[0], 4) == 0, k, 4);
+  ten_check(alph_reg_whereis(ctx, ten_uniq, key) == 0 &&
+            alph_reg_lookup(ctx, ten_uniq, key, &e[0], 4) == 0, k, 4);
   var n: int64 = alph_reg_lookup(ctx, ten_dup, key, &e[0], 4);
   var dead: bool = false;
   for i: int64 in 0..n {
@@ -251,7 +252,8 @@ fn main() -> int32 {
     }
   }
   expect(g_rounds == 2 * ROUNDS, "every round ran its checks");
-  expect(alph_node_reg_count(&g_node, ten_uniq) == 0 && alph_node_reg_count(&g_node, ten_dup) == 0, "no key is left");
+  expect(alph_node_reg_count(&g_node, ten_uniq) == 0 && alph_node_reg_count(&g_node, ten_dup) == 0,
+         "no key is left");
   if (g_failures != 0 || bad != 0) {
     println("rounds run: {g_rounds}, failed checks: {bad}");
     return 1;

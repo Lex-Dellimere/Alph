@@ -218,7 +218,8 @@ fn boss_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       for i: int64 in 0..BIG {
         big[i] = (uint8)(i % 251);
       }
-      expect(alph_request_bytes(ctx, b->echo, TAG_BIG, (rawptr)big, BIG, 5000) > 0, "big request sent");
+      expect(alph_request_bytes(ctx, b->echo, TAG_BIG, (rawptr)big, BIG, 5000) > 0,
+             "big request sent");
       alph_free(ctx, (rawptr)big);
       b->step = 31;
     }

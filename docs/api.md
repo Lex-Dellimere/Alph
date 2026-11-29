@@ -130,7 +130,8 @@ the descriptors it watched stay open: close them yourself.
 ### `alph_rx_add`
 
 ```mettle
-export fn alph_rx_add(r: AlphReactor*, fd: int64, events: int64, mode: int64, data: int64) -> int64
+export fn alph_rx_add(r: AlphReactor*, fd: int64, events: int64, mode: int64,
+                      data: int64) -> int64
 ```
 
 starts watching fd for events (ALPH_RX_READ, ALPH_RX_WRITE,
@@ -141,7 +142,8 @@ errno: -17 when fd is already watched, -1 for a regular file.
 ### `alph_rx_modify`
 
 ```mettle
-export fn alph_rx_modify(r: AlphReactor*, fd: int64, events: int64, mode: int64, data: int64) -> int64
+export fn alph_rx_modify(r: AlphReactor*, fd: int64, events: int64, mode: int64,
+                         data: int64) -> int64
 ```
 
 changes what fd is watched for, its mode or its data; for a one-shot fd this
@@ -401,8 +403,9 @@ not count). thread: not a worker.
 ### `alph_task_on_ready`
 
 ```mettle
-export fn alph_task_on_ready(tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
-                             f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_task_on_ready(
+    tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
+    f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 runs f(ctx, arg) on this worker once fd is ready for events (ALPH_RX_READ,
@@ -852,7 +855,8 @@ allocated.
 ### `alph_send_bytes`
 
 ```mettle
-export fn alph_send_bytes(ctx: AlphCtx*, to: int64, tag: int64, data: rawptr, size: int64) -> int64
+export fn alph_send_bytes(ctx: AlphCtx*, to: int64, tag: int64, data: rawptr,
+                          size: int64) -> int64
 ```
 
 sends size bytes at data, copied, read with alph_msg_bytes. returns as
@@ -895,7 +899,8 @@ handled.
 ### `alph_request`
 
 ```mettle
-export fn alph_request(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, timeout_ms: int64) -> int64
+export fn alph_request(ctx: AlphCtx*, to: int64, tag: int64, arg: int64,
+                       timeout_ms: int64) -> int64
 ```
 
 sends a request: a message whose answer comes back with the same ref.
@@ -1250,8 +1255,9 @@ memory. from outside the node use alph_node_spawn.
 ### `alph_spawn_value`
 
 ```mettle
-export fn alph_spawn_value<T>(ctx: AlphCtx*, flags: int64, state: T*,
-                              handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_spawn_value<T>(
+    ctx: AlphCtx*, flags: int64, state: T*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_spawn, with a copy of *state as the state (read as (T*)ctx->state).
@@ -1259,8 +1265,9 @@ as alph_spawn, with a copy of *state as the state (read as (T*)ctx->state).
 ### `alph_spawn_bytes`
 
 ```mettle
-export fn alph_spawn_bytes(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64,
-                           handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_spawn_bytes(
+    ctx: AlphCtx*, flags: int64, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_spawn, with a copy of size bytes at state as the state.
@@ -1268,8 +1275,9 @@ as alph_spawn, with a copy of size bytes at state as the state.
 ### `alph_spawn_bytes_arg`
 
 ```mettle
-export fn alph_spawn_bytes_arg(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
-                               handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_spawn_bytes_arg(
+    ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 spawns an actor whose INIT message carries arg: supervisors pass how many
@@ -1279,8 +1287,9 @@ alph_spawn_bytes.
 ### `alph_node_spawn`
 
 ```mettle
-export fn alph_node_spawn(node: AlphNode*, flags: int64,
-                          handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_node_spawn(
+    node: AlphNode*, flags: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 spawns an actor with no state from outside the node: no parent, INIT from 0,
@@ -1289,8 +1298,9 @@ nothing linked. flags is 0 or ALPH_BOUND. returns the pid, or 0.
 ### `alph_node_spawn_value`
 
 ```mettle
-export fn alph_node_spawn_value<T>(node: AlphNode*, flags: int64, state: T*,
-                                   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_node_spawn_value<T>(
+    node: AlphNode*, flags: int64, state: T*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_node_spawn, with a copy of *state as the state.
@@ -1298,8 +1308,9 @@ as alph_node_spawn, with a copy of *state as the state.
 ### `alph_node_spawn_bytes`
 
 ```mettle
-export fn alph_node_spawn_bytes(node: AlphNode*, flags: int64, state: rawptr, size: int64,
-                                handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_node_spawn_bytes(
+    node: AlphNode*, flags: int64, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_node_spawn, with a copy of size bytes at state as the state.
@@ -1353,7 +1364,8 @@ when it holds none.
 ### `alph_reg_lookup`
 
 ```mettle
-export fn alph_reg_lookup(ctx: AlphCtx*, reg: int64, key: string, out: AlphRegEntry*, cap: int64) -> int64
+export fn alph_reg_lookup(ctx: AlphCtx*, reg: int64, key: string, out: AlphRegEntry*,
+                          cap: int64) -> int64
 ```
 
 copies up to cap holders of key in reg into out and returns how many there
@@ -1610,7 +1622,8 @@ an IPv4 address in host order, for the alph_tcp_ functions.
 ### `alph_tcp_listen`
 
 ```mettle
-export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64, flags: int64) -> int64
+export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64,
+                          flags: int64) -> int64
 ```
 
 opens a tcp listener owned by the calling actor.
@@ -1714,7 +1727,8 @@ starts q empty, holding at most limit bytes.
 ### `alph_outq_send`
 
 ```mettle
-export fn alph_outq_send(ctx: AlphCtx*, q: AlphOutq*, h: int64, data: rawptr, size: int64) -> int64
+export fn alph_outq_send(ctx: AlphCtx*, q: AlphOutq*, h: int64, data: rawptr,
+                         size: int64) -> int64
 ```
 
 queues size bytes at data for handle h and writes them when this run ends,
@@ -1841,8 +1855,9 @@ not own h or the child is reaped.
 ### `alph_spawn_medic`
 
 ```mettle
-export fn alph_spawn_medic(ctx: AlphCtx*, state: rawptr, size: int64,
-                           handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_spawn_medic(
+    ctx: AlphCtx*, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 spawns the calling actor's medic, which gets ALPH_TAG_CRASHED (from =
@@ -2308,8 +2323,9 @@ thread: any.
 ### `alph_sup_add_bytes`
 
 ```mettle
-export fn alph_sup_add_bytes(spec: AlphSupSpec*, state: rawptr, size: int64,
-                             handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
+export fn alph_sup_add_bytes(
+    spec: AlphSupSpec*, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
 ```
 
 adds a child whose state starts as a copy of size bytes at state, read at
@@ -2319,8 +2335,9 @@ spec holds ALPH_SUP_MAX_CHILDREN already. thread: any.
 ### `alph_sup_add_value`
 
 ```mettle
-export fn alph_sup_add_value<T>(spec: AlphSupSpec*, state: T*,
-                                handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
+export fn alph_sup_add_value<T>(
+    spec: AlphSupSpec*, state: T*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
 ```
 
 adds a child whose state starts as a copy of *state; otherwise as
@@ -2329,8 +2346,9 @@ alph_sup_add_bytes. thread: any.
 ### `alph_sup_add`
 
 ```mettle
-export fn alph_sup_add(spec: AlphSupSpec*,
-                       handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
+export fn alph_sup_add(
+    spec: AlphSupSpec*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
 ```
 
 adds a child with no state. otherwise as alph_sup_add_bytes. thread: any.
@@ -2584,7 +2602,8 @@ a dynamic supervisor's state for alph_sup_add_dyn; the fields are private.
 ### `alph_dyn_init`
 
 ```mettle
-export fn alph_dyn_init(spec: AlphDynSpec*, handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm)
+export fn alph_dyn_init(spec: AlphDynSpec*,
+                        handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm)
 ```
 
 fills spec with the defaults listed at AlphDynSpec for children that run
@@ -2630,7 +2649,8 @@ ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT. returns as alph_request.
 ### `alph_dyn_start_value`
 
 ```mettle
-export fn alph_dyn_start_value<T>(ctx: AlphCtx*, sup: int64, state: T*, timeout_ms: int64) -> int64
+export fn alph_dyn_start_value<T>(ctx: AlphCtx*, sup: int64, state: T*,
+                                  timeout_ms: int64) -> int64
 ```
 
 asks sup to start a child whose state is one T, copied. otherwise as
@@ -2648,8 +2668,9 @@ alph_dyn_start_bytes.
 ### `alph_dyn_start_with`
 
 ```mettle
-export fn alph_dyn_start_with(ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, timeout_ms: int64,
-                              handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_dyn_start_with(
+    ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, timeout_ms: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 asks sup to start a child that runs handler instead of the spec's, with size
@@ -2667,9 +2688,9 @@ fills opts with the defaults listed at AlphDynOpts. thread: any.
 ### `alph_dyn_start_opts`
 
 ```mettle
-export fn alph_dyn_start_opts(ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, opts: AlphDynOpts*,
-                              timeout_ms: int64,
-                              handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_dyn_start_opts(
+    ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, opts: AlphDynOpts*, timeout_ms: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_dyn_start_with, with the restart type, shutdown_ms and spawn flags
@@ -2678,7 +2699,8 @@ from opts.
 ### `alph_node_dyn_start_bytes`
 
 ```mettle
-export fn alph_node_dyn_start_bytes(node: AlphNode*, sup: int64, data: rawptr, size: int64) -> int64
+export fn alph_node_dyn_start_bytes(node: AlphNode*, sup: int64, data: rawptr,
+                                    size: int64) -> int64
 ```
 
 as alph_dyn_start_bytes with the spec's handler, from outside the node;
@@ -2688,7 +2710,8 @@ any.
 ### `alph_sup_add_dyn`
 
 ```mettle
-export fn alph_sup_add_dyn(spec: AlphSupSpec*, dyn: AlphDyn*, dyn_spec: AlphDynSpec*) -> AlphChildSpec*
+export fn alph_sup_add_dyn(spec: AlphSupSpec*, dyn: AlphDyn*,
+                           dyn_spec: AlphDynSpec*) -> AlphChildSpec*
 ```
 
 adds dynamic supervisor dyn as a child of spec; dyn must stay alive until the
@@ -2862,9 +2885,10 @@ or as alph_request.
 ### `alph_task_map`
 
 ```mettle
-export fn alph_task_map(ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
-                        item_timeout_ms: int64, timeout_ms: int64,
-                        work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_task_map(
+    ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
+    item_timeout_ms: int64, timeout_ms: int64,
+    work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 runs work over count items of item_size bytes at items (copied), at most
@@ -3073,7 +3097,8 @@ a handshake in progress; fill it with alph_noise_init.
 ### `alph_noise_init`
 
 ```mettle
-export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*, psk: uint8*) -> bool
+export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*,
+                          psk: uint8*) -> bool
 ```
 
 starts a handshake; initiator is true on the side that connects. psk is 32
@@ -3526,7 +3551,8 @@ bytes. returns how many, or a negative errno (-4: a signal interrupted).
 ### `alph_sys_epoll_wait_ns`
 
 ```mettle
-export fn alph_sys_epoll_wait_ns(ep: int64, events: rawptr, max: int64, timeout_ns: int64) -> int64
+export fn alph_sys_epoll_wait_ns(ep: int64, events: rawptr, max: int64,
+                                 timeout_ns: int64) -> int64
 ```
 
 epoll_pwait2 (linux 5.11): the timeout is in nanoseconds (negative: no

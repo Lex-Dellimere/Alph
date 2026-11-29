@@ -373,7 +373,8 @@ fn main() -> int32 {
   var at2: int64 = alph_atomic_load(&g_c1_at2);
   var late1_us: int64 = (at1 - t0) / 1000;
   var late2_us: int64 = (at2 - t0) / 1000;
-  expect(alph_atomic_load(&g_c1_got) == 2, "C1: both timers of the exited bound actor arrived ({g_c1_got})");
+  expect(alph_atomic_load(&g_c1_got) == 2,
+         "C1: both timers of the exited bound actor arrived ({g_c1_got})");
   expect(at2 > t0 && at2 - t0 <= 30 * MS, "C1: the 0 ms timer within 30 ms ({late2_us} us)");
   expect(at1 - t0 >= 50 * MS, "C1: the 50 ms timer no earlier than 50 ms ({late1_us} us)");
   expect(at1 - t0 <= 100 * MS, "C1: the 50 ms timer no later than 100 ms ({late1_us} us)");
@@ -473,7 +474,9 @@ fn main() -> int32 {
   var latest_us: int64 = latest / 1000;
   expect(earliest >= -5 * MS, "C3: no timer earlier than its span - 5 ms ({earliest_us} us)");
   expect(latest <= 30 * MS, "C3: no timer later than its span + 30 ms ({latest_us} us)");
-  expect(sum <= C3_CTXSW_LIMIT, "C3: alph-s1..s3 made {sum} voluntary context switches in 300 ms (limit {C3_CTXSW_LIMIT})");
+  expect(sum <= C3_CTXSW_LIMIT,
+         "C3: alph-s1..s3 made {sum} voluntary context switches in 300 ms " +
+         "(limit {C3_CTXSW_LIMIT})");
   expect(handed3 >= 1, "C3: compaction handed timers over ({handed3})");
   expect(active3 == 1, "C3: one scheduler left active at 450 ms ({active3})");
 
@@ -558,6 +561,11 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("timer handoff ok: C1 timers {late2_us} and {late1_us} us after the start (due 0 and 50000), handed {handed1}; C3 {earliest_us}..{latest_us} us from the span, alph-s1..s3 {sum} voluntary context switches (worst one {worst}), {handed3} handed, {active3} active; C4 idle active {active_idle}, under load {active_busy}, answered {answered_ms} ms after the requests, {handed4} handed during; C5 {min5_us}..{max5_us} us");
+  println("timer handoff ok: C1 timers {late2_us} and {late1_us} us after the start " +
+          "(due 0 and 50000), handed {handed1}; C3 {earliest_us}..{latest_us} us from the span, " +
+          "alph-s1..s3 {sum} voluntary context switches (worst one {worst}), " +
+          "{handed3} handed, {active3} active; C4 idle active {active_idle}, " +
+          "under load {active_busy}, answered {answered_ms} ms after the requests, " +
+          "{handed4} handed during; C5 {min5_us}..{max5_us} us");
   return 0;
 }

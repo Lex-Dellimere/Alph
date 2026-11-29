@@ -127,14 +127,16 @@ fn main() -> int32 {
 
   var t0: int64 = round(srv, fd, "first");
   var late1: int64 = (g_to - t0) / 1000;
-  expect(g_to >= t0 - 1000000 && g_to - t0 < 3000000, "first: stamped near the write ({late1} us after it)");
+  expect(g_to >= t0 - 1000000 && g_to - t0 < 3000000,
+         "first: stamped near the write ({late1} us after it)");
   expect(g_read_at - g_to > 25000000, "first: not stamped at the read");
   expect(g_from <= t0 + 1000000, "first: from is no later than the write");
   var first_to: int64 = g_to;
 
   var t1: int64 = round(srv, fd, "second");
   var late2: int64 = (g_to - t1) / 1000;
-  expect(g_to - t1 < 3000000 && g_to >= t1 - 1000000, "second: stamped near its own write ({late2} us)");
+  expect(g_to - t1 < 3000000 && g_to >= t1 - 1000000,
+         "second: stamped near its own write ({late2} us)");
   expect(g_to > first_to, "second: after the first");
 
   var one: uint8 = 7;
@@ -147,7 +149,8 @@ fn main() -> int32 {
   read_now(srv);
   expect(alph_atomic_load(&g_got) == 2, "two writes: read both bytes ({g_got})");
   expect(g_from <= ta + 1000000, "two writes: from is no later than the first write");
-  expect(g_to >= tb - 1000000 && g_to - tb < 3000000, "two writes: to is the second write's arrival");
+  expect(g_to >= tb - 1000000 && g_to - tb < 3000000,
+         "two writes: to is the second write's arrival");
 
   var two: uint8[2];
   two[0] = 1;

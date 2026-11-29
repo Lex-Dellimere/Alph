@@ -93,7 +93,8 @@ export fn AlphGuard_open__ptr(g: AlphGuard*) -> bool {
   g->armed = 0;
   g->crashes = 0;
   if (mettle_atomic_compare_exchange_i32(&g_guard_hooked, 1, 0) == 0) {
-    mettle_crash_set_live_recovery((int64)&alph_guard_point, (int64)&alph_guard_wait, (int64)&alph_guard_jump);
+    mettle_crash_set_live_recovery((int64)&alph_guard_point, (int64)&alph_guard_wait,
+                                   (int64)&alph_guard_jump);
     mettle_crash_set_quiet_recovery(1);
   }
   while (mettle_atomic_exchange_i32(&g_guard_lock, 1) != 0) {

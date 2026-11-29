@@ -147,7 +147,8 @@ fn main() -> int32 {
       wrong = wrong + 1;
     }
   }
-  println("{TILES * PICTURES} tiles: {g_batch.by_way[ALPH_CPU]} rendered on the cores, {g_batch.by_way[ALPH_GPU]} on the GPU, {wrong} pixels wrong");
+  println("{TILES * PICTURES} tiles: {g_batch.by_way[ALPH_CPU]} rendered on the cores, " +
+          "{g_batch.by_way[ALPH_GPU]} on the GPU, {wrong} pixels wrong");
   if (wrong != 0) {
     return 1;
   }

@@ -159,8 +159,10 @@ fn treg_check_duplicates(ctx: AlphCtx*, c: TregCoord*) {
   var all: AlphRegEntry[8];
   two[0].pid = 0;
   two[1].pid = 0;
-  expect(alph_reg_lookup(ctx, treg_d, "topic", &two[0], 2) == 4, "a small cap still counts every holder");
-  expect(two[0].pid != 0 && two[1].pid != 0 && two[0].pid != two[1].pid, "a small cap fills cap entries");
+  expect(alph_reg_lookup(ctx, treg_d, "topic", &two[0], 2) == 4,
+         "a small cap still counts every holder");
+  expect(two[0].pid != 0 && two[1].pid != 0 && two[0].pid != two[1].pid,
+         "a small cap fills cap entries");
   var n: int64 = alph_reg_lookup(ctx, treg_d, "topic", &all[0], 8);
   expect(n == 4, "four holders of topic");
   var na: int64 = 0;
@@ -218,7 +220,8 @@ fn treg_step(ctx: AlphCtx*, c: TregCoord*, m: AlphMsg*) -> int64 {
     treg_go(ctx, c, c->b, OP_REG_U2, 0);
   } else if (s == 8) {
     expect(m->arg == 1 && alph_reg_whereis(ctx, treg_u2, "a") == c->b, "U2 accepts a from B");
-    expect(alph_reg_whereis(ctx, treg_u, "a") == c->a && alph_whereis(ctx, "a") == c->a, "the three namespaces are independent");
+    expect(alph_reg_whereis(ctx, treg_u, "a") == c->a && alph_whereis(ctx, "a") == c->a,
+           "the three namespaces are independent");
     treg_go(ctx, c, c->a, OP_REG_D, 1);
   } else if (s == 9) {
     expect(m->arg == 1, "A joins topic with 1");
@@ -236,9 +239,12 @@ fn treg_step(ctx: AlphCtx*, c: TregCoord*, m: AlphMsg*) -> int64 {
     treg_get_all(ctx, c);
   } else if (s == 13) {
     expect(c->res[0] == 2 && c->res[1] == 1 && c->res[2] == 1, "A got 2 messages, B and C 1");
-    expect(alph_reg_dispatch(ctx, treg_d, "topic", 2 | 4, TREG_DATA, 6) == 2, "dispatch with mask 6 reaches B and C");
-    expect(alph_reg_dispatch(ctx, treg_d, "topic", 16, TREG_DATA, 6) == ALPH_GONE, "dispatch with mask 16 reaches nobody");
-    expect(alph_reg_send(ctx, treg_d, "nothing", TREG_DATA, 6) == ALPH_GONE, "send to a key with no holder is gone");
+    expect(alph_reg_dispatch(ctx, treg_d, "topic", 2 | 4, TREG_DATA, 6) == 2,
+           "dispatch with mask 6 reaches B and C");
+    expect(alph_reg_dispatch(ctx, treg_d, "topic", 16, TREG_DATA, 6) == ALPH_GONE,
+           "dispatch with mask 16 reaches nobody");
+    expect(alph_reg_send(ctx, treg_d, "nothing", TREG_DATA, 6) == ALPH_GONE,
+           "send to a key with no holder is gone");
     treg_get_all(ctx, c);
   } else if (s == 14) {
     expect(c->res[0] == 2 && c->res[1] == 2 && c->res[2] == 2, "only B and C got the dispatch");
@@ -273,7 +279,8 @@ fn treg_step(ctx: AlphCtx*, c: TregCoord*, m: AlphMsg*) -> int64 {
     treg_go(ctx, c, c->k, OP_BULK, 0);
   } else if (s == 20) {
     expect(m->arg == KEYS, "every key registered");
-    expect(alph_node_reg_count(ctx->node, treg_u) == c->base + KEYS, "the count includes every key");
+    expect(alph_node_reg_count(ctx->node, treg_u) == c->base + KEYS,
+           "the count includes every key");
     treg_go(ctx, c, c->a, OP_FIND, c->k);
   } else if (s == 21) {
     expect(m->arg == KEYS, "another worker finds every key");
@@ -281,7 +288,8 @@ fn treg_step(ctx: AlphCtx*, c: TregCoord*, m: AlphMsg*) -> int64 {
   } else if (s == 22) {
     expect(m->tag == ALPH_TAG_DOWN && m->from == c->k, "the key holder stopped");
     expect(alph_node_reg_count(ctx->node, treg_u) == c->base, "the count dropped back");
-    expect(alph_reg_whereis(ctx, treg_u, "k0") == 0 && alph_reg_whereis(ctx, treg_u, "k4999") == 0, "keys are gone");
+    expect(alph_reg_whereis(ctx, treg_u, "k0") == 0 && alph_reg_whereis(ctx, treg_u, "k4999") == 0,
+           "keys are gone");
     treg_go(ctx, c, c->a, OP_FIND, 0);
   } else if (s == 23) {
     expect(m->arg == KEYS, "no key is found any more");

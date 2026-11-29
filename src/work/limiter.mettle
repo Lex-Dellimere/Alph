@@ -33,7 +33,8 @@ fn alph_limit_at(l: AlphLimiter*, i: int64) -> AlphPermit* {
 fn alph_limit_remove(l: AlphLimiter*, i: int64) {
   var size: int64 = (int64)sizeof(AlphPermit);
   if (i + 1 < l->len) {
-    memmove((rawptr)(l->list + i * size), (rawptr)(l->list + (i + 1) * size), (l->len - i - 1) * size);
+    memmove((rawptr)(l->list + i * size), (rawptr)(l->list + (i + 1) * size),
+            (l->len - i - 1) * size);
   }
   l->len = l->len - 1;
 }

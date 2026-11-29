@@ -304,11 +304,13 @@ fn main() -> int32 {
   g_cores.send(g_fill.gone, END, 0);
   g_cores.send(hog_pid, GO, 0);
   g_cores.run();
-  expect(g_fill.gone_out == ALPH_OK, "a send to a gone actor through a lane is taken ({g_fill.gone_out})");
+  expect(g_fill.gone_out == ALPH_OK,
+         "a send to a gone actor through a lane is taken ({g_fill.gone_out})");
   expect(g_fill.oks == LANE - 1, "a lane takes {LANE - 1} messages, then is full ({g_fill.oks})");
   expect(g_fill.y_got == TO_Y, "y got all {TO_Y} ({g_fill.y_got})");
   expect(g_fill.z_got == LANE - 2 - TO_Y, "z got what was behind y ({g_fill.z_got})");
-  expect(g_fill.y_at_z >= ROOM, "z waited behind y's full mailbox (y had {g_fill.y_at_z} when z got its first)");
+  expect(g_fill.y_at_z >= ROOM,
+         "z waited behind y's full mailbox (y had {g_fill.y_at_z} when z got its first)");
   expect(g_fill.bad == 0, "the lane kept order and refused only with ALPH_FULL ({g_fill.bad})");
 
   for i in 0..TALKERS {
@@ -331,7 +333,8 @@ fn main() -> int32 {
   g_listener_pid = g_cores.spawn_on(3, &listener, (rawptr)&g_listener);
   storm(true);
   check_storm(2);
-  expect(g_listener.got == OUTSIDE, "every message from the other thread arrived ({g_listener.got})");
+  expect(g_listener.got == OUTSIDE,
+         "every message from the other thread arrived ({g_listener.got})");
   expect(g_listener.bad == 0, "in order ({g_listener.bad} were not)");
   var full: Word = 0;
   for i in 0..TALKERS {
@@ -348,6 +351,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("cross ok: two storms of {TALKERS * PER} among {TALKERS} actors on {CORES} cores ({full} full lanes or mailboxes met), {OUTSIDE} from another thread, a full lane and a held one");
+  println("cross ok: two storms of {TALKERS * PER} among {TALKERS} actors on {CORES} cores " +
+          "({full} full lanes or mailboxes met), {OUTSIDE} from another thread, a full " +
+          "lane and a held one");
   return 0;
 }

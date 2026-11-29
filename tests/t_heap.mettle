@@ -43,7 +43,8 @@ fn check_classes(pool: AlphPool*) {
   // writing every byte of every block must not have touched another block.
   for i: int64 in 0..8 {
     var bytes: uint8* = (uint8*)blocks[i];
-    expect((int64)bytes[0] == i + 1 && (int64)bytes[sizes[i] - 1] == i + 1, "blocks do not overlap");
+    expect((int64)bytes[0] == i + 1 && (int64)bytes[sizes[i] - 1] == i + 1,
+           "blocks do not overlap");
   }
   var used: int64 = heap.used;
   alph_heap_free(&heap, (rawptr)blocks[3]);
@@ -78,7 +79,8 @@ fn check_reuse(pool: AlphPool*) {
     }
     alph_heap_release(&heap, pool);
   }
-  expect(pool->empty_head != 0 && pool->empties[0] == 1, "released chunks wait in one empty slab of the pool");
+  expect(pool->empty_head != 0 && pool->empties[0] == 1,
+         "released chunks wait in one empty slab of the pool");
 }
 
 // reads this process's resident set from /proc/self/statm, in KiB.
@@ -150,7 +152,8 @@ fn check_purge(pool: AlphPool*) {
     alph_heap_release(&heaps[i], pool);
   }
   free((rawptr)heaps);
-  println("purge: {empty} empty slabs after the peak, {purged} KiB purged, rss {peak} -> {after} KiB");
+  println("purge: {empty} empty slabs after the peak, {purged} KiB purged, rss " +
+          "{peak} -> {after} KiB");
 }
 
 fn check_scratch(pool: AlphPool*) {

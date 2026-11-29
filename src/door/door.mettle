@@ -65,7 +65,8 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
 // it must be the first actor spawned on the cores, after the link, names and
 // lives are set up and before the link starts. returns its pid, or ALPH_GONE
 // when it was not the first.
-export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, names: AlphNames*, life: AlphLife*) -> Word {
+export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, names: AlphNames*,
+                             life: AlphLife*) -> Word {
   d->cores = cores;
   d->link = link;
   d->names = names;

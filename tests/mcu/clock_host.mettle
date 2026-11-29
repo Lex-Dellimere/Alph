@@ -83,7 +83,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   Sleep(100);
   g_m.shut();
   alph_close(line);
-  println("{g_done} stamps of a board's clock turned into the machines' time: {g_outside} outside the moment their job was out, the worst by {g_worst / 1000} us, {g_unknown} not known");
+  println("{g_done} stamps of a board's clock turned into the machines' time: " +
+          "{g_outside} outside the moment their job was out, " +
+          "the worst by {g_worst / 1000} us, {g_unknown} not known");
   if (g_late != 0 || g_done != JOBS || g_outside != 0 || g_unknown != 0) {
     return 1;
   }

@@ -208,7 +208,8 @@ fn check_strategy(strategy: int64, restarted: int64) {
   } else if (strategy == ALPH_REST_FOR_ONE) {
     expect(g_pids[0] == before[0], "rest_for_one keeps earlier children");
     expect(g_pids[1] != before[1] && g_pids[2] != before[2], "rest_for_one restarts the rest");
-    expect(g_events[base].index == 1 && g_events[base + 1].index == 2, "rest_for_one restarts in order");
+    expect(g_events[base].index == 1 && g_events[base + 1].index == 2,
+           "rest_for_one restarts in order");
   } else {
     for i: int64 in 0..3 {
       expect(g_pids[i] != before[i], "one_for_all restarts every child");

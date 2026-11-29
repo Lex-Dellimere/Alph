@@ -118,11 +118,14 @@ fn main() -> int32 {
   var ct: uint8[64];
   var pt: uint8[64];
   expect(alph_noise_seal(&is, &ct[0], "hello".chars, 5), "sealed");
-  expect(same_hex(&ct[0], 21, "4b5827d42a994b8c911391c258bfe620fda50592f0"), "transport 1 matches the reference");
-  expect(alph_noise_open(&rr, &pt[0], &ct[0], 21) && memcmp((rawptr)&pt[0], (rawptr)"hello".chars, 5) == 0,
+  expect(same_hex(&ct[0], 21, "4b5827d42a994b8c911391c258bfe620fda50592f0"),
+         "transport 1 matches the reference");
+  expect(alph_noise_open(&rr, &pt[0], &ct[0], 21) &&
+         memcmp((rawptr)&pt[0], (rawptr)"hello".chars, 5) == 0,
          "the responder reads it");
   expect(alph_noise_seal(&rs, &ct[0], "world".chars, 5), "sealed back");
-  expect(same_hex(&ct[0], 21, "e2b91483f4af3abd4b143bc367f4cbe1b4caf40304"), "transport 2 matches the reference");
+  expect(same_hex(&ct[0], 21, "e2b91483f4af3abd4b143bc367f4cbe1b4caf40304"),
+         "transport 2 matches the reference");
   expect(alph_noise_open(&ir, &pt[0], &ct[0], 21), "the initiator reads it");
   ct[3] = (uint8)((int64)ct[3] ^ 1);
   expect(!alph_noise_open(&ir, &pt[0], &ct[0], 21), "a changed transport message is refused");
@@ -132,7 +135,8 @@ fn main() -> int32 {
   expect(handshake(&i, &r, &psk[0], &psk[0], false, 0), "random keys complete a handshake");
   expect(alph_noise_split(&i, &is, &ir) && alph_noise_split(&r, &rs, &rr), "random keys split");
   for n: int64 in 0..100 {
-    expect(alph_noise_seal(&is, &ct[0], "ping".chars, 4) && alph_noise_open(&rr, &pt[0], &ct[0], 20),
+    expect(alph_noise_seal(&is, &ct[0], "ping".chars, 4) &&
+           alph_noise_open(&rr, &pt[0], &ct[0], 20),
            "many messages keep their nonces in step");
   }
   if (g_failures != 0) {

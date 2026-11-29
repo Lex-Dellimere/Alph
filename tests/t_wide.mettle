@@ -43,7 +43,8 @@ fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
-  if (job->status != ALPH_OK || job->out != (Word)((piece + 2) * (piece + 2)) || g_seen[piece] != 0) {
+  if (job->status != ALPH_OK || job->out != (Word)((piece + 2) * (piece + 2)) ||
+      g_seen[piece] != 0) {
     g_wrong = g_wrong + 1;
   }
   g_seen[piece] = 1;
@@ -95,12 +96,14 @@ fn main() -> int32 {
   var helper1: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[1], 0, 0);
   var helper2: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[2], 0, 0);
   var waited: int32 = 0;
-  while ((g_m[0].seats[1].workers[SQUARE] == 0 || g_m[0].seats[2].workers[SQUARE] == 0) && waited < 3000) {
+  while ((g_m[0].seats[1].workers[SQUARE] == 0 || g_m[0].seats[2].workers[SQUARE] == 0) &&
+         waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_m[0].seats[1].workers[SQUARE] != 0 && g_m[0].seats[2].workers[SQUARE] != 0, "the first machine finds a worker on each helper");
+  expect(g_m[0].seats[1].workers[SQUARE] != 0 && g_m[0].seats[2].workers[SQUARE] != 0,
+         "the first machine finds a worker on each helper");
 
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
@@ -110,11 +113,17 @@ fn main() -> int32 {
   }
   var by1: Word = g_m[1].served;
   var by2: Word = g_m[2].served;
-  expect(g_batch.over() && answered == PIECES && g_wrong == 0, "every piece is answered once and rightly ({answered} of {PIECES}, {g_wrong} wrong)");
-  expect(g_batch.room == 50, "the machine gives the batch two slots for each core at work and sixteen more ({g_batch.room})");
+  expect(g_batch.over() && answered == PIECES && g_wrong == 0,
+         "every piece is answered once and rightly ({answered} of {PIECES}, {g_wrong} wrong)");
+  expect(g_batch.room == 50,
+         "the machine gives the batch two slots for each core at work and sixteen more " +
+         "({g_batch.room})");
   expect(g_most > 16, "more than sixteen pieces are out at once ({g_most})");
-  expect(g_deep[0] <= 2 && g_deep[1] <= 16 && g_deep[2] <= 16, "and no more than two wait for each core at work ({g_deep[0]} here, {g_deep[1]} and {g_deep[2]} at the helpers)");
-  expect(g_deep[1] > 8 && g_deep[2] > 8, "a helper's eight cores all have work ({g_deep[1]} and {g_deep[2]})");
+  expect(g_deep[0] <= 2 && g_deep[1] <= 16 && g_deep[2] <= 16,
+         "and no more than two wait for each core at work " +
+         "({g_deep[0]} here, {g_deep[1]} and {g_deep[2]} at the helpers)");
+  expect(g_deep[1] > 8 && g_deep[2] > 8,
+         "a helper's eight cores all have work ({g_deep[1]} and {g_deep[2]})");
   expect(by1 > 100 && by2 > 100, "both helpers did a good part ({by1} and {by2})");
 
   g_m[1].stop();
@@ -129,6 +138,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("wide ok: {PIECES} pieces, up to {g_most} out at once, {g_batch.by_way[ALPH_CPU]} done here, {by1} and {by2} on two helpers of eight working cores");
+  println("wide ok: {PIECES} pieces, up to {g_most} out at once, {g_batch.by_way[ALPH_CPU]} " +
+          "done here, {by1} and {by2} on two helpers of eight working cores");
   return 0;
 }

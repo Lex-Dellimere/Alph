@@ -121,7 +121,8 @@ export fn AlphRecord_at__ptr(r: AlphRecord*, stamp: Word, now: Word) {
 export fn AlphRecord_when__ptr(r: AlphRecord*, s: AlphSeen*) -> Word {
   var h: AlphRecordHead* = r->head;
   var d: Word = s->at - h->stamp;
-  return h->now + (Word)(d / h->per_ms) * 1000000 + (Word)((Word)(d % h->per_ms) * 1000000 / h->per_ms);
+  return h->now + (Word)(d / h->per_ms) * 1000000 +
+         (Word)((Word)(d % h->per_ms) * 1000000 / h->per_ms);
 }
 
 // how many bytes of its memory the record uses: where the next record starts.

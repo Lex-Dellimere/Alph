@@ -136,7 +136,8 @@ fn main() -> int32 {
     }
     thread_sleep_ms(1);
   }
-  expect(alph_atomic_load(&g_done) == ROUNDS, "every child heard its socket ({g_done} of {ROUNDS})");
+  expect(alph_atomic_load(&g_done) == ROUNDS,
+         "every child heard its socket ({g_done} of {ROUNDS})");
   expect(alph_atomic_load(&g_bad_first) == 0, "every child got INIT first ({g_bad_first} did not)");
   expect(alph_atomic_load(&g_io_early) == 0, "no child got ALPH_TAG_IO before its handle");
 

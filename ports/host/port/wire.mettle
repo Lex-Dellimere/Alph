@@ -74,7 +74,8 @@ export fn AlphWire_open_shared__ptr(w: AlphWire*, port: int64) -> bool {
 }
 
 // any thread may send. false when the datagram could not go out.
-export fn AlphWire_send__ptr(w: AlphWire*, ip: uint32, port: int64, bytes: uint8*, count: int64) -> bool {
+export fn AlphWire_send__ptr(w: AlphWire*, ip: uint32, port: int64, bytes: uint8*,
+                             count: int64) -> bool {
   var address: uint8[16];
   alph_wire_address(&address[0], ip, port);
   return syscall(ALPH_NR_SENDTO, w->fd, (int64)bytes, count, 0, (int64)&address[0], 16) == count;
@@ -82,10 +83,12 @@ export fn AlphWire_send__ptr(w: AlphWire*, ip: uint32, port: int64, bytes: uint8
 
 // the next datagram and who sent it. returns its length, or 0 when none came in
 // time.
-export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*, port: int64*) -> int64 {
+export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*,
+                             port: int64*) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
-  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 0, (int64)&address[0], (int64)&size);
+  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 0, (int64)&address[0],
+                           (int64)&size);
   if (got <= 0) {
     return 0;
   }
@@ -95,11 +98,13 @@ export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint3
 }
 
 // the next datagram if one is here already. returns its length, or 0 for none.
-export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*, port: int64*) -> int64 {
+export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*,
+                                 port: int64*) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
   // 64: do not wait
-  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 64, (int64)&address[0], (int64)&size);
+  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 64, (int64)&address[0],
+                           (int64)&size);
   if (got <= 0) {
     return 0;
   }

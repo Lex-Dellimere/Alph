@@ -59,7 +59,8 @@ fn main() -> int32 {
 
   var line: int64 = alph_serial_open((cstring)&path[0], 115200);
   expect(line >= 0, "the device opens as a line ({line})");
-  expect(alph_serial_open("/dev/no-such-device", 115200) < 0, "a device that is not there does not");
+  expect(alph_serial_open("/dev/no-such-device", 115200) < 0,
+         "a device that is not there does not");
 
   // every byte value that a terminal would otherwise change or act on.
   var sent: uint8[8];
@@ -72,7 +73,8 @@ fn main() -> int32 {
   sent[6] = 192;  // the tether's end mark
   sent[7] = 255;
   var got: uint8[16];
-  expect(syscall(ALPH_NR_WRITE, master, (int64)&sent[0], 8) == 8, "eight bytes go in at the far end");
+  expect(syscall(ALPH_NR_WRITE, master, (int64)&sent[0], 8) == 8,
+         "eight bytes go in at the far end");
   var have: int64 = 0;
   while (have < 8) {
     var n: int64 = syscall(ALPH_NR_READ, line, (int64)&got[have], 16 - have);

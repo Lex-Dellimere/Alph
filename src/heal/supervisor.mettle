@@ -150,8 +150,9 @@ export fn alph_sup_init(spec: AlphSupSpec*, strategy: int64) {
 // adds a child whose state starts as a copy of size bytes at state, read at
 // spawn. children start in the order added. returns the child spec, or 0 when
 // spec holds ALPH_SUP_MAX_CHILDREN already. thread: any.
-export fn alph_sup_add_bytes(spec: AlphSupSpec*, state: rawptr, size: int64,
-                             handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
+export fn alph_sup_add_bytes(
+    spec: AlphSupSpec*, state: rawptr, size: int64,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
   if (spec->count >= ALPH_SUP_MAX_CHILDREN) {
     return (AlphChildSpec*)0;
   }
@@ -171,14 +172,16 @@ export fn alph_sup_add_bytes(spec: AlphSupSpec*, state: rawptr, size: int64,
 
 // adds a child whose state starts as a copy of *state; otherwise as
 // alph_sup_add_bytes. thread: any.
-export fn alph_sup_add_value<T>(spec: AlphSupSpec*, state: T*,
-                                handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
+export fn alph_sup_add_value<T>(
+    spec: AlphSupSpec*, state: T*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
   return alph_sup_add_bytes(spec, (rawptr)state, (int64)sizeof(T), handler);
 }
 
 // adds a child with no state. otherwise as alph_sup_add_bytes. thread: any.
-export fn alph_sup_add(spec: AlphSupSpec*,
-                       handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
+export fn alph_sup_add(
+    spec: AlphSupSpec*,
+    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
   return alph_sup_add_bytes(spec, (rawptr)0, 0, handler);
 }
 
@@ -274,8 +277,8 @@ fn alph_sup_start_next(ctx: AlphCtx*, s: AlphSup*) -> int64 {
       continue;
     }
     var c: AlphChildSpec* = &s->spec.children[i];
-    var pid: int64 = alph_spawn_bytes_arg(ctx, ALPH_LINK | c->flags, c->state, c->state_size, s->starts[i],
-                                          c->handler);
+    var pid: int64 = alph_spawn_bytes_arg(ctx, ALPH_LINK | c->flags, c->state, c->state_size,
+                                          s->starts[i], c->handler);
     if (pid == 0) {
       return alph_sup_stop_range(ctx, s, 0, s->spec.count, true, ALPH_SHUTDOWN);
     }
@@ -505,7 +508,8 @@ export fn alph_sup_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return alph_sup_timeout(ctx, s);
   }
   if (m->tag == ALPH_TAG_SUP_WHICH) {
-    var info: AlphChildInfo* = (AlphChildInfo*)alph_scratch(ctx, s->spec.count * (int64)sizeof(AlphChildInfo) + 8);
+    var info: AlphChildInfo* = (AlphChildInfo*)alph_scratch(
+        ctx, s->spec.count * (int64)sizeof(AlphChildInfo) + 8);
     if (info == 0) {
       alph_reply(ctx, m, ALPH_TAG_CHILDREN, 0);
       return ALPH_CONTINUE;
@@ -540,8 +544,8 @@ export fn alph_sup_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       return ALPH_CONTINUE;
     }
     var c: AlphChildSpec* = &s->spec.children[i];
-    var pid: int64 = alph_spawn_bytes_arg(ctx, ALPH_LINK | c->flags, c->state, c->state_size, s->starts[i],
-                                          c->handler);
+    var pid: int64 = alph_spawn_bytes_arg(ctx, ALPH_LINK | c->flags, c->state, c->state_size,
+                                          s->starts[i], c->handler);
     if (pid != 0) {
       s->held = s->held & ~alph_sup_bit(i);
       s->pids[i] = pid;

@@ -77,12 +77,17 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_m[1].time_rounds >= 8 && g_m[2].time_rounds >= 8, "the two that follow have asked the time ({g_m[1].time_rounds} and {g_m[2].time_rounds} answers)");
+  expect(g_m[1].time_rounds >= 8 && g_m[2].time_rounds >= 8,
+         "the two that follow have asked the time ({g_m[1].time_rounds} and " +
+         "{g_m[2].time_rounds} answers)");
   var d1: Word = worst(&g_m[0], &g_m[1]);
   var d2: Word = worst(&g_m[0], &g_m[2]);
-  expect(d1 < 500000 && d2 < 500000, "three machines seconds apart read one time ({d1 / 1000} and {d2 / 1000} us off)");
-  expect(g_m[0].apart() == 0, "the one the others follow is not apart from itself ({g_m[0].apart()})");
-  expect(g_m[1].apart() > 0 && g_m[1].apart() < 500000, "and each of the others says how far off it may be ({g_m[1].apart() / 1000} us)");
+  expect(d1 < 500000 && d2 < 500000,
+         "three machines seconds apart read one time ({d1 / 1000} and {d2 / 1000} us off)");
+  expect(g_m[0].apart() == 0,
+         "the one the others follow is not apart from itself ({g_m[0].apart()})");
+  expect(g_m[1].apart() > 0 && g_m[1].apart() < 500000,
+         "and each of the others says how far off it may be ({g_m[1].apart() / 1000} us)");
   expect(g_m[0].time_rounds == 0, "the one the others follow asks nobody ({g_m[0].time_rounds})");
 
   // the second machine goes on from its time, and the third follows it.
@@ -93,16 +98,21 @@ fn main() -> int32 {
   Sleep(1500);
   var after: Word = g_m[1].now();
   var passed: Word = after - before;
-  expect(passed > 1400000000 && passed < 1700000000, "with the first machine lost the time goes on without a jump ({passed / 1000000} ms passed in about 1500)");
+  expect(passed > 1400000000 && passed < 1700000000,
+         "with the first machine lost the time goes on without a jump ({passed / 1000000} ms " +
+         "passed in about 1500)");
   var d3: Word = worst(&g_m[1], &g_m[2]);
   expect(d3 < 500000, "and the two that are left still read one time ({d3 / 1000} us off)");
-  expect(apart(g_m[1].now() - own_before, g_m[0].now() - own_before) < 2000000, "which is still the time the lost machine keeps ({apart(g_m[1].now(), g_m[0].now()) / 1000} us off)");
+  expect(apart(g_m[1].now() - own_before, g_m[0].now() - own_before) < 2000000,
+         "which is still the time the lost machine keeps " +
+         "({apart(g_m[1].now(), g_m[0].now()) / 1000} us off)");
 
   g_alone.init(2, 40, false);
   var ts: int64[2];
   syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
   var own: Word = (Word)(ts[0] * 1000000000 + ts[1]);
-  expect(apart(g_alone.now(), own) < 1000000 && g_alone.apart() == 0, "a machine alone reads its own clock");
+  expect(apart(g_alone.now(), own) < 1000000 && g_alone.apart() == 0,
+         "a machine alone reads its own clock");
 
   for i in 0..3 {
     g_m[i].stop();
@@ -114,6 +124,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("clock ok: three machines whose clocks were 7 s and 3 s apart read one time, {d1 / 1000} and {d2 / 1000} us off; with the first lost the time went on, the other two {d3 / 1000} us off");
+  println("clock ok: three machines whose clocks were 7 s and 3 s apart read one time, " +
+          "{d1 / 1000} and {d2 / 1000} us off; with the first lost the time went on, the other " +
+          "two {d3 / 1000} us off");
   return 0;
 }

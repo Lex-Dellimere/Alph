@@ -161,7 +161,8 @@ export struct AlphSure {
   var place: Word = alph_tether_big(from, at, end);
   var gen: Word = alph_tether_big(from, at, end);
   var slot: Word = alph_tether_big(from, at, end);
-  if (gen < 0 || slot < 0 || (Word)(gen >> (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) != 0 || (Word)(slot >> ALPH_INDEX_BITS) != 0) {
+  if (gen < 0 || slot < 0 || (Word)(gen >> (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) != 0 ||
+      (Word)(slot >> ALPH_INDEX_BITS) != 0) {
     return -1;
   }
   var pid: Word = (Word)((place << ALPH_PLACE_SHIFT) | (gen << ALPH_INDEX_BITS) | slot);
@@ -301,7 +302,8 @@ export fn AlphTether_open__ptr(t: AlphTether*, node: AlphNode*, first: Word, cou
 
 // ties a node, place `place`, to the machine at the other end of the port's
 // line, whose places are first, first + 1, ... call it before the first spawn.
-export fn AlphTether_init__ptr(t: AlphTether*, node: AlphNode*, place: Word, first: Word, count: Word) {
+export fn AlphTether_init__ptr(t: AlphTether*, node: AlphNode*, place: Word, first: Word,
+                               count: Word) {
   node->join(place, &alph_tether_far, (rawptr)t);
   t->relay = 0;
   t->open(node, first, count);

@@ -187,12 +187,15 @@ fn main() -> int32 {
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
   var few: uint8[8];
-  expect(g_a_link.send_bytes(0, g_checker, DATA, 0, &few[0], 8) == ALPH_GONE, "bytes for a machine not yet heard are refused");
+  expect(g_a_link.send_bytes(0, g_checker, DATA, 0, &few[0], 8) == ALPH_GONE,
+         "bytes for a machine not yet heard are refused");
   g_a_link.parcels(&g_a_parcels[0], 8);
-  expect(g_a_link.send_bytes(0, sender_pid, DATA, 0, &few[0], 1025) == ALPH_GONE, "more bytes than a parcel holds are refused");
+  expect(g_a_link.send_bytes(0, sender_pid, DATA, 0, &few[0], 1025) == ALPH_GONE,
+         "more bytes than a parcel holds are refused");
   expect(g_a_link.send_bytes(0, sender_pid, DATA, 0, &few[0], 0) == ALPH_GONE, "and so are none");
 
-  expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_b) == ALPH_OK, "both machines listen");
+  expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_b) == ALPH_OK,
+         "both machines listen");
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
   var waited: int32 = 0;
   while (!g_a_link.reaches(2) && waited < 3000) {
@@ -209,7 +212,9 @@ fn main() -> int32 {
   g_a.run();
   g_a_link.lose = 0;
   g_b_link.lose = 0;
-  expect(s.back == TOTAL && s.bad == 0, "every parcel is answered with the right sum, in order ({s.back} of {TOTAL}, {s.bad} bad)");
+  expect(s.back == TOTAL && s.bad == 0,
+         "every parcel is answered with the right sum, " +
+         "in order ({s.back} of {TOTAL}, {s.bad} bad)");
   expect(c.bad == 0, "each arrived once, whole and in its turn ({c.bad} did not)");
   expect(g_a_link.resent > 0, "though some were sent again ({g_a_link.resent})");
   // a parcel is kept until the other machine says it has it, and that word
@@ -246,10 +251,12 @@ fn main() -> int32 {
     g_a_core[0].node.turn();
     Sleep(1);
   }
-  expect(s.back == TOTAL + 4, "with B's four parcels kept, four are answered and the fifth waits ({s.back - TOTAL})");
+  expect(s.back == TOTAL + 4,
+         "with B's four parcels kept, four are answered and the fifth waits ({s.back - TOTAL})");
   g_b.send(g_checker, GIVE_BACK, 0);
   g_a.run();
-  expect(s.back == TOTAL + 6 && s.bad == 0 && c.bad == 0, "once B gives them back the rest arrive, none lost ({s.back - TOTAL} of 6)");
+  expect(s.back == TOTAL + 6 && s.bad == 0 && c.bad == 0,
+         "once B gives them back the rest arrive, none lost ({s.back - TOTAL} of 6)");
 
   // B's word that it has the last parcel can come a moment after its answer
   // to it: until then A keeps that parcel.
@@ -269,7 +276,8 @@ fn main() -> int32 {
   for i in 0..size_of(0) {
     bytes[i] = byte_of(0, (Word)i);
   }
-  expect(g_a_link.send_bytes(sender_pid, near, DATA, 0, &bytes[0], size_of(0)) == ALPH_OK, "bytes for an actor on this machine are taken");
+  expect(g_a_link.send_bytes(sender_pid, near, DATA, 0, &bytes[0], size_of(0)) == ALPH_OK,
+         "bytes for an actor on this machine are taken");
   g_a_core[1].node.turn();
   expect(local.next == 1 && local.bad == 0, "and arrive whole");
   used = 0;
@@ -281,16 +289,19 @@ fn main() -> int32 {
   for i in 0..size_of(1) {
     bytes[i] = byte_of(1, (Word)i);
   }
-  expect(g_a_link.send_with(sender_pid, near, DATA, 1, 777, &bytes[0], size_of(1)) == ALPH_OK, "bytes are sent with a word");
+  expect(g_a_link.send_with(sender_pid, near, DATA, 1, 777, &bytes[0], size_of(1)) == ALPH_OK,
+         "bytes are sent with a word");
   g_a_core[1].node.turn();
-  expect(local.next == 2 && local.bad == 0 && local.word == 777, "and the word arrives with them ({local.word})");
+  expect(local.next == 2 && local.bad == 0 && local.word == 777,
+         "and the word arrives with them ({local.word})");
 
   // half the pool is kept for what arrives: with eight parcels and B not
   // answering, the fifth is refused.
   var taken: Word = 0;
   g_b_link.deaf = 1;
   for i in 0..8 {
-    if (g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + (Word)i, &bytes[0], 8) != ALPH_OK) {
+    if (g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + (Word)i, &bytes[0],
+                            8) != ALPH_OK) {
       break;
     }
     taken = taken + 1;
@@ -307,6 +318,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("parcel ok: {TOTAL} parcels of 1 to 1,024 bytes crossed whole and in order, {g_a_link.resent} sent again");
+  println("parcel ok: {TOTAL} parcels of 1 to 1,024 bytes crossed " +
+          "whole and in order, {g_a_link.resent} sent again");
   return 0;
 }

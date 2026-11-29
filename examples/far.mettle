@@ -179,7 +179,8 @@ fn run_boss(helper_ip: uint32) -> int32 {
   g_boss_machine.cores.run();
   thread_sleep_ms(100);
   g_boss_machine.link.stop();
-  println("{g_boss.primes} primes below {CHUNK * CHUNKS}: {g_boss.here} chunks counted here, {g_boss.there} on the other machine");
+  println("{g_boss.primes} primes below {CHUNK * CHUNKS}: " +
+          "{g_boss.here} chunks counted here, {g_boss.there} on the other machine");
   if (g_boss.primes != 148933) {
     return 1;
   }

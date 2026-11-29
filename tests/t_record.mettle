@@ -106,8 +106,10 @@ fn main() -> int32 {
   for i in 0..3 {
     g_node.send(who, NOTE, (Word)i);
   }
-  expect(g_node.turn() == 3 && g_record.held() == 3 && g_record.count() == 3, "three messages run, three held");
-  expect(g_record.back(0)->arg == 2 && g_record.back(2)->arg == 0 && g_record.back(0)->to == who && g_record.back(0)->tag == NOTE && g_record.back(0)->from == 0,
+  expect(g_node.turn() == 3 && g_record.held() == 3 && g_record.count() == 3,
+         "three messages run, three held");
+  expect(g_record.back(0)->arg == 2 && g_record.back(2)->arg == 0 && g_record.back(0)->to == who &&
+         g_record.back(0)->tag == NOTE && g_record.back(0)->from == 0,
          "the last one is first, and each says who it was for");
 
   for i in 3..23 {
@@ -126,11 +128,15 @@ fn main() -> int32 {
   g_node.send(who, NOTE, 100);
   g_node.send(who, CRASH, 77);
   g_node.run();
-  expect(g_ended == ALPH_CRASHED && g_record.back(0)->tag == CRASH && g_record.back(0)->arg == 77 && g_record.back(1)->arg == 100,
+  expect(g_ended == ALPH_CRASHED && g_record.back(0)->tag == CRASH && g_record.back(0)->arg == 77 &&
+         g_record.back(1)->arg == 100,
          "the message that crashed the actor is the last one held");
 
-  expect(g_again.open(&g_memory[0], 500) == 8 && g_again.back(0)->arg == 77 && g_again.count() == 25, "a record is read again from its memory");
-  expect(g_again.open(&g_three_memory[0], 1024) == -1, "memory that is no record is not read as one");
+  expect(g_again.open(&g_memory[0], 500) == 8 && g_again.back(0)->arg == 77 &&
+         g_again.count() == 25,
+         "a record is read again from its memory");
+  expect(g_again.open(&g_three_memory[0], 1024) == -1,
+         "memory that is no record is not read as one");
   expect(g_again.open(&g_memory[0], 400) == -1, "nor a record cut short");
 
   // times: this clock goes 1,000 a message and 1,000 a millisecond.
@@ -144,10 +150,14 @@ fn main() -> int32 {
     g_node.send(who, NOTE, (Word)i);
   }
   g_node.turn();
-  expect(g_record.when(g_record.back(0)) == 9000000 && g_record.when(g_record.back(3)) == 6000000, "each message says when it ran");
+  expect(g_record.when(g_record.back(0)) == 9000000 && g_record.when(g_record.back(3)) == 6000000,
+         "each message says when it ran");
 
-  expect(alph_records_init(&g_three[0], 3, &g_three_memory[0], 1024) == 4 && g_three[0].bytes() == 256, "three records share 1,024 bytes, four messages each");
-  expect(alph_records_open(&g_read[0], 4, &g_three_memory[0], 1024) == 3, "and are found there again");
+  expect(alph_records_init(&g_three[0], 3, &g_three_memory[0], 1024) == 4 &&
+         g_three[0].bytes() == 256,
+         "three records share 1,024 bytes, four messages each");
+  expect(alph_records_open(&g_read[0], 4, &g_three_memory[0], 1024) == 3,
+         "and are found there again");
 
   var name: uint8[64];
   path(&name[0]);
@@ -163,14 +173,17 @@ fn main() -> int32 {
     g_node.turn();
     length = 0;
     var there: uint8* = alph_record_file((cstring)&name[0], 0, &length);
-    expect(there != 0 && length == 500 && g_again.open(there, length) == 5 && g_again.back(0)->arg == 44, "what the record holds is in the file");
+    expect(there != 0 && length == 500 && g_again.open(there, length) == 5 &&
+           g_again.back(0)->arg == 44,
+           "what the record holds is in the file");
     alph_sys_unlink((cstring)&name[0]);
   }
 
   // a machine: the ball goes between two cores, and the two records read as
   // one have every hop after the one before.
   g_m.init(3, 0, false);
-  expect(g_m.record(&g_m_memory[0], 147648) == 1024, "a machine keeps 1,024 messages a core in 147,648 bytes");
+  expect(g_m.record(&g_m_memory[0], 147648) == 1024,
+         "a machine keeps 1,024 messages a core in 147,648 bytes");
   var one: Word = g_m.cores.spawn_on(1, &player, 0);
   var two: Word = g_m.cores.spawn_on(2, &player, 0);
   g_other = (Word)(one ^ two);
@@ -196,8 +209,11 @@ fn main() -> int32 {
     }
     before = at;
   }
-  expect(hops == 500 && late == 0, "the last 500 hops are in the two cores' records, each before the next ({hops} found, {late} out of order)");
-  expect(g_m.records[1].head->place == 1 && g_m.records[2].head->place == 2, "each record says which place it is of");
+  expect(hops == 500 && late == 0,
+         "the last 500 hops are in the two cores' records, " +
+         "each before the next ({hops} found, {late} out of order)");
+  expect(g_m.records[1].head->place == 1 && g_m.records[2].head->place == 2,
+         "each record says which place it is of");
   alph_record_show(&g_m.records[0], g_m.recorded, 6);
 
   if (g_failures == 0) {

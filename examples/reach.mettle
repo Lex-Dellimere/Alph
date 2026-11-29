@@ -120,7 +120,9 @@ fn main() -> int32 {
   for i in 0..POSES {
     sum = sum + reach((Word)i, &g_poses[(Word)i * EACH], EACH);
   }
-  println("pose {g_best_pose} misses the point by {g_best / 64} squared: {POSES} poses tried, {g_m.rows_by[ALPH_GPU]} on the GPU in {g_m.worked.by_way[ALPH_GPU]} jobs and {g_m.rows_by[ALPH_CPU]} on this machine's cores");
+  println("pose {g_best_pose} misses the point by {g_best / 64} squared: {POSES} poses tried, " +
+          "{g_m.rows_by[ALPH_GPU]} on the GPU in {g_m.worked.by_way[ALPH_GPU]} " +
+          "jobs and {g_m.rows_by[ALPH_CPU]} on this machine's cores");
   if (undone != 0 || g_sum != sum) {
     return 1;
   }

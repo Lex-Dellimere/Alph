@@ -10,7 +10,8 @@ fn alph_record_pid(pid: Word) {
     return;
   }
   var slot: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  var turn: Word = (Word)((pid >> ALPH_INDEX_BITS) & (((Word)1 << (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) - 1));
+  var turn: Word = (Word)((pid >> ALPH_INDEX_BITS) &
+                          (((Word)1 << (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) - 1));
   print("{(Word)(pid >> ALPH_PLACE_SHIFT)}:{slot}.{turn}");
 }
 

@@ -110,21 +110,26 @@ fn main() -> int32 {
   // the asking machine's one core takes the work, so its first place is a
   // core's and the next two are the other machines'.
   var waited: int32 = 0;
-  while ((g_m[0].seats[1].workers[WORK] == 0 || g_m[0].seats[2].workers[WORK] == 0) && waited < 3000) {
+  while ((g_m[0].seats[1].workers[WORK] == 0 || g_m[0].seats[2].workers[WORK] == 0) &&
+         waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_m[0].seats[1].workers[WORK] != 0 && g_m[0].seats[2].workers[WORK] != 0, "the asking machine finds a worker on each of the others");
-  expect(g_m[0].seats[1].own != 0 && g_m[0].seats[2].own != 0, "each other machine has times of its own");
+  expect(g_m[0].seats[1].workers[WORK] != 0 && g_m[0].seats[2].workers[WORK] != 0,
+         "the asking machine finds a worker on each of the others");
+  expect(g_m[0].seats[1].own != 0 && g_m[0].seats[2].own != 0,
+         "each other machine has times of its own");
 
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
   var by_slow: Word = g_m[1].served;
   var by_quick: Word = g_m[2].served;
-  expect(g_back == JOBS && g_wrong == 0, "every job is answered rightly ({g_back} of {JOBS}, {g_wrong} wrong)");
+  expect(g_back == JOBS && g_wrong == 0,
+         "every job is answered rightly ({g_back} of {JOBS}, {g_wrong} wrong)");
   expect(by_slow >= 1, "the slow machine was tried ({by_slow} jobs)");
-  expect(by_quick >= 60, "most jobs go to the quick machine ({by_quick} of {JOBS}, {by_slow} to the slow one)");
+  expect(by_quick >= 60,
+         "most jobs go to the quick machine ({by_quick} of {JOBS}, {by_slow} to the slow one)");
 
   g_m[1].stop();
   g_m[2].stop();
@@ -138,6 +143,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("own ok: of {JOBS} jobs asked for one at a time, {by_quick} went to the quick machine and {by_slow} to the slow one");
+  println("own ok: of {JOBS} jobs asked for one at a time, " +
+          "{by_quick} went to the quick machine and {by_slow} to the slow one");
   return 0;
 }
