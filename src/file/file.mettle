@@ -1,0 +1,310 @@
+// file io for actors: helper threads make the calls that can block, and each
+// answer comes back as a message.
+
+import "std/thread";
+import "port/port";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+const OPEN: Word = 1;
+const CLOSE: Word = 2;
+const READ: Word = 3;
+const WRITE: Word = 4;
+const SYNC: Word = 5;
+const SIZE: Word = 6;
+const RENAME: Word = 7;
+const REMOVE: Word = 8;
+
+const FUTEX_WAIT: int64 = 128;
+const FUTEX_WAKE: int64 = 129;
+const AT_FDCWD: int64 = -100;
+const RWF_NOWAIT: int64 = 8;
+const MOST_HELPERS: Word = 16;
+
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
+
+export struct AlphFileAsk {
+  op: Word;
+  fd: int64;
+  path: cstring;
+  other: cstring;
+  bytes: uint8*;
+  count: Word;
+  at: Word;
+  to: Word;
+  tag: Word;
+  ref: Word;
+  next: Word;
+}
+
+export struct AlphFileHelper {
+  files: AlphFiles*;
+  thread: int64;
+}
+
+export struct AlphFiles {
+  cores: AlphCores*;
+  asks: AlphFileAsk*;
+  room: Word;
+  free: Word;
+  first: Word;
+  last: Word;
+  refs: Word;
+  lock: int32;
+  posted: int32;
+  stopping: int32;
+  helpers: Word;
+  helper: AlphFileHelper[16];
+}
+
+fn alph_files_enter(f: AlphFiles*) {
+  while (mettle_atomic_exchange_i32(&f->lock, 1) != 0) {
+    syscall(ALPH_NR_SCHED_YIELD);
+  }
+}
+
+fn alph_files_leave(f: AlphFiles*) {
+  mettle_atomic_compare_exchange_i32(&f->lock, 0, 1);
+}
+
+fn alph_files_answer(f: AlphFiles*, to: Word, tag: Word, result: Word, ref: Word) {
+  var m: AlphMsg = { tag: tag, from: 0, arg: result, ref: ref };
+  var nap: int64[2];
+  nap[0] = 0;
+  nap[1] = 1000000;
+  while (f->cores->cores[0].node.put(to, &m) == ALPH_FULL && f->stopping == 0) {
+    syscall(ALPH_NR_NANOSLEEP, (int64)&nap[0], 0);
+  }
+}
+
+fn alph_files_do(q: AlphFileAsk*) -> Word {
+  if (q->op == OPEN) {
+    return (Word)alph_sys_open(q->path, (int64)q->count, (int64)q->at);
+  }
+  if (q->op == CLOSE) {
+    return (Word)syscall(ALPH_NR_CLOSE, q->fd);
+  }
+  if (q->op == READ) {
+    return (Word)syscall(ALPH_NR_PREAD64, q->fd, (int64)q->bytes, (int64)q->count, (int64)q->at);
+  }
+  if (q->op == WRITE) {
+    return (Word)syscall(ALPH_NR_PWRITE64, q->fd, (int64)q->bytes, (int64)q->count, (int64)q->at);
+  }
+  if (q->op == SYNC) {
+    return (Word)syscall(ALPH_NR_FSYNC, q->fd);
+  }
+  if (q->op == SIZE) {
+    return (Word)syscall(ALPH_NR_LSEEK, q->fd, 0, 2);
+  }
+  if (q->op == RENAME) {
+    return (Word)syscall(ALPH_NR_RENAMEAT2, AT_FDCWD, (int64)q->path, AT_FDCWD, (int64)q->other, 0);
+  }
+  return (Word)alph_sys_unlink(q->path);
+}
+
+fn alph_files_helper(arg: cstring) -> uint32 {
+  var f: AlphFiles* = ((AlphFileHelper*)arg)->files;
+  while (true) {
+    var seen: int32 = mettle_atomic_compare_exchange_i32(&f->posted, 0, 0);
+    alph_files_enter(f);
+    var i: Word = f->first;
+    if (i >= 0) {
+      f->first = f->asks[i].next;
+      if (f->first < 0) {
+        f->last = -1;
+      }
+    }
+    alph_files_leave(f);
+    if (i < 0) {
+      if (f->stopping != 0) {
+        return 0;
+      }
+      syscall(ALPH_NR_FUTEX, (int64)&f->posted, FUTEX_WAIT, (int64)seen, 0);
+      continue;
+    }
+    var q: AlphFileAsk* = &f->asks[i];
+    alph_files_answer(f, q->to, q->tag, alph_files_do(q), q->ref);
+    alph_files_enter(f);
+    q->next = f->free;
+    f->free = i;
+    alph_files_leave(f);
+  }
+  return 0;
+}
+
+// asks has room for that many calls in flight; helpers is at most 16.
+export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAsk*, room: Word, helpers: Word) {
+  f->cores = cores;
+  f->asks = asks;
+  f->room = room;
+  f->first = -1;
+  f->last = -1;
+  f->refs = 0;
+  f->lock = 0;
+  f->posted = 0;
+  f->stopping = 0;
+  f->free = -1;
+  for i in 0..room {
+    asks[i].next = f->free;
+    f->free = (Word)i;
+  }
+  f->helpers = helpers;
+  if (f->helpers > MOST_HELPERS) {
+    f->helpers = MOST_HELPERS;
+  }
+  for i in 0..f->helpers {
+    f->helper[i].files = f;
+    f->helper[i].thread = CreateThread(0, 0, &alph_files_helper, (cstring)&f->helper[i], 0, 0);
+  }
+}
+
+// no answer comes after this returns.
+export fn AlphFiles_stop__ptr(f: AlphFiles*) {
+  mettle_atomic_exchange_i32(&f->stopping, 1);
+  mettle_atomic_inc_i32(&f->posted);
+  syscall(ALPH_NR_FUTEX, (int64)&f->posted, FUTEX_WAKE, (int64)f->helpers);
+  for i in 0..f->helpers {
+    thread_join_infinite(f->helper[i].thread);
+    thread_close(f->helper[i].thread);
+  }
+}
+
+fn alph_files_ask(f: AlphFiles*, a: AlphActor*, op: Word, tag: Word) -> AlphFileAsk* {
+  alph_files_enter(f);
+  var i: Word = f->free;
+  var q: AlphFileAsk* = 0;
+  if (i >= 0) {
+    f->free = f->asks[i].next;
+    f->refs = f->refs + 1;
+    q = &f->asks[i];
+    q->op = op;
+    q->to = a->pid;
+    q->tag = tag;
+    q->ref = f->refs;
+    q->next = -1;
+  }
+  alph_files_leave(f);
+  return q;
+}
+
+fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
+  var i: Word = (Word)(((int64)q - (int64)f->asks) / (int64)sizeof(AlphFileAsk));
+  alph_files_enter(f);
+  if (f->last >= 0) {
+    f->asks[f->last].next = i;
+  } else {
+    f->first = i;
+  }
+  f->last = i;
+  alph_files_leave(f);
+  mettle_atomic_inc_i32(&f->posted);
+  syscall(ALPH_NR_FUTEX, (int64)&f->posted, FUTEX_WAKE, 1);
+  return q->ref;
+}
+
+// each call returns the ref its answer will carry, or ALPH_FULL when every
+// ask is in use. the answer's arg is what the system call returned: -errno
+// on failure. path, other and bytes must stay as they are until it comes.
+export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags: Word, mode: Word, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, OPEN, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->path = path;
+  q->count = flags;
+  q->at = mode;
+  return alph_files_post(f, q);
+}
+
+export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, CLOSE, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->fd = fd;
+  return alph_files_post(f, q);
+}
+
+// a read that the page cache can serve is done here, on the asking core, and
+// its answer is put straight in the asker's mailbox.
+export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word, at: Word, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->fd = fd;
+  q->bytes = bytes;
+  q->count = count;
+  q->at = at;
+  var piece: int64[2];
+  piece[0] = (int64)bytes;
+  piece[1] = (int64)count;
+  var got: int64 = syscall(ALPH_NR_PREADV2, fd, (int64)&piece[0], 1, (int64)at, 0, RWF_NOWAIT);
+  if (got > 0) {
+    var m: AlphMsg = { tag: tag, from: 0, arg: (Word)got, ref: q->ref };
+    if (a->node->put(a->pid, &m) == ALPH_OK) {
+      var ref: Word = q->ref;
+      alph_files_enter(f);
+      q->next = f->free;
+      f->free = (Word)(((int64)q - (int64)f->asks) / (int64)sizeof(AlphFileAsk));
+      alph_files_leave(f);
+      return ref;
+    }
+  }
+  return alph_files_post(f, q);
+}
+
+export fn AlphFiles_write__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word, at: Word, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, WRITE, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->fd = fd;
+  q->bytes = bytes;
+  q->count = count;
+  q->at = at;
+  return alph_files_post(f, q);
+}
+
+// answers 0 once the file's bytes are on the disk.
+export fn AlphFiles_sync__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, SYNC, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->fd = fd;
+  return alph_files_post(f, q);
+}
+
+// answers the file's length in bytes.
+export fn AlphFiles_size__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, SIZE, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->fd = fd;
+  return alph_files_post(f, q);
+}
+
+// replaces `to` if it is there.
+export fn AlphFiles_rename__ptr(f: AlphFiles*, a: AlphActor*, from: cstring, to: cstring, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, RENAME, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->path = from;
+  q->other = to;
+  return alph_files_post(f, q);
+}
+
+export fn AlphFiles_remove__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, tag: Word) -> Word {
+  var q: AlphFileAsk* = alph_files_ask(f, a, REMOVE, tag);
+  if (q == 0) {
+    return ALPH_FULL;
+  }
+  q->path = path;
+  return alph_files_post(f, q);
+}

@@ -1802,6 +1802,13 @@ the name of the worker for a shared kind is this plus the kind.
 export const ALPH_SHARED: Word = 1073741824;
 ```
 
+as ALPH_WORK_ONCE with bytes, as ALPH_WORK_BYTES and ALPH_WORK_LONG carry them.
+
+```mettle
+export const ALPH_WORK_ONCE_BYTES: Word = -28;
+export const ALPH_WORK_ONCE_LONG: Word = -29;
+```
+
 ## alph/place/once
 
 what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done
@@ -3041,6 +3048,154 @@ export fn AlphPoll_stop__ptr(p: AlphPoll*)
 Call it as `p->stop()`, or `p.stop()` on a value.
 
 no message is sent after this returns, and asking after it is refused.
+
+## alph/file/file
+
+file io for actors: helper threads make the calls that can block, and each
+answer comes back as a message.
+
+### `AlphFileAsk`
+
+```mettle
+export struct AlphFileAsk {
+  op: Word;
+  fd: int64;
+  path: cstring;
+  other: cstring;
+  bytes: uint8*;
+  count: Word;
+  at: Word;
+  to: Word;
+  tag: Word;
+  ref: Word;
+  next: Word;
+}
+```
+
+### `AlphFileHelper`
+
+```mettle
+export struct AlphFileHelper {
+  files: AlphFiles*;
+  thread: int64;
+}
+```
+
+### `AlphFiles`
+
+```mettle
+export struct AlphFiles {
+  cores: AlphCores*;
+  asks: AlphFileAsk*;
+  room: Word;
+  free: Word;
+  first: Word;
+  last: Word;
+  refs: Word;
+  lock: int32;
+  posted: int32;
+  stopping: int32;
+  helpers: Word;
+  helper: AlphFileHelper[16];
+}
+```
+
+### `AlphFiles_init__ptr`
+
+```mettle
+export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAsk*, room: Word, helpers: Word)
+```
+
+Call it as `f->init(cores, asks, room, helpers)`, or `f.init(cores, asks, room, helpers)` on a value.
+
+asks has room for that many calls in flight; helpers is at most 16.
+
+### `AlphFiles_stop__ptr`
+
+```mettle
+export fn AlphFiles_stop__ptr(f: AlphFiles*)
+```
+
+Call it as `f->stop()`, or `f.stop()` on a value.
+
+no answer comes after this returns.
+
+### `AlphFiles_open__ptr`
+
+```mettle
+export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags: Word, mode: Word, tag: Word) -> Word
+```
+
+Call it as `f->open(a, path, flags, mode, tag)`, or `f.open(a, path, flags, mode, tag)` on a value.
+
+each call returns the ref its answer will carry, or ALPH_FULL when every
+ask is in use. the answer's arg is what the system call returned: -errno
+on failure. path, other and bytes must stay as they are until it comes.
+
+### `AlphFiles_close__ptr`
+
+```mettle
+export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word
+```
+
+Call it as `f->close(a, fd, tag)`, or `f.close(a, fd, tag)` on a value.
+
+### `AlphFiles_read__ptr`
+
+```mettle
+export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word, at: Word, tag: Word) -> Word
+```
+
+Call it as `f->read(a, fd, bytes, count, at, tag)`, or `f.read(a, fd, bytes, count, at, tag)` on a value.
+
+a read that the page cache can serve is done here, on the asking core, and
+its answer is put straight in the asker's mailbox.
+
+### `AlphFiles_write__ptr`
+
+```mettle
+export fn AlphFiles_write__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word, at: Word, tag: Word) -> Word
+```
+
+Call it as `f->write(a, fd, bytes, count, at, tag)`, or `f.write(a, fd, bytes, count, at, tag)` on a value.
+
+### `AlphFiles_sync__ptr`
+
+```mettle
+export fn AlphFiles_sync__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word
+```
+
+Call it as `f->sync(a, fd, tag)`, or `f.sync(a, fd, tag)` on a value.
+
+answers 0 once the file's bytes are on the disk.
+
+### `AlphFiles_size__ptr`
+
+```mettle
+export fn AlphFiles_size__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word
+```
+
+Call it as `f->size(a, fd, tag)`, or `f.size(a, fd, tag)` on a value.
+
+answers the file's length in bytes.
+
+### `AlphFiles_rename__ptr`
+
+```mettle
+export fn AlphFiles_rename__ptr(f: AlphFiles*, a: AlphActor*, from: cstring, to: cstring, tag: Word) -> Word
+```
+
+Call it as `f->rename(a, from, to, tag)`, or `f.rename(a, from, to, tag)` on a value.
+
+replaces `to` if it is there.
+
+### `AlphFiles_remove__ptr`
+
+```mettle
+export fn AlphFiles_remove__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, tag: Word) -> Word
+```
+
+Call it as `f->remove(a, path, tag)`, or `f.remove(a, path, tag)` on a value.
 
 ## port/net (host port)
 

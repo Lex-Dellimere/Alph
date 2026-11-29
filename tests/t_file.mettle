@@ -1,0 +1,229 @@
+// file io from actors, and an ask list that fills.
+
+import "std/io";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/file/file";
+
+const GO: Word = 1;
+const DONE: Word = 2;
+
+struct Walker {
+  step: Word;
+  fd: int64;
+  ref: Word;
+  left: Word;
+  sent: Word;
+  refs: Word[100];
+  out: uint8[10000];
+  back: uint8[10000];
+  small: uint8[64];
+  many: uint8[6400];
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[2];
+var g_actors: AlphActor[16];
+var g_mail: AlphMsg[256];
+var g_files: AlphFiles;
+var g_asks: AlphFileAsk[128];
+var g_none: AlphFiles;
+var g_one: AlphFileAsk[1];
+var g_walk: Walker;
+var g_a: uint8[64];
+var g_b: uint8[64];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn path(to: uint8*, suffix: uint8) {
+  var base: cstring = "/tmp/alph_t_file_";
+  var n: int32 = 0;
+  while (base[n] != 0) {
+    to[n] = (uint8)base[n];
+    n = n + 1;
+  }
+  var pid: int64 = syscall(ALPH_NR_GETPID);
+  var digits: int32 = 0;
+  var p: int64 = pid;
+  while (p > 0) {
+    digits = digits + 1;
+    p = p / 10;
+  }
+  for i in 0..digits {
+    to[n + digits - 1 - i] = (uint8)(48 + pid % 10);
+    pid = pid / 10;
+  }
+  to[n + digits] = suffix;
+  to[n + digits + 1] = 0;
+}
+
+fn same(x: uint8*, y: uint8*, count: Word) -> bool {
+  for i in 0..count {
+    if (x[i] != y[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn wait_for(a: AlphActor*, w: Walker*, ref: Word, step: Word) {
+  w->step = step;
+  w->ref = ref;
+  if (ref == ALPH_FULL) {
+    expect(false, "step {step} found the ask list full");
+    a->cores()->stop();
+  }
+}
+
+fn take(w: Walker*, ref: Word) -> Word {
+  for i in 0..w->sent {
+    if (w->refs[i] == ref) {
+      w->refs[i] = 0;
+      return (Word)i;
+    }
+  }
+  return -1;
+}
+
+fn write_all(a: AlphActor*, w: Walker*) {
+  w->sent = 4;
+  w->left = 4;
+  for i in 0..4 {
+    var at: Word = (Word)i * 2500;
+    w->refs[i] = g_files.write(a, w->fd, &w->out[at], 2500, at, DONE);
+    if (w->refs[i] == ALPH_FULL) {
+      expect(false, "step 2 found the ask list full");
+      a->cores()->stop();
+    }
+  }
+  w->step = 2;
+}
+
+fn read_slices(a: AlphActor*, w: Walker*) {
+  w->sent = 100;
+  w->left = 100;
+  for i in 0..100 {
+    w->refs[i] = g_files.read(a, w->fd, &w->many[(Word)i * 64], 64, (Word)i * 97, DONE);
+    if (w->refs[i] == ALPH_FULL) {
+      expect(false, "step 7 found the ask list full at read {i}");
+      a->cores()->stop();
+    }
+  }
+  w->step = 7;
+}
+
+fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
+  var w: Walker* = (Walker*)a->state;
+  if (m->tag == GO) {
+    for i in 0..10000 {
+      w->out[i] = (uint8)((i * 7 + 3) & 255);
+    }
+    wait_for(a, w, g_files.open(a, (cstring)&g_a[0], (Word)(0x42 | 0x200), 420, DONE), 1);
+    return 0;
+  }
+  var step: Word = w->step;
+  if (step == 2 || step == 7) {
+    var k: Word = take(w, m->ref);
+    expect(k >= 0, "step {step} answers with a ref it was given ({m->ref})");
+    if (step == 2) {
+      expect(m->arg == 2500, "write {k} wrote 2,500 bytes ({m->arg})");
+    } else {
+      expect(m->arg == 64, "read {k} read 64 bytes ({m->arg})");
+      if (k >= 0) {
+        expect(same(&w->many[k * 64], &w->out[k * 97], 64), "read {k} holds the bytes at {k * 97}");
+      }
+    }
+    w->left = w->left - 1;
+    if (w->left > 0) {
+      return 0;
+    }
+  } else {
+    expect(m->ref == w->ref, "step {step} answers with its ref ({m->ref} for {w->ref})");
+  }
+
+  if (step == 1) {
+    expect(m->arg >= 0, "open creates the file ({m->arg})");
+    w->fd = (int64)m->arg;
+    write_all(a, w);
+    return 0;
+  }
+  if (step == 2) {
+    wait_for(a, w, g_files.sync(a, w->fd, DONE), 3);
+    return 0;
+  }
+  if (step == 3) {
+    expect(m->arg == 0, "sync answers 0 ({m->arg})");
+    wait_for(a, w, g_files.size(a, w->fd, DONE), 4);
+    return 0;
+  }
+  if (step == 4) {
+    expect(m->arg == 10000, "size is 10,000 ({m->arg})");
+    wait_for(a, w, g_files.read(a, w->fd, &w->back[0], 10000, 0, DONE), 5);
+    return 0;
+  }
+  if (step == 5) {
+    expect(m->arg == 10000, "read gets 10,000 bytes ({m->arg})");
+    expect(same(&w->back[0], &w->out[0], 10000), "the bytes read are the bytes written");
+    wait_for(a, w, g_files.read(a, w->fd, &w->small[0], 64, 20000, DONE), 6);
+    return 0;
+  }
+  if (step == 6) {
+    expect(m->arg == 0, "a read past the end answers 0 ({m->arg})");
+    read_slices(a, w);
+    return 0;
+  }
+  if (step == 7) {
+    wait_for(a, w, g_files.close(a, w->fd, DONE), 8);
+    return 0;
+  }
+  if (step == 8) {
+    expect(m->arg == 0, "close answers 0 ({m->arg})");
+    wait_for(a, w, g_files.rename(a, (cstring)&g_a[0], (cstring)&g_b[0], DONE), 9);
+    return 0;
+  }
+  if (step == 9) {
+    expect(m->arg == 0, "rename answers 0 ({m->arg})");
+    wait_for(a, w, g_files.open(a, (cstring)&g_a[0], 2, 0, DONE), 10);
+    return 0;
+  }
+  if (step == 10) {
+    expect(m->arg == -2, "open of the old name answers -2 ({m->arg})");
+    wait_for(a, w, g_files.remove(a, (cstring)&g_b[0], DONE), 11);
+    return 0;
+  }
+  expect(m->arg == 0, "remove answers 0 ({m->arg})");
+  w->step = 12;
+  a->cores()->stop();
+  return 0;
+}
+
+fn main() -> int32 {
+  path(&g_a[0], 97);
+  path(&g_b[0], 98);
+  g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 16);
+  g_files.init(&g_cores, &g_asks[0], 128, 2);
+  var pid: Word = g_cores.spawn_on(1, &walker, (rawptr)&g_walk);
+  g_cores.send(pid, GO, 0);
+  g_cores.run();
+  g_files.stop();
+  expect(g_walk.step == 12, "the walker reached its last answer (step {g_walk.step})");
+
+  g_actors[15].pid = 1;
+  g_none.init(&g_cores, &g_one[0], 1, 0);
+  expect(g_none.sync(&g_actors[15], 0, DONE) > 0, "a sync with room returns a ref");
+  expect(g_none.sync(&g_actors[15], 0, DONE) == ALPH_FULL, "a sync with no room is full");
+  g_none.stop();
+
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("file ok: 10,000 bytes written and read back, 100 reads in flight, rename and remove");
+  return 0;
+}

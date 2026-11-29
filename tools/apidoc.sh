@@ -81,6 +81,7 @@ NEW_MODULES=(
   src/link/link.mettle
   src/seal/seal.mettle
   src/poll/poll.mettle
+  src/file/file.mettle
   ports/host/port/net.mettle
   ports/host/port/proc.mettle
   ports/host/port/signal.mettle

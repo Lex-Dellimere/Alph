@@ -158,6 +158,21 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 - `alph_signal_fd(mask)` from `port/signal` blocks the signals in `mask` (bit n for signal n) and returns a descriptor that is ready when one comes, so a `SIGTERM` reaches an actor as a message and the program can shut down in order. Call it before the cores run. `alph_signal_next(fd)` gives each signal that came, then 0.
 - `alph_proc_start(command)` from `port/proc` runs `/bin/sh -c command` and returns a descriptor that is ready for reading when the program ends. `alph_proc_result(fd)` gives the exit status or `ALPH_RUNNING`. The program gets only a `PATH` unless you call `alph_proc_env(argv + argc + 1)` in `main`.
 
+## Files
+
+`AlphFiles` gives actors file IO. Helper threads make the calls that can block, and each answer comes back as a message with the caller's tag, the system call's result in `arg` (`-errno` on failure) and the ref the call returned. A read the page cache can serve is done on the asking core and answered at once.
+
+```mettle
+var g_files: AlphFiles;
+var g_asks: AlphFileAsk[64];
+
+g_files.init(&g_cores, &g_asks[0], 64, 2);  // 64 calls in flight, 2 helper threads
+var ref: Word = g_files.read(a, fd, &buf[0], 4096, 0, READ);
+```
+
+- `open(a, path, flags, mode, tag)`, `close`, `read(a, fd, bytes, count, at, tag)`, `write`, `sync`, `size`, `rename(a, from, to, tag)` and `remove(a, path, tag)` each return a ref, or `ALPH_FULL` when every ask is in use. Paths and buffers must stay as they are until the answer comes.
+- `stop()` ends the helpers. No answer comes after it.
+
 ## Lives
 
 `AlphLife` tells an actor when another ends and why, and restarts a failed actor with the same pid. It works with `AlphCores`, so it is for the host port. Set it up after the cores and before they run:
@@ -337,8 +352,8 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 
 - A sealed link has one key for the whole network: any holder can speak as any machine.
 - A job for another machine carries at most 1,024 bytes and gives back at most 1,016 unless the machines have long buffers.
-- A job of a kind done at most once carries a word and gives a word back. When its worker is lost the program is told `ALPH_LOST`.
-- Sockets and lanes are Linux only, and there is no file IO.
+- A job of a kind done at most once gives a word back, and to a board it carries a word. When its worker is lost the program is told `ALPH_LOST`.
+- Sockets, files and lanes are Linux only.
 - A board keeps no record of its last messages.
 - A microcontroller joins through a serial line to one machine. A lost byte is sent again only when both ends make the line sure.
 - A board's jobs are one word in and one word out, one at a time.
