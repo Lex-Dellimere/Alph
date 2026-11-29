@@ -11,6 +11,7 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  idle: int32;  // 1 while it found nothing to borrow and may be asleep
 }
 
 // the cores of one machine, a node on each.
@@ -73,6 +74,7 @@ export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, acto
     n->init(&actors[i * slots], slots, &mail[i * slots * room], room);
     n->join((Word)i, &alph_cores_far, (rawptr)c);
     cores[i].thread = 0;
+    cores[i].idle = 0;
     if (ALPH_GATHER != 0) {
       cores[i].self = 0;
     }
@@ -103,6 +105,87 @@ export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -
     i = i + 1;
   }
   return pid;
+}
+
+// spawns, on the core with the fewest actors, an actor that any idle core may
+// run while it waits behind others: its pid and mail stay on that core, and it
+// runs on one core at a time. a free actor must not keep state of a thread (a
+// gpu, a poll of its own). returns the pid, or 0 when every core is full.
+export fn AlphCores_spawn_free__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
+                                    state: rawptr) -> Word {
+  alph_cores_lending(c);
+  var best: Word = 0;
+  for i in 1..c->count {
+    if (c->cores[i].node.live < c->cores[best].node.live) {
+      best = (Word)i;
+    }
+  }
+  var pid: Word = c->cores[best].node.spawn_free(handle, state);
+  var i: Word = 0;
+  while (pid == 0 && i < c->count) {
+    pid = c->cores[i].node.spawn_free(handle, state);
+    i = i + 1;
+  }
+  return pid;
+}
+
+// as spawn_free, on a chosen core.
+export fn AlphCores_spawn_free_on__ptr(c: AlphCores*, core: Word,
+                                       handle: fn(AlphActor*, AlphMsg*) -> Word,
+                                       state: rawptr) -> Word {
+  alph_cores_lending(c);
+  return c->cores[core].node.spawn_free(handle, state);
+}
+
+fn alph_cores_lending(c: AlphCores*) {
+  if (ALPH_LEND != 0 && c->count > 1 && !c->cores[0].node.gate.lends()) {
+    for i in 0..c->count {
+      c->cores[i].node.gate.lend_by(&alph_cores_lend, &alph_cores_offer,
+                                    (rawptr)&c->cores[i]);
+    }
+  }
+}
+
+// borrows a free actor from the next core that has one waiting behind another,
+// or with run false only says whether one does.
+fn alph_cores_lend(ctx: rawptr, run: bool) -> bool {
+  var core: AlphCore* = (AlphCore*)ctx;
+  var n: AlphNode* = &core->node;
+  var c: AlphCores* = (AlphCores*)n->world;
+  var me: Word = n->place - c->first;
+  for k in 1..c->count {
+    var home: AlphNode* = &c->cores[(me + (Word)k) % c->count].node;
+    if (!home->lendable()) {
+      continue;
+    }
+    if (!run) {
+      return true;
+    }
+    if (n->lend(home)) {
+      if (core->idle != 0) {
+        mettle_atomic_exchange_i32(&core->idle, 0);
+      }
+      return true;
+    }
+  }
+  if (run && core->idle == 0) {
+    mettle_atomic_exchange_i32(&core->idle, 1);
+  }
+  return false;
+}
+
+// a core with free actors waiting wakes the cores that found nothing to borrow.
+fn alph_cores_offer(ctx: rawptr) {
+  var core: AlphCore* = (AlphCore*)ctx;
+  var c: AlphCores* = (AlphCores*)core->node.world;
+  for i in 0..c->count {
+    var other: AlphCore* = &c->cores[i];
+    if (other != core && other->idle != 0 && mettle_atomic_exchange_i32(&other->idle, 0) != 0) {
+      var was: int32 = other->node.gate.enter();
+      other->node.gate.wake();
+      other->node.gate.leave(was);
+    }
+  }
 }
 
 // whether a pid names a live actor on one of these cores.

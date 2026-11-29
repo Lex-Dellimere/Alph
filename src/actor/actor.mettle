@@ -161,6 +161,20 @@ export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool {
 // returns the new actor's pid, or 0 when every slot is taken.
 export fn AlphNode_spawn__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
                               state: rawptr) -> Word {
+  return alph_spawn(n, handle, state, 1);
+}
+
+// spawns an actor that an idle core of the same cores may run while it waits
+// here (see AlphCores spawn_free). its pid and mail stay on this node. returns
+// the pid, or 0 when every slot is taken.
+export fn AlphNode_spawn_free__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
+                                   state: rawptr) -> Word {
+  return alph_spawn(n, handle, state, 2);
+}
+
+// alive is 1 for an actor that runs only here, 2 for one that may be lent.
+fn alph_spawn(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word, state: rawptr,
+              alive: Word) -> Word {
   var was: int32 = n->gate.enter();
   var a: AlphActor* = n->free;
   var pid: Word = 0;
@@ -174,7 +188,7 @@ export fn AlphNode_spawn__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> 
     a->head = 0;
     a->count = 0;
     a->queued = 0;
-    a->alive = 1;
+    a->alive = alive;
     n->live = n->live + 1;
     pid = a->pid;
   }
@@ -273,8 +287,17 @@ export fn AlphActor_send__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> 
 // ALPH_FULL or ALPH_GONE.
 export fn AlphActor_ask__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word {
   var n: AlphNode* = a->node;
-  n->refs = n->refs + 1;
-  var ref: Word = n->refs;
+  var ref: Word = 0;
+  if (ALPH_LEND != 0 && a->alive == 2) {
+    // a lent actor runs beside its node's own thread
+    var was: int32 = n->gate.enter();
+    n->refs = n->refs + 1;
+    ref = n->refs;
+    n->gate.leave(was);
+  } else {
+    n->refs = n->refs + 1;
+    ref = n->refs;
+  }
   var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: ref };
   var out: Word = n->put(to, &m);
   if (out != ALPH_OK) {
@@ -309,9 +332,112 @@ fn alph_next_pid(pid: Word) -> Word {
   return pid + step;
 }
 
+// whether a free actor is among the first few waiting. called inside the gate,
+// or outside it only to guess.
+fn alph_roams(a: AlphActor*) -> bool {
+  var at: AlphActor* = a;
+  for i in 0..4 {
+    if (at == 0) {
+      return false;
+    }
+    if (at->alive == 2) {
+      return true;
+    }
+    at = at->next;
+  }
+  return false;
+}
+
+// whether home has a free actor waiting behind another, so lending it keeps
+// both cores busy. outside home's gate this is a guess.
+export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool {
+  var a: AlphActor* = home->first;
+  return a != 0 && a->next != 0 && alph_roams(a);
+}
+
+// runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free
+// actor waiting on home, then gives it back. false when there was none. the
+// actor is home's throughout: while it is lent, queued is 2, so mail for it
+// waits in its mailbox and home does not run it.
+export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
+  var m: AlphMsg;
+  var was: int32 = home->gate.enter();
+  var a: AlphActor* = 0;
+  if (home->stopped == 0 && home->lendable()) {
+    var before: AlphActor* = 0;
+    a = home->first;
+    while (a->alive != 2) {
+      before = a;
+      a = a->next;
+    }
+    if (before == 0) {
+      home->first = a->next;
+    } else {
+      before->next = a->next;
+    }
+    if (home->last == a) {
+      home->last = before;
+    }
+    a->next = 0;
+    a->queued = 2;
+  }
+  home->gate.leave(was);
+  if (a == 0) {
+    return false;
+  }
+  var ran: Word = 0;
+  var end: Word = 0;
+  while (end == 0 && ran < ALPH_GATHER && n->stopped == 0) {
+    was = home->gate.enter();
+    if (a->count == 0) {
+      home->gate.leave(was);
+      break;
+    }
+    m = a->mail[a->head];
+    a->head = a->head + 1;
+    if (a->head == home->room) {
+      a->head = 0;
+    }
+    a->count = a->count - 1;
+    home->gate.leave(was);
+    n->running = a;
+    if (ALPH_ON_RUN != 0 && n->seen != 0) {
+      n->seen(n, a, &m);
+    }
+    n->guard.arm();
+    if (n->guard.save() == 0) {
+      end = a->handle(a, &m);
+    } else {
+      a = n->running;
+      end = ALPH_CRASHED;
+    }
+    n->guard.disarm();
+    if (end != 0 && home->ended != 0 && home->ended(home, a, end) != 0) {
+      end = 0;
+    }
+    ran = ran + 1;
+  }
+  was = home->gate.enter();
+  if (end != 0) {
+    a->alive = 0;
+    a->pid = alph_next_pid(a->pid);
+    alph_release(home, a);
+    home->live = home->live - 1;
+  } else if (a->count > 0) {
+    a->queued = 1;
+    alph_enqueue(home, a);
+    home->gate.wake();
+  } else {
+    a->queued = 0;
+  }
+  home->gate.leave(was);
+  return true;
+}
+
 fn alph_run(n: AlphNode*, wait: Word) -> Word {
   var m: AlphMsg;
   var ran: Word = 0;
+  var offer: bool = false;
   n->guard.open();
   var since: Word = 0;
   var was: int32 = n->gate.enter();
@@ -324,10 +450,19 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       n->gate.gather();
       since = 0;
       a = n->first;
+      offer = ALPH_LEND != 0 && n->gate.lends() && n->lendable();
     }
     if (a == 0) {
       if (wait == 0) {
         break;
+      }
+      if (ALPH_LEND != 0 && n->gate.lends()) {
+        n->gate.leave(was);
+        var lent: bool = n->gate.lend(true);
+        was = n->gate.enter();
+        if (lent) {
+          continue;
+        }
       }
       n->gate.sleep(was);
       was = n->gate.enter();
@@ -346,6 +481,10 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     n->running = a;
     since = since + 1;
     n->gate.leave(was);
+    if (ALPH_LEND != 0 && offer) {
+      offer = false;
+      n->gate.offer();
+    }
     if (ALPH_ON_RUN != 0 && n->seen != 0) {
       n->seen(n, a, &m);
     }

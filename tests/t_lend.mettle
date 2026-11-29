@@ -1,0 +1,141 @@
+// free actors waiting on one busy core are run by idle cores, one core at a time each.
+
+import "std/io";
+import "port/cpu";
+import "port/sys";
+import "port/alarm";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
+
+const NEXT: Word = 1;
+const WORKERS: Word = 8;
+const STEPS: Word = 400;
+const CRASH_AT: Word = 100;
+
+struct Worker {
+  last: Word;
+  gaps: Word;
+  busy: int32;
+  overlaps: Word;
+  away: Word;      // messages run on another core's thread
+  crashes: bool;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[4];
+var g_actors: AlphActor[64];
+var g_mail: AlphMsg[1024];
+var g_workers: Worker[8];
+var g_pids: Word[8];
+var g_home: int32 = 0;
+var g_finished: int32 = 0;
+var g_sink: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
+  var w: Worker* = (Worker*)a->state;
+  if (mettle_atomic_exchange_i32(&w->busy, 1) != 0) {
+    w->overlaps = w->overlaps + 1;
+  }
+  if (m->arg != w->last + 1) {
+    w->gaps = w->gaps + 1;
+  }
+  w->last = m->arg;
+  if (alph_cpu_self() != g_home) {
+    w->away = w->away + 1;
+  }
+  var x: Word = m->arg;
+  for i in 0..20000 {
+    x = x * 6364136223846793005 + 1442695040888963407;
+  }
+  g_sink = x;
+  mettle_atomic_exchange_i32(&w->busy, 0);
+  if (w->crashes && m->arg == CRASH_AT) {
+    var p: Word* = (Word*)(m->arg - m->arg);
+    *p = 1;
+  }
+  if (m->arg < STEPS) {
+    a->send(a->pid, NEXT, m->arg + 1);
+  } else if (mettle_atomic_inc_i32(&g_finished) == (int32)WORKERS) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+// on core 0, so its thread is the home of the free actors.
+fn starter(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_home = alph_cpu_self();
+  for i in 0..WORKERS {
+    a->send(g_pids[i], NEXT, 1);
+  }
+  return 1;
+}
+
+fn run(free: bool) -> Word {
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_finished = 0;
+  for i in 0..WORKERS {
+    g_workers[i].last = 0;
+    g_workers[i].gaps = 0;
+    g_workers[i].busy = 0;
+    g_workers[i].overlaps = 0;
+    g_workers[i].away = 0;
+    g_workers[i].crashes = free && i == 3;
+    if (free) {
+      g_pids[i] = g_cores.spawn_free_on(0, &worker, (rawptr)&g_workers[i]);
+    } else {
+      g_pids[i] = g_cores.spawn_on(0, &worker, (rawptr)&g_workers[i]);
+    }
+  }
+  if (free) {
+    g_finished = 1;  // the one that crashes never finishes
+  }
+  var start: Word = g_cores.spawn_on(0, &starter, 0);
+  var began: Word = alph_now();
+  g_cores.send(start, NEXT, 0);
+  g_cores.run();
+  return (Word)((alph_now() - began) / alph_ms(1));
+}
+
+fn main() -> int32 {
+  var bound: Word = run(false);
+  var away: Word = 0;
+  for i in 0..WORKERS {
+    away = away + g_workers[i].away;
+  }
+  expect(away == 0, "actors that are not free run only on their own core ({away} ran elsewhere)");
+
+  var free: Word = run(true);
+  var gaps: Word = 0;
+  var overlaps: Word = 0;
+  away = 0;
+  for i in 0..WORKERS {
+    gaps = gaps + g_workers[i].gaps;
+    overlaps = overlaps + g_workers[i].overlaps;
+    away = away + g_workers[i].away;
+    if (i != 3) {
+      expect(g_workers[i].last == STEPS, "a free actor gets every message ({g_workers[i].last})");
+    }
+  }
+  expect(gaps == 0, "in order, none lost or twice ({gaps} out of order)");
+  expect(overlaps == 0, "and never on two cores at once ({overlaps} times)");
+  expect(away * 4 > (Word)(WORKERS * STEPS), "idle cores run a good part of them ({away})");
+  expect(g_workers[3].last == CRASH_AT && !g_cores.alive(g_pids[3]),
+         "a free actor that crashes ends, wherever it ran ({g_workers[3].last})");
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("lend ok: {WORKERS} free actors on one of 4 cores, {away} of their messages run by " +
+          "the others; {bound} ms bound, {free} ms free");
+  return 0;
+}

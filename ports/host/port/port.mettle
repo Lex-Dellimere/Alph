@@ -10,6 +10,8 @@ export const ALPH_PLACE_SHIFT: Word = 48;
 export const ALPH_GATHER: Word = 16;
 // a node can be watched: see AlphNode on_run
 export const ALPH_ON_RUN: Word = 1;
+// an idle core may run another core's free actors: see AlphCores spawn_free
+export const ALPH_LEND: Word = 1;
 
 const FUTEX_WAIT: int64 = 128;  // private
 const FUTEX_WAKE: int64 = 129;
@@ -54,6 +56,12 @@ export struct AlphGate {
   nap: fn(rawptr, int32) -> void;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
+  // borrow(lender, true) runs another core's waiting free actor here, and
+  // borrow(lender, false) only says whether one waits; offer_to wakes idle
+  // cores when this one has such actors waiting (src/cores).
+  borrow: fn(rawptr, bool) -> bool;
+  offer_to: fn(rawptr) -> void;
+  lender: rawptr;
 }
 
 export fn AlphGate_init__ptr(g: AlphGate*) {
@@ -75,6 +83,35 @@ export fn AlphGate_init__ptr(g: AlphGate*) {
   g->nap = 0;
   g->rouse = 0;
   g->napper = 0;
+  g->borrow = 0;
+  g->offer_to = 0;
+  g->lender = 0;
+}
+
+export fn AlphGate_lend_by__ptr(g: AlphGate*, lend: fn(rawptr, bool) -> bool,
+                                offer: fn(rawptr) -> void, lender: rawptr) {
+  g->borrow = lend;
+  g->offer_to = offer;
+  g->lender = lender;
+}
+
+// called outside the gate.
+export fn AlphGate_lend__ptr(g: AlphGate*, run: bool) -> bool {
+  if (g->borrow == 0) {
+    return false;
+  }
+  return g->borrow(g->lender, run);
+}
+
+export fn AlphGate_lends__ptr(g: AlphGate*) -> bool {
+  return g->borrow != 0;
+}
+
+// called outside the gate.
+export fn AlphGate_offer__ptr(g: AlphGate*) {
+  if (g->offer_to != 0) {
+    g->offer_to(g->lender);
+  }
 }
 
 // called inside the gate between two messages when mail is held back: sends it
@@ -198,13 +235,17 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
     looks = looks + 1;
     if (looks == 8) {
       looks = 0;
+      if (g->borrow != 0 && g->borrow(g->lender, false)) {
+        return;
+      }
       if (alph_sys_stamp() >= until) {
         break;
       }
     }
   }
   g->enter();
-  if (g->wakes != seen || (g->look != 0 && g->look(g->near, true))) {
+  if (g->wakes != seen || (g->look != 0 && g->look(g->near, true)) ||
+      (g->borrow != 0 && g->borrow(g->lender, false))) {
     g->leave(0);
     return;
   }

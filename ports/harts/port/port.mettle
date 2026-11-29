@@ -7,6 +7,8 @@ export const ALPH_PLACE_SHIFT: Word = 23;
 export const ALPH_GATHER: Word = 0;  // no mail comes but through put
 // no on_run: it would cost every image 64 bytes
 export const ALPH_ON_RUN: Word = 0;
+// an idle core does not run another core's actors
+export const ALPH_LEND: Word = 0;
 
 const SOFTWARE: uint64 = 8;
 // the clint: one word a hart, at 0x2000000
@@ -85,4 +87,20 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
 
 // a board's node does not look before it sleeps.
 export fn alph_gate_look(g: AlphGate*, most: int32) {
+}
+
+// a board does not lend actors between cores.
+export fn AlphGate_lend_by__ptr(g: AlphGate*, lend: fn(rawptr, bool) -> bool,
+                                offer: fn(rawptr) -> void, lender: rawptr) {
+}
+
+export fn AlphGate_lend__ptr(g: AlphGate*, run: bool) -> bool {
+  return false;
+}
+
+export fn AlphGate_lends__ptr(g: AlphGate*) -> bool {
+  return false;
+}
+
+export fn AlphGate_offer__ptr(g: AlphGate*) {
 }

@@ -929,6 +929,19 @@ Call it as `n->spawn(handle, state)`, or `n.spawn(handle, state)` on a value.
 
 returns the new actor's pid, or 0 when every slot is taken.
 
+### `AlphNode_spawn_free__ptr`
+
+```mettle
+export fn AlphNode_spawn_free__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
+                                   state: rawptr) -> Word
+```
+
+Call it as `n->spawn_free(handle, state)`, or `n.spawn_free(handle, state)` on a value.
+
+spawns an actor that an idle core of the same cores may run while it waits
+here (see AlphCores spawn_free). its pid and mail stay on this node. returns
+the pid, or 0 when every slot is taken.
+
 ### `AlphNode_put__ptr`
 
 ```mettle
@@ -1003,6 +1016,30 @@ Call it as `n->stop()`, or `n.stop()` on a value.
 makes run return once the handler in progress is done; before run, the next
 run returns at once.
 
+### `AlphNode_lendable__ptr`
+
+```mettle
+export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool
+```
+
+Call it as `home->lendable()`, or `home.lendable()` on a value.
+
+whether home has a free actor waiting behind another, so lending it keeps
+both cores busy. outside home's gate this is a guess.
+
+### `AlphNode_lend__ptr`
+
+```mettle
+export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool
+```
+
+Call it as `n->lend(home)`, or `n.lend(home)` on a value.
+
+runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free
+actor waiting on home, then gives it back. false when there was none. the
+actor is home's throughout: while it is lent, queued is 2, so mail for it
+waits in its mailbox and home does not run it.
+
 ### `AlphNode_run__ptr`
 
 ```mettle
@@ -1039,6 +1076,7 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  idle: int32;  // 1 while it found nothing to borrow and may be asleep
 }
 ```
 
@@ -1109,6 +1147,32 @@ Call it as `c->spawn(handle, state)`, or `c.spawn(handle, state)` on a value.
 
 spawns on the core with the fewest actors. returns the pid, or 0 when every
 core is full.
+
+### `AlphCores_spawn_free__ptr`
+
+```mettle
+export fn AlphCores_spawn_free__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
+                                    state: rawptr) -> Word
+```
+
+Call it as `c->spawn_free(handle, state)`, or `c.spawn_free(handle, state)` on a value.
+
+spawns, on the core with the fewest actors, an actor that any idle core may
+run while it waits behind others: its pid and mail stay on that core, and it
+runs on one core at a time. a free actor must not keep state of a thread (a
+gpu, a poll of its own). returns the pid, or 0 when every core is full.
+
+### `AlphCores_spawn_free_on__ptr`
+
+```mettle
+export fn AlphCores_spawn_free_on__ptr(c: AlphCores*, core: Word,
+                                       handle: fn(AlphActor*, AlphMsg*) -> Word,
+                                       state: rawptr) -> Word
+```
+
+Call it as `c->spawn_free_on(core, handle, state)`, or `c.spawn_free_on(core, handle, state)` on a value.
+
+as spawn_free, on a chosen core.
 
 ### `AlphCores_alive__ptr`
 

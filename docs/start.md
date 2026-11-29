@@ -124,6 +124,7 @@ g_cores.run();
 ```
 
 - `run()` runs the first core on this thread and the rest on threads of their own, until `stop()`.
+- `spawn_free(handler, state)` and `spawn_free_on(core, handler, state)` make an actor that an idle core may run while it waits behind others on its own core. Its pid and mail stay where it was spawned, and it runs on one core at a time. A free actor must not keep state that belongs to a thread, such as a GPU context or a poll of its own. See [tests/t_lend.mettle](../tests/t_lend.mettle).
 - When cores send each other a lot, `g_cores.lanes(&g_lanes[0], &g_letters[0], 256)` (Linux only, from `alph/cores/lanes`, after `init` and before `run`) gives each pair of cores a ring with no lock.
 - With lanes a send to another core returns `ALPH_OK` once the message is in the lane and `ALPH_FULL` when the lane is full, never `ALPH_GONE`. A message for a gone actor is dropped on arrival.
 
