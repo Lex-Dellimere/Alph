@@ -244,7 +244,7 @@ After this, spawn your actors and call `link.start(port)`.
 - A message for a full mailbox is sent again for half a second at most, then dropped.
 - Call `parcels(pool, room)` and `longs(array, room, memory, each)` before `start`.
 - `AlphSeal` encrypts and signs every datagram with one 32-byte key held by every machine. Call `g_a_seal.init(&g_a_link, &key[0])` after the link's `init` and before `start`. It needs the cryptex package in `mettle.deps`.
-- `AlphSealPairs` gives each machine a secret key of its own. Two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. Call `pairs.init(&link, &secret[0], &pair[0], room)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. See [tests/t_pairs.mettle](../tests/t_pairs.mettle).
+- `AlphSealPairs` gives each machine a secret key of its own. Two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. Call `pairs.init(&link, &secret[0], &pair[0], room)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. When one side's keys stop opening the other's datagrams, the two agree new keys within 200 ms. A datagram that opens under a machine's key moves that machine's address to where it came from. See [tests/t_pairs.mettle](../tests/t_pairs.mettle).
 - `door.find(a, place, name)` answers `ALPH_HERE` with the pid in `arg`, or 0 when there is no such name.
 - `door.watch(watcher, target)` works for an actor on any machine. If that machine is lost, the target ended with `ALPH_LOST`.
 
@@ -354,7 +354,7 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 
 ## Limits
 
-- With `AlphSeal`, a machine that holds the key can speak as any machine. `AlphSealPairs` agrees keys when a machine starts and keeps them for its whole run.
+- With `AlphSeal`, a machine that holds the key can speak as any machine. `AlphSealPairs` agrees new keys only when the two sides' keys differ, never on a timer.
 - A job for another machine carries at most 1,024 bytes and gives back at most 1,016 unless the machines have long buffers.
 - A job of a kind done at most once gives a word back, and to a board it carries a word. When its worker is lost the program is told `ALPH_LOST`.
 - Sockets, files and lanes are Linux only.
@@ -362,7 +362,7 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - A microcontroller joins through a serial line to one machine. A lost byte is sent again only when both ends make the line sure.
 - A board's jobs are one word in and one word out, one at a time.
 - A machine has room for 128 pieces out over all its batches and takes 32 jobs for others at once.
-- Beacons are not signed. Without `AlphSealPairs`, any machine that sends one on the port joins. A machine finds at most eight others.
+- Beacons are not signed. Without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. A machine finds at most eight others.
 - A watch cannot be dropped across machines.
 - Restart limits are counted in all, not over time, and there are no groups that restart together.
 - A crash in a handler ends only its actor on Linux, in a program built with `-s`. On a microcontroller it is the board's trap.
