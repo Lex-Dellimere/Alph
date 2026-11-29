@@ -83,6 +83,7 @@ NEW_MODULES=(
   src/poll/poll.mettle
   ports/host/port/net.mettle
   ports/host/port/proc.mettle
+  ports/host/port/signal.mettle
   ports/host/port/wire.mettle
   ports/host/port/line.mettle
   ports/host/port/serial.mettle
@@ -116,7 +117,7 @@ title_of() {
 render_new() {
   echo "# alph reference"
   echo
-  echo "This page lists the structs, constants and functions of the newer layers, with the comment from the source above each. It is built by \`tools/apidoc.sh --new\` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers and [docs/design.md](design.md) says why they are built this way. A function named \`Type_name__ptr\` is a method: the line under its signature shows how to call it."
+  echo "This page lists the structs, constants and functions of the newer layers, with the comment from the source above each. It is built by \`tools/apidoc.sh --new\` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers. A function named \`Type_name__ptr\` is a method: the line under its signature shows how to call it."
   echo
   for file in "${NEW_MODULES[@]}"; do
     awk -v file="$file" -v new=1 -v title="$(title_of "$file")" -v missfile="$missing" \

@@ -1,0 +1,78 @@
+// signals arrive as messages, and the process is not ended by them.
+
+import "std/io";
+import "std/thread";
+import "port/sys";
+import "port/signal";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/poll/poll";
+
+const SIGNAL: Word = 1;
+
+var g_cores: AlphCores;
+var g_core: AlphCore[2];
+var g_actors: AlphActor[8];
+var g_mail: AlphMsg[64];
+var g_poll: AlphPoll;
+var g_ears: AlphEar[16];
+var g_fd: int64 = 0;
+var g_got: Word[3];
+var g_count: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
+  var sig: Word = alph_signal_next(g_fd);
+  while (sig != 0) {
+    if (g_count < 3) {
+      g_got[g_count] = sig;
+    }
+    g_count = g_count + 1;
+    if (sig == ALPH_SIGTERM) {
+      a->cores()->stop();
+      return 0;
+    }
+    sig = alph_signal_next(g_fd);
+  }
+  g_poll.want(g_fd, ALPH_READ, a->pid, SIGNAL);
+  return 0;
+}
+
+fn sender(arg: cstring) -> uint32 {
+  var me: int64 = syscall(ALPH_NR_GETPID);
+  Sleep(20);
+  syscall(ALPH_NR_KILL, me, (int64)ALPH_SIGHUP);
+  Sleep(20);
+  syscall(ALPH_NR_KILL, me, (int64)ALPH_SIGINT);
+  Sleep(20);
+  syscall(ALPH_NR_KILL, me, (int64)ALPH_SIGTERM);
+  return 0;
+}
+
+fn main() -> int32 {
+  g_fd = alph_signal_fd(((int64)1 << ALPH_SIGHUP) | ((int64)1 << ALPH_SIGINT) | ((int64)1 << ALPH_SIGTERM));
+  expect(g_fd >= 0, "the signal descriptor opens ({g_fd})");
+  g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 8);
+  g_poll.init(&g_core[1].node, &g_ears[0], 16);
+  var pid: Word = g_cores.spawn_on(1, &listener, 0);
+  g_poll.want(g_fd, ALPH_READ, pid, SIGNAL);
+  var thread: int64 = CreateThread(0, 0, &sender, 0, 0, 0);
+  g_cores.run();
+  thread_join_infinite(thread);
+  thread_close(thread);
+  g_poll.stop();
+  expect(g_count == 3 && g_got[0] == ALPH_SIGHUP && g_got[1] == ALPH_SIGINT && g_got[2] == ALPH_SIGTERM,
+         "hup, int and term arrive in order as messages ({g_count})");
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("signal ok: three signals arrived as messages and the process lived");
+  return 0;
+}
