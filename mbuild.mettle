@@ -5,7 +5,7 @@
 import "mbuild/api";
 
 fn project() {
-  mb_package("alph", "0.1.1");
+  mb_package("alph", "0.3.0");
   mb_import_root("src");
   mb_targets("linux");
   mb_bin("counter", "examples/counter.mettle");
