@@ -43,7 +43,7 @@ fn alph_rd64(p: int64) -> int64 {
 
 fn alph_cstr_is(p: int64, want: string) -> bool {
   var c: uint8* = (uint8*)p;
-  for i: int64 in 0..want.length {
+  for i: int64 in 0..(int64)want.length {
     if (c[i] != want.chars[i]) {
       return false;
     }

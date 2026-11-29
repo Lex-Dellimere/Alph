@@ -197,6 +197,19 @@ fn main() -> int32 {
   g_m_link.stop();
   g_m_link.close();
 
+  for i in 0..32 {
+    g_a_pair[0].send.b[i] = (uint8)(i + 99);
+    g_a_pair[0].recv.b[i] = (uint8)(i + 199);
+  }
+  d.want = d.want + MORE;
+  g_a.send(driver_pid, GO, 0);
+  g_a.run();
+  expect(d.rounds == ROUNDS + 2 * MORE && d.bad == 0,
+         "keys that one side lost are agreed again ({d.rounds} rounds, {d.bad} bad)");
+  expect(same(&g_a_pair[0].send.b[0], &g_b_pair[0].recv.b[0]) &&
+         same(&g_a_pair[0].recv.b[0], &g_b_pair[0].send.b[0]),
+         "both sides hold the same keys again");
+
   var old: uint8[32];
   for i in 0..32 {
     old[i] = g_a_pair[0].send.b[i];
@@ -227,7 +240,7 @@ fn main() -> int32 {
   d.want = d.want + MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS + 2 * MORE && d.bad == 0,
+  expect(d.rounds == ROUNDS + 3 * MORE && d.bad == 0,
          "requests cross after the restart ({d.rounds} rounds, {d.bad} bad)");
   expect(g_b2_pair[0].ready == 1, "B's second run holds keys");
   expect(same(&g_a_pair[0].send.b[0], &g_b2_pair[0].recv.b[0]) &&
@@ -245,6 +258,6 @@ fn main() -> int32 {
     return 1;
   }
   println("pairs ok: {ROUNDS} requests on a lossy link sealed with a key per machine, " +
-          "an impostor refused, keys agreed again after a restart");
+          "an impostor refused, keys agreed again after one side lost them and after a restart");
   return 0;
 }

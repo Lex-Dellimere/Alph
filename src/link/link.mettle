@@ -180,6 +180,12 @@ export struct AlphLink {
   seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64;
   open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
   sealer: rawptr;
+  // whether the seal holds a key for the machine whose first place is given,
+  // 0 for any. a beacon from a machine with none is not heard.
+  known: fn(rawptr, Word) -> bool;
+  // where the datagram being opened came from.
+  from_ip: uint32;
+  from_port: int64;
   // beacons: this machine's address said on a shared port once a second, and
   // others' heard there. find is told of a machine heard of for the first
   // time; without it the link adds the machine itself.
@@ -1065,6 +1071,9 @@ fn alph_link_beacons(l: AlphLink*) {
 // a machine said where it is: a peer not up yet moves there, and one not known
 // is reported once, or added.
 fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: int64) {
+  if (l->known != 0 && !l->known(l->sealer, first)) {
+    return;
+  }
   for i in 0..l->count {
     var p: AlphPeer* = &l->peers[i];
     if (p->first == first) {
@@ -1168,6 +1177,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
     if (l->open != 0) {
       if (got > 0) {
         var place: uint32 = 0;
+        l->from_ip = ip;
+        l->from_port = port;
         got = l->open(l->sealer, whole, &raw[0], got, &place, &born, &count);
         // the sender named outside the seal must be the one named inside.
         if (got == -1) {
@@ -1178,6 +1189,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
           l->refused = l->refused + 1;
           got = 0;
           count = -1;
+        } else {
+          l->moved((Word)place, ip, port);
         }
       }
     }
@@ -1227,6 +1240,16 @@ fn alph_link_main(arg: cstring) -> uint32 {
   return 0;
 }
 
+// a machine whose datagram opened under its key sent it from ip and port: what
+// it sends next goes there. call it only on the link's own thread.
+export fn AlphLink_moved__ptr(l: AlphLink*, place: Word, ip: uint32, port: int64) {
+  var p: AlphPeer* = alph_link_peer(l, place);
+  if (p != 0 && (p->ip != ip || p->port != port)) {
+    p->ip = ip;
+    p->port = port;
+  }
+}
+
 // says this machine's address once a second to ip (255.255.255.255 for the
 // lan, 127.255.255.255 for this machine) on port, and learns others' there.
 // call it before start. ALPH_GONE when the port cannot be had.
@@ -1274,6 +1297,9 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
   l->seal = 0;
   l->open = 0;
   l->sealer = 0;
+  l->known = 0;
+  l->from_ip = 0;
+  l->from_port = 0;
   l->beacon_port = 0;
   l->find = 0;
   l->finder = 0;

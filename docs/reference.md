@@ -95,12 +95,15 @@ export struct AlphMachine {
   rows_from: Word[128];
   rows_len: Word[128];
   rows_half: Word[128];
-  // by slot: the long buffer that holds a far job's answers, 0 for none.
+  // by slot: the long buffer that holds a big far job's answers and the other
+  // machine it was for plus one, 0 for none.
   rows_long: AlphLong*[128];
-  // by other machine: how many pieces its big jobs hold, and how many of them
-  // are out.
+  rows_peer: Word[128];
+  // by other machine: how many pieces its big jobs hold, how many of them are
+  // out, and 1 once one was not done there, after which they stay that size.
   far_run: Word[8];
   far_big: Word[8];
+  far_stop: Word[8];
   rows_again: Word;
   rows_again_from: Word[130];
   rows_again_len: Word[130];
@@ -1534,9 +1537,10 @@ export struct AlphPlace {
   // none.
   own: AlphTimes*;
   own_kinds: Word;
-  // a far place: a job with this many bytes or more does not fit its machine, 0
-  // when none was refused.
+  // a far place: a job with this many bytes or more does not fit its machine,
+  // and the most bytes it can give back; 0 when none was refused.
   too_big: Word;
+  back_most: Word;
 }
 ```
 
@@ -1616,7 +1620,8 @@ export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word
 Call it as `p->fit(kind, fit, ctx)`, or `p.fit(kind, fit, ctx)` on a value.
 
 calls fit with the job, the place's way and ctx when a place is picked, on
-the asking thread. it may change what the job carries. call it after kind.
+the asking thread. it may change what the job carries and its size. call it
+after kind.
 
 ### `AlphPlaces_far_at__ptr`
 
@@ -2643,6 +2648,12 @@ export struct AlphLink {
   seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64;
   open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
   sealer: rawptr;
+  // whether the seal holds a key for the machine whose first place is given,
+  // 0 for any. a beacon from a machine with none is not heard.
+  known: fn(rawptr, Word) -> bool;
+  // where the datagram being opened came from.
+  from_ip: uint32;
+  from_port: int64;
   // beacons: this machine's address said on a shared port once a second, and
   // others' heard there. find is told of a machine heard of for the first
   // time; without it the link adds the machine itself.
@@ -2716,6 +2727,17 @@ Call it as `l->flush()`, or `l.flush()` on a value.
 sends what is held back for every peer. a node calls it when it next looks
 for mail, and the link's thread within a few milliseconds. a handler that
 runs long calls it to get what it sent out before it returns.
+
+### `AlphLink_moved__ptr`
+
+```mettle
+export fn AlphLink_moved__ptr(l: AlphLink*, place: Word, ip: uint32, port: int64)
+```
+
+Call it as `l->moved(place, ip, port)`, or `l.moved(place, ip, port)` on a value.
+
+a machine whose datagram opened under its key sent it from ip and port: what
+it sends next goes there. call it only on the link's own thread.
 
 ### `AlphLink_beacon__ptr`
 
@@ -3000,6 +3022,9 @@ export struct AlphPair {
   e_sk: CrX25519Secret;
   e_pk: CrX25519Public;
   stamp: Word;
+  // when a datagram from it last opened, and how many have not since.
+  heard: Word;
+  missed: Word;
 }
 ```
 

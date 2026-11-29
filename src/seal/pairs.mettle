@@ -16,6 +16,11 @@ const ANSWER: int64 = 2;
 const HELLO_BYTES: int64 = 80;
 const ANSWER_BYTES: int64 = 72;
 const RETRY_NS: Word = 250000000;
+// datagrams that do not open, with none that did for this long, mean the other
+// side holds other keys: a new hello is sent, well before the link gives the
+// machine up.
+const MISSES: Word = 4;
+const QUIET_NS: Word = 200000000;
 const NAME: string = "Noise_KK_25519_ChaChaPoly_SHA256";
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
@@ -41,6 +46,9 @@ export struct AlphPair {
   e_sk: CrX25519Secret;
   e_pk: CrX25519Public;
   stamp: Word;
+  // when a datagram from it last opened, and how many have not since.
+  heard: Word;
+  missed: Word;
 }
 
 export struct AlphSealPairs {
@@ -320,6 +328,7 @@ fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*
     x->recv = x->next_recv;
     x->ready = 1;
     x->next = 0;
+    x->heard = alph_pairs_now();
   }
   x->asking = 0;
   return true;
@@ -347,7 +356,30 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
   x->ready = 1;
   x->next = 0;
   x->asking = 0;
+  x->heard = alph_pairs_now();
   return true;
+}
+
+// a datagram from x that did not open. called on the link's thread.
+fn alph_pairs_missed(p: AlphSealPairs*, x: AlphPair*) {
+  var now: Word = alph_pairs_now();
+  x->missed = x->missed + 1;
+  if (x->missed < MISSES || now - x->heard < QUIET_NS) {
+    return;
+  }
+  alph_pairs_enter(p);
+  x->ready = 0;
+  alph_pairs_leave(p);
+  x->missed = 0;
+  x->heard = now;
+}
+
+fn alph_pairs_known(ctx: rawptr, first: Word) -> bool {
+  var p: AlphSealPairs* = (AlphSealPairs*)ctx;
+  alph_pairs_enter(p);
+  var x: AlphPair* = alph_pairs_find(p, first);
+  alph_pairs_leave(p);
+  return x != 0;
 }
 
 fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int64) -> int64 {
@@ -413,21 +445,27 @@ fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place
   }
   if (number == 0) {
     var ok: bool = false;
+    var moved: bool = false;  // the hello or answer opened under x's key
     if (kind == HELLO && count == HELLO_BYTES) {
       // two hellos crossed: the one from the lower key goes on.
       if (x->asking == 0 || !alph_pairs_lower(p, x)) {
         ok = alph_pairs_answer(p, x, sealed, &reply[0]);
         send_reply = ok;
+        moved = ok;
       } else {
         ok = true;
       }
     } else if (kind == ANSWER && count == ANSWER_BYTES) {
       ok = alph_pairs_answered(p, x, sealed);
+      moved = ok;
     }
     if (!ok) {
       p->refused = p->refused + 1;
     }
     alph_pairs_leave(p);
+    if (moved) {
+      p->link->moved(from, p->link->from_ip, p->link->from_port);
+    }
     if (send_reply) {
       alph_pairs_raw(p, from, &reply[0], ANSWER_BYTES);
     }
@@ -460,8 +498,11 @@ fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place
     alph_pairs_leave(p);
   }
   if (!opened) {
+    alph_pairs_missed(p, x);
     return 0;
   }
+  x->heard = alph_pairs_now();
+  x->missed = 0;
   *place = (uint32)from;
   *born = (Word)alph_pairs_get(&sealed[4], 8);
   *which = number;
@@ -496,6 +537,7 @@ export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: ui
   p->refused = 0;
   link->seal = &alph_pairs_seal;
   link->open = &alph_pairs_open;
+  link->known = &alph_pairs_known;
   link->sealer = (rawptr)p;
   return ALPH_OK;
 }
@@ -518,6 +560,8 @@ export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*)
   x->next = 0;
   x->asking = 0;
   x->stamp = 0;
+  x->heard = 0;
+  x->missed = 0;
   p->count = p->count + 1;
   return ALPH_OK;
 }

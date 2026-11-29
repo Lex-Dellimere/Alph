@@ -11,6 +11,7 @@ const TOTAL: Word = 1000000;
 const ROUNDS: Word = 3;
 
 var g_m: AlphMachine[2];
+var g_n: AlphMachine[2];       // a helper with no long buffers
 var g_longs: uint8[2112000];
 var g_outs: Word[16384];
 var g_seen: uint8[1000000];
@@ -66,8 +67,25 @@ fn took(piece: Word, out: Word, ctx: rawptr) {
 }
 
 fn helper_main(arg: cstring) -> uint32 {
-  g_m[1].run();
+  var m: AlphMachine* = (AlphMachine*)arg;
+  m->run();
   return 0;
+}
+
+fn clear() {
+  for i in 0..TOTAL {
+    g_seen[i] = 0;
+  }
+  g_twice = 0;
+  g_wrong = 0;
+}
+
+fn seen() -> Word {
+  var n: Word = 0;
+  for i in 0..TOTAL {
+    n = n + (Word)g_seen[i];
+  }
+  return n;
 }
 
 fn main() -> int32 {
@@ -86,7 +104,7 @@ fn main() -> int32 {
     expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
-  var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
+  var helper: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[1], 0, 0);
   var waited: int32 = 0;
   while (g_m[0].seats[1].workers[SQUARE] == 0 && waited < 3000) {
     g_m[0].core[0].node.turn();
@@ -97,9 +115,7 @@ fn main() -> int32 {
 
   var least: Word = 0;
   for round in 0..ROUNDS {
-    for i in 0..TOTAL {
-      g_seen[i] = 0;
-    }
+    clear();
     g_calls = 0;
     g_on_gpu = 0;
     g_most = 0;
@@ -109,16 +125,14 @@ fn main() -> int32 {
     if (round == 0 || ms < least) {
       least = ms;
     }
-    var seen: Word = 0;
-    for i in 0..TOTAL {
-      seen = seen + (Word)g_seen[i];
-    }
+    var seen: Word = seen();
     var far: Word = g_m[0].rows_by[ALPH_FAR];
     var jobs: Word = g_m[0].worked.by_way[ALPH_FAR];
     expect(undone == 0 && seen == TOTAL && g_twice == 0 && g_wrong == 0,
            "every piece is answered once and rightly ({seen}, {g_twice} twice, {g_wrong} wrong)");
     expect(g_most > 4096, "the helper's gpu gets runs of thousands ({g_most} at most)");
-    expect(g_on_gpu * 2 > (Word)TOTAL, "and does most of the pieces ({g_on_gpu} in {g_calls} calls)");
+    expect(g_on_gpu * 2 > (Word)TOTAL,
+           "and does most of the pieces ({g_on_gpu} in {g_calls} calls)");
     expect(jobs > 0 && far / jobs > 512, "a far job holds hundreds of pieces ({far} in {jobs})");
   }
 
@@ -127,6 +141,37 @@ fn main() -> int32 {
   thread_close(helper);
   g_m[0].shut();
   g_m[1].shut();
+
+  g_n[0].init(2, 0, false);
+  g_n[0].peer(8, 3, here, port + 3);
+  g_n[1].init(3, 8, false);
+  g_n[1].peer(0, 2, here, port + 2);
+  g_n[0].longs(&g_longs[0], 66000, 16);
+  for i in 0..2 {
+    g_n[i].piece(SQUARE, &square);
+    expect(g_n[i].share(SQUARE) == ALPH_OK, "the second pair shares the kind");
+    expect(g_n[i].start(port + 2 + (int64)i) == ALPH_OK, "the second pair listens");
+  }
+  helper = CreateThread(0, 0, &helper_main, (cstring)&g_n[1], 0, 0);
+  waited = 0;
+  while (g_n[0].seats[1].workers[SQUARE] == 0 && waited < 3000) {
+    g_n[0].core[0].node.turn();
+    Sleep(1);
+    waited = waited + 1;
+  }
+  clear();
+  var undone: Word = g_n[0].pieces(SQUARE, 200000, &took, 0);
+  var short: Word = g_n[0].rows_by[ALPH_FAR];
+  expect(undone == 0 && seen() == 200000 && g_twice == 0 && g_wrong == 0,
+         "with a helper that has no long buffers every piece is answered once and " +
+         "rightly ({seen()}, {g_twice} twice, {g_wrong} wrong)");
+  expect(g_n[0].seats[1].workers[SQUARE] != 0 && short > 20000,
+         "and the helper still does short runs ({short} pieces)");
+  g_n[1].stop();
+  thread_join_infinite(helper);
+  thread_close(helper);
+  g_n[0].shut();
+  g_n[1].shut();
   if (g_failures != 0) {
     return 1;
   }

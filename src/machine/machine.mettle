@@ -168,12 +168,15 @@ export struct AlphMachine {
   rows_from: Word[128];
   rows_len: Word[128];
   rows_half: Word[128];
-  // by slot: the long buffer that holds a far job's answers, 0 for none.
+  // by slot: the long buffer that holds a big far job's answers and the other
+  // machine it was for plus one, 0 for none.
   rows_long: AlphLong*[128];
-  // by other machine: how many pieces its big jobs hold, and how many of them
-  // are out.
+  rows_peer: Word[128];
+  // by other machine: how many pieces its big jobs hold, how many of them are
+  // out, and 1 once one was not done there, after which they stay that size.
   far_run: Word[8];
   far_big: Word[8];
+  far_stop: Word[8];
   rows_again: Word;
   rows_again_from: Word[130];
   rows_again_len: Word[130];
@@ -537,6 +540,9 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   if (room && back > ALPH_BACK_BYTES) {
     if (m->link.long_room == 0 || back + 8 > m->longs[0].room) {
       why = ALPH_GONE;
+      if (back != m->gives[s->kind]) {
+        why = ALPH_BIG;  // a run of pieces longer than fits here
+      }
       room = false;
     } else {
       whole_back = m->link.long();
@@ -1312,6 +1318,13 @@ fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
   if (want > (Word)((m->run_total - from) / 2)) {
     want = (Word)((m->run_total - from) / 2);
   }
+  var x: AlphPlace* = job->to;
+  if (m->run_each > 0 && x->too_big != 0 && (Word)(want * m->run_each) >= x->too_big) {
+    want = (Word)((x->too_big - 1) / m->run_each);
+  }
+  if (x->back_most != 0 && (Word)(want * 8) > x->back_most) {
+    want = (Word)(x->back_most / 8);
+  }
   if (want <= len) {
     return;
   }
@@ -1322,7 +1335,9 @@ fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
   m->run_first = from + want;
   m->rows_len[slot] = want;
   m->rows_long[slot] = back;
+  m->rows_peer[slot] = peer + 1;
   m->far_big[peer] = m->far_big[peer] + 1;
+  job->size = want;
   job->in = (Word)(from + (want << RUN_SHIFT));
   if (m->run_bytes != 0) {
     job->count = (Word)(want * m->run_each);
@@ -1331,21 +1346,28 @@ fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
   job->back_room = (Word)(want * 8);
 }
 
-// a big job gives its long buffer back, and the next one is twice as big when
-// it was done in less than GPU_NS.
-fn alph_machine_far_done(m: AlphMachine*, job: AlphJob*, slot: Word, grow: bool) {
-  var peer: Word = alph_machine_far_of(m, job->to);
+// a big job gives its long buffer back. the next one is twice as big when it
+// was done there in less than GPU_NS, and they stop growing when one was
+// refused there or done elsewhere.
+fn alph_machine_far_done(m: AlphMachine*, job: AlphJob*, slot: Word, sent: bool) {
+  var peer: Word = m->rows_peer[slot] - 1;
   if (m->rows_long[slot] == 0) {
     return;
   }
   m->link.free(m->rows_long[slot]);
   m->rows_long[slot] = 0;
-  if (peer < 0) {
+  m->rows_peer[slot] = 0;
+  m->far_big[peer] = m->far_big[peer] - 1;
+  if (!sent) {
     return;
   }
-  m->far_big[peer] = m->far_big[peer] - 1;
-  if (grow && m->rows_len[slot] >= m->far_run[peer] && job->ns < GPU_NS &&
-      m->far_run[peer] < alph_machine_far_most(m)) {
+  if (job->status != ALPH_OK || alph_machine_far_of(m, job->to) != peer) {
+    m->far_stop[peer] = 1;
+    if (m->far_run[peer] > m->rows_len[slot]) {
+      m->far_run[peer] = m->rows_len[slot];
+    }
+  } else if (m->far_stop[peer] == 0 && m->rows_len[slot] >= m->far_run[peer] &&
+             job->ns < GPU_NS && m->far_run[peer] < alph_machine_far_most(m)) {
     m->far_run[peer] = m->far_run[peer] * 2;
   }
 }
@@ -1375,6 +1397,7 @@ fn alph_machine_rows_gpu(m: AlphMachine*, job: AlphJob*, slot: Word) {
   m->gpu_used[half] = 1;
   m->rows_half[slot] = half + 1;
   m->rows_len[slot] = len;
+  job->size = len;
   job->in = (Word)(from + (len << RUN_SHIFT));
   if (m->run_bytes != 0) {
     job->count = (Word)(len * m->run_each);
@@ -1435,6 +1458,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     m->rows_len[slot] = len;
     m->rows_half[slot] = 0;
     m->rows_long[slot] = 0;
+    m->rows_peer[slot] = 0;
     var asked: Word = m->places.offer(a, job);
     if (asked > 0) {
       m->rows_free = m->rows_free - 1;
@@ -1507,7 +1531,7 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
     m->gpu_used[m->rows_half[slot] - 1] = 0;
     m->rows_half[slot] = 0;
   }
-  alph_machine_far_done(m, job, slot, job->status == ALPH_OK);
+  alph_machine_far_done(m, job, slot, true);
 }
 
 fn alph_machine_rows(a: AlphActor*, msg: AlphMsg*) -> Word {
@@ -1659,6 +1683,7 @@ fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
   for i in 0..8 {
     m->far_run[i] = (Word)(m->run * 2);
     m->far_big[i] = 0;
+    m->far_stop[i] = 0;
   }
   m->run_first = tried;
   alph_machine_rows_all(m, kind);
