@@ -6,6 +6,7 @@
 #
 #   ./check.sh                  all tests and examples, then the board steps
 #   ./check.sh --quick          the new layers' tests and examples in release, then the board steps
+#   ./check.sh --changed        only what the changes since the last pass can touch
 #   ./check.sh tests/t_atomic   one program (or several)
 #   JOBS=4 ./check.sh           at most 4 builds or runs at once (default: one per CPU)
 #   METTLE=/path/to/mettle ./check.sh
@@ -46,6 +47,9 @@ ALONE="$TIMED $LOADED"
 # Programs that listen on ports, as <name>:<lock>. They run in the parallel
 # part, but two with the same lock never run at once: their ports could be
 # the same. Each lock is named after the lowest port of its range.
+# Board steps take their own ranges, apart from each other, so they run at
+# once: tether 7421, relay 8431, arm 9441-13049, sure 13101, two 14431,
+# lines 16431, clock 17431, pair 18031, once 18631.
 # - Tests on ports worked out from their pid: t_door 8000-9999 and t_poll
 #   9000-9899 overlap; t_link 12000-31999 overlaps t_parcel 13000-16999,
 #   t_machine 14000-17999, t_three 15000-20999, t_own 21000-26999 and
@@ -59,7 +63,7 @@ PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   t_big:12000 t_bundle:12000 t_pieces:12000 t_clock:12000 t_far:10000 t_seal:11000
   far:7401 talk:7411 run:7441 share:7451 picture:7471 frames:7481 record:record"
 # --quick: the new layers only, for use between small edits.
-QUICK_TESTS="t_actor t_cores t_time t_wheel t_places t_life t_link t_seal t_door t_far t_parcel t_poll t_proc t_tether t_batch t_machine t_three t_own t_cross t_back t_once t_serial t_tether_sure t_wide t_long t_big t_bundle t_pieces t_clock t_record t_hear"
+QUICK_TESTS="t_actor t_cores t_time t_wheel t_places t_life t_link t_seal t_door t_far t_parcel t_poll t_proc t_tether t_batch t_machine t_three t_own t_cross t_back t_once t_serial t_tether_sure t_wide t_long t_big t_bundle t_pieces t_clock t_record t_hear t_signal"
 QUICK_EXAMPLES="count primes readings reach spread render far run share picture frames tiles talk record"
 mkdir -p "$OUT"
 
@@ -134,9 +138,70 @@ if [ ! -x "$METTLE" ]; then
   exit 2
 fi
 
+# The files a program reads: itself and what it imports, followed through
+# src, every port and the program's own folder. std and cryptex come with
+# the compiler and the cryptex package, and are not followed.
+declare -A IMPORTS=()
+closure() {
+  local -A seen=()
+  local queue=("$1") f imp dir
+  while [ "${#queue[@]}" -gt 0 ]; do
+    f="${queue[0]}"
+    queue=("${queue[@]:1}")
+    [ -n "${seen[$f]:-}" ] && continue
+    seen[$f]=1
+    [ -f "$f" ] || continue
+    echo "$f"
+    [ -n "${IMPORTS[$f]+x}" ] || IMPORTS[$f]=$(sed -n 's/^import "\([^"]*\)".*/\1/p' "$f")
+    dir=$(dirname "$f")
+    for imp in ${IMPORTS[$f]}; do
+      case "$imp" in
+        alph/*) queue+=("src/${imp#alph/}.mettle") ;;
+        port/*) queue+=(ports/*/"$imp".mettle) ;;
+        *) [ -f "$dir/$imp.mettle" ] && queue+=("$dir/$imp.mettle") ;;
+      esac
+    done
+  done
+}
+
+# Whether any of the programs reads a changed file.
+touched() {
+  local src
+  for src in "$@"; do
+    closure "$src" | grep -qxF -f <(echo "$changed") && return 0
+  done
+  return 1
+}
+
 full=0   # the docs check, every program in both modes
 boards=0 # the board steps
-if [ "${1:-}" = "--quick" ]; then
+record=0 # a pass is written down, for --changed to start from
+if [ "${1:-}" = "--changed" ]; then
+  shift
+  base=$(cat "$OUT/passed" 2> /dev/null)
+  if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2> /dev/null || [ "$METTLE" -nt "$OUT/passed" ]; then
+    set --
+    echo "..    no pass to start from, or a newer compiler: checking everything"
+  else
+    changed=$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)
+    if echo "$changed" | grep -qE '^(check\.sh|tools/)'; then
+      set --
+      echo "..    check.sh or tools changed: checking everything"
+    else
+      record=1
+      tests=()
+      for src in tests/t_*.mettle examples/*.mettle; do
+        touched "$src" && tests+=("$src")
+      done
+      touched examples/mcu/*.mettle tests/mcu/*.mettle && boards=1
+      echo "$changed" | grep -q '^src/' && full=2
+      echo "..    $(echo "$changed" | grep -c .) files changed since the last pass: ${#tests[@]} programs, board steps $([ "$boards" -eq 1 ] && echo yes || echo no)"
+    fi
+  fi
+fi
+if [ "$record" -eq 1 ]; then
+  :
+elif [ "${1:-}" = "--quick" ]; then
   shift
   boards=1
   MODES=("-s --release")
@@ -149,13 +214,14 @@ elif [ $# -gt 0 ]; then
 else
   full=1
   boards=1
+  record=1
   tests=(tests/t_*.mettle examples/*.mettle)
 fi
 qemu=0
 command -v qemu-system-riscv32 > /dev/null 2>&1 && qemu=1
 
 fails=0
-if [ "$full" -eq 1 ]; then
+if [ "$full" -ge 1 ]; then
   if tools/apidoc.sh --check > "$OUT/apidoc.log" 2>&1; then
     echo "ok    docs/api.md matches src/"
   else
@@ -353,7 +419,7 @@ build_board() {
       for src in tests/t_actor tests/t_cores tests/t_cross tests/t_time tests/t_wheel tests/t_places \
           tests/t_life tests/t_link tests/t_seal tests/t_door tests/t_far tests/t_parcel tests/t_poll \
           tests/t_proc tests/t_tether tests/t_batch tests/t_machine tests/t_three tests/t_own \
-          tests/t_serial tests/t_back tests/t_once tests/t_wide tests/t_long tests/t_big tests/t_bundle tests/t_pieces tests/t_clock tests/t_record tests/t_hear examples/record examples/readings examples/reach examples/tiles examples/render examples/share \
+          tests/t_serial tests/t_back tests/t_once tests/t_wide tests/t_long tests/t_big tests/t_bundle tests/t_pieces tests/t_clock tests/t_record tests/t_hear tests/t_signal examples/record examples/readings examples/reach examples/tiles examples/render examples/share \
           examples/picture examples/frames examples/primes examples/run examples/count examples/spread examples/far examples/talk \
           examples/mcu/arm_host examples/mcu/tether_host examples/mcu/relay_host tests/mcu/arm_test; do
         name=$(basename "$src")
@@ -369,11 +435,19 @@ build_board() {
 }
 built() { [ "$(cat "$OUT/$1.built" 2> /dev/null)" = "${2:-0}" ]; }
 
+# A compiler without std/board cannot build a board image: the board steps
+# are skipped and said to be.
+if [ "$boards" -eq 1 ] && "$METTLE" --release examples/mcu/blink.mettle --target riscv32-none --board qemu-virt \
+    --emit-flat "$OUT/probe.bin" -I ports/mcu 2>&1 | grep -q 'unknown board'; then
+  echo "skip  board steps: $METTLE has no boards (std/board)"
+  boards=0
+fi
+
 board_steps=()
 if [ "$boards" -eq 1 ]; then
   board_steps=(pico2 arm64)
   [ "$qemu" -eq 1 ] && board_steps+=(blink tether relay arm harts pair two once clock sure irq)
-  rm -f "$OUT"/*.built "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt"
+  rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt"
 fi
 
 echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_steps[@]} board steps, $JOBS at a time"
@@ -688,7 +762,7 @@ step_pair() {
     echo "FAIL  mcu/pair build (see $log)"
     fails=$((fails + 1))
   else
-    port=$((9431 + $$ % 500))
+    port=$((18031 + $$ % 500))
     timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
       -serial "tcp:127.0.0.1:$port,server=on,wait=off" \
       -device loader,file="$OUT/tether.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1 &
@@ -744,7 +818,7 @@ step_once() {
     echo "FAIL  mcu/once build (see $log)"
     fails=$((fails + 1))
   else
-    port=$((16431 + $$ % 500))
+    port=$((18631 + $$ % 500))
     timeout 40 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
       -serial "tcp:127.0.0.1:$port,server=on,wait=off" \
       -device loader,file="$OUT/once_worker.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1 &
@@ -881,28 +955,38 @@ step_arm64() {
   fi
 }
 
-# In the order the steps have always run.
+# The board steps run JOBS at a time, each on its own ports, except clock
+# and irq, which time what they see and run alone afterwards. Their output
+# is printed in the order the steps have always had.
+board_step() {
+  local began=$SECONDS
+  "step_$1" > "$OUT/$1.out" 2>&1
+  echo "$((SECONDS - began))s $1" > "$OUT/$1.secs"
+}
 if [ "$boards" -eq 1 ]; then
   echo "..    board steps ($((SECONDS - started))s so far)"
-  [ "$qemu" -eq 1 ] && step_blink
-  [ "$qemu" -eq 1 ] && step_tether
-  [ "$qemu" -eq 1 ] && step_relay
-  step_pico2
-  [ "$qemu" -eq 1 ] && step_arm
-  [ "$qemu" -eq 1 ] && step_device
-  [ "$qemu" -eq 1 ] && step_lines
-  [ "$qemu" -eq 1 ] && step_harts
-  [ "$qemu" -eq 1 ] && step_pair
-  [ "$qemu" -eq 1 ] && step_two
-  [ "$qemu" -eq 1 ] && step_once
-  [ "$qemu" -eq 1 ] && step_clock
-  [ "$qemu" -eq 1 ] && step_sure
-  [ "$qemu" -eq 1 ] && step_irq
-  step_arm64
+  together=(pico2 arm64)
+  alone=()
+  if [ "$qemu" -eq 1 ]; then
+    together+=(blink tether relay arm device lines harts pair two once sure)
+    alone=(clock irq)
+  fi
+  pool board_step "${together[@]}"
+  JOBS=1 pool board_step "${alone[@]}"
+  for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq arm64; do
+    [ -f "$OUT/$step.out" ] || continue
+    cat "$OUT/$step.out"
+    fails=$((fails + $(grep -c '^FAIL' "$OUT/$step.out")))
+  done
+  echo "..    slowest board steps: $(cat "$OUT"/*.secs | sort -rn | head -3 | tr '\n' ' ')"
 fi
 
 echo "..    took $((SECONDS - started))s"
 if [ "$fails" -eq 0 ]; then
+  if [ "$record" -eq 1 ]; then
+    commit=$(git stash create 2> /dev/null)
+    echo "${commit:-$(git rev-parse HEAD)}" > "$OUT/passed"
+  fi
   echo "PASS"
 else
   echo "$fails failed"
