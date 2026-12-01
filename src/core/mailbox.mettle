@@ -5,14 +5,14 @@ import "std/mem";
 import "alph/sys/atomic";
 import "alph/sys/clock";
 
-// payloads up to this many bytes travel inside the message; larger ones cost
-// one allocation, freed after the handler returns.
+// payloads up to this many bytes travel inside the message; larger ones are
+// allocated and freed after the handler returns.
 export const ALPH_INLINE: int64 = 40;
 
 // a message as a handler receives it. tags below ALPH_TAG_USER (100) belong to
-// the runtime. from is the sender's pid, 0 when sent from outside the node; ref
-// is the request this answers, else 0; arg is one word of data (the exit reason
-// on EXIT and DOWN). the payload is valid until the handler returns.
+// the runtime. from is the sender's pid, 0 from outside the node; ref is the
+// request this answers, else 0; arg is the exit reason on EXIT and DOWN. the
+// payload is valid until the handler returns.
 export struct AlphMsg {
   tag: int64;
   from: int64;
@@ -26,7 +26,7 @@ export struct AlphMsg {
 }
 
 // copies the payload into *out when it is exactly sizeof(T) bytes, else returns
-// false and leaves *out alone. thread: the handler that received m.
+// false. thread: the handler that received m.
 export fn alph_msg_value<T>(m: AlphMsg*, out: T*) -> bool {
   if (m->size != (int64)sizeof(T)) {
     return false;
@@ -35,9 +35,8 @@ export fn alph_msg_value<T>(m: AlphMsg*, out: T*) -> bool {
   return true;
 }
 
-// the payload's address; *size, if size is not 0, receives its length. returns
-// the address even for an empty payload: check the size. thread: the handler
-// that received m.
+// the payload's address, even when empty; *size, if size is not 0, receives the
+// length. thread: the handler that received m.
 export fn alph_msg_bytes(m: AlphMsg*, size: int64*) -> rawptr {
   if (size != 0) {
     *size = m->size;
@@ -59,25 +58,23 @@ struct AlphCell {
 }
 
 struct AlphSeg {
-  // the segment after this one, linked before its last cell is written
+  // linked before this segment's last cell is written
   next: int64;
   pad: int64;
   cells: AlphCell[8];
 }
 
 // a bounded multi-producer, single-consumer queue. position pos is cell pos %
-// ALPH_LAP of its segment, and each lap's last position is an end mark where a
-// sender waits for the next segment. messages from one sender arrive in order;
-// a full mailbox refuses with ALPH_FULL.
+// ALPH_LAP of its segment; each lap's last position is an end mark where a
+// sender waits for the next segment. messages from one sender arrive in order.
 export struct AlphMailbox {
   head: int64;
   limit: int64;  // messages it holds before senders are refused
   spare: int64;  // an emptied segment kept for reuse, or 0
-  // 1: senders note when each message was sent (alph_mailbox_stamp)
+  // 1 while senders note send times (alph_mailbox_stamp)
   stamp: int64;
-  // enq and tail are written by every sender, deq by the receiver for every
-  // message: on one cache line each write would take the line from the other
-  // side, so the padding keeps them 64 bytes apart.
+  // enq and tail (senders) and deq (receiver) sit on separate cache lines so
+  // writes on one side do not take the line from the other.
   pad_a: int64[8];
   enq: int64;    // next position to claim; senders
   tail: int64;   // the segment holding position enq; senders
@@ -90,7 +87,7 @@ fn alph_seg_cell(seg: int64, at: int64) -> AlphCell* {
   return (AlphCell*)(seg + 16 + at * (int64)sizeof(AlphCell));
 }
 
-// messages sent before position pos: every position but the end marks.
+// messages before position pos: every position but the end marks.
 fn alph_mb_count(pos: int64) -> int64 {
   return pos - pos / ALPH_LAP;
 }
@@ -130,7 +127,7 @@ export fn alph_mailbox_set_limit(mb: AlphMailbox*, limit: int64) {
   alph_atomic_store(&mb->limit, limit);
 }
 
-// messages waiting, roughly: senders may be mid-way.
+// messages waiting; approximate while senders are mid-send.
 export fn alph_mailbox_count(mb: AlphMailbox*) -> int64 {
   var n: int64 = alph_mb_count(alph_atomic_load(&mb->enq)) -
                  alph_mb_count(alph_atomic_load(&mb->deq));
@@ -140,33 +137,31 @@ export fn alph_mailbox_count(mb: AlphMailbox*) -> int64 {
   return n;
 }
 
-// copies *m into the mailbox. returns false when it holds its limit, or when a
-// new segment was needed and memory ran out.
+// copies *m into the mailbox. returns false at the limit or when a new segment
+// could not be allocated.
 export fn alph_mailbox_push(mb: AlphMailbox*, m: AlphMsg*) -> bool {
   return alph_mailbox_put(mb, m, true, 0);
 }
 
-// as alph_mailbox_push, noting at (monotonic ns, above 0) as the send time
-// while the mailbox stamps: the time a request arrived, before it waited
-// elsewhere.
+// as alph_mailbox_push, noting at (monotonic ns, above 0) as the send time while
+// the mailbox stamps, for a message that waited elsewhere first.
 export fn alph_mailbox_push_at(mb: AlphMailbox*, m: AlphMsg*, at: int64) -> bool {
   return alph_mailbox_put(mb, m, true, at);
 }
 
-// as alph_mailbox_push, but past the limit too: for messages the receiver asked
-// for, such as replies, which its own outstanding requests already bound.
-// returns false only when memory runs out.
+// as alph_mailbox_push, but ignoring the limit, for replies the receiver asked
+// for. returns false only when memory runs out.
 export fn alph_mailbox_push_any(mb: AlphMailbox*, m: AlphMsg*) -> bool {
   return alph_mailbox_put(mb, m, false, 0);
 }
 
 fn alph_mailbox_put(mb: AlphMailbox*, m: AlphMsg*, limited: bool, sent_at: int64) -> bool {
-  var fresh: int64 = 0;  // the next segment, when this sender may link it
+  var fresh: int64 = 0;  // spare segment for this sender to link
   while (true) {
     var pos: int64 = alph_atomic_load(&mb->enq);
     var at: int64 = pos % ALPH_LAP;
     if (at == ALPH_SEG) {
-      alph_cpu_relax();  // the end mark: the next segment is being linked
+      alph_cpu_relax();  // end mark: the next segment is being linked
       continue;
     }
     if (limited &&
@@ -175,12 +170,12 @@ fn alph_mailbox_put(mb: AlphMailbox*, m: AlphMsg*, limited: bool, sent_at: int64
       alph_seg_keep(mb, fresh);
       return false;
     }
-    // read after enq: the tail changes only once enq has reached the end
-    // mark, so if the cas below succeeds, seg holds pos.
+    // read after enq: tail changes only once enq has passed the end mark, so
+    // when the cas below succeeds seg holds pos.
     var seg: int64 = alph_atomic_load(&mb->tail);
     if (at + 1 == ALPH_SEG && fresh == 0) {
-      // whoever claims the last cell links the next segment; have it ready
-      // first, so a failed allocation fails only this send.
+      // the sender of the last cell links the next segment; allocate first so a
+      // failure fails only this send.
       fresh = alph_seg_take(mb);
       if (fresh == 0) {
         return false;
@@ -188,8 +183,7 @@ fn alph_mailbox_put(mb: AlphMailbox*, m: AlphMsg*, limited: bool, sent_at: int64
     }
     if (alph_atomic_cas(&mb->enq, pos, pos + 1) == pos) {
       if (at + 1 == ALPH_SEG) {
-        // link the next segment before writing the cell: the receiver follows
-        // next once it has read this one.
+        // link before writing the cell: the receiver follows next after reading it.
         alph_atomic_store(&mb->tail, fresh);
         alph_atomic_add(&mb->enq, 1);
         alph_atomic_store(&((AlphSeg*)seg)->next, fresh);
@@ -213,8 +207,8 @@ fn alph_mailbox_put(mb: AlphMailbox*, m: AlphMsg*, limited: bool, sent_at: int64
   return false;
 }
 
-// makes senders note when each message was sent (on true), so the receiver can
-// see how long it waited (alph_mailbox_pop_at). costs a clock read per send.
+// on true, senders note each send time for alph_mailbox_pop_at; costs a clock
+// read per send.
 export fn alph_mailbox_stamp(mb: AlphMailbox*, on: bool) {
   if (on) {
     alph_atomic_store(&mb->stamp, 1);
@@ -223,15 +217,15 @@ export fn alph_mailbox_stamp(mb: AlphMailbox*, on: bool) {
   }
 }
 
-// moves the oldest message into *out. returns false when there is none, or when
-// its sender is still writing it. thread: the mailbox's one consumer.
+// moves the oldest message into *out. returns false when none is ready.
+// thread: the one consumer.
 export fn alph_mailbox_pop(mb: AlphMailbox*, out: AlphMsg*) -> bool {
   var at: int64 = 0;
   return alph_mailbox_pop_at(mb, out, &at);
 }
 
-// as alph_mailbox_pop, and stores in *sent_at when the message was sent (ns),
-// or 0 when the mailbox was not stamping.
+// as alph_mailbox_pop, and stores the send time in *sent_at (ns), 0 when not
+// stamping.
 export fn alph_mailbox_pop_at(mb: AlphMailbox*, out: AlphMsg*, sent_at: int64*) -> bool {
   var pos: int64 = mb->deq;
   var at: int64 = pos % ALPH_LAP;
@@ -244,8 +238,8 @@ export fn alph_mailbox_pop_at(mb: AlphMailbox*, out: AlphMsg*, sent_at: int64*) 
   *sent_at = cell->at;
   cell->seq = 0;
   if (at + 1 == ALPH_SEG) {
-    // its last cell: every sender that claimed a cell here has written it, and
-    // the one that wrote this cell linked next first.
+    // last cell: every sender that claimed a cell here has written it, and the
+    // writer of this cell linked next first.
     var next: int64 = alph_atomic_load(&((AlphSeg*)seg)->next);
     mb->head = next;
     ((AlphSeg*)seg)->next = 0;

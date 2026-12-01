@@ -1,5 +1,4 @@
-// supervisors: strategies, restart types and intensity, ordered start, shutdown
-// order and backoff.
+// supervisors: strategies, restart types and intensity, ordered start, shutdown order and backoff.
 
 import "std/io";
 import "std/mem";

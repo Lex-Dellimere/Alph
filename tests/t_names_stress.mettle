@@ -1,6 +1,4 @@
-// names under heavy concurrency: lookups without a lock while writers register
-// and unregister. checks that no name has two holders, no lookup crashes, and
-// the table works afterwards.
+// names under heavy concurrency: lookups without a lock while writers register and unregister. checks that no name has two holders, no lookup crashes, and the table works afterwards.
 
 import "std/io";
 import "std/mem";

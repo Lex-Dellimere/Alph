@@ -1,5 +1,4 @@
-// batch jobs that return bytes from another machine, and a step done at most
-// once.
+// batch jobs that return bytes from another machine, and a step done at most once.
 
 import "std/io";
 import "port/sys";

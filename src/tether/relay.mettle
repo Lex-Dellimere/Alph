@@ -36,7 +36,7 @@ struct Relay {
 var g_relays: Relay[4];
 var g_relay_count: int32 = 0;
 
-// writes the board's queue to its line and sleeps when it is empty; ticks the
+// writes the board's queue to its line and sleeps when it is empty. ticks the
 // tether. a message a sure line cannot keep yet waits here.
 fn alph_relay_main(arg: cstring) -> uint32 {
   var r: Relay* = (Relay*)arg;
@@ -75,8 +75,7 @@ fn alph_relay_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// mail for a place the link does not know goes to the board that has it, if
-// any.
+// mail for a place the link does not know goes to the board that has it, if any.
 fn alph_relay_beyond(l: AlphLink*, to: Word, m: AlphMsg*) -> Word {
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var out: Word = ALPH_FULL;
@@ -109,9 +108,9 @@ fn alph_relay_beyond(l: AlphLink*, to: Word, m: AlphMsg*) -> Word {
   return out;
 }
 
-// puts the board on the line opened last (alph_line_open) behind the link; its
-// places are first, first + 1, ... call after the link's init and before its
-// start. linux only, at most four relays. a thread of its own writes the 64
+// puts the board on the line opened last (alph_line_open) behind the link. its
+// places are first, first + 1, and so on. call after the link's init and before
+// its start. linux only, at most four relays. a thread of its own writes the 64
 // message queue; when full, a sender gets ALPH_FULL and mail from another
 // machine is dropped. the board is reached by pid, never by name.
 export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, count: Word) {

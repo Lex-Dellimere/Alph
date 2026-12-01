@@ -53,10 +53,9 @@ fn alph_port_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns an actor, linked to the caller, that tries ip4:port (alph_ip4) every
-// interval_ms, at most tries times (each at least 1), and answers once with
-// ALPH_TAG_PORT_READY. an exit signal stops it early. returns its pid, or 0
-// when an argument is out of range or the node is full.
+// spawns an actor, linked to the caller, that tries ip4:port (alph_ip4) every interval_ms, at most
+// tries times (each at least 1), and answers once with ALPH_TAG_PORT_READY. an exit signal stops it
+// early. returns its pid, or 0 on a bad argument or a full node.
 export fn alph_spawn_port_wait(ctx: AlphCtx*, ip4: int64, port: int64, interval_ms: int64,
                                tries: int64) -> int64 {
   if (interval_ms < 1 || tries < 1 || port < 1 || port > 65535) {

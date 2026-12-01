@@ -1,7 +1,5 @@
 // a program killed mid-work, and the last messages its record holds afterwards.
-//
-//   mettle --build -s --release examples/record.mettle -I ports/host -o record
-//   ./record
+// mettle --build -s --release examples/record.mettle -I ports/host -o record
 
 import "std/io";
 import "port/sys";

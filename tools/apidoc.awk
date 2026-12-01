@@ -1,12 +1,9 @@
 # apidoc.awk: turns one alph source file into its section of a generated page.
-# Run by apidoc.sh with -v file=<path>. With -v new=1 -v title=<heading>
-# -v missfile=<path> it builds a section of docs/reference.md instead: the
-# heading comes from title, an item with no comment is documented by its
-# signature alone and noted in missfile, and a method gets its call form.
+# run by apidoc.sh with -v file=<path>. with -v new=1 -v title=<heading> -v missfile=<path> it builds a docs/reference.md section:
+# an item with no comment is shown by its signature and noted in missfile, and a method gets its call form.
 
 function flush_doc(    i, line, in_block) {
-  # Prints the collected comment: plain lines as text, lines indented by two
-  # or more spaces (parameter lists, examples) as preformatted blocks.
+  # prints the collected comment: plain lines as text, lines indented two or more spaces as preformatted blocks.
   in_block = 0
   for (i = 1; i <= ndoc; i++) {
     line = doc[i]
@@ -37,8 +34,7 @@ function trim(s) {
   return s
 }
 
-# For a method, name__ptr(self: T*, a: U, b: V), gives the line that shows
-# the call `self->name(a, b)`. Other functions give "".
+# for a method name__ptr(self: T*, a: U, b: V), gives the call line `self->name(a, b)`; other functions give "".
 function call_form(name, sig,    meth, depth, i, c, start, cur, n, parts, args, k, self) {
   if (name !~ /^[A-Za-z0-9]+_[A-Za-z0-9_]+__ptr$/) return ""
   meth = name
@@ -78,7 +74,7 @@ function call_form(name, sig,    meth, depth, i, c, start, cur, n, parts, args, 
 
 BEGIN { ndoc = 0; header_done = 0; in_const = 0; failed = 0 }
 
-# Comment lines: collect them. The file's first block is the module header.
+# comment lines are collected; the file's first block is the module header.
 /^\/\// {
   text = $0
   sub(/^\/\/ ?/, "", text)
@@ -87,7 +83,7 @@ BEGIN { ndoc = 0; header_done = 0; in_const = 0; failed = 0 }
   next
 }
 
-# A blank line ends a comment block. The first block becomes the header.
+# a blank line ends a comment block; the first block becomes the header.
 /^[ \t]*$/ {
   if (!header_done && ndoc > 0) {
     if (new) {
@@ -119,7 +115,7 @@ BEGIN { ndoc = 0; header_done = 0; in_const = 0; failed = 0 }
     print "```mettle"
     in_const = 1
   }
-  # A constant with no comment above its run and none after it is noted.
+  # a constant with no comment above its run and none after it is noted.
   if (new && run_bare && $0 !~ /\/\//) {
     cname = $0
     sub(/^(@naked )?export const /, "", cname)
@@ -153,7 +149,7 @@ BEGIN { ndoc = 0; header_done = 0; in_const = 0; failed = 0 }
       }
     }
   } else {
-    # The signature runs to the line that opens the body.
+    # the signature runs to the line that opens the body.
     while (line !~ /\{[ \t]*(\/\/.*)?$/ && line !~ /;[ \t]*(\/\/.*)?$/) {
       print line
       sig = sig (sig == "" ? "" : " ") trim(line)
@@ -174,7 +170,7 @@ BEGIN { ndoc = 0; header_done = 0; in_const = 0; failed = 0 }
   next
 }
 
-# Any other line ends a comment block that was not a doc comment.
+# any other line ends a comment block that was not a doc comment.
 {
   if (in_const) { print "```"; print ""; in_const = 0 }
   ndoc = 0

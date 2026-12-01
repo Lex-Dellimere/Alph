@@ -1,5 +1,4 @@
-// dynamic supervisors: children on request, restarts, restart limits and
-// shutdown of stubborn children.
+// dynamic supervisors: children on request, restarts, restart limits and shutdown of stubborn children.
 
 import "std/io";
 import "std/mem";
@@ -172,7 +171,6 @@ fn main() -> int32 {
   alph_config(&cfg);
   cfg.schedulers = 2;
   cfg.max_actors = 256;
-  // the boss gets 81 replies and greetings at once
   cfg.mailbox_size = 256;
   expect(alph_node_start(&g_node, &cfg), "node started");
   var b: Boss;

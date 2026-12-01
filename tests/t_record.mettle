@@ -1,5 +1,4 @@
-// records of what a node ran: last messages, forgetting, reads from memory and
-// file, times, machines.
+// records of what a node ran: last messages, forgetting, reads from memory and file, times, machines.
 
 import "std/io";
 import "port/sys";
@@ -139,7 +138,6 @@ fn main() -> int32 {
          "memory that is no record is not read as one");
   expect(g_again.open(&g_memory[0], 400) == -1, "nor a record cut short");
 
-  // times: this clock goes 1,000 a message and 1,000 a millisecond.
   g_node.on_end(0, 0);
   who = g_node.spawn(&taker, 0);
   g_record.init(&g_memory[0], 500);

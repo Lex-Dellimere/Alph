@@ -1,6 +1,4 @@
-// alph: the alph runtime in one import, `import "alph/alph";`. imports are
-// visible through the whole import graph, so this brings in the node, actors,
-// messages, supervisors, medics, alph/io/reactor and alph/sys.
+// alph: the whole runtime in one import. imports carry through the whole import graph.
 
 import "alph/io/reactor";
 import "alph/sched/exec";

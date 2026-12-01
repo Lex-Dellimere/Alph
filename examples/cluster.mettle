@@ -1,5 +1,4 @@
-// two nodes in one process, joined over tcp: a counter on one, a client on the
-// other.
+// two nodes in one process joined over tcp: a counter on one, a client on the other.
 
 import "std/io";
 import "std/mem";

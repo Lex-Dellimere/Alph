@@ -1,5 +1,4 @@
-// lanes between cores: full lanes, dropped mail, random storms, thread sends
-// and restarts.
+// lanes between cores: full lanes, dropped mail, random storms, thread sends and restarts.
 
 import "std/io";
 import "port/sys";

@@ -1,5 +1,4 @@
-// node shutdown: orderly stop order, deadlines for stubborn actors, and os
-// signals as messages.
+// node shutdown: orderly stop order, deadlines for stubborn actors, and os signals as messages.
 
 import "std/io";
 import "alph/sys/atomic";
@@ -45,8 +44,7 @@ struct Who {
 }
 
 // a top-level actor or a supervisor child: logs its id when told to stop.
-// top-level actors get the exit signal from 0, supervisor children
-// ALPH_SHUTDOWN from their supervisor.
+// top-level actors get the exit signal from 0, supervisor children ALPH_SHUTDOWN.
 fn member(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var w: Who* = (Who*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {

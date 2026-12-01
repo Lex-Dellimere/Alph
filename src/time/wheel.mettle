@@ -10,17 +10,17 @@ const NONE: Word = -1;
 // one timer on the wheel: the message it will send, when, and its neighbours in
 // its spoke.
 export struct AlphWheelTimer {
-  at: Word;    // in the port's ticks
+  at: Word;  // in the port's ticks
   to: Word;
   tag: Word;
   arg: Word;
-  ref: Word;   // 0 while the slot is free
+  ref: Word;  // 0 while the slot is free
   // slot indexes. a spoke's list is a ring, so its first's prev is its last.
   next: Word;
   prev: Word;
 }
 
-// a timer wheel: the timers and the spokes they wait in.
+// the timers and the spokes they wait in.
 export struct AlphWheel {
   gate: AlphGate;
   alarm: AlphAlarm;
@@ -112,10 +112,10 @@ fn alph_wheel_rearm(w: AlphWheel*) {
 
 // the alarm rang: steps tick by tick from the last tick sent up to the current
 // one. a timer whose actor's mailbox is full is tried again a tick later,
-// before the timers due then; the gate is held for the whole ring, so the
-// retried ones can wait on a list of their own and still be cancelled. a ring
-// more than a whole turn late sends what is that overdue with its spoke, so
-// among those the soonest may not go first.
+// before the timers due then. the gate is held for the whole ring, so retried
+// ones can wait on a list of their own and still be cancelled. a ring more than
+// a whole turn late sends what is that overdue with its spoke, so among those
+// the soonest may not go first.
 fn alph_wheel_ring(ctx: rawptr) {
   var w: AlphWheel* = (AlphWheel*)ctx;
   var was: int32 = w->gate.enter();
@@ -168,9 +168,9 @@ fn alph_wheel_ring(ctx: rawptr) {
 }
 
 // timers holds room timers. spokes holds spoke_count list heads (at least one,
-// rounded down to a power of two); pick it so a turn is longer than most
-// delays, or the alarm rings once a turn for a far timer and sends nothing.
-// messages go out through node.
+// rounded down to a power of two). pick it so a turn is longer than most delays,
+// or the alarm rings once a turn for a far timer and sends nothing. messages go
+// out through node.
 export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelTimer*, room: Word,
     spokes: Word*, spoke_count: Word) {
   w->gate.init();
@@ -195,8 +195,8 @@ export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelT
 }
 
 // sends tag and arg to an actor ms milliseconds after the call, up to a tick
-// late. the message comes from pid 0 and carries the ref this returns (above
-// 0); returns ALPH_FULL when every timer is in use.
+// late. the message comes from pid 0 and carries the ref this returns (above 0).
+// returns ALPH_FULL when every timer is in use.
 export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
   var was: int32 = w->gate.enter();
   var i: Word = w->free;

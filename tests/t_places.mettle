@@ -1,5 +1,4 @@
-// places: jobs go to the way that fits their size, data stays put, and bad ways
-// do no harm.
+// places: jobs go to the way that fits their size, data stays put, and bad ways do no harm.
 
 import "std/io";
 import "alph/actor/actor";
@@ -288,9 +287,7 @@ fn main() -> int32 {
   expect(stayed_cpu >= 120,
          "most jobs with their data on the host stay on the cores ({stayed_cpu} of 200)");
 
-  // with its data on the gpu the same job takes 100 us there and 420 us on a
-  // core, bringing the data down included. a core never sees data still on the
-  // gpu, since the gpu's place brings it first.
+  // with its data on the gpu the same job takes 100 us there and 420 us on a core, bringing the data down included.
   g_brings = 0;
   run_at(ALPH_GPU, HOMED, SMALL, 200, 2);
   var stayed_gpu: Word = g_boss.by_way[ALPH_GPU];
@@ -336,9 +333,7 @@ fn main() -> int32 {
   expect(g_boss.back == 40 && g_boss.by_way[ALPH_CPU] == 40,
          "jobs still run after a place could not be made ({g_boss.by_way[ALPH_CPU]} of 40)");
 
-  // a place with a limit holds no more than that. with eight asked for at once
-  // and two places of one job each, the rest are refused at first, asked again,
-  // and every one is done.
+  // a place with a limit holds no more than that: of eight asked for at once, the rest are refused, asked again and done.
   g_places.limit(g_seats[0].pid, 1);
   g_places.limit(g_seats[1].pid, 1);
   g_over = 0;

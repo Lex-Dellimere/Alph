@@ -1,5 +1,4 @@
-// placement damping: an actor moved over and over for optional reasons is held
-// still.
+// placement damping: an actor moved over and over for optional reasons is held still.
 
 import "std/io";
 import "std/thread";
@@ -116,9 +115,8 @@ fn scenario(attempt: int64) -> bool {
   return flapped;
 }
 
-// a run may never engage damping, since steals can leave the hog alone: up to 4
-// fresh runs. steals are never damped, so work behind a busy scheduler is still
-// taken (t_rescue, t_fair).
+// a run may never engage damping, since steals can leave the hog alone: up to 4 fresh runs.
+// steals are never damped, so work behind a busy scheduler is still taken (t_rescue, t_fair).
 fn main() -> int32 {
   var flapped: bool = false;
   for attempt: int64 in 1..5 {

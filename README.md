@@ -1,24 +1,24 @@
 # alph
 
-alph runs work where it will finish first: on this core, another core, a GPU, another machine or a board on a serial line. An actor is a state and a handler, a message is four words, and the same source builds for a microcontroller with no OS.
+alph is an actor runtime for [Mettle](https://github.com/The-Mettle-Project/Mettle). it runs each job where it will finish first: on this core, another core, a GPU, another machine or a board on a serial line, and the same source builds for a microcontroller with no OS.
 
-## Install
+## install
 
-In your `mbuild.mettle`:
+add it to `mbuild.mettle`:
 
 ```mettle
 fn deps() {
-  mb_dep_path("alph", "../alph");
+  mb_dep("alph", "v0.3.0");
 }
 ```
 
-Then `import "alph/actor/actor";`. Build with `-s`, so that failed checks can be caught, and name a port with `-I`:
+then `import "alph/actor/actor";`. build with `-s` so alph can catch a failed check, and name a port with `-I` (`ports/host` for x86-64 linux):
 
 ```bash
 mettle --build -s --release main.mettle -I ../alph/ports/host -o main
 ```
 
-## Example
+## example
 
 ```mettle
 import "std/io";
@@ -57,13 +57,14 @@ fn main() -> int32 {
 }
 ```
 
-## Reference
+## docs
 
-- [docs/start.md](docs/start.md): using the layers
-- [docs/reference.md](docs/reference.md): every struct, constant and function of the layers
-- [docs/guide.md](docs/guide.md) and [docs/api.md](docs/api.md): the first runtime
-- [docs/hardware.md](docs/hardware.md): the first run on a Pico 2
+- [docs/start.md](docs/start.md): guide to the layers
+- [docs/reference.md](docs/reference.md): API reference for the layers
+- [docs/guide.md](docs/guide.md): guide to the `alph_node_` runtime
+- [docs/api.md](docs/api.md): API reference for the `alph_node_` runtime
+- [docs/hardware.md](docs/hardware.md): bringing alph up on a Pico 2
 
-## License
+## license
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache-2.0. see [LICENSE](LICENSE).

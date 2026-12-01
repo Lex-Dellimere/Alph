@@ -142,16 +142,14 @@ export fn alph_node_spawn_limiter(node: AlphNode*, permits: int64) -> int64 {
   return alph_node_spawn_value<AlphLimiter>(node, 0, &l, &alph_limit_handle);
 }
 
-// asks limiter for a permit, answered by ALPH_TAG_GRANTED or ALPH_TAG_DOWN with
-// the returned ref. has no timeout: to give up, use alph_release. returns the
-// ref, or ALPH_FULL or ALPH_NOMEM.
+// asks limiter for a permit, answered by ALPH_TAG_GRANTED or ALPH_TAG_DOWN with the returned ref.
+// has no timeout: to give up, use alph_release. returns the ref, or ALPH_FULL or ALPH_NOMEM.
 export fn alph_acquire(ctx: AlphCtx*, limiter: int64) -> int64 {
   return alph_request(ctx, limiter, ALPH_TAG_LIMIT_ACQUIRE, 0, 0);
 }
 
-// gives back the permit named by ref, or withdraws the request if it still
-// waits. returns as alph_send; on ALPH_FULL try again later, or exit, which
-// also gives it back.
+// gives back the permit named by ref, or withdraws the request if it still waits. returns as
+// alph_send; on ALPH_FULL retry later, or exit, which also gives it back.
 export fn alph_release(ctx: AlphCtx*, limiter: int64, ref: int64) -> int64 {
   alph_demonitor(ctx, ref);  // drops ALPH_TAG_GRANTED if it has not come
   return alph_send(ctx, limiter, ALPH_TAG_LIMIT_RELEASE, ref);

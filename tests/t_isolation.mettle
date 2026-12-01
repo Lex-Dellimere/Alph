@@ -1,6 +1,4 @@
-// per-actor heaps: many actors fill their own heaps at once and find their
-// bytes intact. the heap limit holds for allocation and spawning, and a crashed
-// actor's heap is reused.
+// per-actor heaps: many actors fill their own heaps at once and find their bytes intact; the heap limit holds and a crashed actor's heap is reused.
 
 import "std/io";
 import "std/mem";
@@ -33,8 +31,7 @@ struct Filler {
   sizes: int64[12];
 }
 
-// fills blocks of many sizes with a pattern only this actor uses, keeps
-// growing one with realloc, then checks every byte is still its own.
+// fills blocks of many sizes with a pattern only this actor uses, keeps growing one with realloc, then checks every byte is still its own.
 fn filler(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var f: Filler* = (Filler*)ctx->state;
   if (m->tag != TAG_WORK) {

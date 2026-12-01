@@ -1,5 +1,4 @@
-// nodes on several threads: a token ring, many senders, requests, timers and
-// thread-bound state.
+// nodes on several threads: a token ring, many senders, requests, timers and thread-bound state.
 
 import "std/io";
 import "alph/actor/actor";

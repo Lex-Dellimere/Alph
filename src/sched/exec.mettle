@@ -1,5 +1,5 @@
-// alph/sched/exec: a work-stealing executor for plain tasks, one reactor per
-// worker; a task crash ends the process.
+// a work-stealing executor for plain tasks, one reactor per worker. a task
+// crash ends the process.
 
 import "std/mem";
 import "alph/sys/atomic";

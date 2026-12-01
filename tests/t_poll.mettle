@@ -1,5 +1,4 @@
-// poll: an echo server and 20 clients over TCP, with closed peers, bad
-// descriptors and full ears.
+// poll: an echo server and 20 clients over TCP, with closed peers, bad descriptors and full ears.
 
 import "std/io";
 import "port/net";

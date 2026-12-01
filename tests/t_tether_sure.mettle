@@ -1,5 +1,4 @@
-// a sure tether on its own: the test speaks the line by hand and checks
-// numbers, acks, resends and restarts.
+// a sure tether on its own: the test speaks the line by hand and checks numbers, acks, resends and restarts.
 
 import "std/io";
 import "port/sys";
@@ -232,12 +231,10 @@ fn main() -> int32 {
   expect(g_tether.sure(&g_sure, &g_kept[0], 4) == ALPH_OK, "the line is made sure");
   settle();
 
-  // a new run says it is there: a header alone, knowing no life.
   if (hear_header(&h[0], "a header when the line is made sure")) {
     expect(h[0] == (uint8)CHASE && h[3] == 0 && h[4] == 0, "it has no life yet and knows none");
   }
 
-  // four messages are kept and sent, numbered 1 to 4; a fifth is refused.
   var there: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)2 << ALPH_INDEX_BITS) | 4);
   for i in 1..5 {
     expect(g_node.send(there, NOTE, (Word)(i * 10)) == ALPH_OK, "a message is kept");
@@ -249,8 +246,6 @@ fn main() -> int32 {
   }
   expect(g_node.send(there, NOTE, 50) == ALPH_FULL, "a fifth is refused while four are kept");
 
-  // the other side, life 9, says it has two, but does not know this run: that
-  // is not heeded, and it is told this run's life.
   header(ACK, 0, 2, 9, 0);
   settle();
   if (hear_header(&h[0], "an answer to a side that does not know this run")) {
@@ -259,8 +254,6 @@ fn main() -> int32 {
   }
   expect(g_sure.held == 4, "nothing is heeded from a side that does not know this run");
 
-  // with the other side's life known, two are had, two kept, and a new one is
-  // number 5.
   header(ACK, 0, 2, 9, 1);
   settle();
   expect(g_sure.held == 2, "two are dropped once had ({g_sure.held} kept)");
@@ -271,7 +264,6 @@ fn main() -> int32 {
   }
   hear_message("the next message");
 
-  // messages to this side: in order once each, whatever comes twice or early.
   speak_message(1, 2, 101);
   settle();
   if (hear_header(&h[0], "an ack")) {
@@ -286,8 +278,6 @@ fn main() -> int32 {
   expect(s.notes == 3 && s.args[0] == 101 && s.args[1] == 102 && s.args[2] == 103,
          "three arrive, once each and in order ({s.notes})");
 
-  // a message with no header, one whose header is damaged, and one that is
-  // damaged itself: none arrives.
   var f: uint8[48];
   var dropped: Word = g_tether.dropped;
   var len: int64 = message(&f[0], 104);
@@ -309,13 +299,10 @@ fn main() -> int32 {
   expect(s.notes == 3, "no false message arrives ({s.notes})");
   expect(g_tether.dropped - dropped == 4, "four frames are dropped ({g_tether.dropped - dropped})");
 
-  // drain what was said meanwhile: acks only.
   while (hear(&h[0]) > 0) {
   }
   tv[0] = 1;
 
-  // ticks: three kept messages wait a whole tick, so the next sends them
-  // again; nothing came in its turn since, so it also asks for again.
   g_tether.tick();
   settle();
   g_tether.tick();
@@ -336,7 +323,6 @@ fn main() -> int32 {
          "three kept are sent again on the second tick ({again}, {g_sure.resent})");
   expect(asked, "and the other side is asked to send again");
 
-  // the other side asks: it has up to 4, so number 5 is sent again.
   header(CHASE, 0, 4, 9, 1);
   settle();
   if (hear_header(&h[0], "a message sent again when asked")) {
@@ -344,8 +330,6 @@ fn main() -> int32 {
   }
   hear_message("its message");
 
-  // the other side starts again: a run with no life. what was kept for the
-  // old one is dropped, and both number from the start.
   header(CHASE, 0, 0, 0, 0);
   settle();
   expect(g_sure.held == 0, "what was kept for the old run is dropped");
@@ -365,9 +349,7 @@ fn main() -> int32 {
   settle();
   expect(s.notes == 4 && s.args[3] == 105, "the new run's first message arrives");
 
-  // nine messages at once for an actor whose mailbox holds eight, with the
-  // node not running. the ninth is not said to be had, so it is not lost:
-  // sent again once there is room, it arrives.
+  // nine messages at once for an actor with a mailbox of eight, node not running: the ninth is not said to be had, so it is sent again later and arrives.
   while (hear(&h[0]) > 0) {
   }
   for i in 2..11 {

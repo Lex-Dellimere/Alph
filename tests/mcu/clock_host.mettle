@@ -1,5 +1,4 @@
-// a board stamp in the machines' time lies between the job's send and its
-// answer, give or take one board tick.
+// a board stamp in the machines' time lies between the job's send and its answer, give or take one board tick.
 
 import "std/io";
 import "std/thread";

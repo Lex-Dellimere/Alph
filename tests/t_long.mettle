@@ -1,5 +1,4 @@
-// long messages between two machines: whole and in order, refused when too big,
-// given up when lost.
+// long messages between two machines: whole and in order, refused when too big, given up when lost.
 
 import "std/io";
 import "std/thread";
@@ -50,9 +49,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// message n has this many bytes, and byte i of it is this. the first few
-// sizes are the edges: one byte more than a parcel, whole pieces, and all
-// that fits.
+// message n has this many bytes, and byte i of it is this. the first few sizes are the edges: one byte more than a parcel, whole pieces, and all that fits.
 fn size_of(n: Word) -> Word {
   if (n == 0) {
     return 1025;
@@ -73,8 +70,7 @@ fn byte_of(n: Word, i: Word) -> uint8 {
   return (uint8)((n * 7 + i * 3 + i / 1024) & 255);
 }
 
-// on machine b: checks each long message, gives its buffer back and answers
-// with the sum of its bytes. while it hoards, it keeps the buffers.
+// on machine b: checks each long message, gives its buffer back and answers with the sum of its bytes. while it hoards, it keeps the buffers.
 struct Checker {
   next: Word;
   bad: Word;
@@ -131,8 +127,7 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// on machine a: sends the long messages, at most two not yet answered, a
-// short one after each, and checks the answers.
+// on machine a: sends the long messages, at most two not yet answered, a short one after each, and checks the answers.
 struct Sender {
   to: Word;
   total: Word;
@@ -234,8 +229,7 @@ fn main() -> int32 {
   g_b_link.longs(&g_b_longs[0], 2, &g_b_memory[0], B_EACH);
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
-  // no long buffers given to machine a's link yet, then more bytes than one
-  // holds.
+  // no long buffers given to machine a's link yet, then more bytes than one holds.
   expect(g_a_link.send_much(0, g_checker, DATA, 0, &g_bytes[0], 2000) == ALPH_BIG,
          "with no long buffers more than a parcel's bytes are refused as too many");
   g_a_link.longs(&g_a_longs[0], 4, &g_a_memory[0], A_EACH);
@@ -257,7 +251,6 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
-  // forty long messages, with messages lost on the way.
   g_a_link.lose = 7;
   g_b_link.lose = 9;
   s.to = g_checker;
@@ -279,8 +272,7 @@ fn main() -> int32 {
   }
   expect(in_use() == 0, "every long buffer is back in its pool ({in_use()} are not)");
 
-  // one that fits machine a's buffers and not machine b's: it arrives with no
-  // bytes.
+  // one that fits machine a's buffers and not machine b's: it arrives with no bytes.
   var long_one: AlphLong* = g_a_link.long();
   expect(long_one != 0, "A has a long buffer free");
   long_one->count = B_EACH + 1;
@@ -297,8 +289,7 @@ fn main() -> int32 {
          "and arrives with no bytes ({c.none}, {g_b_link.skipped} skipped)");
   expect(c.bad == 0 && c.next == TOTAL, "with nothing else disturbed");
 
-  // machine b keeps the next two buffers: it has no more, so the third long
-  // message waits on machine a until b gives one back. nothing is lost.
+  // machine b keeps the next two buffers: it has no more, so the third long message waits on machine a until b gives one back. nothing is lost.
   c.hoard = 1;
   s.sent = TOTAL;
   s.back = TOTAL;
@@ -323,8 +314,7 @@ fn main() -> int32 {
          "once B gives them back the rest arrive, none lost ({s.back - TOTAL} of 4, {s.bad} " +
          "and {c.bad} bad)");
 
-  // machine a gives up long messages on their way to b, freeing their buffers.
-  // when b is heard again, it is told to drop what had arrived of them.
+  // machine a gives up long messages on their way to b, freeing their buffers. when b is heard again, it is told to drop what had arrived of them.
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);

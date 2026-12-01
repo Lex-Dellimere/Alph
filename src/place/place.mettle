@@ -428,8 +428,8 @@ export fn AlphPlaces_net__ptr(p: AlphPlaces*, link: AlphLink*) {
   p->link = link;
 }
 
-// a new place that runs jobs one way. spawn alph_place_run with it as the
-// state, then put the pid in it. returns 0 when there is no room.
+// a place that runs jobs one way. spawn alph_place_run with it as the state,
+// then put the pid in it. returns 0 when there is no room.
 export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
   var x: AlphPlace* = 0;
   var was: int32 = p->gate.enter();
@@ -477,9 +477,9 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
   return x;
 }
 
-// a new place on one core; a gpu's place needs a core to itself, as a gpu
-// belongs to the thread that opened it. returns its pid, 0 when the core or the
-// places are full. set places up one at a time.
+// a place on one core. a gpu's place needs a core to itself, as a gpu belongs
+// to the thread that opened it. returns its pid, 0 when the core or the places
+// are full. set places up one at a time.
 export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word,
                                   way: Word) -> Word {
   var x: AlphPlace* = p->add(way);
@@ -714,7 +714,7 @@ fn alph_place_ask(p: AlphPlaces*, a: AlphActor*, job: AlphJob*, soon: bool) -> W
   if (p->kinds[job->kind].fit != 0) {
     var size: Word = job->size;
     p->kinds[job->kind].fit(job, x->way, p->kinds[job->kind].fit_ctx);
-    // a job fit made bigger is timed at its new size
+    // a job fit made bigger is timed at its changed size
     job->at = job->at - alph_place_size(size) + alph_place_size(job->size);
   }
   var pid: Word = 0;
@@ -1179,7 +1179,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
     }
   }
   if (m->tag == ALPH_LOOK) {
-    // a late answer is ignored: the job has a new ref by then or is done.
+    // a late answer is ignored: the job has another ref by then or is done.
     if (m->arg == 0) {
       x->looking = 0;  // the timer's own word, not one from AlphPlaces_look
     }

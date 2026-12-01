@@ -1,5 +1,4 @@
-// waiting for a port: answers 0 after its tries when nothing listens, and 1
-// once a listener appears.
+// waiting for a port: answers 0 after its tries when nothing listens, and 1 once a listener appears.
 
 import "std/io";
 import "std/mem";

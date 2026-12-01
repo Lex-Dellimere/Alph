@@ -1,5 +1,4 @@
-// jobs done at most once, over a lossy way between an asker and a worker that
-// restarts.
+// jobs done at most once, over a lossy way between an asker and a worker that restarts.
 
 import "std/io";
 import "std/thread";
@@ -213,7 +212,6 @@ fn main() -> int32 {
   expect(o.seen(7, 8193, &out) == ALPH_ONCE_RUN && o.seen(15, 4097, &out) == ALPH_ONCE_RUN,
          "and the others stay");
 
-  // the asker is place 0, the worker place 4, and a bad way between them.
   g_a.init(&g_a_core[0], 1, &g_a_actors[0], 4, &g_a_mail[0], 16);
   g_a.join(0, &to_worker, 0);
   g_b.init(&g_b_actors[0], 2, &g_b_mail[0], 16);

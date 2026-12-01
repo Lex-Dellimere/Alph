@@ -1,5 +1,4 @@
-// the board's clock alarm as an interrupt message: five alarms 20 ms apart,
-// then the board stops.
+// the board's clock alarm as an interrupt message: five alarms 20 ms apart, then the board stops.
 
 import "port/board";
 import "alph/actor/actor";

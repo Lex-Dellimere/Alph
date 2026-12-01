@@ -1,23 +1,4 @@
-// names, registry keys and group memberships of an exited actor are gone before
-// its DOWN or EXIT. the watcher runs the nine checks per round, and a watchdog
-// ends a run that stalls.
-//   2. the message is the right one: from the victim, with its reason
-//   3. alph_whereis finds nothing under the name
-//   4. the unique registry has no holder for the key
-//   5. the duplicate registry has no entry with the dead pid
-//   6. a registry made for the round (the victim holds one key in it) is
-//      empty, by alph_node_reg_count; lookups skip a dead holder, so only
-//      the count shows an entry that is still there
-//   7. the group has no member
-//   8. the watcher can register the name at once, and find itself under it
-//   9. the watcher can take the unique key at once
-// then the watcher drops both and exits. the watcher also monitors the victim
-// EXTRA more times, so the victim has many signals to send; only the first
-// DOWN or EXIT is looked at. rounds run LANES at a time on 4 schedulers so
-// that watcher and dying victim run on different threads. case 1 runs ROUNDS
-// rounds and case 2 runs ROUNDS more; any failed check fails the test, and
-// the failures are counted per case and check. a watchdog ends a run that
-// stops making progress.
+// an exited actor's names, registry keys and group members are gone before its DOWN or EXIT.
 
 import "std/io";
 import "std/mem";

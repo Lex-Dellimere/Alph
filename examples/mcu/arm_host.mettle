@@ -1,16 +1,6 @@
-// a computer with a board on its serial line, sharing counting, arm reads and
-// arm moves.
-//
-// check.sh runs the two together, the board in qemu.
-//
-//   mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_host
-//   ./arm_host 7461 &
-//   qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-//       -serial tcp:127.0.0.1:7461 -device loader,file=arm.bin,addr=0x80000000,force-raw=on
-//
-// with a real board, name its serial device in place of the port:
-//
-//   ./arm_host /dev/ttyUSB0
+// a computer with a board on its serial line, sharing counting, arm reads and arm moves.
+// mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_host
+// ./arm_host 7461 waits for qemu's serial line on that tcp port, or name a serial device such as /dev/ttyUSB0; check.sh runs it with the board in qemu.
 
 import "std/io";
 import "std/thread";

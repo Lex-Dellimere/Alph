@@ -1,5 +1,4 @@
-// distribution between two nodes over tcp on 127.0.0.1: requests, remote links,
-// monitors and lost connections.
+// distribution between two nodes over tcp on 127.0.0.1: requests, remote links, monitors and lost connections.
 
 import "std/io";
 import "std/mem";

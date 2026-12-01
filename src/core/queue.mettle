@@ -2,8 +2,7 @@
 
 import "alph/sys/atomic";
 
-// a queue holds the address of its own stub, so it must not move after
-// alph_queue_init.
+// holds the address of its own stub, so it must not move after alph_queue_init.
 export struct AlphQueue {
   head: int64;  // last pushed node; producers swap it
   tail: int64;  // next node to pop; consumer only
@@ -23,16 +22,14 @@ export fn alph_queue_push(q: AlphQueue*, node: rawptr) {
   var at: int64 = (int64)node;
   alph_atomic_store((int64*)at, 0);
   var prev: int64 = alph_atomic_swap(&q->head, at);
-// a plain store is a release store on x86-64, and the swap call above keeps the
-// compiler from moving it earlier. a typed pointer store also shows the memory
-// analyser that the node is kept.
+  // plain store is a release store on x86-64; the typed store tells the memory
+  // analyser the node is kept.
   var link: rawptr* = (rawptr*)prev;
   *link = node;
 }
 
-// removes and returns the oldest node, or 0 when empty. it also returns 0 while
-// a push is between its two steps; every pusher wakes the consumer after, so
-// treating that 0 as empty loses nothing. thread: the one consumer.
+// removes and returns the oldest node, or 0 when empty or while a push is
+// half done (the pusher wakes the consumer after). thread: the one consumer.
 export fn alph_queue_pop(q: AlphQueue*) -> int64 {
   var stub: int64 = (int64)&q->stub;
   var tail: int64 = q->tail;

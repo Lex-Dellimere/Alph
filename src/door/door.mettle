@@ -1,5 +1,4 @@
-// the door: the first actor of a machine, at a pid any other machine can work
-// out, through which actors find and watch other machines' actors by message.
+// the door: a machine's first actor, at a pid every machine can compute.
 
 import "port/port";
 import "alph/actor/actor";
@@ -24,8 +23,7 @@ export struct AlphDoor {
 
 fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
   var d: AlphDoor* = (AlphDoor*)a->state;
-  // an answer that cannot be sent (the way to that machine is full) is not
-  // dropped: the door sends itself the request and answers it later.
+  // when the way to that machine is full the door sends itself the request and answers later.
   if (m->tag == ALPH_WHERE) {
     // the answer is sent as from the actor found: a message's arg crosses a
     // board's line as 32 bits, but from always crosses whole.
@@ -53,8 +51,8 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
     if (m->tag == ALPH_DOWN) {
       d->life->lost(m->arg, d->link->count_of(m->arg));
     }
-    // the link says it once: if the actor to tell has no room, the door sends
-    // itself the word to try again.
+    // the link says it once: when the actor to tell has no room, the door resends the word to
+    // itself.
     if (d->tell != 0 && a->send(d->tell, m->tag, m->arg) == ALPH_FULL) {
       a->node->put(a->pid, m);
     }
@@ -62,9 +60,8 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// it must be the first actor spawned on the cores, after the link, names and
-// lives are set up and before the link starts. returns its pid, or ALPH_GONE
-// when it was not the first.
+// must be the first actor spawned on cores, after link, names and life are set up and before link
+// starts. returns its pid, or ALPH_GONE when it was not first.
 export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, names: AlphNames*,
                              life: AlphLife*) -> Word {
   d->cores = cores;
@@ -84,14 +81,13 @@ export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, n
   return d->pid;
 }
 
-// the actor sent ALPH_UP and ALPH_DOWN as machines come and go.
+// pid is sent ALPH_UP and ALPH_DOWN as machines come and go.
 export fn AlphDoor_tell__ptr(d: AlphDoor*, pid: Word) {
   d->tell = pid;
 }
 
-// asks the machine with a place for the pid behind a name. the answer is
-// ALPH_HERE with the ref this returns: arg is the pid, 0 for no such name.
-// returns ALPH_GONE when no machine has the place or it cannot be reached.
+// asks the machine holding place for the pid behind name. ALPH_HERE answers under the returned
+// ref, arg 0 for no such name. returns ALPH_GONE when the place is unreachable.
 export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Word) -> Word {
   var first: Word = d->link->first_of(place);
   if (first < 0) {
@@ -100,11 +96,9 @@ export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Wor
   return a->ask(alph_door_of(first), ALPH_WHERE, name);
 }
 
-// has watcher sent ALPH_ENDED when target ends, wherever it is. returns the
-// watch's ref, ALPH_FULL when every watch is in use or the way is full,
-// ALPH_GONE when target or its machine is unreachable. a target gone already on
-// another machine ends with reason ALPH_GONE, one without a watch left there
-// with ALPH_FULL, a lost machine's actors with ALPH_LOST.
+// sends watcher ALPH_ENDED when target ends, on any machine. returns the ref, ALPH_FULL when no
+// watch or way is free, ALPH_GONE when target or its machine is unreachable. a lost machine's
+// actors end with ALPH_LOST.
 export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: Word, target: Word) -> Word {
   var ref: Word = d->life->watch(watcher, target);
   var first: Word = d->link->first_of((Word)(target >> ALPH_PLACE_SHIFT));
@@ -119,7 +113,6 @@ export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: Word, target: Word) -> Word
   if (out != ALPH_OK && d->life->unwatch(ref) == ALPH_OK) {
     return out;
   }
-  // asked for, or already told: the machine was lost in between and the watcher
-  // has its ALPH_ENDED.
+  // asked, or already told: the machine was lost meanwhile and the watcher has its ALPH_ENDED.
   return ref;
 }

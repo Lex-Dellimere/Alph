@@ -321,8 +321,8 @@ fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> boo
   return false;
 }
 
-// asks a new machine's door for the worker of every shared kind and gives each
-// to that machine's place. asks the boards the same on a timer.
+// asks the door of a machine that has just come up for the worker of every
+// shared kind, and gives each to its place. asks the boards the same on a timer.
 fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
   var m: AlphMachine* = (AlphMachine*)a->state;
   if (m->round_owed != 0 && msg->tag != ALPH_ROUND) {
@@ -1245,8 +1245,8 @@ export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
 }
 
 // sets how pieces of a kind set up with piece or piece_of run on the gpu, many
-// at once: run(first, bytes, each, count, outs) does pieces first to first +
-// count - 1 and puts each answer in outs. bytes is the first piece's and each
+// at once: run(first, bytes, each, count, outs) does the count pieces from
+// first on and puts each answer in outs. bytes is the first piece's and each
 // how many a piece has, both 0 for a kind with no bytes. it returns non-zero
 // when there is no gpu, after which the gpu is not tried again. it runs on the
 // gpu's own core. outs is the program's memory for the answers, with room for
@@ -1613,7 +1613,7 @@ fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
   m->run_took(at, job->out, m->run_ctx);
 }
 
-// does pieces 0 to total - 1 of a kind set up with piece and returns when all
+// does pieces 0 up to total of a kind set up with piece and returns when all
 // are answered. took is called with each piece's number, what it gave, and ctx.
 // pieces of little work go several to a job (up to 64) after the first few,
 // which are done alone to time one. a gpu set up with piece_gpu gets much

@@ -1,5 +1,4 @@
-// alph/sys/atomic: 64-bit atomics on x86-64 (tso: plain loads acquire, plain
-// stores release).
+// alph/sys/atomic: 64-bit atomics on x86-64 (tso: plain loads acquire, plain stores release).
 
 // reads *p with acquire order: later reads and writes stay after it.
 @naked export fn alph_atomic_load(p: int64*) -> int64 {
@@ -18,8 +17,7 @@
   }
 }
 
-// writes v to *p, sequentially consistent: no later load is reordered before
-// it.
+// writes v to *p, sequentially consistent: no later load is reordered before it.
 @naked export fn alph_atomic_store_sc(p: int64*, v: int64) {
   asm {
     xchg [rdi], rsi
@@ -46,8 +44,7 @@
   }
 }
 
-// adds delta to *p and returns the value from before the add. sequentially
-// consistent.
+// adds delta to *p and returns the value from before. sequentially consistent.
 @naked export fn alph_atomic_add(p: int64*, delta: int64) -> int64 {
   asm {
     mov rax, rsi
@@ -65,8 +62,7 @@
   }
 }
 
-// a hint inside spin loops: lets the sibling hyperthread run. no effect on
-// memory.
+// a spin loop hint: lets the sibling hyperthread run. no effect on memory.
 @naked export fn alph_cpu_relax() {
   asm {
     pause

@@ -1,5 +1,4 @@
-// lives: a watcher is told how a watched actor ends, and a lost machine ends
-// its watched actors.
+// lives: a watcher is told how a watched actor ends, and a lost machine ends its watched actors.
 
 import "std/io";
 import "alph/actor/actor";
@@ -108,7 +107,6 @@ fn main() -> int32 {
     s[i].resets = 0;
   }
 
-  // told when it ends, and why, across cores.
   var far: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   var ref: Word = g_life.watch(watcher, far);
   expect(ref > 0, "watch gives a ref");
@@ -119,8 +117,6 @@ fn main() -> int32 {
   expect(g_life.watch(watcher, far) == ALPH_GONE, "watching an actor that is gone says so");
   expect(g_life.unwatch(ref) == ALPH_GONE, "a watch is over once it has told");
 
-  // an actor that is finished ends with ALPH_END. an unwatched end tells
-  // nobody.
   var near: Word = g_cores.spawn_on(0, &mortal, (rawptr)&s[1]);
   var quiet: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
   var dropped: Word = g_life.watch(watcher, quiet);
@@ -138,8 +134,6 @@ fn main() -> int32 {
   g_core[1].node.turn();
   expect(!g_cores.alive(quiet) && !g_cores.alive(near), "both are gone");
 
-  // a kept actor that fails goes on: same pid, state set up again, and the
-  // mail behind the failure still arrives.
   var kept: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[3]);
   expect(g_life.keep(kept, &mortal_reset, 2) == ALPH_OK, "an actor can be kept");
   expect(g_life.keep(far, &mortal_reset, 2) == ALPH_GONE, "one that is gone cannot");
@@ -152,8 +146,7 @@ fn main() -> int32 {
   g_cores.send(kept, NOTE, 0);
   g_cores.send(kept, NOTE, 0);
   p.want = 3;
-  // nothing ends here, so core 1 is run from this thread until the mail is
-  // in.
+  // nothing ends here, so core 1 is run from this thread until the mail is in.
   while (s[3].resets < 1 || s[3].notes < 2) {
     g_core[1].node.turn();
   }
@@ -162,7 +155,6 @@ fn main() -> int32 {
          "its state was set up again and its later mail arrived ({s[3].notes} notes)");
   expect(p.ended == 2, "nobody was told it ended");
 
-  // its second failure is forgiven too, its third is not.
   g_cores.send(kept, DIE, 9);
   g_cores.send(kept, DIE, 9);
   g_cores.run();
@@ -171,7 +163,6 @@ fn main() -> int32 {
   expect(s[3].resets == 2, "it was set up again twice in all ({s[3].resets})");
   expect(!g_cores.alive(kept), "then it is gone");
 
-  // a watcher whose mailbox is full is told late, not never.
   var late: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   ref = g_life.watch(watcher, late);
   p.notes = 0;
@@ -188,7 +179,6 @@ fn main() -> int32 {
   expect(p.ended == 4 && p.from == late && p.reason == 3,
          "a watcher with a full mailbox is still told");
 
-  // every watch in use.
   var a1: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   for i in 0..4 {
     expect(g_life.watch(watcher, a1) > 0, "four watches fit");
@@ -199,8 +189,6 @@ fn main() -> int32 {
   g_cores.run();
   expect(p.ended == 8, "each watch of one actor is told ({p.ended - 4} of 4)");
 
-  // a handler that crashes ends its actor, not the node: a null pointer, a
-  // division by zero, an index past the end.
   for how in 0..3 {
     var doomed: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
     ref = g_life.watch(watcher, doomed);
@@ -212,8 +200,6 @@ fn main() -> int32 {
     expect(!g_cores.alive(doomed), "the actor that crashed is gone (crash {how})");
   }
 
-  // a kept actor that crashes is set up again and goes on, and so does
-  // everything else on its core.
   s[1].notes = 0;
   s[1].resets = 0;
   s[2].notes = 0;
@@ -235,7 +221,6 @@ fn main() -> int32 {
   expect(s[2].notes == 3, "the actor beside it never noticed ({s[2].notes} notes)");
   var crashes: Word = p.ended;
 
-  // a lost machine ends every actor watched on its places.
   var remote: Word = (Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 3);
   ref = g_life.watch(watcher, remote);
   expect(ref > 0, "an actor on another machine can be watched");

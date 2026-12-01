@@ -17,7 +17,7 @@ const HELLO_BYTES: int64 = 80;
 const ANSWER_BYTES: int64 = 72;
 const RETRY_NS: Word = 250000000;
 // datagrams that do not open, with none that did for this long, mean the other
-// side holds other keys: a new hello is sent, well before the link gives the
+// side holds other keys. another hello is sent, well before the link gives the
 // machine up.
 const MISSES: Word = 4;
 const QUIET_NS: Word = 200000000;
@@ -119,7 +119,7 @@ fn alph_kk_mix_hash(s: AlphKK*, data: uint8*, len: int64) -> bool {
   return true;
 }
 
-// HKDF with HMAC-SHA256, as noise section 4.3 has it: two outputs.
+// HKDF with HMAC-SHA256 (noise section 4.3): two outputs.
 fn alph_kk_hkdf(ck: uint8*, ikm: uint8*, len: int64, one: uint8*, two: uint8*) -> bool {
   var temp: CrHmacSha256;
   var out: CrHmacSha256;
@@ -242,7 +242,7 @@ fn alph_pairs_raw(p: AlphSealPairs*, first: Word, bytes: uint8*, count: int64) {
   }
 }
 
-// whether this machine's public key sorts below the other's: the lower one's
+// whether this machine's public key sorts below the other's. the lower one's
 // hello wins when two cross.
 fn alph_pairs_lower(p: AlphSealPairs*, x: AlphPair*) -> bool {
   for i in 0..32 {
@@ -286,7 +286,7 @@ fn alph_pairs_wall() -> Word {
 }
 
 // a hello from x: answers it and keeps the keys as next. false when it is not
-// from x, or is no newer than the last one heard. called inside the lock.
+// from x, or is no later than the last one heard. called inside the lock.
 fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*) -> bool {
   var s: AlphKK;
   var e_i: CrX25519Public;
@@ -512,10 +512,10 @@ fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place
   return plain;
 }
 
-// seals a link with this machine's 32 byte secret key. pairs has room for
-// that many other machines; give each with add. call it after the link's init
-// and before its start. ALPH_GONE when the link is sealed already or the key
-// or the system's random bytes fail.
+// seals a link with this machine's 32 byte secret key. pairs has room for that
+// many other machines; give each with add. call it after the link's init and
+// before its start. ALPH_GONE when the link is sealed already or the key or the
+// system's random bytes fail.
 export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: uint8*,
                                   pairs: AlphPair*, room: Word) -> Word {
   if (link->sealer != 0) {
@@ -542,8 +542,8 @@ export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: ui
   return ALPH_OK;
 }
 
-// the machine whose places start at first holds the secret key of this 32
-// byte public key. ALPH_FULL when there is no room, ALPH_GONE for a bad key.
+// the machine whose places start at first holds the secret key of this 32 byte
+// public key. ALPH_FULL when there is no room, ALPH_GONE for a bad key.
 export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*) -> Word {
   if (p->count == p->room) {
     return ALPH_FULL;

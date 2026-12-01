@@ -1,5 +1,4 @@
-// batches and the machine on one machine: answers, a second batch, other mail
-// and kinds no place runs.
+// batches and the machine on one machine: answers, a second batch, other mail and kinds no place runs.
 
 import "std/io";
 import "alph/actor/actor";

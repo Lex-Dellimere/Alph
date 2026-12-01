@@ -1,19 +1,17 @@
-// limiter: a counting semaphore as an actor, granting permits first come, first
-// served. a holder that releases, crashes or is killed gives its permit back; a
-// waiter that gives up is skipped.
+// limiter: a counting semaphore actor that grants permits in order and takes them back from holders that release, crash or die.
 
 import "std/io";
 import "std/mem";
 import "alph/sys/atomic";
 import "alph/alph";
 
-// holder -> boss: request sent; arg: its number
+// holder to boss: request sent; arg: its number
 const TAG_ASKED: int64 = ALPH_TAG_USER;
-// holder -> boss: granted; arg: its number
+// holder to boss: granted; arg: its number
 const TAG_HELD: int64 = ALPH_TAG_USER + 1;
-// boss -> holder: give the permit back
+// boss to holder: give the permit back
 const TAG_RELEASE: int64 = ALPH_TAG_USER + 2;
-// holder -> boss: release sent; arg: its number
+// holder to boss: release sent; arg: its number
 const TAG_RELEASED: int64 = ALPH_TAG_USER + 3;
 const TAG_CRASH: int64 = ALPH_TAG_USER + 4;
 const TAG_CHECK: int64 = ALPH_TAG_USER + 5;
@@ -98,7 +96,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     b->held_count = b->held_count + 1;
   }
 
-  // holders 0 to 4 ask in turn: two are granted, three wait in order
   if (b->step == 0 && m->tag == TAG_ASKED) {
     if (b->spawned < 5) {
       spawn_holder(ctx, b);
@@ -117,14 +114,12 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // each release grants the oldest waiter: 2, then 3, then 4
   if (b->step == 2 && m->tag == TAG_HELD) {
     expect(m->arg == b->k + 2, "waiters are granted in the order they asked");
     b->k = b->k + 1;
     if (b->k < 3) {
       alph_send(ctx, b->pids[b->k], TAG_RELEASE, 0);
     } else {
-      // holders 3 and 4 hold both permits; 5 to 7 wait
       spawn_holder(ctx, b);
       b->step = 3;
     }
@@ -140,7 +135,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // a holder crashes: its permit goes to waiter 5
   if (b->step == 4 && m->tag == TAG_CHECK) {
     expect(b->held_count == 5, "nothing is granted while no permit is free");
     alph_send(ctx, b->pids[3], TAG_CRASH, 0);
@@ -164,7 +158,6 @@ fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return ALPH_CONTINUE;
   }
 
-  // waiter 6 withdraws; a killed holder's permit then skips it for waiter 7
   if (b->step == 6 && m->tag == TAG_RELEASED) {
     expect(m->arg == 6, "waiter 6 withdrew its request");
     alph_send_after(ctx, 40, ctx->self, TAG_CHECK, 0);

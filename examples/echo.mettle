@@ -1,5 +1,4 @@
-// a tcp echo server and a checking client in one process, with a supervisor per
-// connection.
+// a tcp echo server and a checking client in one process, with a supervisor per connection.
 
 import "std/io";
 import "std/mem";

@@ -1,5 +1,4 @@
-// alph/heal/medic: a repair actor attached to another actor, so a crash keeps
-// its pid and mailbox.
+// alph/heal/medic: a repair actor attached to another actor, so a crash keeps its pid and mailbox.
 
 import "std/mem";
 import "alph/sys/clock";
@@ -18,9 +17,9 @@ export const ALPH_HEAL_FAIL: int64 = 3;
 
 const ALPH_HEAL_RING: int64 = 64;
 
-// one crash, as given to a repair function; valid only during the call. state
-// is the actor's state as the crash left it (repair may change it); message is
-// the one it was handling; repairs counts this period's, this one included.
+// one crash, as given to a repair function; valid only during the call. state is the actor's state
+// as the crash left it (repair may change it); message is the one it was handling; repairs counts
+// this period's, this one included.
 export struct AlphRepair {
   patient: int64;
   reason: int64;
@@ -49,8 +48,7 @@ struct AlphMedic {
   // reset_size bytes of the patient's state at attach time follow.
 }
 
-// fills spec with the defaults (3 repairs per 10000 ms) and the repair
-// function. thread: any.
+// fills spec with the defaults (3 repairs per 10000 ms) and the repair function. thread: any.
 export fn alph_medic_init(spec: AlphMedicSpec*,
                           repair: fn(AlphCtx*, AlphRepair*) -> int64 with alloc, syscall, asm) {
   spec->max_repairs = 3;
@@ -113,11 +111,9 @@ fn alph_medic_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// attaches a medic to the calling actor; ALPH_HEAL_RESET returns to the state
-// at the call, so attach at the end of ALPH_TAG_INIT. spec is copied. returns
-// the medic's pid, or 0 when the node is full or out of memory. while a medic
-// lives, attaching again keeps it; if it dies, the actor runs on and its next
-// crash goes to its supervisor. thread: the actor's own handler.
+// attaches a medic to the calling actor, copying spec; attach at the end of ALPH_TAG_INIT, since
+// ALPH_HEAL_RESET returns to the state at the call. returns the pid, or 0 when full or out of
+// memory. thread: the actor's handler.
 export fn alph_attach_medic(ctx: AlphCtx*, spec: AlphMedicSpec*) -> int64 {
   var total: int64 = (int64)sizeof(AlphMedic) + ctx->state_size;
   var md: AlphMedic* = (AlphMedic*)malloc(total);

@@ -1,5 +1,4 @@
-// ALPH_BOUND and alph_exit_now: bound actors on their own threads, and exits
-// from deep calls.
+// ALPH_BOUND and alph_exit_now: bound actors on their own threads, and exits from deep calls.
 
 import "std/io";
 import "std/thread";
@@ -261,9 +260,8 @@ fn spawn_bound(handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm
   return 0;
 }
 
-// waits for each batch to exit, so the next reuses its schedulers. returns how
-// many started. publish: remember the newest two pids for the hammering
-// threads.
+// waits for each batch to exit so the next reuses its schedulers; returns how many started.
+// publish: remember the newest two pids for the hammering threads.
 fn churn(handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm, count: int64,
          publish: bool) -> int64 {
   var spawned: int64 = 0;
@@ -368,7 +366,6 @@ fn churn_cases() {
   alph_config(&cfg);
   cfg.schedulers = 4;
   cfg.max_actors = 4096;
-  // a node with no bound actors, for comparison.
   expect(alph_node_start(&g_node, &cfg), "B: control node started");
   thread_sleep_ms(20);
   alph_node_halt(&g_node, 0);
@@ -483,9 +480,7 @@ fn churn_cases() {
           "{f_start} -> {f_ctrl} (control node, no bound actors) -> {f_halt}");
 }
 
-// after a burst of blocked bound actors, the watchdog trims spare threads to a
-// few kept. the second burst reuses the kept schedulers, so it opens no more
-// descriptors than the first.
+// after a burst of blocked bound actors the watchdog trims spare threads; a second burst opens no more descriptors.
 
 // threads in this process, from the Threads line of /proc/self/status.
 fn thread_count() -> int64 {
@@ -680,9 +675,8 @@ fn b5_spawner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns 300 bound actors from a handler; the park delay makes each spawn meet
-// a spare. each spawn waits under 1 ms for a spare. the ping gap is printed,
-// not checked, as the host may preempt it.
+// spawns 300 bound actors from a handler; the park delay makes each spawn meet a spare.
+// the ping gap is printed, not checked, as the host may preempt it.
 fn b5_case() {
   var cfg: AlphConfig;
   alph_config(&cfg);

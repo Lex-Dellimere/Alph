@@ -1,5 +1,4 @@
-// alph_io_recv arrival stamps (alph_io_stamps) over loopback tcp.
-// without stamps, both bounds are the time of the read.
+// alph_io_recv arrival stamps (alph_io_stamps) over loopback tcp. without stamps, both bounds are the time of the read.
 
 import "std/io";
 import "std/thread";

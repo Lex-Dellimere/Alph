@@ -1,5 +1,4 @@
-// alph/work/agent: state behind an actor, read and updated one message at a
-// time.
+// alph/work/agent: state behind an actor, read and updated one message at a time.
 
 import "std/mem";
 import "alph/core/mailbox";
@@ -52,9 +51,8 @@ export fn alph_agent_get(ctx: AlphCtx*, agent: int64, timeout_ms: int64) -> int6
   return alph_request(ctx, agent, ALPH_TAG_AGENT_GET, 0, timeout_ms);
 }
 
-// runs f(state, size, arg) inside agent, which may change the state in place.
-// answered by ALPH_TAG_AGENT_DONE, or ALPH_TAG_DOWN if f crashes. returns as
-// alph_request.
+// runs f(state, size, arg) inside agent, which may change the state in place. answered by
+// ALPH_TAG_AGENT_DONE, or ALPH_TAG_DOWN if f crashes. returns as alph_request.
 export fn alph_agent_update(ctx: AlphCtx*, agent: int64, arg: int64, timeout_ms: int64,
                             f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var op: AlphAgentOp;

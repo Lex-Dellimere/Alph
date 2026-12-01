@@ -1,6 +1,4 @@
-// monitors, links and requests that race the exit of their target: each gets
-// exactly one answer. trapping watchers monitor, request and link targets that
-// stop on their own while exiting.
+// monitors, links and requests that race the exit of their target: each gets exactly one answer.
 
 import "std/io";
 import "std/mem";
@@ -253,9 +251,8 @@ fn coordinator(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns a watcher per target in its slice of ter_pids, then sends each target
-// its stop. arg is the slice's first index; the stop lands while the watcher
-// starts on another thread.
+// spawns a watcher per target in its slice of ter_pids, then sends each target its stop.
+// arg is the slice's first index; the stop lands while the watcher starts on another thread.
 fn spawner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag != TER_BATCH) {
     return ALPH_CONTINUE;

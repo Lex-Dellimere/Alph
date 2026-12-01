@@ -1,5 +1,4 @@
-// messages and exits between two actors arrive in the order sent, through links
-// and monitors.
+// messages and exits between two actors arrive in the order sent, through links and monitors.
 
 import "std/io";
 import "std/mem";

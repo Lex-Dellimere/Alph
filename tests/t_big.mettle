@@ -221,7 +221,6 @@ fn main() -> int32 {
   }
   expect(in_use() == 0, "every long buffer is back in its pool ({in_use()} are not)");
 
-// the other machine refuses the first, then these are done here.
   var served: Word = g_m[1].served;
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, BOTH);
@@ -240,8 +239,6 @@ fn main() -> int32 {
   }
   expect(in_use() == 0, "with every long buffer back again ({in_use()} are not)");
 
-// no long buffer on the other machine holds 60,000 bytes, so the kind is shut
-// after one refusal.
   served = g_m[1].served;
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, MUCH);
@@ -253,7 +250,6 @@ fn main() -> int32 {
          "on this machine ({g_batch.by_way[ALPH_CPU]} of {PIECES})");
   expect(g_m[0].seats[1].workers[MUCH] == 0, "and the way there is shut for that kind");
 
-  // jobs done at most once carry their bytes too, over a lossy link.
   g_wrong = 0;
   g_m[0].link.lose = 9;
   g_m[1].link.lose = 11;

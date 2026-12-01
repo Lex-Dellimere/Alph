@@ -1,5 +1,4 @@
-// a sealed link: same-key traffic crosses, and forged, altered and replayed
-// datagrams are refused.
+// a sealed link: same-key traffic crosses, and forged, altered and replayed datagrams are refused.
 
 import "std/io";
 import "std/thread";
@@ -160,9 +159,8 @@ fn main() -> int32 {
   expect(g_b_seal.init(&g_b_link, &key[0]) == ALPH_OK, "B's link is sealed with the same key");
   expect(g_b_seal.init(&g_b_link, &key[0]) == ALPH_GONE, "a link is sealed once");
 
-  // before B starts: beats recorded from a run of B that is long over are
-  // played to A. they are sealed with the right key, but they were said to an
-  // earlier run of A, so B does not count as alive.
+  // before B starts: beats recorded from a long-over run of B are played to A.
+  // they carry the right key but name an earlier run of A, so B does not count as alive.
   expect(g_a_link.start(port_a) == ALPH_OK, "A listens");
   var third: AlphWire;
   var k: Packet;
@@ -208,9 +206,7 @@ fn main() -> int32 {
   g_a.run();
   expect(d.sum == want, "and arrive whole ({d.sum} for {want})");
 
-  // the link counts a message as taken a moment after it hands it to its
-  // actor, and the driver may be here before that: wait, so that the number
-  // given to the note below is the next one.
+  // the link counts a message as taken a moment after it hands it to its actor: wait, so the number given to the note below is the next one.
   thread_sleep_ms(20);
 
   // from the third socket: a note for the driver, made as B would make it.

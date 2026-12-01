@@ -1,5 +1,4 @@
-// tasks, agents and alph_continue: answers, crashes, timeouts, map limits,
-// agent state and message order.
+// tasks, agents and alph_continue: answers, crashes, timeouts, map limits, agent state and message order.
 
 import "std/io";
 import "std/mem";

@@ -1,5 +1,4 @@
-// a crash storm: victims crash together on every scheduler, and each crash ends
-// only its own actor.
+// a crash storm: victims crash together on every scheduler, and each crash ends only its own actor.
 
 import "std/io";
 import "std/mem";

@@ -1,5 +1,4 @@
-// nested supervision trees with static and dynamic supervisors, restarts and
-// shutdown.
+// nested supervision trees with static and dynamic supervisors, restarts and shutdown.
 
 import "std/io";
 import "std/mem";

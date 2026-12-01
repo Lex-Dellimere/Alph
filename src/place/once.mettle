@@ -3,20 +3,20 @@
 
 import "port/port";
 
-// new: do it, then call done or undo.
+// first sight: do it, then call done or undo.
 export const ALPH_ONCE_RUN: Word = 0;
 // done before: answer again with what it gave.
 export const ALPH_ONCE_DONE: Word = 1;
-// being done now: say nothing.
+// being done: say nothing.
 export const ALPH_ONCE_BUSY: Word = 2;
-// an old copy: say nothing.
+// a copy from below the floor: say nothing.
 export const ALPH_ONCE_OLD: Word = 3;
 // not of this asker's run: refuse with ALPH_LOST.
 export const ALPH_ONCE_STRANGER: Word = 4;
 const RUN_BITS: Word = 12;
 
-// eight askers, four jobs each. a ref is a run in the high bits and a number
-// in the low twelve. the way must deliver no message twice.
+// eight askers, four jobs each. a ref is a run in the high bits and a number in
+// the low twelve. the way must deliver no message twice.
 export struct AlphOnce {
   asker: Word[8];
   floor: Word[8];
@@ -46,8 +46,8 @@ export fn AlphOnce_init__ptr(o: AlphOnce*) {
   return -1;
 }
 
-// a new run of refs starts at h and that asker's jobs are forgotten. false when
-// no row is free: say hello again.
+// a fresh run of refs starts at h and that asker's jobs are forgotten. false
+// when no row is free: say hello again.
 export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool {
   var row: Word = alph_once_row(o, from);
   if (row < 0) {
@@ -81,8 +81,8 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool {
   return true;
 }
 
-// what to do with a job: one of the ALPH_ONCE values. for ALPH_ONCE_DONE *out
-// is what the job gave when it was done.
+// what to do with a job: one of the ALPH_ONCE values. for ALPH_ONCE_DONE *out is
+// what the job gave when it was done.
 export fn AlphOnce_seen__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word*) -> Word {
   var row: Word = alph_once_row(o, from);
   if (row < 0 || (Word)(ref >> RUN_BITS) != (Word)(o->floor[row] >> RUN_BITS)) {

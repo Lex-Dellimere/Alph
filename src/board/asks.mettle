@@ -1,5 +1,5 @@
-// a board asks the machine at the other end for work done at most once, such as
-// moving an arm: the asker's side of alph/place/once.
+// a board asks the other machine for work done at most once, such as moving an arm: the asker's
+// side of alph/place/once.
 
 import "port/port";
 import "port/board";
@@ -9,13 +9,13 @@ import "alph/door/words";
 import "alph/place/words";
 
 const ONCE: Word = 1073741824;
-const LAST: Word = 4095;  // a run's last number: a new run starts before it
+const LAST: Word = 4095;  // a run's last number: the next run starts before it
 // such jobs out at once: what the worker remembers of an asker
 const OUT: Word = 4;
 
-// one kind asked for at most once of the machine at the other end of the line,
-// which shares it with AlphBoard_share_once or AlphMachine_once. the actor
-// gives took every message it gets and calls tick a few times a second.
+// one kind asked for at most once of the machine at the other end of the line, which shares it with
+// AlphBoard_share_once or AlphMachine_once. the actor gives took every message it gets and calls
+// tick a few times a second.
 export struct AlphBoardAsks {
   board: AlphBoard*;
   kind: Word;
@@ -47,9 +47,8 @@ export fn AlphBoardAsks_init__ptr(s: AlphBoardAsks*, b: AlphBoard*, kind: Word) 
   }
 }
 
-// every start of the board must use run numbers it never used before, or a copy
-// of an old job still on its way could be taken for a new one: a run begins
-// with a number alph_board_fresh gives.
+// a board restart must not reuse run numbers, or a stale copy of a job still on its way could be
+// taken for a current one: a run begins with a number alph_board_fresh gives.
 fn alph_asks_greet(s: AlphBoardAsks*, a: AlphActor*) {
   var run: Word = (Word)(alph_board_fresh() & 262143);
   if (run == s->run) {
@@ -72,10 +71,9 @@ fn alph_asks_tell(s: AlphBoardAsks*, at: Word, status: Word, out: Word) {
   s->ref[at] = 0;
 }
 
-// asks for one job with `in`, always from the same actor: the worker knows jobs
-// by who asks. returns the job's ref, which took ends, or ALPH_FULL when it
-// cannot go out yet (worker unknown, hello unanswered, or four jobs out): ask
-// again after the next tick or answer.
+// asks for one job with `in`, always from the same actor: the worker knows jobs by who asks.
+// returns the job's ref, which took ends, or ALPH_FULL when it cannot go out yet (worker unknown,
+// hello unanswered, four jobs out): ask again after the next tick or answer.
 export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> Word {
   var b: AlphBoard* = s->board;
   var to: Word = b->helpers[s->kind];
@@ -113,10 +111,9 @@ export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> 
   return next;
 }
 
-// returns how many jobs the message ended, 0 for most: s->told_ref, told_status
-// and told_out say which, how and with what, until the next call. a job ends as
-// ALPH_OK with its out, ALPH_FULL or ALPH_GONE when the worker did not and will
-// not take it, or ALPH_LOST.
+// returns how many jobs the message ended, 0 for most: s->told_ref, told_status and told_out say
+// which, how and with what, until the next call. a job ends as ALPH_OK with its out, ALPH_FULL or
+// ALPH_GONE when the worker did not and will not take it, or ALPH_LOST.
 export fn AlphBoardAsks_took__ptr(s: AlphBoardAsks*, a: AlphActor*, m: AlphMsg*) -> Word {
   s->told = 0;
   if (m->from == 0 || m->from != s->board->helpers[s->kind]) {
@@ -147,17 +144,16 @@ export fn AlphBoardAsks_took__ptr(s: AlphBoardAsks*, a: AlphActor*, m: AlphMsg*)
   } else if (s->resent[at] == 0) {
     alph_asks_tell(s, at, m->arg, 0);
   } else if (m->arg != ALPH_FULL) {
-    // the kind will never be done and this job went out more than once: another
-    // copy may have been taken.
+    // the kind will never be done and this job went out more than once: another copy may have been
+    // taken.
     alph_asks_tell(s, at, ALPH_LOST, 0);
   }
   // refused as full after a second sending: only an answer settles it.
   return s->told;
 }
 
-// call it a few times a second, no more often than four job times: it sends
-// every job out again with the same ref, which the worker answers from memory
-// if done, and says an unanswered hello again.
+// call it a few times a second, no more often than four job times: it resends every job with the
+// same ref, which the worker answers from memory if done, and repeats an unanswered hello.
 export fn AlphBoardAsks_tick__ptr(s: AlphBoardAsks*, a: AlphActor*) {
   var to: Word = s->board->helpers[s->kind];
   var open: bool = false;
@@ -177,9 +173,8 @@ export fn AlphBoardAsks_tick__ptr(s: AlphBoardAsks*, a: AlphActor*) {
   }
 }
 
-// the program's word that the worker is gone: every job out ends as ALPH_LOST,
-// told as took tells, and the next ask says hello again. returns how many jobs
-// that was.
+// the program's word that the worker is gone: every job out ends as ALPH_LOST, told as took tells,
+// and the next ask says hello again. returns how many jobs that was.
 export fn AlphBoardAsks_lost__ptr(s: AlphBoardAsks*) -> Word {
   s->told = 0;
   for i in 0..4 {

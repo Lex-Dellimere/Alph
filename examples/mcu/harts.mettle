@@ -1,10 +1,5 @@
-// both cores of one chip, each counting primes in chunks that the boss hands
-// out.
-//
-//   mettle --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt \
-//       --isa rv32imac --emit-flat harts.bin -I ports/harts -I ports/mcu
-//   qemu-system-riscv32 -M virt -smp 2 -bios none -nographic \
-//       -device loader,file=harts.bin,addr=0x80000000,force-raw=on
+// both cores of one chip, each counting primes in chunks that the boss hands out.
+// mettle --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt --isa rv32imac --emit-flat harts.bin -I ports/harts -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

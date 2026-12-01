@@ -1,6 +1,5 @@
-// polls: a socket or other file descriptor sends a message when it is ready
-// (epoll on linux). handlers never wait: they read and write what can be done
-// now.
+// a socket or other file descriptor sends a message when it is ready (epoll on
+// linux). handlers never wait: they read and write what can be done at once.
 
 import "std/thread";
 import "port/port";
@@ -28,13 +27,13 @@ const EFD_NONBLOCK: int64 = 2048;
 const EEXIST: int64 = -17;
 const ENOENT: int64 = -2;
 
-// one descriptor someone asked about. its ear is the one with its own number
-// when that is free (constant time), otherwise any free ear, found by search.
+// one descriptor someone asked about. its ear is the one with its own number if
+// that is free (constant time), else any free ear, found by search.
 export struct AlphEar {
-  fd: int64;     // -1 while the slot is free
+  fd: int64;  // -1 while the slot is free
   to: Word;
   tag: Word;
-  owed: Word;    // what was ready when its actor had no room for the word
+  owed: Word;  // what was ready when its actor had no room for the word
   // goes up each time the slot is given to a descriptor or taken back
   turn: uint32;
   // the next ear with word owed, -1 for the last, -2 when this one is not among
@@ -51,14 +50,14 @@ export struct AlphPoll {
   epoll: int64;
   thread: int64;
   stopping: int32;
-  born: Word;    // ears set up so far: the ones from here on were never used
+  born: Word;  // ears set up so far: the ones from here on were never used
   strays: Word;  // ears that hold a descriptor other than their own number
   // the first and last ear with word owed, -1 for none
   owing: int32;
   owing_last: int32;
   own: Word;
   rouser: int64;
-  got: int64;    // events the node's sleep ended with, not yet told
+  got: int64;  // events the node's sleep ended with, not yet told
   events: AlphEpollEvent[256];
 }
 
@@ -176,7 +175,7 @@ fn alph_poll_events(p: AlphPoll*, events: AlphEpollEvent*, n: int64) {
     }
     if (e->fd >= 0 && e->turn == events[i].turn && ready != 0) {
       e->owed = (Word)(e->owed | ready);
-      // behind the ones already waiting, so word goes out in its order.
+      // behind the ones already waiting, so word goes out in order.
       if (e->after == -2 && (p->owing >= 0 || !alph_poll_tell(p, e))) {
         alph_poll_owe(p, e);
       }
@@ -238,8 +237,8 @@ export fn AlphPoll_init__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room
   return out;
 }
 
-// as init, for a great many descriptors: an ear is set up when first reached,
-// so the array costs memory only as far as the descriptors go.
+// as init, for a great many descriptors: an ear is set up when first reached, so
+// the array costs memory only as far as the descriptors go.
 export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
                                   room: Word) -> Word {
   p->gate.init();
@@ -352,7 +351,7 @@ fn alph_poll_ask(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word, how: 
   }
   var e: AlphEar* = &p->ears[mine];
   if (e->fd != fd || e->to != to) {
-    // a new descriptor in the slot, or a new actor asking: what was ready for
+    // another descriptor in the slot, or another actor asking: what was ready for
     // the last one is not theirs.
     e->owed = 0;
     e->turn = e->turn + 1;
@@ -371,7 +370,7 @@ fn alph_poll_ask(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word, how: 
     event.events = event.events | EPOLLOUT;
   }
   // handed back with each event: the slot and its turn, so word about a
-  // descriptor the slot no longer holds is dropped.
+  // descriptor the slot has let go of is dropped.
   event.slot = (uint32)mine;
   event.turn = e->turn;
   var done: int64 = syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_MOD, fd, (int64)&event);

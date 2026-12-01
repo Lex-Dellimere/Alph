@@ -1,15 +1,6 @@
-// a camera's frames smoothed on a boss's cores, on a helper's cores, and on the
-// helper's gpu.
-//
-// with no arguments two machines run in this one process:
-//
-//   mettle --build -s --release examples/frames.mettle -I ports/host -o frames
-//   ./frames
-//
-// on two computers, each with the other's address:
-//
-//   ./frames helper 192.168.1.10
-//   ./frames boss 192.168.1.20
+// a camera's frames smoothed on a boss's cores, on a helper's cores and on the helper's gpu.
+// mettle --build -s --release examples/frames.mettle -I ports/host -o frames
+// no arguments runs two machines in one process; on two computers each takes the other's address: ./frames helper 192.168.1.10 and ./frames boss 192.168.1.20
 
 import "std/io";
 import "std/gpu";

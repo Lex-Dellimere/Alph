@@ -1,5 +1,4 @@
-// alph_outq_send: queued writes go out at the end of a run, checked over socket
-// pairs.
+// alph_outq_send: queued writes go out at the end of a run, checked over socket pairs.
 
 import "std/io";
 import "std/thread";
@@ -83,9 +82,8 @@ fn taker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// reads frames until want arrive, the stream ends, or about 2 s pass. returns
-// the frames read. *eof is set at the end of the stream. *order is false when
-// ids are out of order, markers (id -1) excepted.
+// reads frames until want arrive, the stream ends or 2 s pass; returns the count.
+// *eof is set at stream end, *order is false when ids are out of order (markers, id -1, excepted).
 fn read_frames(fd: int64, want: int64, eof: bool*, order: bool*, last_marker: bool*) -> int64 {
   var buf: uint8[4096];
   var have: int64 = 0;
@@ -174,9 +172,7 @@ fn main() -> int32 {
   var order: bool = true;
   var marker: bool = false;
 
-// 20 sends in one handler reach the peer in order, in one write. a
-// SOCK_SEQPACKET pair keeps one packet per write, so the packets read are the
-// writes made.
+// 20 sends in one handler reach the peer in order, in one write; a SEQPACKET pair keeps one packet per write.
   pair_of(&fds[0], 5);  // SOCK_SEQPACKET
   var w1: int64 = start(&fds[0]);
   g_mode = 0;

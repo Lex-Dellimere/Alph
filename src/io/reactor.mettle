@@ -1,5 +1,4 @@
-// alph/io/reactor: an event loop for one thread: fds, nanosecond timers and
-// wakes from any thread.
+// alph/io/reactor: an event loop for one thread: fds, nanosecond timers and wakes from any thread.
 
 import "std/mem";
 import "alph/sys/atomic";
@@ -51,8 +50,7 @@ const ALPH_RX_BATCH: int64 = 256;
 const ALPH_SYS_TIMERFD_CREATE: int64 = 283;
 const ALPH_SYS_TIMERFD_SETTIME: int64 = 286;
 
-// a timer id is its slot plus a generation, so cancelling a timer that already
-// fired does nothing.
+// a timer id is its slot plus a generation, so cancelling a timer that already fired does nothing.
 struct AlphRxTimer {
   deadline: int64;  // CLOCK_MONOTONIC, ns
   data: int64;
@@ -199,8 +197,7 @@ fn alph_rx_arm_timerfd(r: AlphReactor*, deadline: int64) {
   r->armed = deadline;
 }
 
-// returns false when the kernel refuses an epoll set or eventfd, or memory runs
-// out.
+// returns false when the kernel refuses an epoll set or eventfd, or memory runs out.
 export fn alph_rx_init(r: AlphReactor*) -> bool {
   memset((rawptr)r, 0, (int64)sizeof(AlphReactor));
   r->sigfd = -1;
@@ -240,10 +237,9 @@ fn alph_rx_need_timerfd(r: AlphReactor*) -> bool {
   return true;
 }
 
-// readies the reactor for its next owner, keeping its descriptors open: drops
-// every timer, disarms the timerfd, drains a pending wake. a late wake from a
-// thread still holding the reactor lands harmlessly, as an open descriptor is
-// never reused for another file.
+// readies the reactor for its next owner with descriptors kept open: drops timers, disarms the
+// timerfd, drains a wake. a late wake from a thread still holding it is harmless: an open
+// descriptor is never reused.
 export fn alph_rx_reset(r: AlphReactor*) {
   while (r->heap_len > 0) {
     alph_rx_drop(r, alph_rx_heap_at(r, 0));
@@ -290,10 +286,9 @@ fn alph_rx_bits(events: int64, mode: int64) -> int64 {
   return bits;
 }
 
-// starts watching fd for events (ALPH_RX_READ, ALPH_RX_WRITE,
-// ALPH_RX_PEER_CLOSED; errors and hang-ups always come), armed by mode. data
-// comes back in each event and must not be negative. returns 0 or a negative
-// errno: -17 when fd is already watched, -1 for a regular file.
+// starts watching fd for ALPH_RX_READ, _WRITE and _PEER_CLOSED (errors and hang-ups always come),
+// armed by mode. data is returned with each event and must not be negative. returns 0 or -errno:
+// -17 when already watched, -1 for a regular file.
 export fn alph_rx_add(r: AlphReactor*, fd: int64, events: int64, mode: int64,
                       data: int64) -> int64 {
   return alph_sys_epoll_ctl(r->epfd, ALPH_EPOLL_CTL_ADD, fd, alph_rx_bits(events, mode), data);
@@ -368,9 +363,8 @@ export fn alph_rx_timers(r: AlphReactor*) -> int64 {
   return r->heap_len;
 }
 
-// wakes the reactor: its current or next alph_rx_wait returns an ALPH_RX_WAKE
-// event; many wakes before a wait make one. thread: any, the one call another
-// thread may make.
+// wakes the reactor: its current or next alph_rx_wait returns an ALPH_RX_WAKE event; many wakes
+// make one. thread: any, the only call another thread may make.
 export fn alph_rx_wake(r: AlphReactor*) {
   if (alph_atomic_cas(&r->woken, 0, 1) == 0) {
     var one: int64 = 1;
@@ -378,10 +372,9 @@ export fn alph_rx_wake(r: AlphReactor*) {
   }
 }
 
-// delivers signals (mask bit n for signal n, such as 1 << 28 for sigwinch) as
-// ALPH_RX_SIGNAL events. they are blocked for the calling thread: call this
-// before starting other threads, which inherit the block. returns false when
-// the kernel refuses.
+// delivers signals (mask bit n for signal n, 1 << 28 for sigwinch) as ALPH_RX_SIGNAL events. blocks
+// them for the calling thread, so call it before starting threads that inherit the block. returns
+// false when the kernel refuses.
 export fn alph_rx_signals(r: AlphReactor*, mask: int64) -> bool {
   // the kernel's sigset puts signal n at bit n minus 1.
   var set: int64 = mask >> 1;
@@ -422,11 +415,9 @@ fn alph_rx_fire(r: AlphReactor*, out: AlphRxEvent*, n: int64, cap: int64) -> int
   return k;
 }
 
-// waits until something happens or timeout_ns passes (-1: no limit; 0: only
-// look), filling out with up to cap events. returns the count, 0 on a timeout,
-// or a negative errno (-4: a signal handler interrupted the wait). timers fire
-// to the nanosecond: epoll_pwait2 (a timerfd before linux 5.11) takes the
-// deadline, with timer slack 1 ns.
+// waits until something happens or timeout_ns passes (-1: no limit; 0: only look), filling out with
+// up to cap events. returns the count, 0 on a timeout, or -errno (-4: a signal interrupted). timers
+// fire to the nanosecond.
 export fn alph_rx_wait(r: AlphReactor*, out: AlphRxEvent*, cap: int64, timeout_ns: int64) -> int64 {
   if (cap <= 0) {
     return 0;
@@ -448,8 +439,8 @@ export fn alph_rx_wait(r: AlphReactor*, out: AlphRxEvent*, cap: int64, timeout_n
     room = ALPH_RX_BATCH;
   }
   if (r->pwait2 == 0) {
-    // a sleeping hrtimer is late by the thread's timer slack, 50 us by default;
-    // the timerfd never was.
+    // a sleeping hrtimer is late by the thread's timer slack (50 us by default); the timerfd never
+    // was.
     syscall(ALPH_SYS_PRCTL, ALPH_PR_SET_TIMERSLACK, 1, 0, 0, 0);
     r->pwait2 = 1;
   }

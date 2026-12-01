@@ -1,5 +1,4 @@
-// a serial line opened on a pseudo-terminal carries every byte, both ways,
-// unchanged.
+// a serial line opened on a pseudo-terminal carries every byte, both ways, unchanged.
 
 import "std/io";
 import "port/serial";

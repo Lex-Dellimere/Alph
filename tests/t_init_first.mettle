@@ -1,5 +1,4 @@
-// ALPH_TAG_INIT is the first message every actor gets, even when signals arrive
-// earlier. a kill sent right after a spawn still lets the child run INIT first.
+// ALPH_TAG_INIT is the first message every actor gets, even when signals arrive earlier. a kill sent right after a spawn still lets the child run INIT first.
 
 import "std/io";
 import "std/thread";

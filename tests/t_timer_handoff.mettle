@@ -1,5 +1,4 @@
-// timers handed to scheduler 0 when a scheduler stops, and compaction lets idle
-// schedulers sleep.
+// timers handed to scheduler 0 when a scheduler stops, and compaction lets idle schedulers sleep.
 
 import "std/io";
 import "std/thread";
@@ -20,9 +19,7 @@ const BEAT: int64 = ALPH_TAG_USER + 9;
 const MS: int64 = 1000000;
 const NTIMERS: int64 = 320;
 
-// the most voluntary context switches the three sleeping schedulers of c3 may
-// make in 300 ms. a scheduler that woke for every deadline would make about 40,
-// so this limit catches it.
+// the most voluntary context switches c3's three sleeping schedulers may make in 300 ms; one that woke for every deadline would make about 40.
 const C3_CTXSW_LIMIT: int64 = 10;
 
 var g_node: AlphNode;
@@ -247,9 +244,7 @@ fn c2_bound(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// the node looks at its load only when a scheduler ends a stretch of work, so a
-// node with no work never compacts. a tick every 3 ms is the lightest work
-// there is, and gives compaction its looks.
+// the node looks at its load only when a scheduler ends a stretch of work, so a tick every 3 ms gives compaction its looks.
 fn heartbeat(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (alph_atomic_load(&g_beating) != 0) {
     alph_send_after(ctx, 3, ctx->self, BEAT, 0);
@@ -257,9 +252,7 @@ fn heartbeat(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// 20 timers of 200 + 10 k + idx ms, idx 0 to 15, so no two are due together: a
-// burst of messages would make the node activate another scheduler. each
-// records how late it came.
+// 20 timers of 200 + 10 k + idx ms, idx 0 to 15, so no two are due together; each records how late it came.
 struct C3State {
   idx: int64;
 }

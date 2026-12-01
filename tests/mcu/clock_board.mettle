@@ -1,5 +1,4 @@
-// a board that stamps its work with its own clock, for
-// tests/mcu/clock_host.mettle.
+// a board that stamps its work with its own clock, for tests/mcu/clock_host.mettle.
 
 import "port/board";
 import "port/alarm";

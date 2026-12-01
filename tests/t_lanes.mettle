@@ -1,6 +1,4 @@
-// timer lanes: timers of one span fall due in start order from a fifo per span.
-// a ninth span goes to the heap, stopped timers leave no trace, and part A runs
-// on one scheduler.
+// timer lanes: timers of one span fall due in start order from a fifo per span; a ninth span goes to the heap.
 import "std/io";
 import "std/thread";
 import "alph/sys/atomic";
@@ -140,8 +138,7 @@ fn a3_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// GO 1 cancels a timer at once; GO 2 lets one fall due, then cancels it.
-// both start an uncancelled control timer.
+// GO 1 cancels a timer at once; GO 2 lets one fall due, then cancels it. both start an uncancelled control timer.
 fn a4_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     if (m->arg == 1) {

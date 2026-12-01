@@ -1,5 +1,4 @@
-// runs five shell commands as child processes, two at a time, through a
-// limiter.
+// runs five shell commands as child processes, two at a time, through a limiter.
 
 import "std/io";
 import "std/mem";

@@ -12,7 +12,7 @@ import "alph/core/queue";
 import "alph/core/mailbox";
 import "alph/core/heap";
 
-// exit reasons, carried in m->arg of EXIT and DOWN. yours start at
+// exit reasons, carried in m->arg of EXIT and DOWN; yours start at
 // ALPH_REASON_USER.
 //
 //   ALPH_NORMAL        a clean exit; links ignore it
@@ -21,7 +21,6 @@ import "alph/core/heap";
 //   ALPH_NOPROC        the actor was already gone
 //   ALPH_CRASHED       a trap or fault in the handler; failed checks are caught
 //                      only in programs built with -s
-
 //   ALPH_SHUTDOWN      an orderly stop, from a supervisor
 //   ALPH_NOCONNECTION  the actor was on another node, and the connection is gone
 export const ALPH_NORMAL: int64 = 0;
@@ -37,14 +36,14 @@ export const ALPH_REASON_USER: int64 = 100;
 //
 //   ALPH_TAG_INIT       first message; from = parent (0 if none); arg = restarts
 //                       so far under a supervisor, else 0
-//   ALPH_TAG_BUSY       a request the server shed for waiting too long; ref = the
-//                       request's
+//   ALPH_TAG_BUSY       a request the server shed for waiting too long; ref = that
+//                       request
 //   ALPH_TAG_EXIT       a linked actor exited (alph_trap_exits on); from = it,
 //                       arg = reason
 //   ALPH_TAG_DOWN       a monitored actor exited; from = it, ref = the monitor,
 //                       arg = reason
-//   ALPH_TAG_TIMEOUT    a request got no reply in time; ref = the request,
-//                       arg = the server
+//   ALPH_TAG_TIMEOUT    a request got no reply in time; ref = the request, arg =
+//                       the server
 //   ALPH_TAG_CRASHED    to a medic: its patient crashed; from = it, arg = reason
 //   ALPH_TAG_IO         an armed handle is ready; ref = the handle, arg =
 //                       ALPH_IO_ bits
@@ -67,15 +66,15 @@ export const ALPH_TAG_LINKED: int64 = 26;
 export const ALPH_TAG_UNLINKED: int64 = 27;
 export const ALPH_TAG_USER: int64 = 100;
 
-// what a handler returns. to exit, return alph_stop(ctx, reason), not ALPH_STOP
-// itself. a handler must not block or loop without bound: a scheduler switches
-// actors only between handlers.
+// what a handler returns. to exit, return alph_stop(ctx, reason) instead of
+// ALPH_STOP. a handler must not block or loop without bound: a scheduler
+// switches actors only between handlers.
 export const ALPH_CONTINUE: int64 = 0;
 export const ALPH_STOP: int64 = 1;
 
 // what sending returns; all but ALPH_SENT mean nothing was sent.
 //
-//   ALPH_SENT   in the receiver's mailbox
+//   ALPH_SENT   delivered to the receiver's mailbox
 //   ALPH_FULL   the receiver's mailbox is full
 //   ALPH_GONE   the receiver has exited
 //   ALPH_NOMEM  no memory for a large payload
@@ -97,12 +96,11 @@ export const ALPH_IO_OUT: int64 = 4;
 export const ALPH_IO_ERR: int64 = 8;
 export const ALPH_IO_HUP: int64 = 16;
 
-// what alph_io_read, alph_io_write and alph_tcp_accept return when they would
-// have to wait: arm the handle and retry on ALPH_TAG_IO.
+// returned by alph_io_read, alph_io_write and alph_tcp_accept when they would
+// block: arm the handle and retry on ALPH_TAG_IO.
 export const ALPH_IO_AGAIN: int64 = -11;
 
-// flags for alph_tcp_listen: ALPH_TCP_REUSEPORT lets several listeners share a
-// port.
+// flag for alph_tcp_listen: lets several listeners share a port.
 export const ALPH_TCP_REUSEPORT: int64 = 1;
 
 // spawn flags; combine with |.
@@ -110,9 +108,9 @@ export const ALPH_TCP_REUSEPORT: int64 = 1;
 //   ALPH_LINK     link the new actor to the caller
 //   ALPH_MONITOR  the caller monitors the new actor
 //   ALPH_BOUND    the new actor gets a thread of its own and may block
-//   ALPH_PROXY    stands for an actor on another node (alph/net/dist): it may
-//                 trap ALPH_KILL, hears ALPH_TAG_LINKED and ALPH_TAG_UNLINKED,
-//                 and gets replies whatever their ref
+//   ALPH_PROXY    stands for an actor on another node (alph/net/dist); may trap
+//                 ALPH_KILL, gets ALPH_TAG_LINKED and ALPH_TAG_UNLINKED, and
+//                 accepts replies whatever their ref
 export const ALPH_LINK: int64 = 1;
 export const ALPH_MONITOR: int64 = 2;
 export const ALPH_BOUND: int64 = 4;
@@ -143,11 +141,11 @@ const ALPH_MSG_REQUEST: int64 = 1;
 const ALPH_MSG_REPLY: int64 = 2;
 
 const ALPH_BUDGET: int64 = 64;
-// why an actor moved to another scheduler (alph_place). a steal or a drain
-// always happens. optional moves (rehome, isolate) are damped as bgp damps
-// flapping routes (rfc 2439): every move adds ALPH_FLAP_UNIT to the actor's
-// penalty, which halves every ALPH_FLAP_HALF_NS; above ALPH_FLAP_CUT optional
-// moves stop until it decays below ALPH_FLAP_REUSE.
+// why an actor moved schedulers (alph_place). steals and drains always happen.
+// optional moves (rehome, isolate) are damped like bgp route flaps (rfc 2439):
+// each move adds ALPH_FLAP_UNIT to a penalty that halves every
+// ALPH_FLAP_HALF_NS; above ALPH_FLAP_CUT optional moves stop until it falls
+// below ALPH_FLAP_REUSE.
 const ALPH_PLACE_STEAL: int64 = 0;
 const ALPH_PLACE_DRAIN: int64 = 1;
 const ALPH_PLACE_REHOME: int64 = 2;
@@ -157,81 +155,78 @@ const ALPH_FLAP_UNIT: int64 = 1024;
 const ALPH_FLAP_HALF_NS: int64 = 50000000;
 const ALPH_FLAP_CUT: int64 = 3072;
 const ALPH_FLAP_REUSE: int64 = 1536;
-// decision log entries per scheduler (4 words each: time, what, a, b).
+// decision log entries per scheduler, 4 words each: time, what, a, b.
 const ALPH_DLOG: int64 = 64;
-// an actor's optional moves stop: a = pid, b = penalty
+// an actor's optional moves stopped: a = pid, b = penalty
 const ALPH_DLOG_DAMPED: int64 = 16;
-// the descriptor limit was raised: a = old soft limit, b = new
+// the descriptor limit was raised: a = old soft limit, b = new limit
 const ALPH_DLOG_NOFILE: int64 = 17;
-// spare bound threads kept parked: at least ALPH_BOUND_KEEP, or the recent peak
-// of bound actors (halved every ALPH_BOUND_DECAY_NS). threads past it end;
-// their schedulers stay, cold, with their descriptors.
+// parked spare bound threads kept: at least ALPH_BOUND_KEEP, or the recent peak
+// of bound actors (halved every ALPH_BOUND_DECAY_NS). threads past that end;
+// their schedulers stay cold, with their descriptors.
 const ALPH_BOUND_KEEP: int64 = 8;
 const ALPH_BOUND_DECAY_NS: int64 = 500000000;
-// a bound actor waits up to this long for a spare on its way before opening a
-// scheduler: the wait averages 1 to 2 us (71 us worst, in 20K racing spawns), a
-// thread start 28 to 34 us. a handler on a shared scheduler waits at most
-// ALPH_BOUND_WAIT_HANDLER_NS, since every actor queued there waits with it.
+// how long a bound spawn waits for a spare that is about to park before it
+// starts a thread (a start costs about 30 us). a spawn from a handler on a
+// shared scheduler waits at most ALPH_BOUND_WAIT_HANDLER_NS, since every actor
+// queued there waits too.
 const ALPH_BOUND_WAIT_NS: int64 = 2000000;
 const ALPH_BOUND_WAIT_HANDLER_NS: int64 = 30000;
-// an actor's run also ends once it has taken this long (checked every 4
-// messages): 64 messages of 20 us would hold a scheduler for a millisecond.
+// an actor's run also ends after this long, checked every 4 messages.
 const ALPH_RUN_NS: int64 = 100000;
-// signals an actor handles before its next message; the rest wait. a handler
-// can queue more (an alph_io_arm that reports at once), and an unbounded drain
-// would never end the run nor let the scheduler see a halt.
+// signals an actor handles before its next message. a handler can queue more
+// (an alph_io_arm that reports at once), so an unbounded drain would never end
+// the run or let the scheduler see a halt.
 const ALPH_SIGNALS_PER_STEP: int64 = 16;
-// messages cheaper than this on average are checked against ALPH_RUN_NS every
-// 4; costlier ones after each.
+// messages averaging under this are checked against ALPH_RUN_NS every 4, dearer
+// ones after each.
 const ALPH_CHEAP_NS: int64 = 2000;
-// alph_outq_send writes before the end of the run once this much is held.
+// alph_outq_send writes before the run ends once it holds this much.
 export const ALPH_OUTQ_HOLD_BYTES: int64 = 16384;
 export const ALPH_OUTQ_HOLD_SENDS: int64 = 32;
 const ALPH_SHED_IDLE: int64 = 0;
 const ALPH_SHED_ARMING: int64 = 1;
 const ALPH_SHED_DROPPING: int64 = 2;
 const ALPH_SHED_POP_NS: int64 = 100000;
-// the watchdog's pause between looks: ALPH_SYSMON_NS after it acted, doubling
-// while it finds nothing, up to ALPH_SYSMON_BUSY_NS while actors run (stuck
-// work waits at most about twice that) and ALPH_SYSMON_IDLE_NS while none do.
+// the watchdog's pause: ALPH_SYSMON_NS after it acted, doubling while it finds
+// nothing, up to ALPH_SYSMON_BUSY_NS while actors run (stuck work waits about
+// twice that) and ALPH_SYSMON_IDLE_NS while none do.
 const ALPH_SYSMON_NS: int64 = 100000;
 const ALPH_SYSMON_BUSY_NS: int64 = 5000000;
 const ALPH_SYSMON_IDLE_NS: int64 = 50000000;
-// a scheduler out of work spins only while at least this many of its last 1024
-// spins found work: below it, spinning costs more than the sleeps it saves.
+// an idle scheduler spins only while at least this many of its last 1024 spins
+// found work; below that, spinning costs more than the sleeps it saves.
 const ALPH_SPIN_HITS: int64 = 256;
 const ALPH_SHARE_WAKE: int64 = 8;
 // a busy scheduler looks at its sockets at least this often
 const ALPH_IO_POLL_NS: int64 = 100000;
-// an awake scheduler that has not looked at its sockets for this long has
-// probably been paused by the os; a spinning one looks for it.
+// an awake scheduler that has not polled its sockets this long was probably
+// paused by the os; a spinning one checks for that.
 const ALPH_RESCUE_NS: int64 = 1000000;
 
-// compaction: every ALPH_BALANCE_NS the node sums how long its schedulers were
-// busy and keeps as many active as make each busy about ALPH_BUSY_PCT percent.
-// more are activated at once; fewer after ALPH_SHRINK_AFTER looks in a row
-// asked for fewer.
+// every ALPH_BALANCE_NS the node sums scheduler busy time and keeps enough
+// schedulers active to make each about ALPH_BUSY_PCT percent busy. more
+// activate at once; fewer only after ALPH_SHRINK_AFTER looks in a row.
 const ALPH_BALANCE_NS: int64 = 10000000;
 const ALPH_BUSY_PCT: int64 = 50;
 const ALPH_SHRINK_AFTER: int64 = 5;
-// a scheduler with at least ALPH_RISE_QLEN actors waiting and nobody idle to
-// share with activates one more at once (as beam's wakeup_other), at most once
-// per ALPH_RISE_NS.
+// a scheduler with ALPH_RISE_QLEN actors waiting and no idle scheduler to share
+// with activates one more, at most once per ALPH_RISE_NS.
 const ALPH_RISE_QLEN: int64 = 4;
 const ALPH_RISE_NS: int64 = 100000;
 
 const ALPH_NS_PER_MS: int64 = 1000000;
 
 // epoch reclamation: memory a lock-free reader may hold is retired, then freed
-// once every shared scheduler has been between handlers (or asleep) since.
-// retire lists past this length are reclaimed at once.
+// once every shared scheduler has been between handlers or asleep since. a
+// retire list past this length is reclaimed at once.
 const ALPH_RETIRE_BATCH: int64 = 1024;
 
-// registry kinds, for alph_node_reg_new.
+// registry kinds for alph_node_reg_new.
 export const ALPH_REG_UNIQUE: int64 = 0;     // a key has at most one holder
 export const ALPH_REG_DUPLICATE: int64 = 1;  // a key may have many holders
 
-// one holder of a registry key, as alph_reg_lookup returns it.
+// one holder of a registry key.
 export struct AlphRegEntry {
   pid: int64;
   value: int64;
@@ -241,24 +236,25 @@ export struct AlphRegEntry {
 //
 //   schedulers    scheduler threads; default: one per cpu
 //   max_actors    actors alive at once; default 65536
-//   mailbox_size  messages a mailbox holds before senders get ALPH_FULL (unless
-//                 the actor sets alph_mailbox_limit); default 64
+//   mailbox_size  messages a mailbox holds before senders get ALPH_FULL, unless
+//                 the actor sets alph_mailbox_limit; default 64
 //   stack_size    bytes of stack per scheduler, which bounds handler call depth;
 //                 default 1 MiB
 //   heap_limit    bytes one actor's heap may hold, state included; past it
-//                 alph_alloc returns 0 and spawning fails. 0 (default) is no limit
+//                 alph_alloc returns 0 and spawning fails. 0 (default) is none
 //   max_handles   io handles open at once; default 65536
 //   signals       os signals the node takes over, as bits (1 << ALPH_SIGINT);
 //                 default 0. see alph_node_signals
 //   spin_us       how long an idle scheduler checks for work before it sleeps;
 //                 default 2. 0 sleeps at once
-//   crash_reports 1 prints the full report (stack trace) for every actor crash;
-//                 default 0, as a report costs about 60 us of scheduler time
-//   mem_decay_ms  how long memory freed by actor heaps stays committed before a
-//                 wholly free slab goes back to the system; default 10000. 0 keeps it
-//   keep_fd_limit 1 leaves the limit on open descriptors as it is. default 0
-//                 raises the soft limit to the hard one, since a low soft default
-//                 (often 1024) turns accept into EMFILE. children get the old limit back
+//   crash_reports 1 prints the stack trace for every actor crash, which costs
+//                 about 60 us of scheduler time; default 0
+//   mem_decay_ms  how long a wholly free slab of actor-heap memory stays
+//                 committed before it goes back to the system; default 10000,
+//                 0 keeps it
+//   keep_fd_limit 1 leaves the open-descriptor limit alone; default 0 raises
+//                 the soft limit to the hard one (a soft limit of 1024 makes
+//                 accept fail with EMFILE). children get the old limit back
 export struct AlphConfig {
   schedulers: int64;
   max_actors: int64;
@@ -286,12 +282,12 @@ export struct AlphConfig {
 //   isolated          actors cut short twice and moved to a scheduler of their own
 //   stolen            actors an idle scheduler took from another's queue
 //   moves_held        optional moves refused by flap damping
-//   io_hup_rearms     arms answered at once with a hang-up or error already reported
+//   io_hup_rearms     arms answered at once with an already reported hang-up or error
 //   timers_heaped     timers no lane took, which went to the timer heap
-//   isolate_no_spare  isolations wanted with every scheduler awake and active
-//   bound_waits       bound spawns that waited for a spare on its way
+//   isolate_no_spare  isolations wanted with no spare scheduler
+//   bound_waits       bound spawns that waited for a spare about to park
 //   bound_wait_max_ns the longest of those waits
-//   mem_purged        bytes of actor-heap memory given back since the process started
+//   mem_purged        bytes of actor-heap memory returned to the system
 //   timers_handed     times a scheduler handed its timers to scheduler 0
 export struct AlphStats {
   live: int64;
@@ -317,8 +313,8 @@ export struct AlphStats {
   bound_wait_max_ns: int64;
 }
 
-// a node: declare one, start it with alph_node_start, and keep it in place
-// until alph_node_wait returns.
+// a node: start it with alph_node_start; it must not move until alph_node_wait
+// returns.
 export struct AlphNode {
   procs: int64;
   capacity: int64;
@@ -339,32 +335,31 @@ export struct AlphNode {
   heap_limit: int64;
   stack_size: int64;
   bound_list: int64;    // bound schedulers running an actor
-  // bound schedulers whose actor exited, their threads parked for the next one
+  // bound schedulers whose actor exited, threads parked for the next one
   bound_spare: int64;
   bound_dead: int64;    // bound schedulers whose thread ended, not yet joined
-  // bound schedulers whose thread ended (trimmed), kept with their descriptors,
-  // never freed
+  // bound schedulers whose thread ended; kept with their descriptors, never freed
   bound_cold: int64;
-  bound_unjoined: int64; // cold ones whose thread is not joined yet
+  bound_unjoined: int64; // cold ones not yet joined
   bound_live: int64;
   bound_warm: int64;    // spares with a parked thread
-  // trimmed spares whose thread has not reached the cold list yet
+  // trimmed spares not yet on the cold list
   bound_ending: int64;
-  // bound schedulers whose actor exited and that have not parked yet
+  // bound schedulers whose actor exited and that have not parked
   bound_parking: int64;
   bound_waits: int64;
   bound_wait_max: int64; // the longest such wait (ns)
-  bound_peak: int64;    // the most bound actors lately live at once, decaying
+  bound_peak: int64;    // recent peak of live bound actors, decaying
   bound_peak_at: int64;
   mem_decay: int64;     // AlphConfig.mem_decay_ms in 100 ms epochs, 0 never
   purge_at: int64;
-  // lane blocks no scheduler keeps, chained by their first word (never freed)
+  // unowned lane blocks, chained by their first word; never freed
   lane_pool: int64;
   lane_pool_lock: int64;
   sysmon: AlphThread;
   sysmon_handle: int64;
   sysmon_word: int64;   // futex word it sleeps on; bumped to wake it
-  // 1 while it sleeps long because nothing ran: work starting wakes it
+  // 1 while it sleeps long because nothing ran
   sysmon_idle: int64;
   bound_lock: int64;
   ios: int64;           // AlphIoSlot table
@@ -387,31 +382,31 @@ export struct AlphNode {
   hungry: int64;
   spinners: int64;
   max_spinners: int64;
-  // schedulers 0..active-1 take new work; the rest drain and sleep
+  // schedulers below active take new work; the rest drain and sleep
   active: int64;
-  balance_at: int64;    // when the next look at the load is due (ns)
+  balance_at: int64;    // next load check (ns)
   balance_lock: int64;
   balanced: int64;
-  // looks in a row that asked for fewer active schedulers
+  // consecutive load checks that wanted fewer schedulers
   low_streak: int64;
   low_max: int64;
-  rise_at: int64;       // when a busy scheduler last activated another (ns)
+  rise_at: int64;       // last activation by a busy scheduler (ns)
   shed: int64;
-  // unused: moves are counted per scheduler (alph_place)
+  // unused; moves are counted per scheduler
   rehomed: int64;
-  moves_other: int64;   // moves made from a thread that is no scheduler
+  moves_other: int64;   // moves made from a non-scheduler thread
   rescued: int64;
   refused: int64;
   sysmon_looks: int64;
   io_demoted: int64;
-  // CLOCK_REALTIME minus CLOCK_MONOTONIC (ns), refreshed by the watchdog
+  // CLOCK_REALTIME minus CLOCK_MONOTONIC (ns), set by the watchdog
   rt_offset: int64;
   yields: int64;
   isolated: int64;
   io_hup_rearms: int64;
   timers_handed: int64;
   epoch: int64;         // bumped by every retire
-  // pairs: block (bit 0 set: a plain block, else an AlphEntry*), epoch
+  // pairs of block (bit 0 set for a plain block, else an AlphEntry*) and epoch
   retired: AlphVec;
   retire_lock: int64;
 }
@@ -447,7 +442,7 @@ struct AlphSignal {
   arg: int64;
   tag: int64;
   mark: int64;  // exits and downs: the receiver's mailbox fill when sent
-  // a pending timer whose ref was dropped: freed when due, never delivered
+  // timer whose ref was dropped: freed when due, never delivered
   dead: int64;
 }
 
@@ -469,51 +464,50 @@ struct AlphProc {
   mailbox: AlphMailbox;
   signals: AlphQueue;
   links: AlphVec;
-  mon_refs: AlphVec;      // monitors on this actor: ref
-  mon_watchers: AlphVec;  //   and who watches
+  mon_refs: AlphVec;      // refs of monitors on this actor
+  mon_watchers: AlphVec;  // and who holds each
   // refs this actor waits on: monitors, requests, timers
   ref_ids: AlphVec;
-  ref_pids: AlphVec;      //   and the actor each one watches, or 0
-  ref_timers: AlphVec;    //   and its pending timer (an AlphSignal*), or 0
+  ref_pids: AlphVec;      // the actor each ref watches, or 0
+  ref_timers: AlphVec;    // its pending timer (an AlphSignal*), or 0
   // the actor exited: senders answer their own late signals
   sig_closed: int64;
   // alph_mailbox_shed: longest wait wanted (ns), 0 when off
   shed_target: int64;
-  // how long waits must stay above it before shedding (ns)
+  // ns waits must stay above target before shedding starts
   shed_interval: int64;
-  // when shedding may start, if waits are above target; else 0
+  // when shedding may start while waits are above target, else 0
   shed_above: int64;
-  shed_casts: int64;      // 1: plain sends may be shed too, not only requests
-  // published by the server for its requesters, written only when they change:
-  // ALPH_SHED_IDLE, _ARMING (waits above target) or _DROPPING
+  shed_casts: int64;      // 1: plain sends are shed too, not only requests
+  // ALPH_SHED_IDLE, _ARMING or _DROPPING; the server writes it on change for
+  // its requesters to read
   shed_state: int64;
-  // when it last took a message while not idle (ns, updated every 100 us at
-  // most)
+  // last message taken while not idle (ns), updated at most every 100 us
   shed_pop_at: int64;
-  // spawned and INIT not yet handled: it goes before any signal
+  // spawned and INIT not yet handled: INIT goes before any signal
   fresh: int64;
-  // its runs in a row cut short for time: 2 or more, and it is cpu-bound
+  // consecutive runs cut short for time; 2 or more marks it cpu-bound
   cut_streak: int64;
-  // when its flap penalty was last decayed (ns), 0 if never
+  // last flap decay (ns), 0 if never
   placed_at: int64;
-  // the penalty for moving, ALPH_FLAP_UNIT per move, decaying
+  // flap penalty: ALPH_FLAP_UNIT per move, decaying
   flap: int64;
-  damped: int64;          //   1 while optional moves are held back
-  // held while a late signal queue is drained, and at reuse
+  damped: int64;          // 1 while optional moves are held back
+  // held while a late signal queue drains, and at reuse
   drain_lock: int64;
   deferred: AlphVec;      // exits and downs waiting for earlier messages
   io_handles: AlphVec;    // handles this actor owns, closed when it exits
-  // AlphOutq* with alph_outq_send bytes to write when this run ends
+  // AlphOutq* holding alph_outq_send bytes to write when the run ends
   flushq: AlphVec;
   names: AlphVec;
   groups: AlphVec;
   medic: int64;           // pid of the medic watching this actor, or 0
   patient: int64;
   poison_heap: int64;     // payload of the message being handled, freed after
-  last_msg: AlphMsg;      // with a medic: the message being handled
+  last_msg: AlphMsg;      // kept while a medic watches
   retry: int64;
   proxy: int64;
-  has_on_exit: int64;     // on_exit is set and has not run
+  has_on_exit: int64;     // on_exit is set and not yet run
   on_exit: fn(AlphCtx*, int64) -> int64 with alloc, syscall, asm;
 }
 
@@ -524,31 +518,30 @@ struct AlphLaneTimer {
   ref: int64;
   tag: int64;
   arg: int64;
-  // its ref (-1 without one) while pending; 0 once cancelled or fired
+  // its ref (-1 if none) while pending; 0 once cancelled or fired
   state: int64;
 }
 
-// a fifo of the timers of one span on one scheduler, oldest first, in blocks
-// of ALPH_LANE_BLOCK timers chained by their first word.
+// fifo of one scheduler's timers of one span, oldest first, in blocks of
+// ALPH_LANE_BLOCK timers chained by their first word.
 struct AlphLane {
-  span: int64;     // the timeout (ns) of every timer in it; 0 while unused
+  span: int64;     // timeout (ns) of every timer in it; 0 while unused
   head: int64;
   head_at: int64;
   tail: int64;
   tail_at: int64;
-  // the latest deadline queued: a later timer never gets an earlier one
+  // latest deadline queued; later timers never get an earlier one
   last: int64;
-  n: int64;        // timers in it, stopped ones not yet popped included
+  n: int64;        // timers in it, stopped ones included until popped
 }
 
 // a scheduler's pending timers, handed whole to scheduler 0 when it stops
-// taking work or for good (a bound scheduler whose actor exited): the lanes
-// with their block chains, so every stop still lands on the timer's own slot,
-// and the heap.
+// taking work or ends for good: the lanes with their block chains, so a stop
+// still reaches the timer's own slot, and the heap.
 struct AlphTimerParcel {
-  next: int64;          // link in the receiver's timer_inbox: the first word
+  next: int64;          // timer_inbox link, must stay first
   link: int64;
-  lanes: AlphLane[8];   // ALPH_LANES
+  lanes: AlphLane[8];
   heap: AlphVec;
 }
 
@@ -558,82 +551,81 @@ struct AlphSched {
   sleeping: int64;
   index: int64;
   node: int64;
-  current: int64;   // actor being run; read back from memory after a crash
-  // binary heap of AlphSignal, by deadline, for timers no lane takes
+  current: int64;   // actor being run; read from memory after a crash
+  // binary heap of AlphSignal by deadline, for timers no lane takes
   timers: AlphVec;
   lanes: AlphLane[8];  // ALPH_LANES: FIFOs of timers by span
-  // lanes claimed so far: only lanes[0..lanes_hi] are looked at
+  // lanes claimed so far; only lanes[0..lanes_hi] are scanned
   lanes_hi: int64;
-  // timers in the lanes, cancelled ones not yet popped included
+  // timers in the lanes, cancelled ones included until popped
   lane_count: int64;
-  // blocks the lanes gave back, chained by their first word
+  // blocks returned by the lanes, chained by their first word
   lane_free: int64;
   lane_free_n: int64;
-  // timers of 1 ms or more that found no lane (stats: timers_heaped)
+  // timers of 1 ms or more that found no lane (timers_heaped)
   heaped: int64;
-  // isolations wanted with no scheduler to isolate on (stats:
-  // isolate_no_spare)
+  // isolations wanted with no scheduler to take them (isolate_no_spare)
   no_spare: int64;
-  // a parked bound spare's thread is to end (too many spares)
+  // set when a parked bound spare's thread should end (too many spares)
   retire: int64;
-  // 1 from its bound actor's exit until it parks (counted in bound_parking)
+  // 1 from its bound actor's exit until it parks (see bound_parking)
   parking: int64;
-  // a cold bound spare's thread: 0 joined or none, 1 ended and not yet
-  // joined, 2 being joined
+  // cold bound spare's thread: 0 joined or none, 1 ended unjoined, 2 being
+  // joined
   reap: int64;
   reap_next: int64;
   timer_inbox: AlphQueue;  // scheduler 0 only: parcels handed to it
-  // scheduler 0 only: parcels it took, draining, chained by link
+  // scheduler 0 only: parcels being drained, chained by link
   parcels: int64;
   pool: AlphPool;
   scratch: AlphScratch;
   thread: AlphThread;
   handle: int64;
-  bound: int64;         // runs a single ALPH_BOUND actor, and stops after it
+  bound: int64;         // runs one ALPH_BOUND actor, then stops
   done: int64;          // a bound scheduler's actor has exited
   next_bound: int64;
   exit_request: int64;  // alph_exit_now asked the current actor to exit
   exit_reason: int64;
   rx: AlphReactor;
-  // raw epoll_event buffer, for rescuing another scheduler's handles
+  // epoll_event buffer for rescuing another scheduler's handles
   events: int64;
   rxev: int64;          // AlphRxEvent[64], for alph_rx_wait
   io_count: int64;
-  runs: int64;          // actor runs, to poll io every so often while busy
-  // how often its recent spins found work, of 1024 (an average)
+  runs: int64;          // actor runs; io is polled every so often while busy
+  // average of recent spins that found work, out of 1024
   spin_hits: int64;
-  run_seq: int64;       // bumped as each actor run starts, for the watchdog
-  run_at: int64;        // when the current (or last) actor run started (ns)
-  // a clock reading taken right before a run, for the run to start from, or 0
+  run_seq: int64;       // bumped at each run start, for the watchdog
+  run_at: int64;        // start of the current or last run (ns)
+  // clock reading taken just before a run, for the run to start from; or 0
   run_hint: int64;
   run_seen: int64;
-  // counted by this scheduler's own thread only, so plain adds suffice.
+  // written only by this scheduler's thread, so plain adds suffice.
   // moves made from this thread, by reason (ALPH_PLACE_REASONS)
   moves: int64[4];
   held: int64[4];
-  // ALPH_DLOG entries of 4 words: a ring of rare decisions
+  // ring of ALPH_DLOG entries of 4 words
   dlog: int64[256];
   dlog_n: int64;
   spin_skips: int64;
-  // actors in runq, roughly: pushes counted after, pops after
+  // actors in runq, approximate
   qlen: int64;
-  // taken to pop runq: the owner and thieves are its consumers
+  // taken to pop runq: the owner and thieves all consume
   pop_lock: int64;
-  // when it last looked at its sockets, or was rescued (ns)
+  // last socket poll or rescue (ns)
   polled_at: int64;
   hungry: int64;        // 1 while it has no work and may be handed some
-  // the actor whose exit hook is running; read back after a crash
+  // the actor whose exit hook is running; read from memory after a crash
   exiting: int64;
-  // node epoch seen between handlers; ALPH_QUIET_PARKED while it sleeps
+  // node epoch seen between handlers; ALPH_QUIET_PARKED while asleep
   quiet: int64;
-  // when its current stretch of work began (ns), 0 while idle
+  // start of the current stretch of work (ns), 0 while idle
   work_at: int64;
-  busy_ns: int64;       // time spent working, over finished stretches
+  busy_ns: int64;       // time worked over finished stretches
   busy_seen: int64;
 }
 
-// one io handle: a file descriptor with an owner. a handle's id carries a
-// serial, like a pid, so an event for a closed handle is recognized.
+// an io handle: a file descriptor with an owner. its id carries a serial, like
+// a pid, so events for a closed handle are recognized.
 struct AlphIoSlot {
   fd: int64;
   handle: int64;    // 0 while free
@@ -641,36 +633,34 @@ struct AlphIoSlot {
   index: int64;
   owner: int64;
   sched: int64;
-  pollable: int64;  // epoll accepted it (regular files are not)
-  child: int64;     // a process handle: the child's os pid until it is reaped
-  kill_to: int64;   // what kill() targets for it: -pid (its group) or pid
-  // one-shot slots: events asked for and not yet delivered, to re-arm on a
-  // move
+  pollable: int64;  // epoll accepted it; regular files are not
+  child: int64;     // process handle: the child's os pid until reaped
+  kill_to: int64;   // kill() target: -pid for the group, or pid
+  // one-shot slots: events asked for and not yet delivered, re-armed on a move
   armed: int64;
-  // edge-triggered slots (the default) are registered once for reading and
-  // writing; readiness is tracked here. ready: bits 0-4 (ALPH_IO_ bits that
-  // fired and were not yet delivered; ERR and HUP stay), armed: bits 8-12.
-  // one cas moves both, from the polling thread or the owner.
+  // edge-triggered slots (the default) register once for reading and writing
+  // and track readiness here. ready: bits 0-4, ALPH_IO_ bits that fired and
+  // were not delivered (ERR and HUP stay); armed: bits 8-12. one cas changes
+  // both, from the polling thread or the owner.
   state: int64;
-  // 1: level one-shot, re-armed by epoll_ctl (process handles, and any handle
-  // whose fd was taken with alph_io_fd)
+  // 1: level one-shot, re-armed by epoll_ctl (process handles and handles whose
+  // fd alph_io_fd took)
   oneshot: int64;
-  // 1: a tcp stream, where a short read means the socket is drained
+  // 1: a tcp stream, where a short read means it is drained
   stream: int64;
-  // the owner's last read or accept found nothing more (owner only)
+  // the last read or accept found nothing more (owner only)
   drained: int64;
-  full: int64;      // the owner's last write did not fit (owner only)
-  // alph_io_recv: what is still unread arrived no earlier than this
-  // (monotonic ns)
+  full: int64;      // the last write did not fit (owner only)
+  // alph_io_recv: unread data arrived no earlier than this (monotonic ns)
   rx_from: int64;
 }
 
-// a registered name, or a process group and its members. the name is a copy
-// owned by the entry.
+// a registered name, or a process group and its members; the entry owns a copy
+// of the name.
 struct AlphEntry {
   chars: int64;
   len: int64;
-  // a name's holder; 0 once taken over from a holder that exited
+  // a name's holder; 0 once its holder exited and it was taken over
   pid: int64;
   members: AlphVec;
   next: int64;
@@ -679,20 +669,19 @@ struct AlphEntry {
   reg: int64;
 }
 
-// a registry: a table of keys, each held by one actor (ALPH_REG_UNIQUE) or by
-// any number (ALPH_REG_DUPLICATE), with a value per entry. writers take lock;
-// readers in handlers take none (see AlphTable).
+// a registry of keys, each held by one actor (ALPH_REG_UNIQUE) or many
+// (ALPH_REG_DUPLICATE), with a value per entry. writers take lock; readers in
+// handlers take none.
 struct AlphReg {
   kind: int64;
   lock: int64;
   table: AlphTable;
 }
 
-// a hash table of entries by name, chained. writers hold its owner's lock.
-// readers in handlers take no lock (alph_whereis): the chain heads live in
-// one block (its mask first) published by one pointer, a resize makes seq odd
-// while it relinks, and removed entries and old blocks are freed only through
-// alph_retire, once no handler can still hold them.
+// a chained hash table of entries by name. writers hold its owner's lock.
+// readers in handlers take none (alph_whereis): the chain heads live in one
+// block published by one pointer, a resize makes seq odd while it relinks, and
+// removed entries and old blocks are freed only through alph_retire.
 struct AlphTable {
   block: int64;  // [mask][head 0][head 1]...; heads are AlphEntry*
   count: int64;
@@ -747,7 +736,7 @@ fn alph_vec_remove_at(v: AlphVec*, i: int64) {
   alph_vec_set(v, i, alph_vec_get(v, v->len));
 }
 
-// removes and returns the oldest entry, keeping the order of the rest.
+// removes and returns the first entry, keeping the order.
 fn alph_vec_shift(v: AlphVec*) -> int64 {
   var first: int64 = alph_vec_get(v, 0);
   for i: int64 in 1..v->len {
@@ -824,8 +813,7 @@ fn alph_hold_timer(p: AlphProc*, ref: int64, sig: int64) {
   }
 }
 
-// returns the pid it watched (0 for a timer), or -1 when p was not waiting on
-// it.
+// returns the pid the ref watched (0 for a timer), or -1 if p did not wait on it.
 fn alph_take_ref(p: AlphProc*, ref: int64) -> int64 {
   var at: int64 = alph_vec_find(&p->ref_ids, ref);
   if (at < 0) {
@@ -848,14 +836,13 @@ fn alph_timer_kill(timer: int64, ref: int64) {
     return;
   }
   if ((timer & 1) != 0) {
-    // in a lane: its scheduler pops it unfired. if it fired, or its block was
-    // reused, the state holds 0 or another ref and stays.
+    // in a lane: its scheduler pops it unfired. if it already fired or its block
+    // was reused, state is 0 or another ref and the cas leaves it.
     var t: AlphLaneTimer* = (AlphLaneTimer*)(timer - 1);
     alph_atomic_cas(&t->state, ref, 0);
     return;
   }
-  // still in a scheduler's timer heap, or queued to p: either way alive. its
-  // owner frees it when due without waking anyone.
+  // in a timer heap or queued to p: its owner frees it when due, waking no one.
   alph_atomic_store(&((AlphSignal*)timer)->dead, 1);
 }
 
@@ -898,15 +885,14 @@ fn alph_sched_notify(s: AlphSched*) {
 }
 
 // the fence in alph_wake pairs with the sequentially consistent RUNNING store
-// in alph_run_proc; without both, x86 lets each side's load pass its own
-// earlier store and a message waits forever.
+// in alph_run_proc; without both, x86 lets each load pass its own earlier store
+// and a message waits forever.
 fn alph_runq_push(s: AlphSched*, p: AlphProc*) {
   alph_queue_push(&s->runq, (rawptr)p);
   alph_atomic_add(&s->qlen, 1);
 }
 
-// multi-producer, single-consumer: the pop lock makes the owner and stealing
-// schedulers take turns; uncontended it is one CAS.
+// the pop lock makes the owner and stealing schedulers take turns.
 fn alph_runq_pop(s: AlphSched*) -> int64 {
   while (alph_atomic_cas(&s->pop_lock, 0, 1) != 0) {
     alph_cpu_relax();
@@ -919,7 +905,6 @@ fn alph_runq_pop(s: AlphSched*) -> int64 {
   return p;
 }
 
-// returns the actor to run, or 0.
 fn alph_sched_steal(s: AlphSched*, node: AlphNode*) -> int64 {
   if (s->bound != 0) {
     return 0;
@@ -931,10 +916,10 @@ fn alph_sched_steal(s: AlphSched*, node: AlphNode*) -> int64 {
       alph_atomic_store(&v->pop_lock, 0);
       if (p != 0) {
         alph_atomic_add(&v->qlen, -1);
-        // its sockets stay where they are watched: edge-triggered handles work
-        // from any thread, and the watchdog reads them if that home stalls.
-        // moving them would cost two epoll_ctl per steal; alph_sched_give moves
-        // them when their home stops being active.
+        // sockets stay with their home poller: edge-triggered handles work from
+        // any thread, the watchdog covers a stalled home, and a move costs two
+        // epoll_ctl per steal. alph_sched_give moves them when the home goes
+        // inactive.
         alph_place(node, s, (AlphProc*)p, s, ALPH_PLACE_STEAL);
         return p;
       }
@@ -947,13 +932,13 @@ fn alph_quiet_parked() -> int64 {
   return (int64)1 << 62;
 }
 
-// marks s as between handlers: it holds nothing it read without a lock.
+// marks s as between handlers, holding nothing read without a lock.
 fn alph_sched_quiet(s: AlphSched*, node: AlphNode*) {
   alph_atomic_store_sc(&s->quiet, alph_atomic_load(&node->epoch));
 }
 
-// frees what no handler can hold any more: everything retired before the
-// oldest epoch a shared scheduler has seen between handlers.
+// frees everything retired before the oldest epoch a shared scheduler has seen
+// between handlers.
 fn alph_reclaim(node: AlphNode*) {
   var oldest: int64 = alph_quiet_parked();
   for i: int64 in 0..node->sched_count {
@@ -987,7 +972,7 @@ fn alph_reclaim(node: AlphNode*) {
 }
 
 // block is an AlphEntry*, or a plain block with bit 0 set; call after unlinking
-// it. if the list cannot grow, the block is leaked rather than freed under a
+// it. leaks the block if the list cannot grow, since freeing it could race a
 // reader.
 fn alph_retire(node: AlphNode*, block: int64) {
   var epoch: int64 = alph_atomic_add(&node->epoch, 1);
@@ -1004,7 +989,6 @@ fn alph_retire(node: AlphNode*, block: int64) {
   }
 }
 
-// a bound scheduler always runs its one actor.
 fn alph_sched_active(node: AlphNode*, s: AlphSched*) -> bool {
   return s->bound != 0 || s->index < alph_atomic_load(&node->active);
 }
@@ -1018,8 +1002,8 @@ fn alph_sched_pick(node: AlphNode*, p: AlphProc*) -> AlphSched* {
 }
 
 // the caller holds p (QUEUED, on no queue) on its old home's thread, the only
-// one that polls them, so no event is lost: an unread one is dropped with the
-// old registration and fires again on the new one while the handle is ready.
+// one that polls its sockets. an unread event is dropped with the old
+// registration and fires again on the new one while the handle is ready.
 fn alph_io_move(node: AlphNode*, p: AlphProc*, to: AlphSched*) {
   for i: int64 in 0..p->io_handles.len {
     var slot: AlphIoSlot* = alph_io_slot(node, alph_vec_get(&p->io_handles, i));
@@ -1037,9 +1021,9 @@ fn alph_io_move(node: AlphNode*, p: AlphProc*, to: AlphSched*) {
   }
 }
 
-// here is the calling thread's scheduler (0 when none); p is QUEUED and on no
-// queue. returns false when an optional move (rehome, isolate) is refused while
-// p is damped. it does not push p.
+// here is the calling thread's scheduler, 0 if none; p is QUEUED and on no
+// queue. returns false when p is damped and the move is optional (rehome,
+// isolate). does not push p.
 fn alph_place(node: AlphNode*, here: AlphSched*, p: AlphProc*, to: AlphSched*,
               reason: int64) -> bool {
   var now: int64 = alph_now_ns();
@@ -1068,7 +1052,7 @@ fn alph_place(node: AlphNode*, here: AlphSched*, p: AlphProc*, to: AlphSched*,
   return true;
 }
 
-// halves p's flap penalty every ALPH_FLAP_HALF_NS since its last placement.
+// halves p's flap penalty per ALPH_FLAP_HALF_NS since its last placement.
 fn alph_flap_decay(p: AlphProc*, now: int64) {
   if (p->placed_at != 0 && p->flap > 0) {
     var dt: int64 = now - p->placed_at;
@@ -1111,12 +1095,12 @@ fn alph_sched_give(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSched*)
   alph_sched_give_for(s, node, p, to, ALPH_PLACE_DRAIN);
 }
 
-// as alph_sched_give, for a reason. returns false when the move was held back
-// (an optional one within the dwell): p is then still s's, unqueued.
+// as alph_sched_give with a reason. returns false when the move was held back;
+// p then stays s's, unqueued.
 fn alph_sched_give_for(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSched*,
                        reason: int64) -> bool {
-  // p is QUEUED and off every queue: nobody else touches its home. set it
-  // before the push makes it visible to the new home.
+  // p is QUEUED and on no queue, so nothing else touches its home; set it
+  // before the push exposes p to the new home.
   if (!alph_place(node, s, p, to, reason)) {
     return false;
   }
@@ -1126,8 +1110,8 @@ fn alph_sched_give_for(s: AlphSched*, node: AlphNode*, p: AlphProc*, to: AlphSch
   return true;
 }
 
-// activates one more scheduler at once when s has a queue and no active
-// scheduler is idle to take a share of it; see ALPH_RISE_QLEN.
+// activates one more scheduler when s has a queue and no active scheduler is
+// idle to share it; see ALPH_RISE_QLEN.
 fn alph_sched_rise(s: AlphSched*, node: AlphNode*) {
   if (s->bound != 0 || alph_atomic_load(&s->qlen) < ALPH_RISE_QLEN ||
       alph_atomic_load(&node->hungry) != 0) {
@@ -1150,19 +1134,19 @@ fn alph_sched_rise(s: AlphSched*, node: AlphNode*) {
 
 fn alph_sched_working(s: AlphSched*) {
   if (s->work_at == 0) {
-    // sequentially consistent, paired with the watchdog's store to sysmon_idle
-    // and its look at work_at: one of the two sees the other.
+    // sequentially consistent; pairs with the watchdog's store to sysmon_idle and
+    // load of work_at so one of the two sees the other.
     var t: int64 = s->run_hint;
     if (t == 0) {
       t = alph_now_ns();
-      // the run starts at this reading: no second read
+      // the run starts from this reading
       s->run_hint = t;
     }
     alph_atomic_store_sc(&s->work_at, t);
     var node: AlphNode* = (AlphNode*)s->node;
     if (alph_atomic_load(&node->sysmon_idle) != 0 &&
         alph_atomic_cas(&node->sysmon_idle, 1, 0) == 1) {
-      // the watchdog backed off while the node idled: it looks again.
+      // wake the watchdog, which backed off while the node idled
       alph_atomic_add(&node->sysmon_word, 1);
       alph_futex_wake(&node->sysmon_word, 1);
     }
@@ -1175,8 +1159,7 @@ fn alph_sched_resting(s: AlphSched*, node: AlphNode*) {
     return;
   }
   var t: int64 = alph_now_ns();
-  // clear work_at before adding, so a look at the load never counts the
-  // stretch twice; at worst it counts it one look late.
+  // clear work_at before adding so alph_balance never counts the stretch twice.
   alph_atomic_store_sc(&s->work_at, 0);
   alph_atomic_add(&s->busy_ns, t - w);
   alph_balance(node, t);
@@ -1213,7 +1196,7 @@ fn alph_balance(node: AlphNode*, t: int64) {
         node->low_streak = 0;
         node->low_max = 0;
         for i: int64 in active..target {
-          // so it looks for work to steal
+          // wake it to steal work
           alph_sched_notify(alph_sched_at(node, i));
         }
       } else if (target < active) {
@@ -1253,17 +1236,17 @@ fn alph_sender_sched(node: AlphNode*, from: int64) -> AlphSched* {
     return (AlphSched*)0;
   }
   if (q->cut_streak > 0) {
-    // a cpu-bound sender, maybe isolated on its scheduler: what it wakes
-    // would queue behind it, and pull it back into sharing.
+    // a cpu-bound sender may be isolated; what it wakes would queue behind it
+    // and pull it back into sharing.
     return (AlphSched*)0;
   }
   return (AlphSched*)q->sched;
 }
 
-// as alph_wake, for work sent by actor from (0: none). when p owns no sockets,
-// is not bound, and its home is asleep, it moves to from's scheduler if that
-// has nothing queued: from's thread is awake, and waking the home costs an
-// eventfd write, a context switch and a cold cache.
+// as alph_wake, for work sent by actor from (0 for none). when p owns no
+// sockets, is not bound and its home sleeps, p moves to from's scheduler if
+// that has nothing queued; waking the home costs an eventfd write, a context
+// switch and a cold cache.
 fn alph_wake_from(node: AlphNode*, p: AlphProc*, from: int64) {
   alph_atomic_fence();
   while (true) {
@@ -1272,8 +1255,8 @@ fn alph_wake_from(node: AlphNode*, p: AlphProc*, from: int64) {
       if (alph_atomic_cas(&p->status, ALPH_P_IDLE, ALPH_P_QUEUED) == ALPH_P_IDLE) {
         var s: AlphSched* = (AlphSched*)p->sched;
         if (!alph_sched_active(node, s) && p->io_handles.len == 0) {
-          // its home is draining: give it an active one. only this thread
-          // touches it (QUEUED, on no queue). socket owners move on their old
+          // its home is draining: move it to an active one. only this thread
+          // touches p (QUEUED, on no queue). socket owners move on their old
           // home's thread, with their sockets.
           s = alph_sched_pick(node, p);
           alph_place(node, (AlphSched*)0, p, s, ALPH_PLACE_DRAIN);
@@ -1295,12 +1278,12 @@ fn alph_wake_from(node: AlphNode*, p: AlphProc*, from: int64) {
         return;
       }
     } else {
-      return;  // already queued, running with work noted, exiting, or held
+      return;  // queued, running with work noted, exiting or held
     }
   }
 }
 
-// exits and downs wait for messages sent before them. a kill does not wait.
+// exits and downs wait for earlier messages; a kill does not.
 fn alph_signal_ordered(kind: int64, arg: int64) -> bool {
   if (kind == ALPH_SIG_EXIT) {
     return arg != ALPH_KILL;
@@ -1308,9 +1291,8 @@ fn alph_signal_ordered(kind: int64, arg: int64) -> bool {
   return kind == ALPH_SIG_LINK_EXIT || kind == ALPH_SIG_DOWN;
 }
 
-// answers a signal sent to an actor that is gone, as if it had been gone when
-// sent: a link or monitor learns ALPH_NOPROC, a handle given to it is closed.
-// s->to is the dead pid.
+// answers a signal sent to a dead actor (s->to) as if it was gone at send time:
+// a link or monitor gets ALPH_NOPROC, a handle given to it is closed.
 fn alph_answer_gone(node: AlphNode*, s: AlphSignal*) {
   if (s->kind == ALPH_SIG_LINK) {
     alph_signal_link_exit(node, s->to, s->from, ALPH_NOPROC);
@@ -1321,13 +1303,13 @@ fn alph_answer_gone(node: AlphNode*, s: AlphSignal*) {
   }
 }
 
-// alph_proc_exit calls it, and any sender that finds the queue closed after its
-// push. one drainer at a time, under drain_lock; each looks again after letting
-// go. stops when the slot is reused (sig_closed back to 0).
+// called by alph_proc_exit and by any sender that finds the queue closed after
+// its push. one drainer at a time under drain_lock; each looks again after
+// unlocking. stops when the slot is reused (sig_closed back to 0).
 fn alph_drain_late(node: AlphNode*, p: AlphProc*) {
   while (true) {
     if (alph_atomic_cas(&p->drain_lock, 0, 1) != 0) {
-      return;  // the holder looks again after letting go
+      return;  // the holder looks again after unlocking
     }
     if (alph_atomic_load(&p->sig_closed) == 0) {
       alph_atomic_store(&p->drain_lock, 0);
@@ -1368,10 +1350,10 @@ fn alph_signal(node: AlphNode*, kind: int64, from: int64, to: int64, ref: int64,
     sig->mark = alph_atomic_load(&p->mailbox.enq);
   }
   alph_queue_push(&p->signals, (rawptr)sig);
-  // the target may have finished its exit between resolve and push. this fence
+  // the target may have finished exiting between resolve and push. this fence
   // pairs with the sequentially consistent store of sig_closed in
-  // alph_proc_exit: either it drains after our push, or we see it closed and
-  // drain ourselves.
+  // alph_proc_exit: either it drains after our push or we see it closed and
+  // drain here.
   alph_atomic_fence();
   if (alph_atomic_load(&p->sig_closed) != 0) {
     alph_drain_late(node, p);
@@ -1425,9 +1407,8 @@ fn alph_post_at(node: AlphNode*, m: AlphMsg*, payload: rawptr, sent_at: int64) -
   } else if (m->size > 0) {
     memcpy((rawptr)&m->data[0], payload, m->size);
   }
-  // a reply is never refused for a full mailbox: refusing one would leave the
-  // request waiting for its timeout, and the requester's outstanding requests
-  // bound how many can come.
+  // a full mailbox never refuses a reply, or the request would wait out its
+  // timeout; the requester's outstanding requests bound how many arrive.
   var pushed: bool = false;
   if ((m->flags & ALPH_MSG_REPLY) != 0) {
     pushed = alph_mailbox_push_any(&p->mailbox, m);
@@ -1450,21 +1431,20 @@ fn alph_send_raw(node: AlphNode*, from: int64, to: int64, tag: int64, arg: int64
 }
 
 // sends a tag (yours start at ALPH_TAG_USER) and one word arg to actor to.
-// returns ALPH_SENT, ALPH_FULL (mailbox full) or ALPH_GONE (receiver exited),
-// with nothing sent. messages from one sender arrive in order. outside the node
-// use alph_node_send.
+// returns ALPH_SENT, or ALPH_FULL or ALPH_GONE with nothing sent. messages from
+// one sender arrive in order.
 export fn alph_send(ctx: AlphCtx*, to: int64, tag: int64, arg: int64) -> int64 {
   return alph_send_raw(ctx->node, ctx->self, to, tag, arg, (rawptr)0, 0);
 }
 
-// sends one T, copied, as the payload, read with alph_msg_value<T>. returns as
-// alph_send, plus ALPH_NOMEM when a payload over ALPH_INLINE bytes could not be
+// sends a copy of one T as the payload, read with alph_msg_value<T>. returns as
+// alph_send, plus ALPH_NOMEM when a payload over ALPH_INLINE bytes cannot be
 // allocated.
 export fn alph_send_value<T>(ctx: AlphCtx*, to: int64, tag: int64, value: T*) -> int64 {
   return alph_send_raw(ctx->node, ctx->self, to, tag, 0, (rawptr)value, (int64)sizeof(T));
 }
 
-// sends size bytes at data, copied, read with alph_msg_bytes. returns as
+// sends a copy of size bytes at data, read with alph_msg_bytes. returns as
 // alph_send_value.
 export fn alph_send_bytes(ctx: AlphCtx*, to: int64, tag: int64, data: rawptr,
                           size: int64) -> int64 {
@@ -1509,7 +1489,7 @@ fn alph_request_from(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, data: raw
     alph_demonitor(ctx, ref);
     return sent;
   }
-  // a gone server needs no timer: the monitor delivers DOWN with ALPH_NOPROC.
+  // a gone server needs no timer: the monitor delivers DOWN with ALPH_NOPROC
   if (timeout_ms > 0) {
     alph_hold_timer(alph_me(ctx), ref,
                     alph_timer(ctx, timeout_ms, ctx->self, ALPH_TAG_TIMEOUT, ref, to));
@@ -1517,34 +1497,30 @@ fn alph_request_from(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, data: raw
   return ref;
 }
 
-// how many messages wait in this actor's mailbox, not counting the one being
-// handled.
+// messages waiting in this actor's mailbox, not counting the one being handled.
 export fn alph_backlog(ctx: AlphCtx*) -> int64 {
   return alph_mailbox_count(&alph_me(ctx)->mailbox);
 }
 
-// sends a request: a message whose answer comes back with the same ref.
-// timeout_ms is how long to wait for the reply, 0 for ever. returns the
-// request's ref (above 0), ALPH_FULL or ALPH_NOMEM when it was not sent, or
-// ALPH_BUSY when the server sheds load (alph_mailbox_shed) and refuses it here:
-// answer your client at once, or try later. after a ref, exactly one of these
-// arrives, carrying it:
+// sends a request whose answer comes back with the same ref. timeout_ms is the
+// wait for the reply, 0 for ever. returns the ref (above 0), ALPH_FULL or
+// ALPH_NOMEM when not sent, or ALPH_BUSY when the server sheds load
+// (alph_mailbox_shed). after a ref, exactly one of these arrives with it:
 //
 //   the reply           tag and payload as the server sent them
 //   ALPH_TAG_DOWN       the server exited first, or was gone; arg = its reason
 //   ALPH_TAG_TIMEOUT    no reply within timeout_ms; arg = the server
 //   ALPH_TAG_BUSY       the server shed it unhandled for waiting too long
 //
-// anything later for that ref is dropped. alph_demonitor(ctx, ref) gives up on
-// a request. the server answers with alph_reply.
+// anything later for that ref is dropped. alph_demonitor(ctx, ref) abandons the
+// request. the server answers with alph_reply.
 export fn alph_request(ctx: AlphCtx*, to: int64, tag: int64, arg: int64,
                        timeout_ms: int64) -> int64 {
   return alph_request_raw(ctx, to, tag, arg, (rawptr)0, 0, timeout_ms);
 }
 
-// as alph_request, for a request that arrived at sent_at (monotonic ns, as
-// alph_now_ns; alph_io_recv gives one): a shedding server counts its wait from
-// then.
+// as alph_request, for a request that arrived at sent_at (monotonic ns, as from
+// alph_io_recv); a shedding server counts its wait from then.
 export fn alph_request_at(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, timeout_ms: int64,
                           sent_at: int64) -> int64 {
   return alph_request_from(ctx, to, tag, arg, (rawptr)0, 0, timeout_ms, sent_at);
@@ -1564,10 +1540,9 @@ export fn alph_request_bytes(ctx: AlphCtx*, to: int64, tag: int64, data: rawptr,
 
 fn alph_reply_raw(ctx: AlphCtx*, request: AlphMsg*, tag: int64, arg: int64, data: rawptr,
                   size: int64) -> int64 {
-  // the requester monitors the actor it sent to. when that actor answers it
-  // drops the monitor itself, so the requester sends no DEMONITOR
-  // (alph_handle_message): one signal saved per request. an answer from anyone
-  // else (a forward) leaves the monitor to the requester.
+  // the requester monitors the actor it sent to. that actor drops the monitor
+  // when it answers (saving a DEMONITOR signal, see alph_handle_message). an
+  // answer from anyone else (a forward) leaves the monitor to the requester.
   if (request->to == ctx->self && (request->flags & ALPH_MSG_REQUEST) != 0) {
     var me: AlphProc* = alph_me(ctx);
     var at: int64 = alph_vec_find(&me->mon_refs, request->ref);
@@ -1583,9 +1558,8 @@ fn alph_reply_raw(ctx: AlphCtx*, request: AlphMsg*, tag: int64, arg: int64, data
   return alph_post(ctx->node, &m, data);
 }
 
-// answers a request (as the handler received it) with a tag and one word.
-// returns as alph_send, except a full mailbox never refuses a reply. a
-// requester that timed out or exited drops it.
+// answers a request with a tag and one word. returns as alph_send, except a full
+// mailbox never refuses a reply. a requester that timed out or exited drops it.
 export fn alph_reply(ctx: AlphCtx*, request: AlphMsg*, tag: int64, arg: int64) -> int64 {
   return alph_reply_raw(ctx, request, tag, arg, (rawptr)0, 0);
 }
@@ -1608,8 +1582,8 @@ export fn alph_reply_full(ctx: AlphCtx*, request: AlphMsg*, tag: int64, arg: int
 }
 
 // posts a message as if from actor from, with another node's request or reply
-// marks: flags is ALPH_MSG_FLAG_REQUEST, ALPH_MSG_FLAG_REPLY or 0, ref that
-// message's ref. for alph/net/dist; other code uses alph_send.
+// marks: flags is ALPH_MSG_FLAG_REQUEST, ALPH_MSG_FLAG_REPLY or 0; ref is the
+// message's ref. for alph/net/dist.
 export fn alph_node_forward(node: AlphNode*, to: int64, from: int64, tag: int64, arg: int64,
                             ref: int64, flags: int64, data: rawptr, size: int64) -> int64 {
   var m: AlphMsg;
@@ -1619,13 +1593,13 @@ export fn alph_node_forward(node: AlphNode*, to: int64, from: int64, tag: int64,
   return alph_post(node, &m, data);
 }
 
-// request and reply marks of a message, for m->flags and alph_node_forward.
+// request and reply marks for m->flags and alph_node_forward.
 export const ALPH_MSG_FLAG_REQUEST: int64 = 1;
 export const ALPH_MSG_FLAG_REPLY: int64 = 2;
 
-// links this actor with pid, both ways: when either exits with a reason other
+// links this actor with pid both ways: when either exits with a reason other
 // than ALPH_NORMAL, the other exits with it, or gets ALPH_TAG_EXIT if it traps
-// exits. a gone pid acts as if it exited with ALPH_NOPROC. linking twice is one
+// exits. a gone pid counts as exited with ALPH_NOPROC. linking twice is one
 // link.
 export fn alph_link(ctx: AlphCtx*, pid: int64) {
   var p: AlphProc* = alph_me(ctx);
@@ -1638,7 +1612,7 @@ export fn alph_link(ctx: AlphCtx*, pid: int64) {
     return;
   }
   if (!alph_signal(ctx->node, ALPH_SIG_LINK, ctx->self, pid, 0, 0, 0)) {
-    // it went in between
+    // pid exited in between
     alph_signal_link_exit(ctx->node, pid, ctx->self, ALPH_NOPROC);
   }
 }
@@ -1653,9 +1627,9 @@ export fn alph_unlink(ctx: AlphCtx*, pid: int64) {
   }
 }
 
-// watches pid, one way. when it exits, ALPH_TAG_DOWN arrives with the returned
-// ref and its exit reason in arg (ALPH_NOPROC if already gone). each call is a
-// separate monitor.
+// watches pid one way. when it exits, ALPH_TAG_DOWN arrives with the returned
+// ref and the exit reason in arg (ALPH_NOPROC if already gone). each call makes
+// a separate monitor.
 export fn alph_monitor(ctx: AlphCtx*, pid: int64) -> int64 {
   var ref: int64 = alph_new_ref(ctx->node);
   alph_hold_ref(alph_me(ctx), ref, pid);
@@ -1663,21 +1637,20 @@ export fn alph_monitor(ctx: AlphCtx*, pid: int64) -> int64 {
     alph_signal_down(ctx->node, pid, ctx->self, ref, ALPH_NOPROC);
   } else {
     if (!alph_signal(ctx->node, ALPH_SIG_MONITOR, ctx->self, pid, ref, 0, 0)) {
-      // it went in between
+      // pid exited in between
       alph_signal_down(ctx->node, pid, ctx->self, ref, ALPH_NOPROC);
     }
   }
   return ref;
 }
 
-// how many monitors watch this actor: one per alph_monitor on it and per
-// request it has taken and not yet answered.
+// monitors on this actor: one per alph_monitor on it and per request taken and
+// not yet answered.
 export fn alph_monitors_held(ctx: AlphCtx*) -> int64 {
   return alph_me(ctx)->mon_refs.len;
 }
 
-// stops a monitor (ref from alph_monitor); a DOWN already on its way is
-// dropped.
+// stops a monitor (ref from alph_monitor); a DOWN already on its way is dropped.
 export fn alph_demonitor(ctx: AlphCtx*, ref: int64) {
   var pid: int64 = alph_take_ref(alph_me(ctx), ref);
   if (pid > 0) {
@@ -1686,8 +1659,8 @@ export fn alph_demonitor(ctx: AlphCtx*, ref: int64) {
 }
 
 // with on, exits of linked actors arrive as ALPH_TAG_EXIT messages (from = the
-// linked actor, arg = its reason) instead of ending this actor. kills still end
-// it. off by default.
+// linked actor, arg = its reason) and do not end this actor; kills still do.
+// off by default.
 export fn alph_trap_exits(ctx: AlphCtx*, on: bool) {
   var p: AlphProc* = alph_me(ctx);
   p->trap_exit = 0;
@@ -1696,10 +1669,10 @@ export fn alph_trap_exits(ctx: AlphCtx*, on: bool) {
   }
 }
 
-// sends an exit signal to pid, as erlang:exit/2. the target exits with reason
-// unless it traps exits, then it gets ALPH_TAG_EXIT. ALPH_KILL cannot be
-// trapped (the target exits with ALPH_KILLED). ALPH_NORMAL is ignored by a
-// target that does not trap.
+// sends an exit signal to pid, as erlang:exit/2. the target exits with reason,
+// or gets ALPH_TAG_EXIT if it traps exits. ALPH_KILL cannot be trapped (the
+// target exits with ALPH_KILLED). a target that does not trap ignores
+// ALPH_NORMAL.
 export fn alph_exit_signal(ctx: AlphCtx*, pid: int64, reason: int64) {
   alph_signal(ctx->node, ALPH_SIG_EXIT, ctx->self, pid, 0, reason, 0);
 }
@@ -1710,15 +1683,15 @@ export fn alph_node_exit_signal(node: AlphNode*, pid: int64, reason: int64) {
 }
 
 // ends this actor once the handler returns: `return alph_stop(ctx, reason);`.
-// its links and monitors see reason. returns ALPH_STOP.
+// links and monitors see reason. returns ALPH_STOP.
 export fn alph_stop(ctx: AlphCtx*, reason: int64) -> int64 {
   ctx->stop_reason = reason;
   return ALPH_STOP;
 }
 
-// ends the running actor at once, from any call depth inside its handler, as if
-// the handler had returned alph_stop(reason). frames between are abandoned:
-// their defers do not run. does nothing outside a handler.
+// ends the running actor at once from any call depth in its handler, as if the
+// handler returned alph_stop(reason). frames between are abandoned and their
+// defers do not run. does nothing outside a handler.
 export fn alph_exit_now(reason: int64) {
   var r: AlphRecover* = alph_recover_current();
   if (r == 0 || r->owner == 0) {
@@ -1731,7 +1704,7 @@ export fn alph_exit_now(reason: int64) {
   alph_recover_resume((int64)&r->regs[0]);
 }
 
-// the pid of the actor that spawned this one, or 0 when the node did.
+// pid of the actor that spawned this one, or 0 if the node did.
 export fn alph_parent(ctx: AlphCtx*) -> int64 {
   return alph_me(ctx)->parent;
 }
@@ -1754,7 +1727,7 @@ fn alph_timers_add(h: AlphVec*, sig: AlphSignal*) -> bool {
     return false;
   }
   var i: int64 = h->len - 1;
-  // a typed store, so the memory analyser sees the timer kept.
+  // typed store, so the memory analyser sees the timer kept
   var slot: AlphSignal** = (AlphSignal**)(h->data + i * 8);
   *slot = sig;
   while (i > 0) {
@@ -1794,14 +1767,14 @@ fn alph_timers_pop(h: AlphVec*) -> AlphSignal* {
 }
 
 // timer lanes: timers of one span started on one scheduler fall due in start
-// order, so each span keeps them in a FIFO. stopping a timer clears its state
-// word from any thread. lane blocks are never freed while the node runs and
-// refs are unique, so a late stop finds another ref and changes nothing.
+// order, so each span keeps a FIFO. a stop clears the timer's state word from
+// any thread. lane blocks are never freed and refs are unique, so a late stop
+// finds another ref and changes nothing.
 
 const ALPH_LANES: int64 = 8;
 const ALPH_LANE_BLOCK: int64 = 128;
-// blocks beyond this go to the node's pool, so blocks handed to scheduler 0
-// come back into use.
+// blocks beyond this go to the node's pool, so blocks handed to scheduler 0 get
+// reused.
 const ALPH_LANE_KEEP: int64 = 8;
 
 fn alph_lane_slot(block: int64, i: int64) -> AlphLaneTimer* {
@@ -1855,7 +1828,7 @@ fn alph_lane_oldest(s: AlphSched*, lane: AlphLane*) -> AlphLaneTimer* {
     if (lane->head_at == ALPH_LANE_BLOCK) {
       var next: int64 = *(int64*)lane->head;
       if (next == 0) {
-        // empty, its one block used up: the next push chains a new one
+        // empty, its one block used up: the next push chains a new block
         return 0;
       }
       alph_lane_give(s, lane->head);
@@ -1900,11 +1873,11 @@ fn alph_lane_for(s: AlphSched*, span: int64) -> AlphLane* {
     }
   }
   lane->span = span;
-  lane->last = 0;  // nothing is queued: no order to keep with the old span's
+  lane->last = 0;  // empty, so no order to keep with the old span
   return lane;
 }
 
-// a deadline earlier than the lane's last is raised to it, so the lane stays in
+// raises a deadline earlier than the lane's last to it, keeping the lane in
 // order: late by at most a clock step, never early. returns the timer with only
 // next set, or 0 when out of memory.
 fn alph_lane_push(s: AlphSched*, lane: AlphLane*, deadline: int64) -> AlphLaneTimer* {
@@ -1943,7 +1916,7 @@ fn alph_lane_fire(node: AlphNode*, s: AlphSched*, lane: AlphLane*) -> bool {
     if (sig == 0) {
       return false;
     }
-    // whoever clears the state first, this or a stop, decides.
+    // the first to clear state, this or a stop, wins
     if (alph_atomic_cas(&t->state, st, 0) != st) {
       free((rawptr)sig);
     } else {
@@ -2013,7 +1986,7 @@ fn alph_timer(ctx: AlphCtx*, ms: int64, to: int64, tag: int64, ref: int64, arg: 
   sig->arg = arg;
   sig->tag = tag;
   sig->mark = 0;
-  var at: int64 = (int64)sig;  // kept before the heap may take it
+  var at: int64 = (int64)sig;  // read before the heap may take it
   if (!alph_timers_add(&s->timers, sig)) {
     return 0;
   }
@@ -2036,9 +2009,9 @@ fn alph_lane_release(s: AlphSched*, lane: AlphLane*) {
   lane->n = 0;
 }
 
-// hands s's pending timers to scheduler 0, as s takes no more work. thread:
-// s's, with no handler of s running. returns false when out of memory kept them
-// on s.
+// hands s's pending timers to scheduler 0 as s takes no more work. thread: s's,
+// with no handler of s running. returns false, keeping them on s, when out of
+// memory.
 fn alph_timers_handoff(s: AlphSched*, node: AlphNode*) -> bool {
   var to: AlphSched* = alph_sched_at(node, 0);
   if (to == s) {
@@ -2127,8 +2100,8 @@ fn alph_parcels_drop(s: AlphSched*) {
   }
 }
 
-// returns ns until the next timer, or -1 if none. its clock reading becomes the
-// next run's start (s->run_hint); with none pending it reads no clock.
+// returns ns until the next timer, or -1 if none. the clock reading becomes the
+// next run's start (s->run_hint); with no timer pending it reads no clock.
 fn alph_timers_fire(node: AlphNode*, s: AlphSched*) -> int64 {
   if (s->index == 0 && s->bound == 0) {
     alph_timers_adopt(s);
@@ -2161,7 +2134,7 @@ fn alph_timers_fire(node: AlphNode*, s: AlphSched*) -> int64 {
       }
     }
     if (!any) {
-      return -1;  // only stopped timers were left: popped, and no reading
+      return -1;  // only stopped timers were left; popped, no clock read
     }
   }
   var now: int64 = alph_now_ns();
@@ -2169,12 +2142,12 @@ fn alph_timers_fire(node: AlphNode*, s: AlphSched*) -> int64 {
   return alph_timers_fire_at(node, s, now);
 }
 
-// due timers fire in deadline order across the lanes, the parcels' lanes and
+// fires due timers in deadline order across the lanes, the parcels' lanes and
 // the heap.
 fn alph_timers_fire_at(node: AlphNode*, s: AlphSched*, now: int64) -> int64 {
   var h: AlphVec* = &s->timers;
   while (true) {
-    var best: AlphLane* = 0;  // the lane due first, or 0 for the heap
+    var best: AlphLane* = 0;  // lane due first, or 0 for the heap
     var found: bool = false;
     var best_at: int64 = 0;
     if (s->lane_count > 0) {
@@ -2222,7 +2195,7 @@ fn alph_timers_fire_at(node: AlphNode*, s: AlphSched*, now: int64) -> int64 {
     }
     if (best != 0) {
       if (!alph_lane_fire(node, s, best)) {
-        return ALPH_NS_PER_MS;  // out of memory: try again in a while
+        return ALPH_NS_PER_MS;  // out of memory: retry later
       }
     } else {
       var sig: AlphSignal* = alph_timers_pop(h);
@@ -2238,36 +2211,36 @@ fn alph_timers_fire_at(node: AlphNode*, s: AlphSched*, now: int64) -> int64 {
   return -1;
 }
 
-// sets how many messages the mailbox holds before senders get ALPH_FULL,
-// replacing AlphConfig.mailbox_size; queued messages stay. limit is at least 1.
+// sets the messages the mailbox holds before senders get ALPH_FULL, replacing
+// AlphConfig.mailbox_size; queued messages stay. limit is at least 1.
 export fn alph_mailbox_limit(ctx: AlphCtx*, limit: int64) {
   if (limit >= 1) {
     alph_mailbox_set_limit(&alph_me(ctx)->mailbox, limit);
   }
 }
 
-// sets a hook run once when this actor exits, before its links and monitors are
-// told, on every exit (crash included) except a kill (ALPH_KILL) and a medic
-// giving up on its patient. it gets a ctx with the actor's state and the exit
-// reason; a crash inside it ends only the hook. setting it again replaces it.
+// sets a hook run once when this actor exits, before links and monitors are
+// told, on every exit (crashes included) except ALPH_KILL and a medic giving up
+// on its patient. it gets a ctx with the actor's state and the exit reason; a
+// crash inside it ends only the hook. setting it again replaces it.
 export fn alph_on_exit(ctx: AlphCtx*, hook: fn(AlphCtx*, int64) -> int64 with alloc, syscall, asm) {
   var p: AlphProc* = alph_me(ctx);
   p->on_exit = hook;
   p->has_on_exit = 1;
 }
 
-// delivers tag and arg to this actor before any message already in its mailbox
-// (as otp's handle_continue); signals (exits, timers) may still come first.
+// delivers tag and arg to this actor before any message in its mailbox, as
+// otp's handle_continue; signals (exits, timers) may still come first.
 export fn alph_continue(ctx: AlphCtx*, tag: int64, arg: int64) {
   alph_signal(ctx->node, ALPH_SIG_TIMER, ctx->self, ctx->self, 0, arg, tag);
 }
 
 // sheds requests by waiting time (adaptive codel): once requests have waited
-// over target_us for interval_us with the queue never emptying, every one still
-// above the target is dropped and answered at once with ALPH_TAG_BUSY (ref =
-// the request's, arg = wait in us). alph_request to a dropping server returns
+// over target_us for interval_us with the queue never emptying, each one still
+// over target is dropped and answered at once with ALPH_TAG_BUSY (ref = the
+// request's, arg = wait in us). alph_request to a dropping server returns
 // ALPH_BUSY unsent. replies, DOWN, TIMEOUT, EXIT and plain sends are not shed
-// (see alph_mailbox_shed_casts). while on, senders stamp messages: one clock
+// (see alph_mailbox_shed_casts). while on, senders stamp messages, one clock
 // read per send. target_us 0 turns it off.
 export fn alph_mailbox_shed(ctx: AlphCtx*, target_us: int64, interval_us: int64) {
   var p: AlphProc* = alph_me(ctx);
@@ -2286,8 +2259,7 @@ export fn alph_mailbox_shed(ctx: AlphCtx*, target_us: int64, interval_us: int64)
 }
 
 // with on, alph_mailbox_shed also drops plain user messages that waited too
-// long: use it only where losing one is fine (telemetry, gossip). off by
-// default.
+// long; for traffic that tolerates loss, such as telemetry. off by default.
 export fn alph_mailbox_shed_casts(ctx: AlphCtx*, on: bool) {
   var p: AlphProc* = alph_me(ctx);
   if (on) {
@@ -2297,15 +2269,15 @@ export fn alph_mailbox_shed_casts(ctx: AlphCtx*, on: bool) {
   }
 }
 
-// sends a tag and one word to `to` after ms milliseconds. it cannot be
-// cancelled and is never dropped for a full mailbox.
+// sends a tag and one word to `to` after ms milliseconds. cannot be cancelled
+// and is never dropped for a full mailbox.
 export fn alph_send_after(ctx: AlphCtx*, ms: int64, to: int64, tag: int64, arg: int64) {
   alph_timer(ctx, ms, to, tag, 0, arg);
 }
 
 // starts a timer for this actor: after ms milliseconds a message with tag and
-// arg arrives, its ref the returned value, unless alph_cancel_timer is called
-// first.
+// arg arrives, with the returned value as its ref, unless alph_cancel_timer
+// runs first.
 export fn alph_start_timer(ctx: AlphCtx*, ms: int64, tag: int64, arg: int64) -> int64 {
   var ref: int64 = alph_new_ref(ctx->node);
   alph_hold_ref(alph_me(ctx), ref, 0);
@@ -2319,9 +2291,9 @@ export fn alph_cancel_timer(ctx: AlphCtx*, ref: int64) {
   alph_take_ref(alph_me(ctx), ref);
 }
 
-// allocates size bytes from this actor's own heap: 16-byte aligned, not zeroed,
-// no lock. freed on exit even after a crash. returns 0 when the heap limit
-// (AlphConfig.heap_limit) would be passed or memory ran out.
+// allocates size bytes from this actor's heap: 16-byte aligned, not zeroed,
+// unlocked, freed on exit even after a crash. returns 0 past
+// AlphConfig.heap_limit or when memory ran out.
 export fn alph_alloc(ctx: AlphCtx*, size: int64) -> rawptr {
   return alph_heap_alloc(&alph_me(ctx)->heap, &alph_here(ctx)->pool, size);
 }
@@ -2332,8 +2304,8 @@ export fn alph_free(ctx: AlphCtx*, ptr: rawptr) {
 }
 
 // resizes memory from alph_alloc, keeping contents up to the smaller size; ptr
-// 0 allocates. returns the new address (may differ), or 0 when there is no room
-// (ptr is then unchanged).
+// 0 allocates. returns the new address, which may differ, or 0 with ptr
+// unchanged when there is no room.
 export fn alph_realloc(ctx: AlphCtx*, ptr: rawptr, size: int64) -> rawptr {
   if (ptr == 0) {
     return alph_alloc(ctx, size);
@@ -2351,14 +2323,14 @@ export fn alph_realloc(ctx: AlphCtx*, ptr: rawptr, size: int64) -> rawptr {
   return grown;
 }
 
-// allocates size bytes valid until this handler call returns; do not keep the
-// address. returns 0 when memory ran out.
+// allocates size bytes valid until this handler call returns. returns 0 when
+// memory ran out.
 export fn alph_scratch(ctx: AlphCtx*, size: int64) -> rawptr {
   var s: AlphSched* = alph_here(ctx);
   return alph_scratch_alloc(&s->scratch, &s->pool, size);
 }
 
-// bytes this actor's heap holds, its state included.
+// bytes this actor's heap holds, state included.
 export fn alph_heap_used(ctx: AlphCtx*) -> int64 {
   return alph_me(ctx)->heap.used;
 }
@@ -2383,8 +2355,8 @@ fn alph_slot_give(node: AlphNode*, index: int64) {
   alph_spin_unlock(&node->free_lock);
 }
 
-// the link to the parent and the monitor by it (monitor_ref non-zero) exist
-// before the actor can run. patient is set for a medic.
+// the link to the parent and the monitor on it (monitor_ref non-zero) exist
+// before the actor runs. patient is set for a medic.
 fn alph_spawn_raw(node: AlphNode*, parent: int64, flags: int64, monitor_ref: int64,
                   patient: int64, init_arg: int64, state: rawptr, size: int64,
                   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
@@ -2394,7 +2366,7 @@ fn alph_spawn_raw(node: AlphNode*, parent: int64, flags: int64, monitor_ref: int
   }
   var p: AlphProc* = alph_slot(node, index);
   // reopen the slot's signal queue; a late drainer of the previous owner
-  // finishes first, and none starts after this.
+  // finishes first and none starts after.
   while (alph_atomic_cas(&p->drain_lock, 0, 1) != 0) {
     alph_cpu_relax();
   }
@@ -2429,8 +2401,8 @@ fn alph_spawn_raw(node: AlphNode*, parent: int64, flags: int64, monitor_ref: int
     }
     p->sched = (int64)own;
   } else {
-    // a spawned actor starts on its parent's scheduler so actors that talk stay
-    // together; work sharing spreads them. others are placed round-robin.
+    // a child starts on its parent's scheduler so actors that talk stay together;
+    // work sharing spreads them. others go round-robin.
     var home: AlphProc* = alph_resolve(node, parent);
     if (home != 0 && ((AlphSched*)home->sched)->bound == 0) {
       p->sched = home->sched;
@@ -2472,8 +2444,8 @@ fn alph_spawn_raw(node: AlphNode*, parent: int64, flags: int64, monitor_ref: int
   p->retry = 0;
   p->proxy = 0;
   if ((flags & ALPH_PROXY) != 0) {
-    // a proxy traps exits from birth: a kill sent before its INIT runs must
-    // still be passed on, not end it.
+    // a proxy traps exits from birth so a kill sent before its INIT runs is
+    // passed on, not fatal.
     p->proxy = 1;
     p->trap_exit = 1;
   }
@@ -2522,13 +2494,13 @@ fn alph_spawn_from(ctx: AlphCtx*, flags: int64, init_arg: int64, state: rawptr, 
 // spawns an actor with no state.
 //
 //   flags    0, or any of ALPH_LINK, ALPH_MONITOR and ALPH_BOUND. link and
-//            monitor are set up before the new actor runs, so a crash in its
-//            INIT reaches the caller; its DOWN has from = the new pid.
-//            ALPH_BOUND gives it a thread of its own, so its handler may block.
+//            monitor exist before the new actor runs, so a crash in its INIT
+//            reaches the caller; its DOWN has from = the new pid. ALPH_BOUND
+//            gives it a thread of its own, so its handler may block.
 //   handler  its handler; its first message is ALPH_TAG_INIT
 //
 // returns the new pid, or 0 when the node is full (max_actors) or out of
-// memory. from outside the node use alph_node_spawn.
+// memory.
 export fn alph_spawn(ctx: AlphCtx*, flags: int64,
                      handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
   return alph_spawn_from(ctx, flags, 0, (rawptr)0, 0, handler);
@@ -2548,9 +2520,8 @@ export fn alph_spawn_bytes(
   return alph_spawn_from(ctx, flags, 0, state, size, handler);
 }
 
-// spawns an actor whose INIT message carries arg: supervisors pass how many
-// times the child started before (0 the first time). otherwise as
-// alph_spawn_bytes.
+// as alph_spawn_bytes, with arg in the INIT message: supervisors pass the number
+// of earlier starts.
 export fn alph_spawn_bytes_arg(
     ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
     handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
@@ -2558,7 +2529,7 @@ export fn alph_spawn_bytes_arg(
 }
 
 // spawns an actor with no state from outside the node: no parent, INIT from 0,
-// nothing linked. flags is 0 or ALPH_BOUND. returns the pid, or 0.
+// no links. flags is 0 or ALPH_BOUND. returns the pid, or 0.
 export fn alph_node_spawn(
     node: AlphNode*, flags: int64,
     handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64 {
@@ -2584,13 +2555,13 @@ export fn alph_node_spawn_bytes(
 
 // a crash, or alph_exit_now, inside the hook ends the hook only.
 fn alph_run_exit_hook(s: AlphSched*, p: AlphProc*, reason: int64) {
-  p->has_on_exit = 0;  // at most once, even if it crashes
+  p->has_on_exit = 0;  // runs at most once, even if it crashes
   s->exiting = (int64)p;
   var r: AlphRecover* = &s->thread.recover;
   alph_recover_arm(r);
   if (alph_recover_save(&r->regs[0]) != 0) {
-    // s was set before the save and never reassigned, so restored registers
-    // hold it.
+    // s is set before the save and never reassigned, so restored registers hold
+    // it.
     s->exiting = 0;
     s->exit_request = 0;
     alph_scratch_reset(&s->scratch, &s->pool);
@@ -2614,7 +2585,7 @@ fn alph_proc_exit(node: AlphNode*, p: AlphProc*, reason: int64) {
   alph_atomic_store(&p->status, ALPH_P_EXITING);
   if (p->has_on_exit != 0) {
     if (reason == ALPH_KILLED) {
-      p->has_on_exit = 0;  // a kill is the hard stop: no hook
+      p->has_on_exit = 0;  // a kill skips the hook
     } else {
       alph_run_exit_hook((AlphSched*)p->sched, p, reason);
     }
@@ -2626,8 +2597,7 @@ fn alph_proc_exit(node: AlphNode*, p: AlphProc*, reason: int64) {
   }
 
   // handles, names, registry keys and group memberships go before anyone is
-  // told, so an actor handling the DOWN or EXIT never finds the dead one under
-  // its name and can register it again at once.
+  // told, so an actor handling the DOWN or EXIT can register the name again.
   for i: int64 in 0..p->io_handles.len {
     alph_io_drop(node, alph_vec_get(&p->io_handles, i), pid);
   }
@@ -2646,8 +2616,7 @@ fn alph_proc_exit(node: AlphNode*, p: AlphProc*, reason: int64) {
     sig = alph_queue_pop(&p->signals);
   }
   // close the queue: a sender that resolved pid before it was cleared answers
-  // its own signal (alph_signal). drain again for pushes that landed in
-  // between.
+  // its own signal (alph_signal). drain again for pushes in between.
   alph_atomic_store_sc(&p->sig_closed, 1);
   alph_drain_late(node, p);
   for i: int64 in 0..p->deferred.len {
@@ -2657,13 +2626,13 @@ fn alph_proc_exit(node: AlphNode*, p: AlphProc*, reason: int64) {
     free((rawptr)p->poison_heap);
     p->poison_heap = 0;
   }
-  // a medic that exits leaves its patient unwatched; one held after a crash
-  // has nobody left to repair it, so it exits as the crash would have.
+  // a patient held after a crash has no medic left to repair it, so it exits as
+  // the crash would have.
   if (p->patient != 0) {
     var patient: AlphProc* = alph_resolve(node, p->patient);
     if (patient != 0 && alph_atomic_cas(&patient->medic, pid, 0) == pid) {
       if (alph_atomic_cas(&patient->status, ALPH_P_CRASHED, ALPH_P_EXITING) == ALPH_P_CRASHED) {
-        patient->has_on_exit = 0;  // its home may be another thread: no hook
+        patient->has_on_exit = 0;  // its home may be another thread, so no hook
         alph_proc_exit(node, patient, ALPH_CRASHED);
       }
     }
@@ -2699,8 +2668,7 @@ fn alph_entry_is(e: AlphEntry*, name: string) -> bool {
   return memcmp((rawptr)e->chars, (rawptr)name.chars, e->len) == 0;
 }
 
-// fnv-1a style with 32-bit constants; the high bits are folded down for the
-// table's low-bit mask.
+// fnv-1a with 32-bit constants; the high bits fold down for the table's mask.
 fn alph_name_hash(name: string) -> int64 {
   var h: int64 = (int64)1469598103;
   for i: int64 in 0..(int64)name.length {
@@ -2763,13 +2731,13 @@ fn alph_tab_add(node: AlphNode*, t: AlphTable*, e: AlphEntry*) {
   }
   var head: int64* = alph_tab_head(t, e->hash);
   e->next = *head;
-  // e is complete before it is linked: x86 keeps these stores in order.
+  // x86 keeps stores in order, so e is complete before it is linked
   alph_atomic_store(head, (int64)e);
   t->count = t->count + 1;
 }
 
-// quiet takes no lock and returns -1 when a resize got in the way; otherwise
-// the caller holds the registry's lock.
+// quiet takes no lock and returns -1 if a resize interfered; otherwise the
+// caller holds the registry's lock.
 fn alph_reg_collect(node: AlphNode*, r: AlphReg*, key: string, out: AlphRegEntry*, cap: int64,
                     quiet: bool) -> int64 {
   var t: AlphTable* = &r->table;
@@ -2796,7 +2764,7 @@ fn alph_reg_collect(node: AlphNode*, r: AlphReg*, key: string, out: AlphRegEntry
     e = (AlphEntry*)alph_atomic_load(&e->next);
     steps = steps + 1;
     if (quiet && steps > limit) {
-      return -1;  // a resize relinked the chains under us
+      return -1;  // a resize relinked the chains
     }
   }
   if (quiet && alph_atomic_load(&t->seq) != seq) {
@@ -2832,7 +2800,7 @@ fn alph_reg_make(kind: int64) -> AlphReg* {
   return r;
 }
 
-// unlinks e. its next stays, so a reader standing on it walks on.
+// unlinks e, keeping its next so a reader standing on it can continue.
 fn alph_tab_remove(t: AlphTable*, e: AlphEntry*) {
   var link: int64* = alph_tab_head(t, e->hash);
   while (*link != 0) {
@@ -2906,9 +2874,9 @@ fn alph_names_drop(node: AlphNode*, p: AlphProc*, pid: int64) {
   alph_spin_unlock(&node->names_lock);
 }
 
-// makes a registry of keys held by actors, each holder with a value. lookups
-// from handlers take no lock; a holder's keys are dropped when it exits, before
-// its links and monitors are told.
+// makes a registry of keys held by actors, each holder with a value. handler
+// lookups take no lock; a holder's keys drop when it exits, before its links
+// and monitors are told.
 //
 //   kind  ALPH_REG_UNIQUE: a key has at most one holder (names, sessions);
 //         ALPH_REG_DUPLICATE: any number (subscribers, roles)
@@ -2921,7 +2889,7 @@ export fn alph_node_reg_new(node: AlphNode*, kind: int64) -> int64 {
 
 // registers key for the calling actor with value in reg (key copied). a unique
 // registry refuses a key another live actor holds; a duplicate one adds an
-// entry on every call. returns false when taken, key is empty, or memory runs
+// entry per call. returns false when the key is taken or empty, or memory ran
 // out.
 export fn alph_reg_register(ctx: AlphCtx*, reg: int64, key: string, value: int64) -> bool {
   if (key.length == 0) {
@@ -2939,8 +2907,8 @@ export fn alph_reg_register(ctx: AlphCtx*, reg: int64, key: string, value: int64
       alph_spin_unlock(&r->lock);
       return true;
     }
-    // a holder that is exiting still has its entry for a moment; its own exit
-    // frees the entry, so it is only taken out of the table here.
+    // an exiting holder still has its entry; its own exit frees it, so it is only
+    // unlinked here.
     if (old != 0 && alph_resolve(node, old->pid) != 0) {
       alph_spin_unlock(&r->lock);
       return false;
@@ -3000,14 +2968,14 @@ export fn alph_reg_update(ctx: AlphCtx*, reg: int64, key: string, value: int64) 
   return found;
 }
 
-// copies up to cap holders of key in reg into out and returns how many there
-// are (maybe more than cap). takes no lock; each may exit at any time.
+// copies up to cap holders of key in reg into out and returns how many exist,
+// possibly more than cap. takes no lock; a holder may exit at any time.
 export fn alph_reg_lookup(ctx: AlphCtx*, reg: int64, key: string, out: AlphRegEntry*,
                           cap: int64) -> int64 {
   return alph_reg_find(ctx, ctx->node, (AlphReg*)reg, key, out, cap);
 }
 
-// the holder of key in reg (the first, in a duplicate registry), or 0; takes no
+// the holder of key in reg (the first, in a duplicate registry), or 0. takes no
 // lock.
 export fn alph_reg_whereis(ctx: AlphCtx*, reg: int64, key: string) -> int64 {
   var one: AlphRegEntry;
@@ -3067,15 +3035,14 @@ export fn alph_reg_dispatch(ctx: AlphCtx*, reg: int64, key: string, mask: int64,
   return sent;
 }
 
-// entries in reg: one per holder per key; approximate while actors come and go.
+// entries in reg, one per holder per key; approximate while actors come and go.
 export fn alph_node_reg_count(node: AlphNode*, reg: int64) -> int64 {
   return alph_atomic_load(&((AlphReg*)reg)->table.count);
 }
 
-// registers name (copied) for the calling actor; it may hold several. dropped
-// when the actor exits or by alph_unregister. returns true when the name is the
-// caller's, false when another live actor holds it, name is empty, or memory
-// runs out.
+// registers name (copied) for the calling actor, which may hold several. dropped
+// on exit or by alph_unregister. returns false when another live actor holds
+// the name, name is empty, or memory ran out.
 export fn alph_register(ctx: AlphCtx*, name: string) -> bool {
   return alph_reg_register(ctx, ctx->node->names, name, 0);
 }
@@ -3101,9 +3068,8 @@ export fn alph_whereis(ctx: AlphCtx*, name: string) -> int64 {
 }
 
 // adds the calling actor to group, creating it if needed (name copied). it
-// leaves when it exits or by alph_group_leave; an empty group is gone. returns
-// true when the caller is a member, false when group is empty or memory runs
-// out.
+// leaves on exit or by alph_group_leave; an empty group is removed. returns
+// false when group is empty or memory ran out.
 export fn alph_group_join(ctx: AlphCtx*, group: string) -> bool {
   if (group.length == 0) {
     return false;
@@ -3153,7 +3119,7 @@ export fn alph_group_leave(ctx: AlphCtx*, group: string) {
   alph_spin_unlock(&node->names_lock);
 }
 
-// how many actors are in group; 0 when there is no such group.
+// actors in group; 0 if there is no such group.
 export fn alph_node_group_size(node: AlphNode*, group: string) -> int64 {
   var n: int64 = 0;
   alph_spin_lock(&node->names_lock);
@@ -3165,7 +3131,7 @@ export fn alph_node_group_size(node: AlphNode*, group: string) -> int64 {
   return n;
 }
 
-// the member list is copied under the lock so none is held while sending.
+// copies the member list under the lock so sending holds none.
 fn alph_group_send_from(node: AlphNode*, ctx: AlphCtx*, from: int64, group: string, tag: int64,
                         arg: int64, data: rawptr, size: int64) -> int64 {
   var pids: int64* = (int64*)0;
@@ -3204,15 +3170,14 @@ fn alph_group_send_raw(ctx: AlphCtx*, group: string, tag: int64, arg: int64,
 }
 
 // sends a tag and one word to every member of group from outside the node (from
-// = 0). returns how many members got it; a full mailbox or an exited member is
+// = 0). returns how many got it; members with a full mailbox or gone are
 // skipped.
 export fn alph_node_group_send(node: AlphNode*, group: string, tag: int64, arg: int64) -> int64 {
   return alph_group_send_from(node, (AlphCtx*)0, 0, group, tag, arg, (rawptr)0, 0);
 }
 
-// sends a tag and one word to every member of group, the caller too if it is
-// one. returns how many members got it; a full mailbox or an exited member is
-// skipped.
+// sends a tag and one word to every member of group, the caller included.
+// returns how many got it; members with a full mailbox or gone are skipped.
 export fn alph_group_send(ctx: AlphCtx*, group: string, tag: int64, arg: int64) -> int64 {
   return alph_group_send_raw(ctx, group, tag, arg, (rawptr)0, 0);
 }
@@ -3228,7 +3193,7 @@ export fn alph_group_send_bytes(ctx: AlphCtx*, group: string, tag: int64, data: 
   return alph_group_send_raw(ctx, group, tag, 0, data, size);
 }
 
-// returns the exit reason, or -1 to go on.
+// returns the exit reason, or -1 to continue.
 fn alph_deliver(s: AlphSched*, p: AlphProc*, m: AlphMsg*) -> int64 {
   var ctx: AlphCtx;
   ctx.self = p->pid;
@@ -3239,7 +3204,7 @@ fn alph_deliver(s: AlphSched*, p: AlphProc*, m: AlphMsg*) -> int64 {
   ctx.sched = (int64)s;
   ctx.stop_reason = ALPH_NORMAL;
   p->handled = p->handled + 1;
-  // so a crash can free the payload and a medic can see what was handled.
+  // lets a crash free the payload and a medic see what was handled
   p->poison_heap = m->heap;
   if (alph_atomic_load(&p->medic) != 0) {
     p->last_msg = *m;
@@ -3288,7 +3253,7 @@ fn alph_handle_signal(s: AlphSched*, p: AlphProc*, sig: AlphSignal*) -> int64 {
   var node: AlphNode* = (AlphNode*)s->node;
   var m: AlphMsg;
   if (sig->to != p->pid) {
-    // meant for an earlier owner of this slot, which is gone.
+    // meant for an earlier owner of this slot
     if (sig->kind == ALPH_SIG_LINK) {
       alph_signal_link_exit(node, sig->to, sig->from, ALPH_NOPROC);
     } else if (sig->kind == ALPH_SIG_MONITOR) {
@@ -3332,7 +3297,7 @@ fn alph_handle_signal(s: AlphSched*, p: AlphProc*, sig: AlphSignal*) -> int64 {
   }
   if (sig->kind == ALPH_SIG_DOWN) {
     if (alph_take_ref(p, sig->ref) < 0) {
-      return -1;  // demonitored, or the request already settled
+      return -1;  // demonitored or already settled
     }
     alph_runtime_message(&m, ALPH_TAG_DOWN, sig->from, p->pid, sig->ref, sig->arg);
     return alph_deliver(s, p, &m);
@@ -3361,7 +3326,7 @@ fn alph_handle_signal(s: AlphSched*, p: AlphProc*, sig: AlphSignal*) -> int64 {
     if (sig->ref != 0) {
       var watched: int64 = alph_take_ref(p, sig->ref);
       if (watched < 0) {
-        return -1;  // cancelled, or the request already settled
+        return -1;  // cancelled or already settled
       }
       if (watched > 0) {
         alph_signal_plain(node, ALPH_SIG_DEMONITOR, p->pid, watched, sig->ref);
@@ -3379,7 +3344,7 @@ fn alph_handle_and_free(s: AlphSched*, p: AlphProc*, sig: int64) -> int64 {
   return reason;
 }
 
-// true when the oldest deferred exit or down has no earlier message left.
+// true when no message precedes the oldest deferred exit or down.
 fn alph_deferred_ready(p: AlphProc*) -> bool {
   if (p->deferred.len == 0) {
     return false;
@@ -3393,31 +3358,30 @@ fn alph_is_proxy(node: AlphNode*, pid: int64) -> bool {
   return q != 0 && q->proxy != 0;
 }
 
-// returns an exit reason, or -1 to go on.
+// returns an exit reason, or -1 to continue.
 fn alph_handle_message(s: AlphSched*, p: AlphProc*, m: AlphMsg*) -> int64 {
   if (m->to != p->pid) {
-    alph_msg_release(m);  // meant for an earlier owner of this slot
+    alph_msg_release(m);  // meant for an earlier owner of the slot
     return -1;
   }
   if ((m->flags & ALPH_MSG_REPLY) != 0 && p->proxy == 0) {
     var server: int64 = alph_take_ref(p, m->ref);
     if (server < 0) {
-      alph_msg_release(m);  // lost to a timeout or a DOWN
+      alph_msg_release(m);  // lost to a timeout or DOWN
       return -1;
     }
     if (m->from != server || alph_is_proxy((AlphNode*)s->node, server)) {
-      // answered by someone other than the actor monitored (a forward), or
-      // through a dist proxy that never answers with alph_reply: that actor
-      // still holds the monitor.
+      // answered by a forward, or through a dist proxy that never calls
+      // alph_reply: the actor monitored still holds the monitor.
       alph_signal_plain((AlphNode*)s->node, ALPH_SIG_DEMONITOR, p->pid, server, m->ref);
     }
   }
   return alph_deliver(s, p, m);
 }
 
-// handles signals, then up to ALPH_BUDGET messages within ALPH_RUN_NS (the
-// clock is read every 4 messages). returns an exit reason, -1 when out of work,
-// -2 when the message budget ran out, or -3 when the time did.
+// handles signals, then up to ALPH_BUDGET messages within ALPH_RUN_NS, reading
+// the clock every 4 messages. returns an exit reason, -1 when out of work, -2
+// when the message budget ran out, or -3 when the time did.
 fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
   var m: AlphMsg;
   var run_from: int64 = s->run_hint;
@@ -3439,8 +3403,8 @@ fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
     }
   }
   if (p->fresh != 0) {
-    // INIT was queued before the pid got out, so it is the mailbox's first
-    // message; signals sent since must not come before it.
+    // INIT was queued before the pid was published, so it is the mailbox's first
+    // message; later signals must not precede it.
     p->fresh = 0;
     var at0: int64 = 0;
     if (alph_mailbox_pop_at(&p->mailbox, &m, &at0)) {
@@ -3457,8 +3421,8 @@ fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
         return reason;
       }
     }
-    // a handler can make more signals (alph_io_arm reporting at once): cap them
-    // per step, or the drain never ends.
+    // a handler can make more signals (alph_io_arm reporting at once); cap them
+    // per step so the drain ends.
     var sig: int64 = alph_queue_pop(&p->signals);
     var sigs: int64 = 0;
     var more: bool = false;
@@ -3475,7 +3439,7 @@ fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
       }
       sigs = sigs + 1;
       if (sigs >= ALPH_SIGNALS_PER_STEP) {
-        more = true;  // the queue may hold more: this run must not end idle
+        more = true;  // the queue may hold more, so the run must not end idle
         break;
       }
       sig = alph_queue_pop(&p->signals);
@@ -3491,8 +3455,8 @@ fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
         }
         continue;
       }
-      // anything deferred waits on a message still being written; its sender
-      // wakes this actor when the write lands.
+      // a deferred exit waits on a message still being written; its sender wakes
+      // this actor when the write lands.
       p->shed_above = 0;
       if (p->shed_state != ALPH_SHED_IDLE) {
         alph_atomic_store(&p->shed_state, ALPH_SHED_IDLE);
@@ -3516,7 +3480,7 @@ fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
         return -3;
       }
       if (ran > (n + 1) * ALPH_CHEAP_NS) {
-        // costly messages: a slice of 4 of them could overshoot by far
+        // costly messages: 4 per slice could overshoot ALPH_RUN_NS by far
         stride = 0;
       }
     }
@@ -3524,8 +3488,8 @@ fn alph_run_some(s: AlphSched*, p: AlphProc*) -> int64 {
   return -2;
 }
 
-// replies, DOWN, TIMEOUT, EXIT and other runtime messages are never shed:
-// dropping one would leave a request or a monitor unresolved.
+// replies, DOWN, TIMEOUT, EXIT and other runtime messages are never shed; that
+// would leave a request or monitor unresolved.
 fn alph_sheddable(p: AlphProc*, m: AlphMsg*) -> bool {
   if (m->to != p->pid) {
     return false;
@@ -3536,9 +3500,8 @@ fn alph_sheddable(p: AlphProc*, m: AlphMsg*) -> bool {
   return p->shed_casts != 0 && m->flags == 0 && m->tag >= ALPH_TAG_USER;
 }
 
-// maurer's adaptive codel ("fail at scale", acm queue): once waits stay above
-// the target for a whole interval, every message above it is shed. returns the
-// wait (ns) when the message should be shed, else -1.
+// adaptive codel: once waits stay above the target for a whole interval, each
+// message above it is shed. returns the wait (ns) when m should be shed, else -1.
 fn alph_shed_wait(p: AlphProc*, sent_at: int64) -> int64 {
   var now: int64 = alph_now_ns();
   var waited: int64 = now - sent_at;
@@ -3582,8 +3545,7 @@ fn alph_shed_refuse(p: AlphProc*) -> bool {
   return false;
 }
 
-// drops m unhandled; a request is answered at once with ALPH_TAG_BUSY (arg =
-// wait in us).
+// drops m unhandled; a request gets ALPH_TAG_BUSY at once (arg = wait in us).
 fn alph_shed(s: AlphSched*, p: AlphProc*, m: AlphMsg*, waited: int64) {
   var node: AlphNode* = (AlphNode*)s->node;
   alph_atomic_add(&node->shed, 1);
@@ -3606,8 +3568,8 @@ fn alph_run_proc(s: AlphSched*, p: AlphProc*) {
   var r: AlphRecover* = &s->thread.recover;
   alph_recover_arm(r);
   if (alph_recover_save(&r->regs[0]) != 0) {
-    // the handler crashed and the hook resumed here. s was set before the save,
-    // so the restored registers hold it; the actor is read from memory.
+    // the handler crashed and the hook resumed here. s is set before the save, so
+    // restored registers hold it; the actor is read from memory.
     var crashed: AlphProc* = (AlphProc*)s->current;
     s->current = 0;
     if (crashed->flushq.len > 0) {
@@ -3617,7 +3579,7 @@ fn alph_run_proc(s: AlphSched*, p: AlphProc*) {
     }
     alph_scratch_reset(&s->scratch, &s->pool);
     if (s->exit_request != 0) {
-      // not a crash: alph_exit_now jumped here to end the actor.
+      // not a crash: alph_exit_now jumped here
       s->exit_request = 0;
       alph_proc_exit((AlphNode*)s->node, crashed, s->exit_reason);
       return;
@@ -3640,9 +3602,9 @@ fn alph_run_proc(s: AlphSched*, p: AlphProc*) {
     return;
   }
   if (outcome == -3) {
-    // its time ran out with mail left. cut twice in a row, it is cpu-bound:
-    // with others waiting it moves to a sleeping or newly activated scheduler,
-    // else to the back of this queue.
+    // time ran out with mail left. cut twice in a row, it is cpu-bound: with
+    // others waiting it moves to a sleeping or newly activated scheduler, else
+    // to the back of this queue.
     alph_atomic_add(&node->yields, 1);
     p->cut_streak = p->cut_streak + 1;
     alph_atomic_store(&p->status, ALPH_P_QUEUED);
@@ -3703,8 +3665,7 @@ fn alph_io_drop(node: AlphNode*, h: int64, owner: int64) {
     alph_atomic_add(&s->io_count, -1);
   }
   if (slot->child != 0) {
-    // the owner is done with a child that still runs: kill and reap it so
-    // nothing is orphaned.
+    // the owner is done with a child that still runs: kill and reap it
     syscall(ALPH_SYS_KILL, slot->kill_to, ALPH_SIGKILL);
     alph_child_wait(slot->child, false);
     slot->child = 0;
@@ -3738,7 +3699,7 @@ fn alph_io_watch(slot: AlphIoSlot*, s: AlphSched*) -> int64 {
   return alph_rx_add(&s->rx, slot->fd, ALPH_RX_READ | ALPH_RX_WRITE, ALPH_RX_EDGE, slot->handle);
 }
 
-// reads of the fd without alph_io_read break the edge bookkeeping: the slot
+// reads of the fd outside alph_io_read break the edge bookkeeping, so the slot
 // becomes one-shot for good, keeping what it has armed.
 fn alph_io_to_oneshot(node: AlphNode*, slot: AlphIoSlot*) {
   if (slot->oneshot != 0) {
@@ -3755,8 +3716,7 @@ fn alph_io_to_oneshot(node: AlphNode*, slot: AlphIoSlot*) {
 }
 
 // a poller saw mask on slot (handle h). an edge-triggered slot delivers what is
-// armed and disarms every direction; unarmed readiness is kept for the next
-// arm.
+// armed and disarms every direction; unarmed readiness waits for the next arm.
 fn alph_io_event(node: AlphNode*, slot: AlphIoSlot*, h: int64, mask: int64) {
   if (slot->oneshot != 0) {
     slot->armed = 0;
@@ -3785,7 +3745,7 @@ fn alph_io_event(node: AlphNode*, slot: AlphIoSlot*, h: int64, mask: int64) {
   }
 }
 
-// alph_io_open for a tcp stream: a short read means it is drained.
+// alph_io_open for a tcp stream, where a short read means it is drained.
 fn alph_io_open_stream(ctx: AlphCtx*, fd: int64) -> int64 {
   var h: int64 = alph_io_open(ctx, fd);
   if (h > 0) {
@@ -3795,9 +3755,9 @@ fn alph_io_open_stream(ctx: AlphCtx*, fd: int64) -> int64 {
 }
 
 // makes the calling actor the owner of fd: non-blocking, closed when the actor
-// exits (crash included) unless closed or given away. a file epoll cannot watch
-// is owned too, but alph_io_arm refuses it. returns the handle (above 0), a
-// negative errno when fd is invalid, or ALPH_NOMEM when max_handles are open.
+// exits (crashes included) unless closed or given away. a file epoll cannot
+// watch is owned too, but alph_io_arm refuses it. returns the handle (above 0),
+// a negative errno for an invalid fd, or ALPH_NOMEM when max_handles are open.
 export fn alph_io_open(ctx: AlphCtx*, fd: int64) -> int64 {
   if (fd < 0) {
     return fd;
@@ -3831,11 +3791,11 @@ export fn alph_io_open(ctx: AlphCtx*, fd: int64) -> int64 {
 }
 
 // asks for one ALPH_TAG_IO message when handle h is next ready for events
-// (ALPH_IO_IN, ALPH_IO_OUT, or both): ref is h, arg is what is ready, possibly
+// (ALPH_IO_IN, ALPH_IO_OUT or both): ref is h, arg is what is ready, possibly
 // with ALPH_IO_ERR or ALPH_IO_HUP. one message disarms every direction, so arm
-// again after each. readiness that came while unarmed is reported at once, so a
-// read may then return ALPH_IO_AGAIN. returns 0, -9 when h is not owned, or -1
-// when h cannot be watched (a regular file).
+// again after each. readiness that arrived while unarmed is reported at once,
+// so a read may then return ALPH_IO_AGAIN. returns 0, -9 when h is not owned, or
+// -1 when h cannot be watched (a regular file).
 export fn alph_io_arm(ctx: AlphCtx*, h: int64, events: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -3858,12 +3818,12 @@ export fn alph_io_arm(ctx: AlphCtx*, h: int64, events: int64) -> int64 {
     var ready: int64 = old & 255;
     var hit: int64 = ready & (want | ALPH_IO_ERR | ALPH_IO_HUP);
     if (hit != 0) {
-      // ready since the last delivery: hand it over, and keep ERR and HUP.
+      // ready since the last delivery: deliver it, keeping ERR and HUP
       var next: int64 = ready & ~(hit & (ALPH_IO_IN | ALPH_IO_OUT));
       if (alph_atomic_cas(&slot->state, old, next) == old) {
         if ((hit & (ALPH_IO_IN | ALPH_IO_OUT)) == 0) {
-          // only a hang-up or error it was told of before: an owner that
-          // keeps arming without closing spins on it.
+          // only a hang-up or error already reported; an owner that keeps arming
+          // without closing would spin
           alph_atomic_add(&ctx->node->io_hup_rearms, 1);
         }
         alph_signal(ctx->node, ALPH_SIG_IO, 0, ctx->self, h, hit, 0);
@@ -3871,8 +3831,7 @@ export fn alph_io_arm(ctx: AlphCtx*, h: int64, events: int64) -> int64 {
       }
       continue;
     }
-    // no edge since, but the last read or write left more to do: report it at
-    // once.
+    // no edge since, but the last read or write left more to do: report it now
     var maybe: int64 = 0;
     if ((want & ALPH_IO_IN) != 0 && slot->drained == 0) {
       maybe = maybe | ALPH_IO_IN;
@@ -3891,7 +3850,7 @@ export fn alph_io_arm(ctx: AlphCtx*, h: int64, events: int64) -> int64 {
   return 0;
 }
 
-// as alph_io_arm, but adds events to the armed set instead of replacing it.
+// as alph_io_arm, adding events to the armed set instead of replacing it.
 fn alph_io_arm_also(ctx: AlphCtx*, h: int64, events: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -3917,7 +3876,7 @@ export fn alph_io_read(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64) -> int
   if (n == ALPH_IO_AGAIN || (n > 0 && n < size && slot->stream != 0)) {
     slot->drained = 1;
   } else if (n >= 0) {
-    // a full read, or the end of the stream, which stays readable
+    // a full read, or end of stream, which stays readable
     slot->drained = 0;
   }
   return n;
@@ -3938,7 +3897,7 @@ export fn alph_io_stamps(ctx: AlphCtx*, h: int64, on: bool) -> int64 {
   return alph_sys_setsockopt(slot->fd, ALPH_SOL_SOCKET, ALPH_SO_TIMESTAMPING, flags);
 }
 
-// as alph_io_read, and says when the bytes arrived: all between *from_ns and
+// as alph_io_read, and reports when the bytes arrived: all between *from_ns and
 // *to_ns (monotonic ns, as alph_now_ns). *to_ns is the kernel stamp of the last
 // packet read. without alph_io_stamps both are the call time.
 export fn alph_io_recv(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64, from_ns: int64*,
@@ -3963,8 +3922,8 @@ export fn alph_io_recv(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64, from_n
   var now: int64 = alph_now_ns();
   var stamp: int64 = 0;
   if (n > 0 && msg[5] >= 64) {
-    // one cmsghdr: len (8), level (4), type (4), then scm_timestamping: three
-    // timespecs, the first the software stamp (CLOCK_REALTIME).
+    // one cmsghdr: len (8), level (4), type (4), then scm_timestamping, three
+    // timespecs; the first is the software stamp (CLOCK_REALTIME).
     var level: int32 = *(int32*)((int64)&control[0] + 8);
     var kind: int32 = *(int32*)((int64)&control[0] + 12);
     if ((int64)level == ALPH_SOL_SOCKET && (int64)kind == ALPH_SO_TIMESTAMPING && control[2] != 0) {
@@ -3982,25 +3941,25 @@ export fn alph_io_recv(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64, from_n
     from = stamp;
   }
   if (stamp < from) {
-    // tcp order: these bytes came after the last bound; a stamp converted with
-    // a refreshed realtime offset may land before it.
+    // these bytes came after the last bound, but a stamp converted with a
+    // refreshed realtime offset may land before it.
     stamp = from;
   }
   *from_ns = from;
   *to_ns = stamp;
   if (n == ALPH_IO_AGAIN || (n > 0 && n < size && slot->stream != 0)) {
     slot->drained = 1;
-    slot->rx_from = now;  // what comes next arrives after this read
+    slot->rx_from = now;  // later data arrives after this read
   } else if (n >= 0) {
     slot->drained = 0;
-    slot->rx_from = stamp;  // what is left came after the last packet read
+    slot->rx_from = stamp;  // what is left came after the last packet
   }
   return n;
 }
 
-// writes up to size bytes from buf to h without blocking. returns the count
-// (maybe less than size), ALPH_IO_AGAIN (arm ALPH_IO_OUT and retry), or a
-// negative errno.
+// writes up to size bytes from buf to h without blocking. returns the count,
+// possibly under size, ALPH_IO_AGAIN (arm ALPH_IO_OUT and retry), or a negative
+// errno.
 export fn alph_io_write(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -4035,7 +3994,7 @@ export fn alph_io_close(ctx: AlphCtx*, h: int64) {
 
 // the descriptor behind handle h, or -9 when this actor does not own h. close h
 // with alph_io_close, not the descriptor. h is then watched one-shot (a system
-// call per alph_io_arm); alph_node_stats counts these as io_demoted.
+// call per alph_io_arm), counted as io_demoted in alph_node_stats.
 export fn alph_io_fd(ctx: AlphCtx*, h: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -4046,9 +4005,9 @@ export fn alph_io_fd(ctx: AlphCtx*, h: int64) -> int64 {
 }
 
 // hands handle h to actor `to`, which gets ALPH_TAG_IO_GIVEN (ref = h, from =
-// this actor) and arms it anew. if `to` exits before taking it, h is closed.
-// returns ALPH_SENT, ALPH_GONE when `to` has exited (h stays), or -9 when this
-// actor does not own h.
+// this actor) and must arm it again. if `to` exits before taking it, h is
+// closed. returns ALPH_SENT, ALPH_GONE when `to` has exited (h stays), or -9
+// when this actor does not own h.
 export fn alph_io_give(ctx: AlphCtx*, h: int64, to: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -4079,7 +4038,7 @@ export fn alph_io_give(ctx: AlphCtx*, h: int64, to: int64) -> int64 {
   return ALPH_SENT;
 }
 
-// the pending error on a socket handle: after a connect reports ALPH_IO_OUT, 0
+// the pending error on a socket handle; after a connect reports ALPH_IO_OUT, 0
 // means connected. returns a positive errno, 0, or -9 when h is not owned.
 export fn alph_io_error(ctx: AlphCtx*, h: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
@@ -4092,7 +4051,7 @@ export fn alph_io_error(ctx: AlphCtx*, h: int64) -> int64 {
   return (int64)err;
 }
 
-// an IPv4 address in host order, for the alph_tcp_ functions.
+// an IPv4 address in host order.
 export fn alph_ip4(a: int64, b: int64, c: int64, d: int64) -> int64 {
   return ((a & 255) << 24) | ((b & 255) << 16) | ((c & 255) << 8) | (d & 255);
 }
@@ -4105,7 +4064,7 @@ export fn alph_ip4(a: int64, b: int64, c: int64, d: int64) -> int64 {
 //
 // arm it with ALPH_IO_IN; on ALPH_TAG_IO call alph_tcp_accept until
 // ALPH_IO_AGAIN, then arm again. returns the handle, or a negative errno (-98
-// when the address is in use).
+// for an address in use).
 export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64,
                           flags: int64) -> int64 {
   var fd: int64 = alph_sys_tcp_socket();
@@ -4129,9 +4088,8 @@ export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64
   return alph_io_open(ctx, fd);
 }
 
-// accepts one waiting connection on a listener handle; the new handle is owned
-// by the caller. returns it, ALPH_IO_AGAIN when none waits, or a negative
-// errno.
+// accepts one waiting connection on a listener handle. returns the new handle,
+// owned by the caller, ALPH_IO_AGAIN when none waits, or a negative errno.
 export fn alph_tcp_accept(ctx: AlphCtx*, listener: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, listener);
   if (slot == 0) {
@@ -4149,8 +4107,8 @@ export fn alph_tcp_accept(ctx: AlphCtx*, listener: int64) -> int64 {
 }
 
 // starts connecting to ip4:port and returns the handle at once: arm
-// ALPH_IO_OUT; alph_io_error is 0 once connected. returns a negative errno when
-// it fails at once.
+// ALPH_IO_OUT; alph_io_error is 0 once connected. returns a negative errno on
+// immediate failure.
 export fn alph_tcp_connect(ctx: AlphCtx*, ip4: int64, port: int64) -> int64 {
   var fd: int64 = alph_sys_tcp_socket();
   if (fd < 0) {
@@ -4166,8 +4124,8 @@ export fn alph_tcp_connect(ctx: AlphCtx*, ip4: int64, port: int64) -> int64 {
   return alph_io_open_stream(ctx, fd);
 }
 
-// the local port of a socket handle (the port a listener opened with port 0
-// got), or a negative errno.
+// the local port of a socket handle, such as the port a listener opened with
+// port 0 got, or a negative errno.
 export fn alph_tcp_port(ctx: AlphCtx*, h: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -4226,8 +4184,8 @@ export fn alph_tcp_nodelay(ctx: AlphCtx*, h: int64, on: bool) -> int64 {
   return alph_sys_setsockopt(slot->fd, ALPH_IPPROTO_TCP, ALPH_TCP_NODELAY, value);
 }
 
-// an output queue of bytes waiting for a handle, in the actor's heap. keep it
-// in the actor's state and start it with alph_outq_init; past limit bytes
+// an output queue of bytes waiting for a handle, in the actor's heap. keep it in
+// the actor's state and start it with alph_outq_init; past limit bytes
 // alph_outq_push returns ALPH_FULL.
 export struct AlphOutq {
   data: rawptr;
@@ -4235,13 +4193,12 @@ export struct AlphOutq {
   sent: int64;
   cap: int64;
   limit: int64;
-  // alph_outq_send state: handle, sends since the last write, 1 while on the
-  // actor's list
+  // alph_outq_send state: handle, sends since the last write, 1 while listed
   h: int64;
   held: int64;
   listed: int64;
-  // len when the current handler started: after a crash only bytes before it
-  // are trusted
+  // len when the current handler started; after a crash only earlier bytes are
+  // trusted
   mark: int64;
 }
 
@@ -4258,12 +4215,12 @@ export fn alph_outq_init(q: AlphOutq*, limit: int64) {
   q->mark = 0;
 }
 
-// queues size bytes at data for handle h and writes them when this run ends,
-// batched with the other sends through q. writes early at ALPH_OUTQ_HOLD_BYTES
-// or ALPH_OUTQ_HOLD_SENDS held, and before h is closed or given away. after a
-// crash, earlier handlers' bytes are still written but the crashing handler's
-// are dropped, as it may have corrupted them. returns ALPH_SENT, ALPH_FULL
-// (nothing queued), ALPH_NOMEM, or a negative errno from an early write.
+// queues size bytes at data for handle h and writes them when the run ends,
+// batched with other sends through q. writes early at ALPH_OUTQ_HOLD_BYTES or
+// ALPH_OUTQ_HOLD_SENDS held, and before h is closed or given away. after a
+// crash, earlier handlers' bytes are written and the crashing handler's are
+// dropped as possibly corrupt. returns ALPH_SENT, ALPH_FULL (nothing queued),
+// ALPH_NOMEM, or a negative errno from an early write.
 export fn alph_outq_send(ctx: AlphCtx*, q: AlphOutq*, h: int64, data: rawptr,
                          size: int64) -> int64 {
   if (q->listed == 0) {
@@ -4312,8 +4269,8 @@ fn alph_outq_write_held(ctx: AlphCtx*, q: AlphOutq*) -> int64 {
   return 0;
 }
 
-// writes p's alph_outq_send queues (only those for h when h > 0). checked:
-// after a crash a queue is written only if it still looks whole.
+// writes p's alph_outq_send queues, only those for h when h > 0. when checked,
+// a queue is written only if it still looks whole after a crash.
 fn alph_outq_write_all(ctx: AlphCtx*, p: AlphProc*, h: int64, checked: bool) {
   var i: int64 = 0;
   while (i < p->flushq.len) {
@@ -4324,8 +4281,8 @@ fn alph_outq_write_all(ctx: AlphCtx*, p: AlphProc*, h: int64, checked: bool) {
     }
     var ok: bool = true;
     if (checked) {
-      // the crashed handler may have written anywhere, q's fields included:
-      // only bytes up to mark go out, and only if q still looks whole.
+      // the crashed handler may have written anywhere, q's fields included: only
+      // bytes up to mark go out, and only if q looks whole.
       var lo: int64 = (int64)p->state;
       ok = (int64)q >= lo && (int64)q + (int64)sizeof(AlphOutq) <= lo + p->state_size &&
            q->sent >= 0 && q->sent <= q->mark && q->mark <= q->len && q->len <= q->cap;
@@ -4357,7 +4314,7 @@ export fn alph_outq_pending(q: AlphOutq*) -> int64 {
 }
 
 // copies size bytes at data to the end of q. returns ALPH_SENT, ALPH_FULL when
-// that would pass the limit (nothing is queued), or ALPH_NOMEM.
+// that would pass the limit (nothing queued), or ALPH_NOMEM.
 export fn alph_outq_push(ctx: AlphCtx*, q: AlphOutq*, data: rawptr, size: int64) -> int64 {
   if (alph_outq_pending(q) + size > q->limit) {
     return ALPH_FULL;
@@ -4389,8 +4346,8 @@ export fn alph_outq_push(ctx: AlphCtx*, q: AlphOutq*, data: rawptr, size: int64)
 }
 
 // writes q to handle h until the socket stops accepting, then arms h for
-// ALPH_IO_OUT: flush again on the next ALPH_TAG_IO. returns the bytes still
-// waiting (0 when all went out), or a negative errno.
+// ALPH_IO_OUT; flush again on the next ALPH_TAG_IO. returns the bytes still
+// waiting, 0 when all went out, or a negative errno.
 export fn alph_outq_flush(ctx: AlphCtx*, q: AlphOutq*, h: int64) -> int64 {
   while (alph_outq_pending(q) > 0) {
     var n: int64 = alph_io_write(ctx, h, (rawptr)((int64)q->data + q->sent), alph_outq_pending(q));
@@ -4408,7 +4365,7 @@ export fn alph_outq_flush(ctx: AlphCtx*, q: AlphOutq*, h: int64) -> int64 {
   return 0;
 }
 
-// frees q's buffer; q is empty afterwards.
+// frees q's buffer, leaving q empty.
 export fn alph_outq_free(ctx: AlphCtx*, q: AlphOutq*) {
   alph_free(ctx, q->data);
   alph_outq_init(q, q->limit);
@@ -4432,10 +4389,12 @@ export const ALPH_PROC_KEEP_GROUP: int64 = 32;
 
 // what to run, for alph_proc_spawn, which fills the three handles.
 //
-//   argv      program and arguments, ending with 0; PATH is searched without a slash
-//   envp      environment, ending with 0; 0 means this process's own
-//   cwd       working directory; 0 means the node's
-//   log       file for unpiped stdout and stderr, created or emptied (mode 0644); 0 none
+//   argv      program and arguments, ending with 0; PATH is searched when
+//             argv[0] has no slash
+//   envp      environment, ending with 0; 0 for this process's own
+//   cwd       working directory; 0 for the node's
+//   log       file for unpiped stdout and stderr, created or emptied (mode
+//             0644); 0 for none
 //   stdin_h, stdout_h, stderr_h  out: handles for the piped streams, or 0
 export struct AlphProcSpec {
   argv: cstring*;
@@ -4456,7 +4415,7 @@ fn alph_cstr_len(at: int64) -> int64 {
   return n;
 }
 
-// this process's start environment as a cstring array ending with 0; 0 when
+// this process's start environment as a cstring array ending with 0, or 0 when
 // unreadable.
 fn alph_node_env(node: AlphNode*) -> int64 {
   if (alph_atomic_load(&node->env) != 0) {
@@ -4519,8 +4478,8 @@ fn alph_node_env(node: AlphNode*) -> int64 {
   return node->env;
 }
 
-// the file to run for argv0 (argv0 itself when it has a slash, else a PATH
-// match in env), as a block the caller frees; 0 when none.
+// the file to run for argv0 (argv0 itself with a slash, else a PATH match in
+// env), as a block the caller frees; 0 if none.
 fn alph_child_path(argv0: int64, env: int64) -> int64 {
   var name_len: int64 = alph_cstr_len(argv0);
   var slash: bool = false;
@@ -4605,8 +4564,8 @@ fn alph_raise_nofile() -> int64 {
   return old;
 }
 
-// runs in the child between clone and execve: raw system calls only (no
-// allocation). never returns; failure exits with 127.
+// runs in the child between clone and execve: raw system calls only, no
+// allocation. never returns; failure exits with 127.
 fn alph_child_exec(path: int64, argv: int64, envp: int64, cwd: int64,
                    in_fd: int64, out_fd: int64, err_fd: int64, own_group: bool) {
   var none: int64 = 0;
@@ -4625,8 +4584,7 @@ fn alph_child_exec(path: int64, argv: int64, envp: int64, cwd: int64,
       syscall(ALPH_SYS_DUP2, err_fd, 2);
     }
     if (g_alph_nofile_soft != 0) {
-      // restore the pre-node limit: programs that use select() break above 1024
-      // descriptors.
+      // restore the pre-node limit; select() programs break above 1024 descriptors
       var lim: int64[2];
       lim[0] = g_alph_nofile_soft;
       lim[1] = g_alph_nofile_hard;
@@ -4639,8 +4597,8 @@ fn alph_child_exec(path: int64, argv: int64, envp: int64, cwd: int64,
   }
 }
 
-// waits by pid: the pidfd is non-blocking. -1 when nohang is set and it still
-// runs.
+// waits by pid, since the pidfd is non-blocking. -1 when nohang is set and the
+// child still runs.
 fn alph_child_wait(child: int64, nohang: bool) -> int64 {
   var info: int32[32];
   for i: int64 in 0..32 {
@@ -4684,7 +4642,7 @@ fn alph_close_if(fd: int64) {
   }
 }
 
-// 0 when the handle table is full; the end is closed then.
+// returns 0, after closing the end, when the handle table is full.
 fn alph_pipe_handle(ctx: AlphCtx*, fd: int64) -> int64 {
   if (fd < 0) {
     return 0;
@@ -4701,9 +4659,8 @@ fn alph_pipe_handle(ctx: AlphCtx*, fd: int64) -> int64 {
 // ALPH_PROC_KEEP_GROUP). its end arrives once as ALPH_TAG_PROC_EXIT (ref =
 // handle, arg = exit code or 128 + signal, 127 if it could not run). closing
 // the handle or the owner's exit kills it; close the piped stream handles when
-// done. returns the handle, or a negative errno with nothing started (-2 not
-// found, -22 empty argv, -12 out of memory or handles, or the errno of the log
-// open).
+// done. returns the handle, or a negative errno with nothing started: -2 not
+// found, -22 empty argv, -12 out of memory or handles, or the log open's errno.
 export fn alph_proc_spawn(ctx: AlphCtx*, spec: AlphProcSpec*) -> int64 {
   spec->stdin_h = 0;
   spec->stdout_h = 0;
@@ -4842,8 +4799,8 @@ export fn alph_proc_kill(ctx: AlphCtx*, h: int64, sig: int64) -> int64 {
   return syscall(ALPH_SYS_KILL, slot->kill_to, sig);
 }
 
-// the os pid of the child behind process handle h, or 0 when the caller does
-// not own h or the child is reaped.
+// the os pid of the child behind process handle h, or 0 when the caller does not
+// own h or the child is reaped.
 export fn alph_proc_os_pid(ctx: AlphCtx*, h: int64) -> int64 {
   var slot: AlphIoSlot* = alph_io_mine(ctx, h);
   if (slot == 0) {
@@ -4891,9 +4848,9 @@ fn alph_drop_poison(p: AlphProc*) {
 
 // spawns the calling actor's medic, which gets ALPH_TAG_CRASHED (from =
 // patient, arg = reason) and answers with alph_patient_resume, _reset or _fail.
-// the crashed patient is held with its pid, links and mailbox (still accepting)
-// and its state as the crash left it, which may be corrupt. only _fail makes
-// the crash visible to links, monitors and supervisors. state is copied; a live
+// the crashed patient is held with its pid, links, mailbox (still accepting)
+// and the state the crash left, which may be corrupt. only _fail makes the
+// crash visible to links, monitors and supervisors. state is copied; a live
 // medic is kept. returns its pid, or 0.
 export fn alph_spawn_medic(
     ctx: AlphCtx*, state: rawptr, size: int64,
@@ -4911,7 +4868,7 @@ export fn alph_spawn_medic(
 }
 
 // for a medic: the crashed patient's state, which it may change; *size gets its
-// size. valid until resume, reset or fail. 0 when pid is not its patient.
+// size. valid until resume, reset or fail. 0 if pid is not its patient.
 export fn alph_patient_state(ctx: AlphCtx*, pid: int64, size: int64*) -> rawptr {
   var p: AlphProc* = alph_held_patient(ctx, pid);
   if (p == 0) {
@@ -4922,8 +4879,8 @@ export fn alph_patient_state(ctx: AlphCtx*, pid: int64, size: int64*) -> rawptr 
   return (rawptr)p->state;
 }
 
-// for a medic: the message the patient crashed on; valid until resume, reset or
-// fail. 0 when pid is not its patient.
+// for a medic: the message the patient crashed on, valid until resume, reset or
+// fail. 0 if pid is not its patient.
 export fn alph_patient_message(ctx: AlphCtx*, pid: int64) -> AlphMsg* {
   var p: AlphProc* = alph_held_patient(ctx, pid);
   if (p == 0) {
@@ -4932,8 +4889,8 @@ export fn alph_patient_message(ctx: AlphCtx*, pid: int64) -> AlphMsg* {
   return &p->last_msg;
 }
 
-// for a medic: lets the patient go on with its state; with retry the message it
-// crashed on is handled again, else dropped. false when pid is not its patient.
+// for a medic: lets the patient continue with its state; with retry the message
+// it crashed on is handled again, else dropped. false if pid is not its patient.
 export fn alph_patient_resume(ctx: AlphCtx*, pid: int64, retry: bool) -> bool {
   var p: AlphProc* = alph_held_patient(ctx, pid);
   if (p == 0) {
@@ -4948,9 +4905,9 @@ export fn alph_patient_resume(ctx: AlphCtx*, pid: int64, retry: bool) -> bool {
   return true;
 }
 
-// for a medic: restarts the patient from a copy of size bytes at state (heap
-// emptied, INIT again; pid, links, monitors and mailbox stay). it exits with
-// ALPH_CRASHED if the state exceeds its heap limit. false when pid is not its
+// for a medic: restarts the patient from a copy of size bytes at state: heap
+// emptied, INIT again, pid, links, monitors and mailbox kept. it exits with
+// ALPH_CRASHED if the state exceeds its heap limit. false if pid is not its
 // patient.
 export fn alph_patient_reset(ctx: AlphCtx*, pid: int64, state: rawptr, size: int64) -> bool {
   var p: AlphProc* = alph_held_patient(ctx, pid);
@@ -4961,7 +4918,7 @@ export fn alph_patient_reset(ctx: AlphCtx*, pid: int64, state: rawptr, size: int
   alph_heap_clear(ctx->node, p);
   if (!alph_set_state(ctx->node, p, state, size)) {
     alph_atomic_store(&p->status, ALPH_P_EXITING);
-    p->has_on_exit = 0;  // run by the medic, maybe on another thread: no hook
+    p->has_on_exit = 0;  // the medic may run on another thread, so no hook
     alph_proc_exit(ctx->node, p, ALPH_CRASHED);
     return true;
   }
@@ -4974,13 +4931,13 @@ export fn alph_patient_reset(ctx: AlphCtx*, pid: int64, state: rawptr, size: int
 }
 
 // for a medic: the patient exits with reason, which its links, monitors and
-// supervisor see. false when pid is not its patient.
+// supervisor see. false if pid is not its patient.
 export fn alph_patient_fail(ctx: AlphCtx*, pid: int64, reason: int64) -> bool {
   var p: AlphProc* = alph_held_patient(ctx, pid);
   if (p == 0 || alph_atomic_cas(&p->status, ALPH_P_CRASHED, ALPH_P_EXITING) != ALPH_P_CRASHED) {
     return false;
   }
-  p->has_on_exit = 0;  // run by the medic, maybe on another thread: no hook
+  p->has_on_exit = 0;  // the medic may run on another thread, so no hook
   alph_proc_exit(ctx->node, p, reason);
   return true;
 }
@@ -4988,7 +4945,6 @@ export fn alph_patient_fail(ctx: AlphCtx*, pid: int64, reason: int64) -> bool {
 const ALPH_TAG_SHUT_DEADLINE: int64 = 22;
 const ALPH_TAG_SHUT_POLL: int64 = 23;
 const ALPH_SHUT_POLL_MS: int64 = 10;
-// after the kill, wait at most this many polls
 const ALPH_SHUT_POLLS: int64 = 100;
 
 fn alph_root_add(node: AlphNode*, pid: int64) -> int64 {
@@ -5087,9 +5043,9 @@ fn alph_shutdown_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 }
 
 // stops the node in order: top-level actors get ALPH_SHUTDOWN, newest first; at
-// deadline_ms (0 = no limit) the rest are killed and the node halts with code.
-// a bound actor blocked in a system call cannot be killed: give it timeouts.
-// returns false when a shutdown has begun.
+// deadline_ms (0 for no limit) the rest are killed and the node halts with
+// code. a bound actor blocked in a system call cannot be killed, so give it
+// timeouts. returns false if a shutdown has begun.
 export fn alph_node_shutdown(node: AlphNode*, deadline_ms: int64, code: int64) -> bool {
   if (alph_atomic_cas(&node->shutting, 0, 1) != 0) {
     return false;
@@ -5114,8 +5070,8 @@ fn alph_signals_take(node: AlphNode*, mask: int64) -> bool {
   if (mask == 0) {
     return true;
   }
-  // an ignored signal is discarded even while blocked, so the signalfd would
-  // never see it; a shell starts `cmd &` with SIGINT ignored.
+  // an ignored signal is discarded even while blocked, so the signalfd never
+  // sees it; a shell starts `cmd &` with SIGINT ignored.
   var action: int64[4];
   for i: int64 in 0..4 {
     action[i] = 0;
@@ -5125,7 +5081,7 @@ fn alph_signals_take(node: AlphNode*, mask: int64) -> bool {
       syscall(ALPH_SYS_RT_SIGACTION, signo, (int64)&action[0], 0, 8);
     }
   }
-  var set: int64 = mask >> 1;  // the kernel's bit for signal n is n minus 1
+  var set: int64 = mask >> 1;  // the kernel's bit for signal n is n - 1
   if (syscall(ALPH_SYS_RT_SIGPROCMASK, ALPH_SIG_BLOCK, (int64)&set, 0, 8) != 0) {
     return false;
   }
@@ -5142,7 +5098,7 @@ fn alph_signals_read(node: AlphNode*) {
         alph_signal(node, ALPH_SIG_TIMER, 0, pid, 0, signo, alph_atomic_load(&node->sig_tag))) {
       continue;
     }
-    // nobody takes them: the first starts a shutdown, a second halts.
+    // nobody takes them: the first starts a shutdown, the second halts
     if (!alph_node_shutdown(node, 5000, 128 + signo)) {
       alph_node_halt(node, 128 + signo);
     }
@@ -5151,16 +5107,17 @@ fn alph_signals_read(node: AlphNode*) {
 
 // sends the signals taken over (AlphConfig.signals) to actor pid as messages
 // (tag, arg = signal number). with pid 0 or an exited pid the first signal
-// shuts the node down (5000 ms, code 128 + signal), a second halts it.
-// call alph_node_start from main before other threads: it blocks the signals.
+// shuts the node down (5000 ms, code 128 + signal) and the second halts it.
+// alph_node_start blocks the signals, so call it from main before other
+// threads.
 export fn alph_node_signals(node: AlphNode*, pid: int64, tag: int64) {
   alph_atomic_store(&node->sig_tag, tag);
   alph_atomic_store_sc(&node->sig_pid, pid);
 }
 
-// spares are never freed and keep their descriptors, which the kernel would
-// give to another file once closed, as a thread holding an exited actor's
-// scheduler may still read or wake it. their bound flag never drops. returns 0
+// spares are never freed and keep their descriptors: the kernel would hand a
+// closed descriptor to another file, and a thread holding an exited actor's
+// scheduler may still read or wake it. the bound flag never drops. returns 0
 // when memory, descriptors or threads run out.
 fn alph_sched_bound(node: AlphNode*) -> AlphSched* {
   var s: AlphSched* = (AlphSched*)0;
@@ -5202,7 +5159,7 @@ fn alph_sched_bound(node: AlphNode*) -> AlphSched* {
     if (stop) {
       break;
     }
-    // a spare is on its way: wait for it, a while, before opening another.
+    // a spare is about to park: wait briefly before opening another scheduler
     if (until == 0) {
       now = alph_now_ns();
       from = now;
@@ -5215,7 +5172,7 @@ fn alph_sched_bound(node: AlphNode*) -> AlphSched* {
       until = now + budget;
     }
     if (handler) {
-      // spin: a yield could hand the cpu away for far longer than the budget.
+      // spin, since a yield could give up the cpu far longer than the budget
       for i: int64 in 0..64 {
         alph_cpu_relax();
       }
@@ -5261,7 +5218,7 @@ fn alph_sched_bound(node: AlphNode*) -> AlphSched* {
     return (AlphSched*)0;
   }
   s->thread.recover.owner = (int64)s;
-  // on the running list before the thread starts, so its exit finds it there.
+  // listed before the thread starts so its exit finds it
   alph_spin_lock(&node->bound_lock);
   s->next_bound = node->bound_list;
   node->bound_list = (int64)s;
@@ -5289,7 +5246,7 @@ fn alph_bound_parked(node: AlphNode*, s: AlphSched*) {
   }
 }
 
-// test hook: extra ns a bound scheduler waits before parking; 0 in use.
+// test hook: extra ns a bound scheduler waits before parking; 0 in production.
 export var alph_test_park_delay_ns: int64 = 0;
 
 fn alph_bound_count(node: AlphNode*, d: int64) {
@@ -5375,9 +5332,9 @@ fn alph_bound_park(s: AlphSched*, node: AlphNode*) -> bool {
 }
 
 fn alph_bound_reap(node: AlphNode*) {
-  // trimmed threads on the cold list are claimed one by one (reap 1 to 2), so a
-  // bound actor that takes one meanwhile waits for the join, not a second
-  // thread.
+  // trimmed threads on the cold list are claimed one at a time (reap 1 to 2), so
+  // a bound actor taking one meanwhile waits for the join instead of starting a
+  // second thread.
   var claimed: int64 = 0;
   alph_spin_lock(&node->bound_lock);
   var at: int64 = node->bound_cold;
@@ -5426,8 +5383,8 @@ fn alph_sched_finish(p: AlphProc*) {
 
 fn alph_sched_poll(s: AlphSched*, timeout_ns: int64) {
   var node: AlphNode* = (AlphNode*)s->node;
-  // a poll without waiting uses the last run's start (at most ALPH_RUN_NS old):
-  // no clock read.
+  // a poll without waiting uses the last run's start, at most ALPH_RUN_NS old,
+  // to avoid a clock read
   if (timeout_ns == 0) {
     alph_atomic_store(&s->polled_at, s->run_at);
   } else {
@@ -5435,8 +5392,8 @@ fn alph_sched_poll(s: AlphSched*, timeout_ns: int64) {
   }
   var ev: AlphRxEvent* = (AlphRxEvent*)s->rxev;
   var n: int64 = alph_rx_wait(&s->rx, ev, 64, timeout_ns);
-  // awake before dispatching, or actors woken at home on s would write s's
-  // eventfd.
+  // mark awake before dispatching, or actors woken at home on s would write
+  // s's eventfd
   alph_atomic_store_sc(&s->sleeping, 0);
   for i: int64 in 0..n {
     if (ev[i].kind != ALPH_RX_FD) {
@@ -5529,8 +5486,8 @@ fn alph_sched_spin(s: AlphSched*, node: AlphNode*, wait: int64) -> int64 {
     return 0;
   }
   if (s->spin_hits < ALPH_SPIN_HITS) {
-    // spins mostly ended empty: skip them, but every 16th stretch spins to
-    // notice a load rise.
+    // spins mostly ended empty: skip them, but spin every 16th stretch to notice
+    // a load rise.
     s->spin_skips = s->spin_skips + 1;
     if (s->spin_skips % 16 != 0) {
       return 0;
@@ -5572,7 +5529,7 @@ fn alph_sched_spin_for(s: AlphSched*, node: AlphNode*, wait: int64, budget: int6
     if (spins % 128 == 0) {
       alph_sched_rescue(s, node);
     }
-    // sockets are watched through this epoll set; without a look a reply waits
+    // sockets are watched through this epoll set; without a check a reply waits
     // out the spin.
     if (spins % 16 == 0 && alph_atomic_load(&s->io_count) > 0) {
       alph_sched_poll(s, 0);
@@ -5655,8 +5612,8 @@ fn alph_bound_join(node: AlphNode*, s: AlphSched*) {
 fn alph_sched_loop(s: AlphSched*, node: AlphNode*) {
   while (alph_atomic_load(&node->halted) == 0 && alph_atomic_load(&s->done) == 0) {
     alph_sched_quiet(s, node);
-    // a fresh clock: a timer due during a long handler fires before later
-    // messages.
+    // read the clock again so a timer due during a long handler fires before
+    // later messages.
     s->run_hint = 0;
     var wait: int64 = alph_timers_fire(node, s);
     var p: int64 = alph_runq_pop(s);
@@ -5668,8 +5625,8 @@ fn alph_sched_loop(s: AlphSched*, node: AlphNode*) {
       alph_sched_rise(s, node);
       s->runs = s->runs + 1;
       if (alph_atomic_load(&s->io_count) > 0 || s->runs % 64 == 0) {
-        // run_at is already read: at most ALPH_RUN_NS late, no clock read per
-        // run.
+        // run_at is already read: at most ALPH_RUN_NS late, and no clock read
+        // per run.
         var t: int64 = s->run_at;
         if (alph_atomic_load(&s->io_count) > 0 && t - s->polled_at > ALPH_IO_POLL_NS) {
           s->polled_at = t;
@@ -5679,7 +5636,7 @@ fn alph_sched_loop(s: AlphSched*, node: AlphNode*) {
       }
       continue;
     }
-    // spin before sleeping: work sent meanwhile needs no eventfd write or
+    // spin before sleeping so work sent meanwhile needs no eventfd write or
     // wake-up.
     s->run_hint = 0;
     alph_sched_resting(s, node);
@@ -5695,7 +5652,7 @@ fn alph_sched_loop(s: AlphSched*, node: AlphNode*) {
       }
     } else {
       alph_sched_fed(s, node);
-      // compaction left it idle: its timers fire on scheduler 0.
+      // inactive: its timers fire on scheduler 0
       if (alph_timers_handoff(s, node)) {
         wait = -1;
       }
@@ -5756,7 +5713,7 @@ fn alph_sched_init_io(s: AlphSched*) -> bool {
   return s->events != 0 && s->rxev != 0 && alph_rx_init(&s->rx);
 }
 
-// fills cfg with the defaults: one scheduler per cpu, 65536 actors and handles.
+// fills cfg with defaults: a scheduler per cpu, 65536 actors and handles.
 export fn alph_config(cfg: AlphConfig*) {
   cfg->schedulers = alph_cpu_count();
   cfg->max_actors = 65536;
@@ -5771,20 +5728,20 @@ export fn alph_config(cfg: AlphConfig*) {
   cfg->mem_decay_ms = 10000;
 }
 
-// committed only when touched, so unused slots cost no memory.
+// maps zeroed memory that commits only when touched, so unused slots are free.
 fn alph_map_zeroed(size: int64) -> int64 {
   var got: int64 = syscall(ALPH_SYS_MMAP, 0, size, ALPH_PROT_READ_WRITE, ALPH_MAP_PRIVATE_ANONYMOUS,
                            -1, 0);
   if (got < 0) {
     return 0;
   }
-  // small pages only: with huge pages one touched slot would commit 2 MiB.
+  // small pages only; a huge page would commit 2 MiB per touched slot
   syscall(ALPH_SYS_MADVISE, got, size, ALPH_MADV_NOHUGEPAGE);
   return got;
 }
 
-// starts the node; node must stay in place until alph_node_wait returns. cfg
-// is not kept. returns false when cfg is out of range or resources run out.
+// starts the node, which must not move until alph_node_wait returns. cfg is not
+// kept. returns false when cfg is out of range or resources run out.
 export fn alph_node_start(node: AlphNode*, cfg: AlphConfig*) -> bool {
   if (cfg->schedulers < 1 || cfg->max_actors < 1 || cfg->max_actors > 2147483647 ||
       cfg->mailbox_size < 1 || cfg->max_handles < 1 || cfg->max_handles > 2147483647) {
@@ -5873,8 +5830,8 @@ export fn alph_node_start(node: AlphNode*, cfg: AlphConfig*) -> bool {
 }
 
 // actors are never preempted, so a long handler holds its scheduler and every
-// actor queued on it, while the other schedulers may sleep and never look. this
-// thread finds that and moves the waiting work to a spare scheduler.
+// actor queued on it while other schedulers may sleep. this thread detects that
+// and moves the waiting work to a spare scheduler.
 fn alph_sysmon_main(arg: int64) -> int64 {
   var node: AlphNode* = (AlphNode*)arg;
   var name: uint8[16];
@@ -5890,7 +5847,7 @@ fn alph_sysmon_main(arg: int64) -> int64 {
     var word: int64 = alph_atomic_load(&node->sysmon_word);
     if (delay > ALPH_SYSMON_BUSY_NS) {
       alph_atomic_store_sc(&node->sysmon_idle, 1);
-      // a scheduler that began work before the flag was up missed it.
+      // a scheduler that began work before the flag went up missed it
       for i: int64 in 0..node->sched_count {
         if (alph_atomic_load(&alph_sched_at(node, i)->work_at) != 0) {
           delay = ALPH_SYSMON_NS;
@@ -5922,7 +5879,7 @@ fn alph_sysmon_main(arg: int64) -> int64 {
         continue;
       }
       var seq: int64 = alph_atomic_load(&s->run_seq);
-      // awake but not polling: in a long run, or paused by the os.
+      // awake but not polling: in a long run or paused by the os
       var seen: int64 = alph_atomic_load(&s->polled_at);
       if (buf != 0 && alph_atomic_load(&s->io_count) > 0 && alph_atomic_load(&s->sleeping) == 0 &&
           t - seen >= ALPH_RESCUE_NS && alph_atomic_cas(&s->polled_at, seen, t) == seen) {
@@ -6004,7 +5961,7 @@ export fn alph_node_halt(node: AlphNode*, code: int64) {
   alph_spin_unlock(&node->bound_lock);
 }
 
-// stops the node as alph_node_halt; the handler still returns normally.
+// stops the node as alph_node_halt; the handler returns normally.
 export fn alph_halt(ctx: AlphCtx*, code: int64) {
   alph_node_halt(ctx->node, code);
 }
@@ -6044,8 +6001,8 @@ export fn alph_node_wait(node: AlphNode*) -> int64 {
   return node->halt_code;
 }
 
-// copies the node's counters into *stats; they are read one by one, so they
-// may be a moment apart.
+// copies the node's counters into *stats; they are read one at a time, so they
+// may differ in time.
 export fn alph_node_stats(node: AlphNode*, stats: AlphStats*) {
   stats->live = alph_atomic_load(&node->live);
   stats->spawned = alph_atomic_load(&node->spawned);

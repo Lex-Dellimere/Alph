@@ -176,7 +176,6 @@ fn main() -> int32 {
   expect(g_workers[3].last == CRASH_AT && !g_cores.alive(g_pids[3]),
          "a free actor that crashes ends, wherever it ran ({g_workers[3].last})");
   g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
-  // half as many workers this time, and the hog
   g_finished = (int32)(WORKERS - WORKERS / 2 - 1);
   for i in 0..4 {
     g_during[i] = 0;

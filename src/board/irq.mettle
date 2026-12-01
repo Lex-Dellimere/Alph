@@ -44,11 +44,9 @@ export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word) {
   alph_board_others(&alph_irq_trap);
 }
 
-// from then on each interrupt from `source` sends `to` a message with this tag.
-// quiet, if not 0, runs in the interrupt first to stop a device that keeps
-// asking, and does nothing else. a full mailbox loses the message but the count
-// goes up, so ref shows a miss. returns ALPH_OK, or ALPH_FULL when every source
-// is taken.
+// from then on each interrupt from `source` sends `to` a message with this tag. quiet, if not 0,
+// runs in the interrupt first to stop a device that keeps asking. a full mailbox loses the message
+// but ref counts it. returns ALPH_FULL when every source is taken.
 export fn alph_irq(source: Word, to: Word, tag: Word, quiet: fn(Word) -> void) -> Word {
   if (g_count >= g_room) {
     return ALPH_FULL;

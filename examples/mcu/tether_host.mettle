@@ -1,14 +1,6 @@
-// the computer end of a board's serial line: asks the board for the next number
-// 200 times, then stops it.
-//
-//   mettle --build -s --release examples/mcu/tether_host.mettle -I ports/host -o tether_host
-//   ./tether_host 7421 &
-//   qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-//       -serial tcp:127.0.0.1:7421 -device loader,file=tether.bin,addr=0x80000000,force-raw=on
-//
-// with a real board, name its serial device in place of the port:
-//
-//   ./tether_host /dev/ttyUSB0
+// the computer end of a board's serial line: asks the board for the next number 200 times, then stops it.
+// mettle --build -s --release examples/mcu/tether_host.mettle -I ports/host -o tether_host
+// ./tether_host 7421 waits for qemu's serial line on that tcp port, or name a serial device such as /dev/ttyUSB0.
 
 import "std/io";
 import "std/thread";

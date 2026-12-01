@@ -1,8 +1,5 @@
-// two boards of one device working as one, each asking the other for the work
-// it cannot do.
-//
-//   mettle --release examples/mcu/two_a.mettle --target riscv32-none \
-//       --board qemu-virt --emit-flat two_a.bin -I ports/mcu
+// two boards of one device working as one, each asking the other for the work it cannot do.
+// mettle --release examples/mcu/two_a.mettle --target riscv32-none --board qemu-virt --emit-flat two_a.bin -I ports/mcu
 
 import "port/port";
 import "port/board";

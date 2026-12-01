@@ -1,5 +1,4 @@
-// timers: arrival order, no early arrivals, cancel, full arrays and mailboxes,
-// and self-set timers.
+// timers: arrival order, no early arrivals, cancel, full arrays and mailboxes, and self-set timers.
 
 import "std/io";
 import "alph/actor/actor";

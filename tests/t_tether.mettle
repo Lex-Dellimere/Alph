@@ -1,5 +1,4 @@
-// the tether on its own: the test speaks the line format by hand, then checks
-// what arrives and what leaves.
+// the tether on its own: the test speaks the line format by hand, then checks what arrives and what leaves.
 
 import "std/io";
 import "std/thread";
@@ -138,7 +137,6 @@ fn main() -> int32 {
   var pid: Word = g_node.spawn(&sink, (rawptr)&s);
   var gen: int64 = (int64)((pid >> ALPH_INDEX_BITS) & 16777215);
 
-  // the tether clears the line when it starts.
   expect(syscall(ALPH_NR_READ, theirs, (int64)&back[0], 80) == 1 && back[0] == END,
          "the line is cleared with one END");
 
@@ -157,14 +155,12 @@ fn main() -> int32 {
   expect(s.notes == 2 && s.arg == 14048 && s.ref == -2,
          "bytes that have to be escaped come through, and a negative word");
 
-  // the biggest and the smallest numbers that fit 32 bits.
   n = frame(&f[0], 5, gen, 0, 1, 3, 7, (int64)NOTE, 2147483647, -2147483648);
   speak(theirs, &f[0], n);
   settle(3, &s);
   expect(s.notes == 3 && s.arg == 2147483647 && s.ref == -2147483648,
          "the biggest and the smallest words come through ({s.arg} and {s.ref})");
 
-  // damaged, short, too big for a pid here, and for another place.
   n = frame(&f[0], 5, gen, 0, 1, 3, 7, (int64)NOTE, 1, 1);
   f[n - 3] = f[n - 3] + 1;
   speak(theirs, &f[0], n);
@@ -174,7 +170,6 @@ fn main() -> int32 {
   speak(theirs, &f[0], n);
   n = frame(&f[0], 6, gen, 0, 1, 3, 7, (int64)NOTE, 1, 1);
   speak(theirs, &f[0], n);
-  // a number that never ends, and one more number than a message has.
   n = frame(&f[0], 5, gen, 0, 1, 3, 7, (int64)NOTE, 1, 1);
   f[n - 3] = f[n - 3] | 128;
   var sum: int64 = 0;

@@ -1,5 +1,5 @@
-// a record's memory is a file that outlives the program (under /dev/shm: memory
-// only, lost at restart), its clock the cpu's cycle count.
+// a record's memory is a file that outlives the program (in /dev/shm it is lost
+// at restart). its clock is the cpu's cycle count.
 
 import "port/port";
 import "port/sys";
@@ -10,9 +10,9 @@ const SEEK_END: int64 = 2;
 const READ_WRITE: int64 = 3;
 const MAP_SHARED: int64 = 1;
 
-// opens a file as memory, making it when missing: bytes above 0 makes it that
-// long, 0 takes it as long as it is. puts the length in *length. returns 0 when
-// the file cannot be opened.
+// opens a file as memory, making it when missing. bytes above 0 sets its length,
+// 0 keeps the length it has. puts the length in *length. returns 0 when the file
+// cannot be opened.
 export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* {
   var fd: int64 = alph_sys_open(path, O_RDWR | O_CREAT, 420);
   if (fd < 0) {
@@ -38,7 +38,7 @@ export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* 
   return (uint8*)at;
 }
 
-// a clock for a record: the cpu's count.
+// the cpu's cycle count.
 export fn alph_record_stamp() -> Word {
   return (Word)alph_sys_stamp();
 }
@@ -49,8 +49,7 @@ fn alph_record_ns() -> int64 {
   return ts[0] * 1000000000 + ts[1];
 }
 
-// how far that clock goes in a millisecond, measured by sleeping two
-// milliseconds.
+// clock steps in a millisecond, measured over a two millisecond sleep.
 export fn alph_record_per_ms() -> Word {
   var ts: int64[2];
   ts[0] = 0;

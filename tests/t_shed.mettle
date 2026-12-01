@@ -1,5 +1,4 @@
-// load shedding by waiting time: floods get BUSY answers, recovery is served in
-// full, plain sends are shed.
+// load shedding by waiting time: floods get BUSY answers, recovery is served in full, plain sends are shed.
 import "std/io";
 import "std/mem";
 import "std/thread";

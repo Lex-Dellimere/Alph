@@ -1,5 +1,4 @@
-// registries: unique and duplicate keys, independence from names, cleanup on
-// exit and crash, bulk keys.
+// registries: unique and duplicate keys, independence from names, cleanup on exit and crash, bulk keys.
 
 import "std/io";
 import "std/mem";

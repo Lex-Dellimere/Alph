@@ -1,5 +1,4 @@
-// opens the computer's side of a board's serial line: a device path, or a tcp
-// port to wait on.
+// opens the computer's side of a board's serial line: a device path, or a tcp port to wait on.
 
 import "std/io";
 import "std/thread";

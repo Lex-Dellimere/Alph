@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# apidoc.sh: builds docs/api.md and docs/reference.md from the doc comments
-# in the source.
+# apidoc.sh: builds docs/api.md and docs/reference.md from the doc comments in the source.
 #
-# For docs/api.md every exported item must have a // comment directly above
-# it; a run of exported constants shares the comment above its first line.
-# The script fails, naming the item, when one is missing.
+# docs/api.md needs a // comment directly above every exported item; a run of exported constants shares the comment above its first.
+# the script fails, naming the item, when one is missing.
 #
-# For docs/reference.md an item with no comment is shown by its signature
-# alone, and a list of those items is printed to standard error at the end.
+# docs/reference.md shows an item with no comment by its signature alone and lists those items on standard error.
 #
 #   tools/apidoc.sh                  writes docs/api.md
 #   tools/apidoc.sh --check          fails if docs/api.md is out of date
@@ -28,7 +25,7 @@ for arg in "$@"; do
   esac
 done
 
-# Modules in reading order: what applications use first, internals last.
+# modules in reading order: what applications use first, internals last.
 MODULES=(
   src/alph.mettle
   src/io/reactor.mettle
@@ -55,8 +52,7 @@ MODULES=(
   src/core/queue.mettle
 )
 
-# The layers after the first runtime, in reading order: the short way, the
-# core, then each layer, then the ports a program calls directly.
+# layers after the first runtime, in reading order.
 NEW_MODULES=(
   src/machine/machine.mettle
   src/batch/batch.mettle
@@ -106,8 +102,7 @@ render() {
   done
 }
 
-# The heading of a section: the import path of a source file, or the port
-# file's name and which port it belongs to.
+# a section heading: the import path of a source file, or a port file's name and its port.
 title_of() {
   case "$1" in
     src/*) t="${1#src/}"; echo "alph/${t%.mettle}" ;;

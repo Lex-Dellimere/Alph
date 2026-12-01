@@ -7,9 +7,9 @@ import "port/guard";
 export const ALPH_OK: Word = 0;
 export const ALPH_FULL: Word = -1;
 export const ALPH_GONE: Word = -2;
-// a handler returns ALPH_END when its actor is finished. ALPH_CRASHED is the
-// reason when its handler crashes. ALPH_LOST is the reason when an actor's
-// machine was lost, and a job's status when no one can say whether it was done.
+// a handler returns ALPH_END when its actor is finished. ALPH_CRASHED is the reason when a handler
+// crashes. ALPH_LOST is the reason when an actor's machine was lost, and a job's status when no one
+// can say if it was done.
 export const ALPH_END: Word = 1;
 export const ALPH_CRASHED: Word = -9;
 export const ALPH_LOST: Word = -8;
@@ -56,8 +56,7 @@ export struct AlphNode {
   life: rawptr;
   guard: AlphGuard;
   running: AlphActor*;
-  // not 0 and not at 0: mail for other machines waits for this node to send it
-  // (src/link).
+  // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
@@ -120,18 +119,16 @@ export fn AlphNode_join__ptr(n: AlphNode*, place: Word, far: fn(AlphNode*, Word,
   }
 }
 
-// has ended called whenever a handler returns non-zero, with the actor and what
-// the handler returned, before the actor is gone. if ended returns non-zero the
-// actor is not ended: it keeps its pid and mail.
+// calls ended whenever a handler returns non-zero, with the actor and the return, before the actor
+// is gone. if ended returns non-zero the actor is not ended: it keeps its pid and mail.
 export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Word) -> Word,
                                life: rawptr) {
   n->ended = ended;
   n->life = life;
 }
 
-// has seen called with each message right before its handler runs, on the
-// node's own thread. seen must not send. only in a port whose ALPH_ON_RUN is
-// not 0; a board's port leaves it out to stay small.
+// calls seen with each message right before its handler runs, on the node's own thread; seen must
+// not send. only in a port whose ALPH_ON_RUN is not 0; a board's port leaves it out to stay small.
 export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
                                seer: rawptr) {
   n->seen = seen;
@@ -158,15 +155,14 @@ export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool {
   return out;
 }
 
-// returns the new actor's pid, or 0 when every slot is taken.
+// returns the spawned actor's pid, or 0 when every slot is taken.
 export fn AlphNode_spawn__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
                               state: rawptr) -> Word {
   return alph_spawn(n, handle, state, 1);
 }
 
-// spawns an actor that an idle core of the same cores may run while it waits
-// here (see AlphCores spawn_free). its pid and mail stay on this node. returns
-// the pid, or 0 when every slot is taken.
+// spawns an actor that an idle core of the same cores may run while it waits here (see AlphCores
+// spawn_free). its pid and mail stay on this node. returns the pid, or 0 when every slot is taken.
 export fn AlphNode_spawn_free__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
                                    state: rawptr) -> Word {
   return alph_spawn(n, handle, state, 2);
@@ -235,7 +231,7 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
         a->queued = 1;
         alph_enqueue(n, a);
         n->gate.wake();
-        // a free actor now waits behind another: an idle core may take it
+        // a free actor waits behind another: an idle core may take it
         offer = ALPH_LEND != 0 && a->alive == 2 && n->first != a && n->lendable();
       }
       out = ALPH_OK;
@@ -328,7 +324,7 @@ export fn AlphNode_stop__ptr(n: AlphNode*) {
 }
 
 // the generation wraps to 1, never 0, so no pid is 0. a pid kept that long
-// would then name the slot's new actor.
+// would then name the slot's next actor.
 fn alph_next_pid(pid: Word) -> Word {
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
   var last: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - step);
@@ -361,10 +357,9 @@ export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool {
   return a != 0 && a->next != 0 && alph_roams(a);
 }
 
-// runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free
-// actor waiting on home, then gives it back. false when there was none. the
-// actor is home's throughout: while it is lent, queued is 2, so mail for it
-// waits in its mailbox and home does not run it.
+// runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free actor waiting on
+// home, then gives it back; false when none. the actor stays home's: while lent, queued is 2, so
+// its mail waits in its mailbox and home does not run it.
 export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
   var m: AlphMsg;
   var was: int32 = home->gate.enter();
@@ -498,9 +493,8 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       n->seen(n, a, &m);
     }
 
-    // a crash in the handler comes back to the save, which then returns 1; what
-    // this function kept in registers may be stale there, so the actor is read
-    // back from the node.
+    // a crash in the handler comes back to the save, which then returns 1; registers may be stale
+    // there, so the actor is read back from the node.
     var end: Word = 0;
     n->guard.arm();
     if (n->guard.save() == 0) {
@@ -541,16 +535,15 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
   return ran;
 }
 
-// runs actors until stop. a handler that returns non-zero ends its actor, and
-// what it returned is the reason. a handler that crashes ends its actor with
-// ALPH_CRASHED and the node goes on (on linux, in a program built with -s).
+// runs actors until stop. a handler that returns non-zero ends its actor with that return as the
+// reason; a crash ends it with ALPH_CRASHED and the node goes on (linux, in a program built with
+// -s).
 export fn AlphNode_run__ptr(n: AlphNode*) {
   alph_run(n, 1);
 }
 
-// runs the messages that are waiting and returns how many ran, for a program
-// with a loop of its own. a stop ends the turn early and stays for the next
-// run.
+// runs the messages that are waiting and returns how many ran, for a program with a loop of its
+// own. a stop ends the turn early and stays for the next run.
 export fn AlphNode_turn__ptr(n: AlphNode*) -> Word {
   return alph_run(n, 0);
 }

@@ -1,5 +1,4 @@
-// the machine with sharing: two machines run the same setup and hand out
-// batches at once.
+// the machine with sharing: two machines run the same setup and hand out batches at once.
 
 import "std/io";
 import "std/thread";
@@ -87,8 +86,7 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   var s: Side* = (Side*)a->state;
-  // a machine goes on running when its own batch is over: the other may still
-  // have work here.
+  // a machine goes on running when its own batch is over: the other may still have work here.
   if (m->tag == GO) {
     s->batch.begin(a, s->kind, PIECES, &fill, &took, (rawptr)s);
   } else {
@@ -184,8 +182,7 @@ fn main() -> int32 {
          "batches of jobs with bytes are answered in full");
   expect(g_sides[0].wrong == 0 && g_sides[1].wrong == 0,
          "and rightly ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)");
-  // a machine keeps a parcel until the other says it has it, and that word
-  // can come a moment after the answer: wait for it.
+  // a machine keeps a parcel until the other says it has it, and that word can come a moment after the answer: wait for it.
   var used: Word = 1;
   var settled: int32 = 0;
   while (used != 0 && settled < 2000) {

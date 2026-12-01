@@ -1,4 +1,4 @@
-// seals: a link only holders of one key can read or speak on, each datagram
+// a link only holders of one key can read or speak on: each datagram is
 // encrypted and signed with xchacha20-poly1305.
 
 import "cryptex/cryptex";
@@ -7,13 +7,13 @@ import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/link/link";
 
-// place 4, run 8, count 8, salt 4: sent in the clear, and the number used once.
+// place 4, run 8, count 8, salt 4 are sent in the clear and make the nonce.
 const HEAD: int64 = 24;
 const TAG: int64 = 16;
 
 // a sealed link's key (32 bytes, the same on every machine) and its count of
 // datagrams sent. any holder can speak as any machine; sizes, timing and who
-// talks to whom are not hidden.
+// talks to whom are visible.
 export struct AlphSeal {
   key: CrKey32;
   salt: uint8[4];
@@ -66,9 +66,9 @@ fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int6
 }
 
 // returns the plain length, 0 when the datagram was not sealed with the key,
-// was played again, or is from a run earlier than the latest heard. a machine
-// whose clock was set back before a restart is not heard until its clock passes
-// its last start.
+// was replayed, or is from a run earlier than the latest heard. a machine whose
+// clock was set back before a restart is not heard until its clock passes its
+// last start.
 fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*,
                   born: Word*, which: Word*) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
@@ -115,7 +115,7 @@ export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word
   return ALPH_OK;
 }
 
-// a datagram sealed as this machine would seal it: for tests.
+// a datagram sealed as this machine would seal it, for tests.
 export fn AlphSeal_make__ptr(s: AlphSeal*, out: uint8*, plain: uint8*, count: int64) -> int64 {
   return alph_seal_seal((rawptr)s, 0, out, plain, count);
 }

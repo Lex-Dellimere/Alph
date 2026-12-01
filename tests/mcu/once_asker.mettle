@@ -1,6 +1,4 @@
-// a board asks another for work that is done at most once, over a line that
-// loses every third answer. every job ends done with the right answer, or lost.
-// the worker checks that none was done twice.
+// a board asks another for work that is done at most once, over a line that loses every third answer. every job ends done with the right answer, or lost. the worker checks that none was done twice.
 
 import "port/port";
 import "port/board";

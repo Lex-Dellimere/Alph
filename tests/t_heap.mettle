@@ -1,5 +1,4 @@
-// alph/core/heap: size classes, reuse, mapped blocks, byte limit, scratch and
-// the purge.
+// alph/core/heap: size classes, reuse, mapped blocks, byte limit, scratch and the purge.
 
 import "std/io";
 import "std/mem";
@@ -70,7 +69,6 @@ fn check_limit(pool: AlphPool*) {
 }
 
 fn check_reuse(pool: AlphPool*) {
-  // many heaps come and go; their chunks cycle through the pool.
   for round: int64 in 0..2000 {
     var heap: AlphHeap;
     alph_heap_init(&heap, 0);
@@ -126,7 +124,6 @@ fn check_purge(pool: AlphPool*) {
   }
   var empty: int64 = pool->empties[0];
   expect(empty >= 7, "the peak left its slabs empty ({empty})");
-  // not yet old enough: nothing purged.
   alph_pool_tick(3);
   expect(alph_pool_purged == 0, "nothing purged before the decay time");
   alph_pool_tick(3);
@@ -137,11 +134,9 @@ fn check_purge(pool: AlphPool*) {
   expect(pool->empties[0] == 1, "all but the newest empty slab purged ({pool->empties[0]} left)");
   expect(purged >= (empty - 1) * 1000, "their pages were given back ({purged} KiB)");
   expect(peak - after > 4000, "the resident set shrank ({peak} KiB at the peak, {after} after)");
-  // never purged with decay 0.
   var before: int64 = alph_pool_purged;
   alph_pool_tick(0);
   expect(alph_pool_purged == before, "decay 0 purges nothing");
-  // carved again: fresh pages, usable.
   for i: int64 in 0..n {
     alph_heap_init(&heaps[i], 0);
     var p: int64* = (int64*)alph_heap_alloc(&heaps[i], pool, 1000);

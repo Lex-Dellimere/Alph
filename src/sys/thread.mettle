@@ -1,5 +1,4 @@
-// alph/sys/thread: threads with a guard page, an alternate signal stack and a
-// crash recovery registration.
+// alph/sys/thread: threads with a guard page, an alternate signal stack and crash recovery.
 
 import "std/thread";
 import "alph/sys/atomic";
@@ -36,8 +35,7 @@ fn alph_thread_sigaltstack(sp: int64, flags: int64, size: int64) -> int64 {
 
 fn alph_thread_main(raw: cstring) -> uint32 {
   var t: AlphThread* = (AlphThread*)raw;
-  // the runtime starts the thread at the top of a stack_size block, so a
-  // local's address is within a few hundred bytes of that top.
+  // the thread starts at the top of a stack_size block, so a local's address is near that top.
   var top: int64 = (int64)&t;
   var base: int64 = top - t->stack_size;
   t->guard = (base + 2 * ALPH_PAGE_SIZE) & -ALPH_PAGE_SIZE;

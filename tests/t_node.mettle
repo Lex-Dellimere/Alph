@@ -1,5 +1,4 @@
-// alph/core/node on one node: messaging, links, monitors, requests, crashes and
-// halt.
+// alph/core/node on one node: messaging, links, monitors, requests, crashes and halt.
 
 import "std/io";
 import "std/mem";
@@ -116,9 +115,8 @@ fn worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 var g_release: int64 = 0;
 
-// blocks its thread until g_release is set, so its mailbox is not read. a
-// returned handler would be stolen by an idle scheduler, which drains the
-// mailbox.
+// blocks its thread until g_release is set, so its mailbox is not read.
+// a returned handler would be stolen by an idle scheduler, which drains the mailbox.
 fn sleeper(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var waited: int64 = 0;
   while (alph_atomic_load(&g_release) == 0 && waited < 10000) {

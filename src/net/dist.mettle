@@ -1,5 +1,5 @@
-// alph/net/dist: actors on other nodes, as on beam, over tcp encrypted with
-// noise (alph/net/noise), reached through local proxy actors.
+// alph/net/dist: actors on other nodes, as on beam, over tcp encrypted with noise, reached through
+// local proxy actors.
 
 import "std/mem";
 import "cryptex/cryptex";
@@ -9,13 +9,12 @@ import "alph/net/noise";
 
 // the answer to alph_dist_connect: arg is the connection's pid, or 0.
 export const ALPH_TAG_DIST_UP: int64 = 30;
-// the answer to alph_dist_whereis: arg is a proxy pid, or 0 when the name is
-// not registered on that node.
+// the answer to alph_dist_whereis: arg is a proxy pid, or 0 when the name is not registered on that
+// node.
 export const ALPH_TAG_DIST_FOUND: int64 = 31;
 // the answer to alph_dist_port: arg is the port the manager listens on.
 export const ALPH_TAG_DIST_PORT: int64 = 41;
-// from a manager to its parent, once it listens: arg is the port. connect only
-// after it arrives.
+// from a manager to its parent once it listens: arg is the port. connect only after it arrives.
 export const ALPH_TAG_DIST_READY: int64 = 42;
 
 // to the manager: payload AlphDistTarget.
@@ -37,9 +36,8 @@ const ALPH_DIST_FRAME_MAX: int64 = 16777216;
 const ALPH_DIST_OUTQ: int64 = 67108864;       // 64 mib queued for the socket
 const ALPH_DIST_READ: int64 = 65536;
 
-// frame kinds. a frame is little-endian int64 words: the frame's length in
-// bytes, its kind, its fields, then the payload bytes.
-// version, 0: the first frame each way once encrypted.
+// frame kinds. a frame is little-endian int64 words: its length in bytes, its kind, its fields,
+// then the payload. hello fields: version, 0. it is the first frame each way once encrypted.
 const ALPH_F_HELLO: int64 = 1;
 const ALPH_F_SEND: int64 = 2;     // to, from, tag, arg, ref, flags; payload
 const ALPH_F_WATCH: int64 = 3;    // pid: tell me when it exits
@@ -219,10 +217,9 @@ fn alph_proxy_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     }
     var at: int64 = alph_proxy_linked(px, m->from);
     if (at >= 0) {
-      // a linked local actor exited. the other node's proxy for it is linked to
-      // our actor; tell it the true reason. this frame follows the link frame,
-      // both from this proxy, so it never arrives first, even when the actor
-      // died before the other node could watch it.
+      // a linked local actor exited. the other node's proxy for it is linked to our actor; tell it
+      // the true reason. this frame follows the link frame from this proxy, so it never arrives
+      // first, even when the actor died before the other node could watch it.
       alph_dist_drop(px->links, &px->link_len, at);
       var g: int64 = alph_dist_frame(ctx, ALPH_F_GONE, 2, m->from, m->arg, 0, 0, 0, 0,
                                      (rawptr)0, 0, &size);
@@ -297,8 +294,8 @@ fn alph_conn_seal(ctx: AlphCtx*, c: AlphDistConn*, data: int64, size: int64) -> 
   if (c->secure == 0) {
     return false;
   }
-  // sized to the message: a full 64 kib would not fit a scratch chunk, and
-  // would cost a map and an unmap per send.
+  // sized to the message: a full 64 kib would not fit a scratch chunk, and would cost a map and an
+  // unmap per send.
   var room: int64 = size;
   if (room > ALPH_NOISE_PLAIN_MAX) {
     room = ALPH_NOISE_PLAIN_MAX;
@@ -368,10 +365,9 @@ fn alph_conn_proxy(ctx: AlphCtx*, c: AlphDistConn*, remote: int64) -> int64 {
   return pid;
 }
 
-// counts local actors linked through a proxy, from the frames the proxies send.
-// a linked actor's exit reaches its proxy, which reports the true reason, so
-// the connection must not report ALPH_NOPROC when the other node watches it
-// only after it died.
+// counts local actors linked through a proxy, from the frames the proxies send. a linked actor's
+// exit reaches its proxy, which reports the true reason, so the connection must not report
+// ALPH_NOPROC when the other node watches it only after it died.
 fn alph_conn_note_links(ctx: AlphCtx*, c: AlphDistConn*, frame: int64, size: int64) {
   if (size < 24) {
     return;
@@ -430,9 +426,8 @@ fn alph_conn_answer(ctx: AlphCtx*, to: int64, ref: int64, tag: int64, arg: int64
   alph_reply(ctx, &request, tag, arg);
 }
 
-// handles one frame. returns false when the frame is bad or the peer is not one
-// of ours, which ends the connection; *hold is set when the frame must wait for
-// room in a mailbox.
+// handles one frame. returns false when the frame is bad or the peer is not one of ours, which ends
+// the connection; *hold is set when the frame must wait for room in a mailbox.
 fn alph_conn_frame(ctx: AlphCtx*, c: AlphDistConn*, frame: int64, total: int64,
                    hold: bool*) -> bool {
   var kind: int64 = alph_dist_word(frame, 1);

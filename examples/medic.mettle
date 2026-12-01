@@ -1,5 +1,4 @@
-// a worker that crashes on bad input, repaired in place by a medic that keeps
-// its state.
+// a worker that crashes on bad input, repaired in place by a medic that keeps its state.
 
 import "std/io";
 import "alph/alph";

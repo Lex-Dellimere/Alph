@@ -1,5 +1,4 @@
-// the work both the board and the linux machine know how to do, built into both
-// programs.
+// the work both the board and the linux machine know how to do, built into both programs.
 
 import "port/port";
 

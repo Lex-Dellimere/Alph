@@ -1,15 +1,6 @@
-// counts primes below two million on however many machines run it, the chunks
-// shared among them.
-//
-// with no arguments two machines run in this one process:
-//
-//   mettle --build -s --release examples/share.mettle -I ports/host -o share
-//   ./share
-//
-// on two computers, each with the other's address:
-//
-//   ./share helper 192.168.1.10
-//   ./share boss 192.168.1.20
+// counts primes below two million on however many machines run it, the chunks shared among them.
+// mettle --build -s --release examples/share.mettle -I ports/host -o share
+// no arguments runs two machines in one process; on two computers each takes the other's address: ./share helper 192.168.1.10 and ./share boss 192.168.1.20
 
 import "std/io";
 import "std/thread";

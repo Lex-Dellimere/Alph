@@ -1,5 +1,4 @@
-// examples/mcu/arm.mettle on a sure line that loses about a frame in four and
-// damages one in nine. tests/mcu/sure_arm.mettle is the machine on its line.
+// examples/mcu/arm.mettle on a sure line that loses about a frame in four and damages one in nine. tests/mcu/sure_arm.mettle is the machine on its line.
 
 import "port/board";
 import "alph/actor/actor";

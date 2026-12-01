@@ -122,8 +122,8 @@ export struct AlphPeer {
   sent: uint32;
   acked: uint32;
   // on a sealed link: the count of the last datagram taken from it, and when
-  // the latest run of it ever heard began, so nothing recorded can be played
-  // again.
+  // the latest run of it ever heard began, so nothing recorded can be
+  // replayed.
   heard: Word;
   newest: Word;
   got: uint32;
@@ -432,7 +432,7 @@ fn alph_link_push(l: AlphLink*, p: AlphPeer*) {
   }
 }
 
-// a new run of the peer or of ours: both sides start again together. a peer
+// a fresh run of the peer or of ours: both sides start again together. a peer
 // that only went quiet keeps its numbers.
 fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   var was: int32 = p->gate.enter();
@@ -672,7 +672,7 @@ fn alph_link_again(l: AlphLink*, p: AlphPeer*) {
 }
 
 // each datagram of a run is taken once, and no run before the latest one heard,
-// so recorded datagrams cannot be played again. k is its first message.
+// so recorded datagrams cannot be replayed. k is its first message.
 fn alph_link_new(l: AlphLink*, k: AlphPacket*, got: int64, born: Word, count: Word) -> bool {
   if (got < BEAT_BYTES || k->magic != MAGIC) {
     return false;
@@ -1196,7 +1196,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
     }
     if (got > 0 && l->deaf == 0) {
       // a datagram is one message, or several without bytes, all from one run
-      // of one machine to this run of ours. on a sealed link one played again
+      // of one machine to this run of ours. on a sealed link a replayed one
       // is dropped whole.
       var at: int64 = 0;
       if (l->open != 0 && !alph_link_new(l, k, got, born, count)) {

@@ -1,5 +1,4 @@
-// alph/heal/medic with alph/heal/supervisor: medic repairs and passive
-// restarts.
+// alph/heal/medic with alph/heal/supervisor: medic repairs and passive restarts.
 
 import "std/io";
 import "std/mem";
@@ -174,8 +173,7 @@ fn send(pid: int64, tag: int64, value: int64) {
   expect(alph_node_send(&g_node, pid, tag, value) == ALPH_SENT, "send");
 }
 
-// sends tag and waits for the next event, which must be a hello
-// (expect_hello) or a report.
+// sends tag and waits for the next event, which must be a hello (expect_hello) or a report.
 fn step(pid: int64, tag: int64, value: int64, expect_hello: bool) -> Event* {
   var base: int64 = events();
   send(pid, tag, value);
@@ -203,7 +201,6 @@ fn main() -> int32 {
   start_node(4, 1024, 64);
   g_observer = alph_node_spawn(&g_node, 0, &observer);
 
-  // passive healing: a supervisor around the account.
   memset((rawptr)&g_account, 0, (int64)sizeof(Account));
   g_account.observer = g_observer;
   var spec: AlphSupSpec;
@@ -219,8 +216,7 @@ fn main() -> int32 {
   step(pid, TAG_ADD, 10, false);
   expect(step(pid, TAG_ADD, 5, false)->value == 15, "balance 15");
 
-  // resume: the medic restores the last good balance. messages sent while the
-  // account is held are kept and handled after the repair.
+  // resume: the medic restores the last good balance; mail sent while the account is held is handled after the repair.
   var base: int64 = events();
   send(pid, TAG_CORRUPT, 0);
   for i: int64 in 0..5 {
@@ -230,10 +226,8 @@ fn main() -> int32 {
   expect(last()->value == 20 && last()->pid == pid, "resume keeps the pid and the repaired state");
   expect(stat_healed() == 1, "one crash healed");
 
-  // retry: the medic fixes the divisor and the same message runs again.
   expect(step(pid, TAG_DIVIDE, 0, false)->value == 100, "retry handles the message again");
 
-  // reset: INIT runs again on the same pid, from the state at attach time.
   var e: Event* = step(pid, TAG_WIPE, 0, true);
   expect(e->pid == pid && e->value == 0, "reset keeps the pid and restarts the state");
   expect(e->medic == medic, "reset keeps the medic");
@@ -241,8 +235,7 @@ fn main() -> int32 {
   expect(stat_healed() == 3, "three crashes healed");
   expect(stat_crashed() == 0, "nothing exited");
 
-  // a fourth repair within the period is over the limit: the medic fails the
-  // account and the supervisor restarts it with a new pid.
+  // a fourth repair within the period is over the limit: the medic fails the account and the supervisor restarts it with a new pid.
   e = step(pid, TAG_CORRUPT, 0, true);
   expect(e->pid != pid, "over the repair limit, the supervisor restarts it");
   expect(stat_crashed() == 1, "that crash ended the actor");
@@ -252,8 +245,6 @@ fn main() -> int32 {
   pid = e->pid;
   medic = e->medic;
 
-  // without its medic the account keeps working, and its next crash is
-  // passive.
   alph_node_exit_signal(&g_node, medic, ALPH_KILL);
   thread_sleep_ms(10);
   expect(step(pid, TAG_ADD, 3, false)->value == 3, "works without a medic");
@@ -261,7 +252,6 @@ fn main() -> int32 {
   expect(e->pid != pid, "a crash with no medic restarts it");
   pid = e->pid;
 
-  // a crash the medic will not repair goes to the supervisor too.
   e = step(pid, TAG_FATAL, 0, true);
   expect(e->pid != pid, "a refused repair restarts it");
   expect(stat_crashed() == 3, "three crashes ended an actor");

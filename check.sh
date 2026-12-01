@@ -1,25 +1,18 @@
 #!/usr/bin/env bash
-# check.sh: checks that docs/api.md matches the doc comments in src/, then
-# builds every tests/t_*.mettle and examples/*.mettle in each mode and runs
-# it. A program passes when it exits 0. Release builds have had miscompiles, so every
-# test runs in debug and in release.
+# check.sh: checks that docs/api.md matches the doc comments in src/, then builds every tests/t_*.mettle and examples/*.mettle in each mode and runs it.
+# a program passes when it exits 0. every test runs in debug and in release.
 #
 #   ./check.sh                  all tests and examples, then the board steps
-#   ./check.sh --quick          the new layers' tests and examples in release, then the board steps
+#   ./check.sh --quick          the tests and examples of the layers after the first runtime, in release, then the board steps
 #   ./check.sh --changed        only what the changes since the last pass can touch
 #   ./check.sh tests/t_atomic   one program (or several)
 #   JOBS=4 ./check.sh           at most 4 builds or runs at once (default: one per CPU)
 #   METTLE=/path/to/mettle ./check.sh
 #
-# Every mode carries -s: without it the compiler emits inserted traps as an
-# inline exit that alph's crash recovery cannot catch.
+# every mode carries -s: without it the compiler emits inserted traps as an inline exit that alph's crash recovery cannot catch.
 #
-# The order of work: everything is built first, JOBS at a time. Then the
-# programs run, JOBS at a time, except the ones listed in ALONE below, which
-# run one after another once the rest are done. Then the board steps, one
-# after another. Results are printed in the same order as a serial run (tests
-# then examples, debug then release), once all programs have run. JOBS=1 is
-# a serial run.
+# order of work: build everything JOBS at a time, run the programs JOBS at a time except those in ALONE (one after another at the end), then the board steps one after another.
+# results print in the order of a serial run (tests then examples, debug then release) once all programs have run.
 
 set -u
 started=$SECONDS
@@ -30,49 +23,34 @@ OUT="build/check"
 MODES=("-s" "-s --release")
 MCU_LIMIT=5120  # bytes: the whole RISC-V image, board startup included
 JOBS="${JOBS:-$(nproc)}"
-# Tests of the first runtime that assert millisecond deadlines. On a busy
-# machine they miss them, so they get three tries and the output says when
-# one needed more than the first. Every other test gets one. They run alone,
-# one at a time, after the parallel part, with nothing else running.
+# tests of the first runtime that assert millisecond deadlines miss them on a busy machine, so they get three tries and the output says when one needed more than the first.
+# they run alone, one at a time, after the parallel part.
 TIMED="t_bound t_fair t_shed t_shed_edge t_timer_handoff t_storm"
-# Other tests that fail when the machine is loaded run alone too. The tests
-# that measure where work goes by timing it (t_places t_far t_own t_machine
-# t_three t_batch t_time t_wheel t_link t_parcel t_door t_seal t_poll t_proc
-# t_cores) each passed 20 of 20 runs in both modes beside a full parallel
-# build, so none was listed. Add a test here if it fails only in a full run.
-# t_places is here since examples/frames joined the parallel part: with it
-# running, the GPU was once tried only once in 300 small jobs, not twice.
+# other tests that fail when the machine is loaded run alone too. add a test here if it fails only in a full run.
+# t_places is here: beside examples/frames the gpu is sometimes tried once in 300 small jobs, rather than twice.
 LOADED="t_places"
 ALONE="$TIMED $LOADED"
-# Programs that listen on ports, as <name>:<lock>. They run in the parallel
-# part, but two with the same lock never run at once: their ports could be
-# the same. Each lock is named after the lowest port of its range.
-# Board steps take their own ranges, apart from each other, so they run at
-# once: tether 7421, relay 8431, arm 9441-13049, sure 13101, two 14431,
-# lines 16431, clock 17431, pair 18031, once 18631.
-# - Tests on ports worked out from their pid: t_door 8000-9999 and t_poll
-#   9000-9899 overlap; t_link 12000-31999 overlaps t_parcel 13000-16999,
-#   t_machine 14000-17999, t_three 15000-20999, t_own 21000-26999 and
-#   t_wide 26000-31999, t_long 13000-16999, t_big 22000-25999 and
-#   t_bundle 28000-30999, t_pieces 24000-27999 and t_clock 19000-24999; t_far
-#   10000-10999, t_seal 11000-11899, t_find 2000-3999, t_pairs 6000-7199 and
-#   t_far_gpu 7200-7399 overlap only their own other mode.
-# - Examples on fixed ports: their debug and release runs take the same one.
-# - examples/record writes one file, so its two runs take one lock too.
+# programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the same lock never run at once.
+# each lock is named after the lowest port of its range.
+# board steps take their own ranges, apart from each other, so they run at once:
+# tether 7421, relay 8431, arm 9441 to 13049, sure 13101, two 14431, lines 16431, clock 17431, pair 18031, once 18631.
+# ports worked out from the pid overlap: t_door 8000 to 9999 and t_poll 9000 to 9899; t_link 12000 to 31999 with t_parcel 13000 to 16999,
+# t_machine 14000 to 17999, t_three 15000 to 20999, t_own 21000 to 26999, t_wide 26000 to 31999, t_long 13000 to 16999, t_big 22000 to 25999,
+# t_bundle 28000 to 30999, t_pieces 24000 to 27999 and t_clock 19000 to 24999; t_far 10000 to 10999, t_seal 11000 to 11899, t_find 2000 to 3999,
+# t_pairs 6000 to 7199 and t_far_gpu 7200 to 7399 overlap only their own other mode.
+# examples on fixed ports take the same one in debug and release; examples/record writes one file, so its two runs take one lock too.
 PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   t_three:12000 t_own:12000 t_back:12000 t_wide:12000 t_long:12000
   t_big:12000 t_bundle:12000 t_pieces:12000 t_clock:12000 t_far:10000 t_seal:11000
   t_find:2000 t_pairs:6000 t_far_gpu:7200
   far:7401 talk:7411 run:7441 share:7451 picture:7471 frames:7481 record:record"
-# --quick: the new layers only, for use between small edits.
+# --quick: the layers after the first runtime only, for use between small edits.
 QUICK_TESTS="t_actor t_cores t_time t_wheel t_places t_life t_link t_seal t_door t_far t_parcel t_poll t_proc t_tether t_batch t_machine t_three t_own t_cross t_back t_once t_serial t_tether_sure t_wide t_long t_big t_bundle t_pieces t_clock t_record t_hear t_signal t_file t_find t_pairs t_far_gpu t_lend"
 QUICK_EXAMPLES="count primes readings reach spread render far run share picture frames tiles talk record"
 mkdir -p "$OUT"
 
-# Any exit, Ctrl-C included, stops every process this script started and
-# anything those started: a test left running holds a CPU and its ports.
-# Programs run under timeout, which puts itself in a process group of its own,
-# so they are found by parent pid, not by process group.
+# any exit, Ctrl-C included, stops every process this script started and what those started: a test left running holds a CPU and its ports.
+# programs run under timeout, which makes its own process group, so they are found by parent pid.
 descendants() {
   local child
   for child in $(ps -o pid= --ppid "$1"); do
@@ -80,10 +58,8 @@ descendants() {
     descendants "$child"
   done
 }
-# A second Ctrl-C, or the copy of the signal that reaches the script through
-# its process group, must not cut this short, so signals are ignored while it
-# runs. It goes over the tree twice: a job can start its next program between
-# the listing and the kill.
+# a second Ctrl-C, or the copy of the signal that reaches the script through its process group, must not cut this short, so signals are ignored while it runs.
+# it goes over the tree twice: a job can start its next program between the listing and the kill.
 stop_children() {
   local pids _
   trap '' INT TERM
@@ -97,13 +73,8 @@ stop_children() {
 trap stop_children EXIT
 trap 'trap "" INT TERM; echo "interrupted"; exit 130' INT TERM
 
-# Runs the function $1 once for each further argument, at most JOBS at once,
-# and returns when all are done. Each job writes its results to files, never
-# to the terminal, so nothing interleaves.
-# set -m puts each job in a process group of its own. Then Ctrl-C, which goes
-# to the whole foreground group, reaches only this script, which stops the
-# jobs whole. Without it a job and flock die at once and leave the program
-# they started running, no longer below this script.
+# runs the function $1 once for each further argument, at most JOBS at once, and returns when all are done. each job writes to files, never to the terminal.
+# set -m gives each job a process group of its own, so Ctrl-C reaches only this script, which stops the jobs whole; otherwise a job and flock die at once and leave their program running.
 pool() {
   local fn="$1" item
   shift
@@ -116,9 +87,7 @@ pool() {
   set +m
 }
 
-# mettle.deps is generated (mbuild writes it on every build). Without mbuild,
-# write the two mappings the compiler needs, in mbuild's own block so a later
-# mbuild run replaces them instead of warning.
+# mettle.deps is generated (mbuild writes it on every build). without mbuild, write the two mappings the compiler needs, in mbuild's own block so a later mbuild run replaces them.
 # alph is a Mettle project: no Erlang or Elixir sources may be tracked.
 foreign=$(git ls-files 2>/dev/null | grep -E '\.(erl|hrl|ex|exs)$')
 if [ -n "$foreign" ]; then
@@ -140,9 +109,7 @@ if [ ! -x "$METTLE" ]; then
   exit 2
 fi
 
-# The files a program reads: itself and what it imports, followed through
-# src, every port and the program's own folder. std and cryptex come with
-# the compiler and the cryptex package, and are not followed.
+# the files a program reads: itself and what it imports, followed through src, every port and the program's own folder; std and cryptex are not followed.
 declare -A IMPORTS=()
 closure() {
   local -A seen=()
@@ -166,7 +133,7 @@ closure() {
   done
 }
 
-# Whether any of the programs reads a changed file.
+# whether any of the programs reads a changed file.
 touched() {
   local src
   for src in "$@"; do
@@ -240,10 +207,8 @@ if [ "$full" -ge 1 ]; then
   fi
 fi
 
-# Building. A program's two modes are built one after the other in one job:
-# the compiler names its object file after the output without its extension,
-# so t_x.s and t_x.srelease both write t_x.o.
-# Each build or run writes what it would print to $OUT/<name>.<tag>.result.
+# a program's two modes are built one after the other in one job: the compiler names its object file after the output without its extension, so t_x.s and t_x.srelease both write t_x.o.
+# each build or run writes what it would print to $OUT/<name>.<tag>.result.
 build_program() {
   local src="$1" name mode tag exe log result
   name="$(basename "$src" .mettle)"
@@ -264,7 +229,7 @@ build_program() {
   done
 }
 
-# A program in one mode, given as "<src>|<mode>". It runs only if it built.
+# a program in one mode, given as "<src>|<mode>"; it runs only if it built.
 run_program() {
   local src="${1%%|*}" mode="${1#*|}" name tag exe log result tries try code lock entry
   name="$(basename "$src" .mettle)"
@@ -302,10 +267,8 @@ run_program() {
   done
 }
 
-# The board images and the Linux programs on their lines are built here, with
-# the rest, and each board step further down runs what was built. A step's
-# builds stay together in one job, in the order the step had them, so its log
-# reads as before. The exit status goes to $OUT/<step>.built.
+# the board images and the Linux programs on their lines are built here with the rest, and each board step runs what was built.
+# a step's builds stay together in one job; its exit status goes to $OUT/<step>.built.
 build_board() {
   local step="$1" bin host log status=0
   case "$step" in
@@ -329,7 +292,7 @@ build_board() {
       "$METTLE" --build -s --release examples/mcu/relay_host.mettle -I ports/host -o "$host" > "$log" 2>&1 || status=1
       ;;
     pico2)
-      # The four images, then the chip's model when a C compiler is here.
+      # the four images, then the chip's model when a C compiler is here.
       # status 2: the images built but there is no model to run them on.
       log="$OUT/pico2.log"
       : > "$log"
@@ -340,7 +303,7 @@ build_board() {
           status=1
         fi
       done
-      # What speaks to the tether image on the model, and checks its answers.
+      # what speaks to the tether image on the model, and checks its answers.
       "$METTLE" --build -s --release tests/mcu/model_line.mettle -I ports/host -o "$OUT/model_line" >> "$log" 2>&1 || status=1
       sim="$(dirname "$METTLE")/../tools/riscv-sim/rvsim.c"
       if [ "$status" -eq 0 ] && ! { [ -f "$sim" ] && command -v gcc > /dev/null 2>&1 &&
@@ -392,8 +355,7 @@ build_board() {
         --emit-flat "$OUT/irq_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
       ;;
     once)
-      # The asking board also as a Pico 2 image, for the board's own source
-      # of fresh numbers: built, not run.
+      # the asking board also as a Pico 2 image, for the board's own source of fresh numbers: built, not run.
       log="$OUT/once.log"
       "$METTLE" --release tests/mcu/once_asker.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/once_asker.bin" -I ports/mcu > "$log" 2>&1 &&
@@ -416,8 +378,7 @@ build_board() {
         --emit-flat "$OUT/two_b.bin" -I ports/mcu >> "$log" 2>&1 || status=1
       ;;
     arm64)
-      # Every test and example of the new layers as an object for 64-bit ARM
-      # Linux. Linking needs an ARM machine.
+      # every test and example of the layers after the first runtime as an object for 64-bit ARM Linux; linking needs an ARM machine.
       for src in tests/t_actor tests/t_cores tests/t_cross tests/t_time tests/t_wheel tests/t_places \
           tests/t_life tests/t_link tests/t_seal tests/t_door tests/t_far tests/t_parcel tests/t_poll \
           tests/t_proc tests/t_tether tests/t_batch tests/t_machine tests/t_three tests/t_own \
@@ -440,8 +401,7 @@ build_board() {
 }
 built() { [ "$(cat "$OUT/$1.built" 2> /dev/null)" = "${2:-0}" ]; }
 
-# A compiler without the riscv32-none target or std/board cannot build a board
-# image: the board steps are skipped and said to be.
+# a compiler without the riscv32-none target or std/board cannot build a board image: the board steps are skipped and said to be.
 if [ "$boards" -eq 1 ] && "$METTLE" --release examples/mcu/blink.mettle --target riscv32-none --board qemu-virt \
     --emit-flat "$OUT/probe.bin" -I ports/mcu 2>&1 | grep -qE 'unknown (board|target)'; then
   echo "skip  board steps: $METTLE has no riscv32-none target or no boards"
@@ -459,8 +419,7 @@ echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_
 pool build_program "${tests[@]}"
 pool build_board "${board_steps[@]}"
 
-# Running. The programs not in ALONE run JOBS at a time; then the ones in it
-# run one at a time, with nothing else running.
+# running: the programs not in ALONE run JOBS at a time; then the ones in it run one at a time.
 together=()
 alone=()
 for src in "${tests[@]}"; do
@@ -488,10 +447,9 @@ for src in "${tests[@]}"; do
   done
 done
 
-# The board steps run one after another: each takes ports worked out from
-# this script's pid, and some of those ranges overlap.
+# the board steps run one after another: each takes ports worked out from this script's pid, and some of those ranges overlap.
 
-# The core on a bare 32-bit RISC-V board: it must run and stay small.
+# the core on a bare 32-bit RISC-V board: it must run and stay small.
 step_blink() {
   local bin="$OUT/blink.bin" log="$OUT/blink.log" size got
   if ! built blink; then
@@ -510,8 +468,7 @@ step_blink() {
   fi
 }
 
-# A board tied to this machine by its serial line: the board in QEMU, the
-# other end a Linux process, 200 requests and replies between them.
+# a board tied to this machine by its serial line: the board in QEMU, the other end a Linux process, 200 requests and replies between them.
 step_tether() {
   local bin="$OUT/tether.bin" host="$OUT/tether_host" log="$OUT/tether.log" size port host_pid board code
   if ! built tether; then
@@ -538,7 +495,7 @@ step_tether() {
   fi
 }
 
-# The same board reached from a third machine, through the one on its line.
+# the same board reached from a third machine, through the one on its line.
 step_relay() {
   local bin="$OUT/tether.bin" host="$OUT/relay_host" log="$OUT/relay.log" port host_pid board code
   [ -f "$OUT/tether.bin" ] || return
@@ -565,9 +522,7 @@ step_relay() {
   fi
 }
 
-# The same board programs for a Raspberry Pi Pico 2. They are built, and the
-# blink runs on the compiler's model of the chip when a C compiler is here
-# to build that model.
+# the same board programs for a Raspberry Pi Pico 2: built, and the blink runs on the compiler's model of the chip when a C compiler is here to build it.
 step_pico2() {
   local log="$OUT/pico2.log" name got
   if built pico2 1; then
@@ -583,10 +538,8 @@ step_pico2() {
       echo "FAIL  pico2/blink printed '$got' on the model"
       fails=$((fails + 1))
     fi
-    # The tether image on the model: fifty questions come in on the chip's
-    # UART at 115,200 baud, as a computer on the line would send them, and
-    # its fifty answers are read back. Any use of the chip the model finds
-    # wrong ends the run.
+    # the tether image on the model: fifty questions come in on the chip's UART at 115,200 baud and its fifty answers are read back.
+    # any use of the chip the model finds wrong ends the run.
     "$OUT/model_line" script 50 > "$OUT/pico2_line.script"
     got=$(timeout 60 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_tether.bin" --until-ms 400 --strict-fatal \
       --uart-script "$OUT/pico2_line.script" 2>> "$log" | "$OUT/model_line" check 50)
@@ -596,9 +549,7 @@ step_pico2() {
       echo "FAIL  pico2/tether on the model: '$got' (see $log)"
       fails=$((fails + 1))
     fi
-    # The arm image the same way: the computer's side asks who does each
-    # kind, then for six angles, four chunks of primes, and moves that must
-    # not be made twice, one of them sent a second time.
+    # the arm image the same way: who does each kind, six angles, four chunks of primes, and moves that must not be made twice (one is sent twice).
     "$OUT/model_line" arm > "$OUT/pico2_arm.script"
     got=$(timeout 60 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_arm.bin" --until-ms 400 --strict-fatal \
       --uart-script "$OUT/pico2_arm.script" 2>> "$log" | "$OUT/model_line" armcheck | tail -n 1)
@@ -613,11 +564,8 @@ step_pico2() {
   fi
 }
 
-# A board that shares work with the machine on its line: the six jobs only
-# the board can do all go to it, and it takes some of the rest. Then the
-# board is lost in the middle of a batch, then it is reached from a machine
-# that is not the one on its line, and last a board whose jobs take 700 ms
-# each is waited for.
+# a board that shares work with the machine on its line: the six jobs only the board can do all go to it, and it takes some of the rest.
+# then the board is lost mid batch, reached from a machine that is not on its line, and a board with 700 ms jobs is waited for.
 step_arm() {
   local bin="$OUT/arm.bin" log="$OUT/arm.log" base at run port prog mode board_bin host_pid board code
   if ! built arm; then
@@ -662,9 +610,7 @@ step_arm() {
   fi
 }
 
-# The arm example over a serial device in place of a TCP port: QEMU gives
-# its serial line a pseudo-terminal, and the computer's side opens that as
-# it would open a real board's /dev/ttyUSB0.
+# the arm example over a serial device in place of a TCP port: QEMU gives its serial line a pseudo-terminal, and the computer's side opens it as it would a real board's /dev/ttyUSB0.
 step_device() {
   local log="$OUT/device.log" board_pid dev n code board
   built arm || return
@@ -689,8 +635,7 @@ step_device() {
     echo "FAIL  mcu/device: host exit $code, board exit $board, device '$dev' (see $log)"
     fails=$((fails + 1))
   fi
-  # The tool for the first day with a real board: it asks the board's door
-  # three questions over the same kind of device and shows the answers.
+  # the tool for the first day with a real board: it asks the board's door three questions over the same kind of device and shows the answers.
   timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
     -serial pty -device loader,file="$OUT/arm.bin",addr=0x80000000,force-raw=on > "$log.watch" 2>&1 &
   board_pid=$!
@@ -713,8 +658,7 @@ step_device() {
   fi
 }
 
-# One computer with two boards, each on a serial line of its own: work only
-# a board can do goes to both.
+# one computer with two boards, each on a serial line of its own: work only a board can do goes to both.
 step_lines() {
   local log="$OUT/arm.log" port host_pid first_pid first second code
   built arm || return
@@ -743,7 +687,7 @@ step_lines() {
   fi
 }
 
-# Both harts of one board: the cores layer with a node on each.
+# both harts of one board: the cores layer with a node on each.
 step_harts() {
   local bin="$OUT/harts.bin" log="$OUT/harts.log" got
   if ! built harts; then
@@ -759,7 +703,7 @@ step_harts() {
   fi
 }
 
-# Two boards as one: each in its own QEMU, their serial lines joined.
+# two boards as one: each in its own QEMU, their serial lines joined.
 step_pair() {
   local bin="$OUT/asker.bin" log="$OUT/pair.log" port other asked answered
   [ -f "$OUT/tether.bin" ] || return
@@ -787,8 +731,7 @@ step_pair() {
   fi
 }
 
-# Two boards that share work with no bigger machine: each does one kind for
-# the other and asks the other for the kind it cannot do.
+# two boards that share work with no bigger machine: each does one kind for the other and asks it for the kind it cannot do.
 step_two() {
   local log="$OUT/two.log" port other first second
   if ! built two; then
@@ -815,8 +758,7 @@ step_two() {
   fi
 }
 
-# A board asks another for work done at most once, with answers lost and
-# both boards forgetting everything once: no job is done twice.
+# a board asks another for work done at most once, with answers lost and both boards forgetting everything once: no job is done twice.
 step_once() {
   local log="$OUT/once.log" port other asked worked
   if ! built once; then
@@ -843,8 +785,7 @@ step_once() {
   fi
 }
 
-# A board's stamps in the machines' time: forty jobs each give back what the
-# board's clock read, and each reading falls in the moment its job was out.
+# a board's stamps in the machines' time: forty jobs each give back what the board's clock read, and each reading falls in the moment its job was out.
 step_clock() {
   local log="$OUT/clock.log" port host_pid board code
   if ! built clock; then
@@ -870,8 +811,7 @@ step_clock() {
   fi
 }
 
-# An interrupt as a message: the QEMU board's clock raises five alarms, and
-# each reaches an actor as a message.
+# an interrupt as a message: the QEMU board's clock raises five alarms, and each reaches an actor as a message.
 step_irq() {
   local log="$OUT/irq.log" code
   if ! built irq; then
@@ -890,11 +830,8 @@ step_irq() {
   fi
 }
 
-# A sure line that loses about a quarter of the frames each way and damages
-# some: 300 requests and replies arrive once each and in order. Then the
-# machine on the line leaves in the middle of its questions and comes back
-# as a new run, and the two go on by themselves. Then a machine shares work
-# with a board over such a line.
+# a sure line that loses about a quarter of the frames each way and damages some: 300 requests and replies arrive once each and in order.
+# then the machine on the line leaves mid questions and returns as a new run, and then a machine shares work with a board over such a line.
 step_sure() {
   local log="$OUT/sure.log" port run prog bin board_pid host_pid first code board
   if ! built sure; then
@@ -946,8 +883,7 @@ step_sure() {
   done
 }
 
-# The same layers for 64-bit ARM Linux (a Raspberry Pi, a Jetson): built,
-# not run here.
+# the same layers for 64-bit ARM Linux (a Raspberry Pi, a Jetson): built, not run here.
 step_arm64() {
   local name
   if built arm64; then
@@ -960,9 +896,7 @@ step_arm64() {
   fi
 }
 
-# The board steps run JOBS at a time, each on its own ports, except clock
-# and irq, which time what they see and run alone afterwards. Their output
-# is printed in the order the steps have always had.
+# the board steps run JOBS at a time, each on its own ports, except clock and irq, which time what they see and run alone afterwards.
 board_step() {
   local began=$SECONDS
   "step_$1" > "$OUT/$1.out" 2>&1

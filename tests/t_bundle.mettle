@@ -1,5 +1,4 @@
-// short messages to another machine go several to a datagram, in order, even
-// when lost.
+// short messages to another machine go several to a datagram, in order, even when lost.
 
 import "std/io";
 import "std/thread";

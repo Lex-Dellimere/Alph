@@ -1,5 +1,4 @@
-// the io layer over tcp: echo actors per connection, round trips, a 1 MB push
-// and closed crashes.
+// the io layer over tcp: echo actors per connection, round trips, a 1 MB push and closed crashes.
 
 import "std/io";
 import "std/mem";

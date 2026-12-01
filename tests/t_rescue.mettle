@@ -1,5 +1,4 @@
-// the watchdog moves work stuck behind a long handler when every other
-// scheduler sleeps.
+// the watchdog moves work stuck behind a long handler when every other scheduler sleeps.
 
 import "std/io";
 import "std/thread";

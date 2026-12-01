@@ -1,7 +1,5 @@
-// the board's side of tests/mcu/sure_host.mettle, on a sure line that loses
-// about a frame in four and damages one in nine. the numbers asked must come
-// once each and in order, from 0 again after the other side restarts. it exits
-// 0 when told to stop and they did, 1 when they did not.
+// the board's side of tests/mcu/sure_host.mettle, on a sure line that loses a frame in four and damages one in nine: numbers must come once each and in order, from 0 again after a restart.
+// it exits 0 when told to stop and they did, 1 when they did not.
 
 import "port/board";
 import "alph/actor/actor";

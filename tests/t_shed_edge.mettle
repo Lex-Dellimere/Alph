@@ -1,5 +1,4 @@
-// load shedding (alph_mailbox_shed) never drops a reply or a timeout, and waits
-// out a standing delay.
+// load shedding (alph_mailbox_shed) never drops a reply or a timeout, and waits out a standing delay.
 
 import "std/io";
 import "std/thread";
@@ -76,9 +75,8 @@ fn silent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// GO queues two PADs, then asks the backend or the silent one and stays busy 5
-// ms, so the second PAD waits above the 1 ms target. the first PAD starts the
-// shedding interval.
+// GO queues two PADs, then asks the backend or the silent one and stays busy 5 ms, so the second PAD waits above the 1 ms target.
+// the first PAD starts the shedding interval.
 fn server_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     alph_mailbox_shed(ctx, 1000, 1000);

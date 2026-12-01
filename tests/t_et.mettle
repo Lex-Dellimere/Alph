@@ -1,5 +1,4 @@
-// edge-triggered handles behind alph_io_arm's one-shot contract, over socket
-// pairs.
+// edge-triggered handles behind alph_io_arm's one-shot contract, over socket pairs.
 
 import "std/io";
 import "std/thread";

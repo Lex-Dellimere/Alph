@@ -1,6 +1,6 @@
 // mbuild build for alph: a library, with the examples as its bins.
-// Every profile builds with -s: alph catches failed checks only in -s builds.
-// The cryptex package is for the opt-in alph/seal, alph/net/noise and alph/net/dist only.
+// every profile builds with -s: alph catches failed checks only in -s builds.
+// the cryptex package serves the opt-in alph/seal, alph/net/noise and alph/net/dist.
 
 import "mbuild/api";
 

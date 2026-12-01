@@ -32,8 +32,8 @@ var g_setup: int32 = 0;
 var g_lock: int32 = 0;
 
 // adds a line on fd, which must wait when read (not be non-blocking). at most
-// four: a fifth takes the fourth's place. the new line is the one
-// alph_line_which names until the next opens.
+// four: a fifth takes the fourth's place. alph_line_which names it until the next
+// opens.
 export fn alph_line_open(fd: int64) {
   while (mettle_atomic_exchange_i32(&g_lock, 1) != 0) {
   }

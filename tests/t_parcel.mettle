@@ -1,5 +1,4 @@
-// parcels between two machines in one process: sizes, loss, pools, same-machine
-// bytes and refusals.
+// parcels between two machines in one process: sizes, loss, pools, same-machine bytes and refusals.
 
 import "std/io";
 import "std/thread";

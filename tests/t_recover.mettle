@@ -1,5 +1,4 @@
-// crashes are recovered on an alph thread and on main. release builds drop the
-// bounds check.
+// crashes are recovered on an alph thread and on main. release builds drop the bounds check.
 
 import "std/io";
 import "alph/sys/atomic";

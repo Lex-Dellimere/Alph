@@ -1,5 +1,5 @@
-// a batch: one kind of work in many pieces handed to the places. an actor owns
-// a batch, begins it and passes it every message it gets.
+// a batch: one kind of work in many pieces handed to the places; an actor owns it and passes it
+// every message.
 
 import "port/port";
 import "alph/actor/actor";
@@ -24,8 +24,8 @@ export struct AlphBatch {
   total: Word;
   next: Word;
   back: Word;
-  // of those, pieces no place could run, and at most once pieces whose worker
-  // was lost (done or not, no one can say)
+  // gone: pieces no place could run; lost: at most once pieces whose worker was lost (done or not,
+  // no one can say)
   gone: Word;
   lost: Word;
   out: Word;
@@ -100,9 +100,8 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
       continue;
     }
     if (asked < 0) {
-      // no place has room. with pieces out, the next answer tries again; with
-      // none out, the actor is sent a word, two milliseconds on if the places
-      // have a clock, else at once.
+      // no place has room. with pieces out, the next answer tries again; with none out, the actor
+      // sends itself a word, two milliseconds on if the places have a clock, else at once.
       if (b->out == 0 && b->nudged == 0) {
         var clock: AlphTime* = b->places->time;
         if (clock != 0 && clock->after(2, a->pid, ALPH_BATCH_MORE, 0) > 0) {
@@ -124,12 +123,9 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
   }
 }
 
-// starts handing out `total` pieces of a kind from the actor that gets the
-// answers. fill (may be 0) sets up each job from the job and the piece's number
-// (a job starts with size 1, in the piece's number, no home). took gets each
-// finished job: status ALPH_OK, ALPH_GONE (no place could run it) or ALPH_LOST
-// (at most once kind, worker lost). returns ALPH_FULL while pieces of the batch
-// before are still out.
+// hands out total pieces of a kind from the actor that gets the answers; returns ALPH_FULL while an
+// earlier batch has pieces out. fill (may be 0) sets up each job. took gets each finished job:
+// status ALPH_OK, ALPH_GONE (no place could run it) or ALPH_LOST (at most once kind, worker lost).
 export fn AlphBatch_begin__ptr(b: AlphBatch*, a: AlphActor*, kind: Word, total: Word,
                                fill: fn(AlphBatch*, AlphJob*, Word) -> void,
                                took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word {
@@ -189,8 +185,7 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
     b->by_way[job->way] = b->by_way[job->way] + 1;
     b->each(b, job, piece);
   } else if (job->status == ALPH_LOST) {
-    // it may have been done: it is not handed out again, and the program is
-    // told and decides.
+    // it may have been done: it is not handed out again, and the program is told and decides.
     b->back = b->back + 1;
     b->lost = b->lost + 1;
     b->each(b, job, piece);

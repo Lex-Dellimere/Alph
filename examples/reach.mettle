@@ -1,7 +1,5 @@
-// finds which of 100,000 poses brings an arm's tip closest to a point, on the
-// cores and the gpu.
-//
-//   mettle --build -s --release examples/reach.mettle -I ports/host -o reach
+// finds which of 100,000 poses brings an arm's tip closest to a point, on the cores and the gpu.
+// mettle --build -s --release examples/reach.mettle -I ports/host -o reach
 
 import "std/io";
 import "std/gpu";

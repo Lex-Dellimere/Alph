@@ -5,7 +5,7 @@ import "port/sys";
 
 const FUTEX_WAIT: int64 = 128;  // private
 const FUTEX_WAKE: int64 = 129;
-// threads kept: a core past these gets a new thread each run
+// threads kept: a core past these gets a thread of its own each run
 const KEPT: int32 = 64;
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";

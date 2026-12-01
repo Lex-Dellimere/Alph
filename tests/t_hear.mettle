@@ -1,5 +1,4 @@
-// a node waiting on its own descriptors: echo over tcp, wakeups from threads,
-// and a core that sleeps at once.
+// a node waiting on its own descriptors: echo over tcp, wakeups from threads, and a core that sleeps at once.
 
 import "std/io";
 import "std/thread";
@@ -46,8 +45,7 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// writes back what is held, then reads more while there is room: until the
-// socket has no more to give or takes no more, as hear asks.
+// writes back what is held, then reads more while there is room: until the socket has no more to give or takes no more, as hear asks.
 fn serve(fd: int64) {
   var e: Echo* = &g_echo[fd];
   while (e->open != 0) {
@@ -139,8 +137,7 @@ fn byte_of(conn: int64, at: int64) -> uint8 {
   return (uint8)((conn * 31 + at * 7 + (at >> 8)) & 255);
 }
 
-// sends EACH bytes on every connection, 4,000 at a time, and reads each lot
-// back before the next. returns how many bytes came back wrong.
+// sends EACH bytes on every connection, 4,000 at a time, and reads each lot back before the next. returns how many bytes came back wrong.
 fn talk(fds: int64*) -> int64 {
   var out: uint8[4000];
   var back: uint8[4000];
@@ -238,7 +235,6 @@ fn run(look: Word) {
 
 fn main() -> int32 {
   run(-1);
-  // a core that sleeps at once
   run(0);
   if (g_failures != 0) {
     return 1;

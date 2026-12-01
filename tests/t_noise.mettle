@@ -1,5 +1,4 @@
-// Noise_XXpsk3_25519_ChaChaPoly_SHA256 handshake and transport against
-// reference vectors, and refusals.
+// Noise_XXpsk3_25519_ChaChaPoly_SHA256 handshake and transport against reference vectors, and refusals.
 
 import "std/io";
 import "std/mem";

@@ -1,5 +1,4 @@
-// batches over three machines: every piece is answered rightly, also when one
-// helper is lost.
+// batches over three machines: every piece is answered rightly, also when one helper is lost.
 
 import "std/io";
 import "std/thread";

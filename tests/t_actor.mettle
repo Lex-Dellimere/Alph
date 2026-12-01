@@ -1,5 +1,4 @@
-// src/actor: ordering, requests, full mailboxes, dead pids and sends from a
-// thread.
+// src/actor: ordering, requests, full mailboxes, dead pids and sends from a thread.
 
 import "std/io";
 import "std/thread";
@@ -112,7 +111,6 @@ fn main() -> int32 {
   expect(g_node.send(quiet + 1, NOTE, 0) == ALPH_GONE, "an unused slot is gone");
   expect(g_node.send(0, NOTE, 0) == ALPH_GONE, "pid 0 is gone");
 
-// the slot free the longest is used next.
   g_node.run();
   expect(g_node.send(quiet, NOTE, 0) == ALPH_GONE, "an exited actor is gone");
   var again: Word = g_node.spawn(&idle, 0);

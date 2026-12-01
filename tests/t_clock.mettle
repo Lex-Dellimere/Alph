@@ -65,7 +65,6 @@ fn main() -> int32 {
       }
     }
   }
-  // the second clock is seven seconds ahead, the third three seconds behind.
   g_m[1].time_skew = 7000000000;
   g_m[2].time_skew = -3000000000;
   for i in 0..3 {
@@ -90,7 +89,6 @@ fn main() -> int32 {
          "and each of the others says how far off it may be ({g_m[1].apart() / 1000} us)");
   expect(g_m[0].time_rounds == 0, "the one the others follow asks nobody ({g_m[0].time_rounds})");
 
-  // the second machine goes on from its time, and the third follows it.
   var before: Word = g_m[1].now();
   var own_before: Word = g_m[0].now();
   g_m[0].link.deaf = 1;

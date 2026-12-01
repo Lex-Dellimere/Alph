@@ -1,9 +1,6 @@
-// prints every message a board sends on its serial line, and asks the board
-// what kinds it does.
-//
-//   mettle --build -s --release examples/mcu/line_watch.mettle -I ports/host -o line_watch
-//   ./line_watch /dev/ttyUSB0       the board is place 8, watch 10 seconds
-//   ./line_watch /dev/ttyUSB0 1 30  the board is place 1, watch 30
+// prints every message a board sends on its serial line, and asks the board what kinds it does.
+// mettle --build -s --release examples/mcu/line_watch.mettle -I ports/host -o line_watch
+// ./line_watch /dev/ttyUSB0 [place seconds]: the board is place 8 and the watch 10 seconds unless given
 
 import "std/io";
 import "std/thread";

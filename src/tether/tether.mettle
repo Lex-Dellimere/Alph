@@ -327,7 +327,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word {
     out[0] = (uint8)(s->owe >> 1);
     out[1] = 0;
     if (s->posted < s->held) {
-      // read after the gate is left: an ack may free its place and a new
+      // read after the gate is left: an ack may free its place and another
       // message take it, but then the other side has this number already and
       // drops what comes with it.
       at = &s->kept[(Word)((s->acked + s->posted + 1) & (s->room - 1))];

@@ -1,5 +1,4 @@
-// worker pool: jobs run on their own threads, failures are answered, and
-// timeouts drop late results.
+// worker pool: jobs run on their own threads, failures are answered, and timeouts drop late results.
 
 import "std/io";
 import "std/mem";
