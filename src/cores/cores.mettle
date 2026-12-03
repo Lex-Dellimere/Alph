@@ -3,7 +3,8 @@
 import "port/cpu";
 import "alph/actor/actor";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
 
 // one core: its node and the thread or hart that runs it.
 export struct AlphCore {
@@ -106,9 +107,8 @@ export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -
   return pid;
 }
 
-// spawns, on the core with the fewest actors, an actor that any idle core may run while it waits
-// behind others: its pid and mail stay on that core, and it runs on one core at a time. it must not
-// keep thread state (a gpu, a poll of its own). returns the pid, or 0 when every core is full.
+// spawns an actor on the core with the fewest, and any idle core may run it while it waits, one
+// core at a time. it must not keep thread state (a gpu, a poll). returns its pid, or 0 when full.
 export fn AlphCores_spawn_free__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
                                     state: rawptr) -> Word {
   alph_cores_lending(c);
@@ -228,7 +228,7 @@ export fn AlphCores_run__ptr(c: AlphCores*) {
   }
 }
 
-// the most microseconds an idle core looks for mail before it sleeps (default 32; 0 sleeps at once:
+// the most microseconds an idle core looks for mail before it sleeps (default 32. 0 sleeps at once:
 // least cpu, but a message to a sleeping core waits for its wake). linux only. call it before run.
 export fn AlphCores_look__ptr(c: AlphCores*, microseconds: Word) {
   if (ALPH_GATHER != 0) {

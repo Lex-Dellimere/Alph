@@ -1,4 +1,5 @@
-// the worker for once_asker.mettle: counts how often each job was done, and forgets everything once.
+// the worker for once_asker.mettle: counts how often
+// each job was done, and forgets everything once.
 
 import "port/port";
 import "port/board";

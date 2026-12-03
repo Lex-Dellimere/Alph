@@ -4,8 +4,8 @@ import "alph/sys/atomic";
 
 // holds the address of its own stub, so it must not move after alph_queue_init.
 export struct AlphQueue {
-  head: int64;  // last pushed node; producers swap it
-  tail: int64;  // next node to pop; consumer only
+  head: int64;  // last pushed node, producers swap it
+  tail: int64;  // next node to pop, consumer only
   stub: int64;  // a node made of only a next field
 }
 
@@ -17,12 +17,12 @@ export fn alph_queue_init(q: AlphQueue*) {
 }
 
 // appends node, whose first field must be `next: int64`. the queue keeps the
-// node until it is popped; do not push it again before then. thread: any.
+// node until it is popped. do not push it again before then. thread: any.
 export fn alph_queue_push(q: AlphQueue*, node: rawptr) {
   var at: int64 = (int64)node;
   alph_atomic_store((int64*)at, 0);
   var prev: int64 = alph_atomic_swap(&q->head, at);
-  // plain store is a release store on x86-64; the typed store tells the memory
+  // plain store is a release store on x86-64. the typed store tells the memory
   // analyser the node is kept.
   var link: rawptr* = (rawptr*)prev;
   *link = node;

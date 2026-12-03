@@ -16,7 +16,7 @@ const ALPH_TAG_TASK_GO: int64 = 53;
 const ALPH_TAG_TASK_MAP_GO: int64 = 54;
 
 // one item's outcome in an ALPH_TAG_TASK_ALL answer: ok is 1 when the function returned, 0 when it
-// crashed or timed out; value is what it returned, 0 on failure.
+// crashed or timed out. value is what it returned, 0 on failure.
 export struct AlphTaskResult {
   ok: int64;
   value: int64;
@@ -38,9 +38,8 @@ fn alph_task_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return alph_stop(ctx, ALPH_NORMAL);
 }
 
-// runs work on a copy of size bytes at data in a task; work may allocate, send and spawn but not
-// block. answered by ALPH_TAG_TASK_DONE, ALPH_TAG_DOWN on a crash or ALPH_TAG_TIMEOUT after
-// timeout_ms (0: no limit). returns the ref; 0 when full.
+// runs work, which must not block, on a copy of size bytes at data in a task. returns 0 when full.
+// answered by ALPH_TAG_TASK_DONE, ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT after timeout_ms (0: no limit).
 export fn alph_task(ctx: AlphCtx*, data: rawptr, size: int64, timeout_ms: int64,
                     work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {
   var t: AlphTask;
@@ -52,7 +51,7 @@ export fn alph_task(ctx: AlphCtx*, data: rawptr, size: int64, timeout_ms: int64,
   return alph_request_bytes(ctx, pid, ALPH_TAG_TASK_GO, data, size, timeout_ms);
 }
 
-// the items follow it in its state; results and the running tasks live in its
+// the items follow it in its state. results and the running tasks live in its
 // heap once it starts.
 struct AlphTaskMap {
   work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm;
@@ -65,7 +64,7 @@ struct AlphTaskMap {
   finished: int64;
   failed: int64;
   results: int64;
-  // int64[max * 2]: ref and item of each running task; ref 0 is free.
+  // int64[max * 2]: ref and item of each running task. ref 0 is free.
   slots: int64;
   owner: int64;
   owner_ref: int64;
@@ -153,13 +152,12 @@ fn alph_map_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// runs work over count items of item_size bytes at items (copied), max_tasks at once, each given
-// item_timeout_ms; timeout_ms bounds the whole map (0: no limit for both). answered by
-// ALPH_TAG_TASK_ALL, or ALPH_TAG_DOWN if the coordinator crashes.
+// runs work over count items of item_size bytes at items (copied), max_tasks at once.
+// item_timeout_ms limits each item and timeout_ms the map (0: none). answered by ALPH_TAG_TASK_ALL.
 export fn alph_task_map(
-    ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
-    item_timeout_ms: int64, timeout_ms: int64,
-    work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {
+  ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
+  item_timeout_ms: int64, timeout_ms: int64,
+  work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64 {
   if (count < 0 || item_size < 0 || max_tasks < 1) {
     return 0;
   }

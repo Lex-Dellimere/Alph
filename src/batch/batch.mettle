@@ -1,4 +1,4 @@
-// a batch: one kind of work in many pieces handed to the places; an actor owns it and passes it
+// a batch: one kind of work in many pieces handed to the places. an actor owns it and passes it
 // every message.
 
 import "port/port";
@@ -24,7 +24,7 @@ export struct AlphBatch {
   total: Word;
   next: Word;
   back: Word;
-  // gone: pieces no place could run; lost: at most once pieces whose worker was lost (done or not,
+  // gone: pieces no place could run. lost: at most once pieces whose worker was lost (done or not,
   // no one can say)
   gone: Word;
   lost: Word;
@@ -100,7 +100,7 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
       continue;
     }
     if (asked < 0) {
-      // no place has room. with pieces out, the next answer tries again; with none out, the actor
+      // no place has room. with pieces out, the next answer tries again. with none out, the actor
       // sends itself a word, two milliseconds on if the places have a clock, else at once.
       if (b->out == 0 && b->nudged == 0) {
         var clock: AlphTime* = b->places->time;
@@ -123,9 +123,8 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
   }
 }
 
-// hands out total pieces of a kind from the actor that gets the answers; returns ALPH_FULL while an
-// earlier batch has pieces out. fill (may be 0) sets up each job. took gets each finished job:
-// status ALPH_OK, ALPH_GONE (no place could run it) or ALPH_LOST (at most once kind, worker lost).
+// hands out total pieces of a kind, answered to a. returns ALPH_FULL while a batch has pieces out.
+// fill may be 0. took gets ALPH_OK, ALPH_GONE (nowhere to run) or ALPH_LOST (worker lost) per job.
 export fn AlphBatch_begin__ptr(b: AlphBatch*, a: AlphActor*, kind: Word, total: Word,
                                fill: fn(AlphBatch*, AlphJob*, Word) -> void,
                                took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word {
@@ -197,7 +196,7 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
   return true;
 }
 
-// whether every piece of a begun batch has been answered; a batch of no pieces
+// whether every piece of a begun batch has been answered. a batch of no pieces
 // is over at once.
 export fn AlphBatch_over__ptr(b: AlphBatch*) -> bool {
   return b->begun != 0 && b->back == b->total;

@@ -1,4 +1,5 @@
-// names under heavy concurrency: lookups without a lock while writers register and unregister. checks that no name has two holders, no lookup crashes, and the table works afterwards.
+// names under heavy concurrency: lookups without a lock while writers register and unregister.
+// checks that no name has two holders, no lookup crashes, and the table works afterwards.
 
 import "std/io";
 import "std/mem";
@@ -22,7 +23,7 @@ var g_failures: int64 = 0;
 // key i is "k<i>" at offset i * 8
 var tns_names: uint8[4096];
 var tns_lens: int64[512];
-// live holders of each key; must stay 0 or 1
+// live holders of each key. must stay 0 or 1
 var tns_holders: int64[512];
 var tns_stop: int64 = 0;
 var tns_seed: int64 = 0;
@@ -96,7 +97,7 @@ fn churn_register(ctx: AlphCtx*, c: TnsChurn*) {
   }
 }
 
-// drops the key at position at; the count goes down before the name goes.
+// drops the key at position at. the count goes down before the name goes.
 fn churn_unregister(ctx: AlphCtx*, c: TnsChurn*, at: int64) {
   var key: int64 = c->keys[at];
   alph_atomic_add(&tns_holders[key], -1);

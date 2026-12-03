@@ -11,11 +11,16 @@ import "alph/tether/tether";
 
 const FUTEX_WAIT: int64 = 128;
 const FUTEX_WAKE: int64 = 129;
-const ROOM: int32 = 64;
+const ROOM: int32 = 64;  // queue size: when full, a sender gets ALPH_FULL and remote mail drops
 const TICK_MS: Word = 50;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
 struct Waiting {
@@ -108,11 +113,8 @@ fn alph_relay_beyond(l: AlphLink*, to: Word, m: AlphMsg*) -> Word {
   return out;
 }
 
-// puts the board on the line opened last (alph_line_open) behind the link. its
-// places are first, first + 1, and so on. call after the link's init and before
-// its start. linux only, at most four relays. a thread of its own writes the 64
-// message queue; when full, a sender gets ALPH_FULL and mail from another
-// machine is dropped. the board is reached by pid, never by name.
+// puts the board on the line opened last (alph_line_open) behind the link. its places are first,
+// first + 1 and so on. call between the link's init and start. linux only, at most four relays.
 export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, count: Word) {
   if (g_relay_count >= 4) {
     return;

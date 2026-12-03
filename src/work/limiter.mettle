@@ -149,7 +149,7 @@ export fn alph_acquire(ctx: AlphCtx*, limiter: int64) -> int64 {
 }
 
 // gives back the permit named by ref, or withdraws the request if it still waits. returns as
-// alph_send; on ALPH_FULL retry later, or exit, which also gives it back.
+// alph_send. on ALPH_FULL retry later, or exit, which also gives it back.
 export fn alph_release(ctx: AlphCtx*, limiter: int64, ref: int64) -> int64 {
   alph_demonitor(ctx, ref);  // drops ALPH_TAG_GRANTED if it has not come
   return alph_send(ctx, limiter, ALPH_TAG_LIMIT_RELEASE, ref);

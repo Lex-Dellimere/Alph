@@ -12,7 +12,7 @@ export struct AlphSeen {
   from: Word;
   arg: Word;
   ref: Word;
-  at: Word;  // by the record's clock; 0 without one
+  at: Word;  // by the record's clock, 0 without one
 }
 
 // what a record's memory begins with.
@@ -21,7 +21,7 @@ export struct AlphRecordHead {
   room: Word;  // entries held, a power of two
   count: Word;
   place: Word;
-  per_ms: Word;  // clock steps in a millisecond; 0 with no clock
+  per_ms: Word;  // clock steps in a millisecond, 0 with no clock
   stamp: Word;
   now: Word;  // time at the stamp, in nanoseconds
   spare: Word;
@@ -126,7 +126,7 @@ export fn AlphRecord_bytes__ptr(r: AlphRecord*) -> Word {
   return (Word)sizeof(AlphRecordHead) + (r->mask + 1) * (Word)sizeof(AlphSeen);
 }
 
-// starts recording what a node runs. call it before the node runs; a node has one
+// starts recording what a node runs. call it before the node runs. a node has one
 // record.
 export fn AlphRecord_on__ptr(r: AlphRecord*, n: AlphNode*) {
   if (r->mask < 0) {

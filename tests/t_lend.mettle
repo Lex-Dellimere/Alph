@@ -7,7 +7,8 @@ import "port/alarm";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
 const NEXT: Word = 1;

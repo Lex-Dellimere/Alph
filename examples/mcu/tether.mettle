@@ -1,5 +1,5 @@
 // a board that answers each number with the next one, over its serial line.
-// mettle --release examples/mcu/tether.mettle --target riscv32-none --board qemu-virt --emit-flat tether.bin -I ports/mcu
+// build with --release --target riscv32-none --board qemu-virt --emit-flat tether.bin -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

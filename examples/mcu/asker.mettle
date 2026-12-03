@@ -1,5 +1,5 @@
 // one board asks the board at the other end of its serial line for fifty numbers.
-// mettle --release examples/mcu/asker.mettle --target riscv32-none --board qemu-virt --emit-flat asker.bin -I ports/mcu
+// build with --release --target riscv32-none --board qemu-virt --emit-flat asker.bin -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

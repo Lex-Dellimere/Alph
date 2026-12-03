@@ -1,4 +1,5 @@
-// alph/io/reactor on its own: arming modes, writability, timers, wakes, signals and the timerfd fallback.
+// alph/io/reactor on its own: arming modes, writability,
+// timers, wakes, signals and the timerfd fallback.
 
 import "std/io";
 import "std/thread";
@@ -318,7 +319,8 @@ fn trx_idle() {
   alph_rx_free(&trx_r);
 }
 
-// more due timers than the event array holds: none may be lost, and a full array must not make epoll_wait run with no room.
+// more due timers than the event array holds: none may be lost,
+// and a full array must not make epoll_wait run with no room.
 fn trx_full_out() {
   var r: AlphReactor;
   expect(alph_rx_init(&r), "init for the full-array check");

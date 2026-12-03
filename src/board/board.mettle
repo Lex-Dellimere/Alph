@@ -86,9 +86,8 @@ export fn AlphBoard_init__ptr(b: AlphBoard*, place: Word, first: Word, count: Wo
   b->door = b->node.spawn(&alph_board_door, (rawptr)b);
 }
 
-// does a kind of work (0 to 7) for other machines: run is given a job's in and returns its out. one
-// job runs at a time and a machine takes the board for lost after two silent seconds. returns
-// ALPH_OK, ALPH_FULL (no actor left) or ALPH_GONE (bad kind, or shared already).
+// does a kind of work (0 to 7): run maps a job's in to its out. a machine takes the board for lost
+// after two silent seconds. returns ALPH_FULL (no actor left) or ALPH_GONE (bad or shared kind).
 export fn AlphBoard_share__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word) -> Word {
   if (kind < 0 || kind >= 8 || b->workers[kind] != 0) {
     return ALPH_GONE;
@@ -103,16 +102,15 @@ export fn AlphBoard_share__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word)
   return ALPH_OK;
 }
 
-// asks the machine at the other end to do a job of a kind it shares; ALPH_WORKED or ALPH_REFUSED
-// answers `a` with the out in arg and the returned ref. returns ALPH_FULL while the worker is
-// unknown (ask again shortly), ALPH_GONE for a bad kind. the line never resends.
+// asks the other machine for a job of a kind it shares. ALPH_WORKED or ALPH_REFUSED answers `a`
+// with the out in arg and the returned ref. ALPH_FULL (worker unknown, ask again), ALPH_GONE (bad).
 export fn AlphBoard_ask__ptr(b: AlphBoard*, a: AlphActor*, kind: Word, in: Word) -> Word {
   if (kind < 0 || kind >= 8) {
     return ALPH_GONE;
   }
   if (b->helpers[kind] == 0) {
     var where_is: AlphMsg = { tag: ALPH_WHERE, from: b->door, arg: ALPH_SHARED + kind,
-                              ref: kind + 1 };
+      ref: kind + 1 };
     b->node.put(alph_door_of(b->tether.first), &where_is);
     return ALPH_FULL;
   }

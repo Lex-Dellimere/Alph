@@ -11,9 +11,8 @@ import "alph/link/link";
 const HEAD: int64 = 24;
 const TAG: int64 = 16;
 
-// a sealed link's key (32 bytes, the same on every machine) and its count of
-// datagrams sent. any holder can speak as any machine; sizes, timing and who
-// talks to whom are visible.
+// a sealed link's key (32 bytes, the same on every machine) and its count of datagrams sent. any
+// holder can speak as any machine. sizes, timing and who talks to whom are visible.
 export struct AlphSeal {
   key: CrKey32;
   salt: uint8[4];
@@ -22,8 +21,13 @@ export struct AlphSeal {
   count: int64;
 }
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 fn alph_seal_put(out: uint8*, value: int64, bytes: int64) {
   for i in 0..bytes {
@@ -65,10 +69,8 @@ fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int6
   return HEAD + sealed;
 }
 
-// returns the plain length, 0 when the datagram was not sealed with the key,
-// was replayed, or is from a run earlier than the latest heard. a machine whose
-// clock was set back before a restart is not heard until its clock passes its
-// last start.
+// returns the plain length, 0 for a datagram not sealed with the key, replayed or from a past run.
+// a machine whose clock was set back before a restart is not heard until it passes its last start.
 fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*,
                   born: Word*, which: Word*) -> int64 {
   var s: AlphSeal* = (AlphSeal*)ctx;
@@ -93,9 +95,8 @@ fn alph_seal_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place:
   return plain;
 }
 
-// seals a link with a 32 byte key. call it once, after the link's init and
-// before its start. returns ALPH_GONE when the link is sealed already or the
-// system gave no random bytes.
+// seals a link with a 32 byte key. call it once, between the link's init and start. returns
+// ALPH_GONE when the link is sealed already or the system gave no random bytes.
 export fn AlphSeal_init__ptr(s: AlphSeal*, link: AlphLink*, key: uint8*) -> Word {
   if (link->sealer != 0) {
     return ALPH_GONE;

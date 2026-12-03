@@ -1,6 +1,5 @@
 // runs a list of shell commands on two machines, each on a core here or on the other machine.
 // mettle --build -s --release examples/run.mettle -I ports/host -o run
-// no arguments runs two machines in one process; on two computers each takes the other's address: ./run helper 192.168.1.10 and ./run boss 192.168.1.20
 
 import "std/io";
 import "std/thread";

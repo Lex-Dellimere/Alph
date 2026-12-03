@@ -1,4 +1,5 @@
-// distribution between two nodes over tcp on 127.0.0.1: requests, remote links, monitors and lost connections.
+// distribution between two nodes over tcp on 127.0.0.1:
+// requests, remote links, monitors and lost connections.
 
 import "std/io";
 import "std/mem";
@@ -88,7 +89,7 @@ fn watcher(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 
 fn boss_b(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
-    // the manager is linked; its death must not end this test's node b
+    // the manager is linked. its death must not end this test's node b
     alph_trap_exits(ctx, true);
     expect(alph_dist_start(ctx, alph_ip4(127, 0, 0, 1), 0, COOKIE) != 0, "B's manager started");
     for i: int64 in 1..4 {
@@ -125,7 +126,7 @@ fn boss_c(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// on node a: links to arg on request, then waits; crashes on TAG_CRASH.
+// on node a: links to arg on request, then waits. crashes on TAG_CRASH.
 fn helper(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == TAG_LINK_TO) {
     alph_link(ctx, m->arg);

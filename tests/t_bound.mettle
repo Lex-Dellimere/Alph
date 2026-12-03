@@ -260,7 +260,7 @@ fn spawn_bound(handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm
   return 0;
 }
 
-// waits for each batch to exit so the next reuses its schedulers; returns how many started.
+// waits for each batch to exit so the next reuses its schedulers. returns how many started.
 // publish: remember the newest two pids for the hammering threads.
 fn churn(handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm, count: int64,
          publish: bool) -> int64 {
@@ -427,7 +427,7 @@ fn churn_cases() {
   var f_b2_end: int64 = fd_count();
   var stray: int64 = 0;
   var buf: uint8[64];
-    for i: int64 in 0..PIPES {
+  for i: int64 in 0..PIPES {
     var n: int64 = syscall(0, pipes[2 * i], (int64)&buf[0], 64);
     if (n > 0) {
       stray = stray + n;
@@ -480,7 +480,8 @@ fn churn_cases() {
           "{f_start} -> {f_ctrl} (control node, no bound actors) -> {f_halt}");
 }
 
-// after a burst of blocked bound actors the watchdog trims spare threads; a second burst opens no more descriptors.
+// after a burst of blocked bound actors the watchdog trims
+// spare threads. a second burst opens no more descriptors.
 
 // threads in this process, from the Threads line of /proc/self/status.
 fn thread_count() -> int64 {
@@ -675,7 +676,7 @@ fn b5_spawner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns 300 bound actors from a handler; the park delay makes each spawn meet a spare.
+// spawns 300 bound actors from a handler. the park delay makes each spawn meet a spare.
 // the ping gap is printed, not checked, as the host may preempt it.
 fn b5_case() {
   var cfg: AlphConfig;

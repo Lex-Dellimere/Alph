@@ -28,8 +28,13 @@ const AWAKE: int32 = 0;
 const LOOKING: int32 = 1;  // spinning: a wake only has to change wakes
 const ASLEEP: int32 = 2;   // in the kernel: a wake is a system call
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 export struct AlphGate {
   lock: int32;
@@ -37,7 +42,7 @@ export struct AlphGate {
   state: int32;
   owed: int32;  // a wake to make once the lock is free
   collect: fn(rawptr) -> void;
-  // whether such mail is waiting; with true, before a sleep
+  // whether such mail is waiting. with true, before a sleep
   look: fn(rawptr, bool) -> bool;
   near: rawptr;
   send: fn(rawptr) -> void;
@@ -50,15 +55,13 @@ export struct AlphGate {
   spins: int32;
   most: int32;
   slept: int64;
-  // a node that also waits on descriptors (src/poll) sleeps there, where a
-  // ready descriptor or a wake ends the sleep. nap(napper, 1) sleeps, outside
-  // the gate. nap(napper, 0) only looks, inside the gate. rouse ends a nap.
+  // a node that waits on descriptors (src/poll) sleeps there: nap(napper, 1) sleeps outside the
+  // gate, nap(napper, 0) only looks inside it. rouse ends a nap.
   nap: fn(rawptr, int32) -> void;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
-  // borrow(lender, true) runs another core's waiting free actor here, and
-  // borrow(lender, false) only says whether one waits; offer_to wakes idle
-  // cores when this one has such actors waiting (src/cores).
+  // borrow(lender, true) runs another core's waiting free actor here, false only says whether
+  // one waits. offer_to wakes idle cores when this one has such actors waiting (src/cores).
   borrow: fn(rawptr, bool) -> bool;
   offer_to: fn(rawptr) -> void;
   lender: rawptr;
@@ -130,9 +133,8 @@ export fn AlphGate_poke__ptr(g: AlphGate*) {
   g->leave(0);
 }
 
-// called inside the gate between two messages when mail is held back: sends it
-// to other machines, several to a datagram, at once when hold is false, else
-// once the oldest has waited 50 microseconds. the gate is open meanwhile.
+// sends held-back mail to other machines, several to a datagram, at once when hold is false,
+// else once the oldest has waited 50 microseconds. runs inside the gate and opens it meanwhile.
 export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   if (g->send == 0 || *g->unsent == 0) {
     return was;
@@ -228,10 +230,8 @@ fn alph_gate_rate() {
   g_stamps_per_us = rate;
 }
 
-// looks for mail before sleeping, since a sleep and its wake cost two system
-// calls. look(true) tells a lanes sender to wake this node. the look time
-// doubles after a wake just after a sleep, and halves after a long sleep that
-// followed a vain look.
+// looks for mail before sleeping, since a sleep and its wake cost two system calls. the look
+// time doubles after a wake just after a sleep and halves after a vain look before a long sleep.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var seen: int32 = g->wakes;
   g->state = LOOKING;

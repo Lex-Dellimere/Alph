@@ -1,6 +1,5 @@
 // a computer with a board on its serial line, sharing counting, arm reads and arm moves.
 // mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_host
-// ./arm_host 7461 waits for qemu's serial line on that tcp port, or name a serial device such as /dev/ttyUSB0; check.sh runs it with the board in qemu.
 
 import "std/io";
 import "std/thread";

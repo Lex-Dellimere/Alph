@@ -29,7 +29,7 @@ struct Writer {
   q: AlphOutq;
 }
 
-// what each case does on GO; arg = how many frames, mode in the state.
+// what each case does on GO. arg = how many frames, mode in the state.
 var g_mode: int64 = 0;   // 0 plain, 1 then close, 2 then crash, 3 then give
 
 fn crash() {
@@ -82,7 +82,7 @@ fn taker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// reads frames until want arrive, the stream ends or 2 s pass; returns the count.
+// reads frames until want arrive, the stream ends or 2 s pass. returns the count.
 // *eof is set at stream end, *order is false when ids are out of order (markers, id -1, excepted).
 fn read_frames(fd: int64, want: int64, eof: bool*, order: bool*, last_marker: bool*) -> int64 {
   var buf: uint8[4096];
@@ -172,7 +172,8 @@ fn main() -> int32 {
   var order: bool = true;
   var marker: bool = false;
 
-// 20 sends in one handler reach the peer in order, in one write; a SEQPACKET pair keeps one packet per write.
+// 20 sends in one handler reach the peer in order, in
+// one write. a SEQPACKET pair keeps one packet per write.
   pair_of(&fds[0], 5);  // SOCK_SEQPACKET
   var w1: int64 = start(&fds[0]);
   g_mode = 0;

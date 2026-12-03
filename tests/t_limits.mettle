@@ -1,4 +1,5 @@
-// the descriptor limit: alph_node_start raises the soft RLIMIT_NOFILE to the hard one once per process; keep_fd_limit = 1 skips it.
+// the descriptor limit: alph_node_start raises the soft RLIMIT_NOFILE to the hard one once per
+// process. keep_fd_limit = 1 skips it.
 
 import "std/io";
 import "std/mem";
@@ -22,7 +23,8 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// the process's RLIMIT_NOFILE through prlimit64(0, 7, 0, &lim). returns the soft limit and stores the hard one in *hard, or returns -1 on an error.
+// the process's RLIMIT_NOFILE through prlimit64(0, 7, 0, &lim). returns the soft limit and stores
+// the hard one in *hard, or returns -1 on an error.
 fn limits(hard: int64*) -> int64 {
   var lim: int64[2];
   lim[0] = 0;
@@ -49,7 +51,8 @@ struct Boss {
   eof: int64;
 }
 
-// L3: runs the shell, reads its one line, and halts the node when the child has ended and its output is read.
+// L3: runs the shell, reads its one line, and halts the
+// node when the child has ended and its output is read.
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {

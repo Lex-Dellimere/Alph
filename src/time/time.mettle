@@ -24,9 +24,8 @@ export struct AlphTime {
   refs: Word;
 }
 
-// the waiting timer due first, the one set first among equals. times compare by
-// their difference, so a clock that wraps is fine while no timer waits longer
-// than half its range (25 days in 32 bits).
+// the waiting timer due first, the one set first among equals. times compare by their difference,
+// so a wrapping clock works while no timer waits longer than half its range (25 days in 32 bits).
 fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
   var best: AlphTimer* = 0;
   for i in 0..t->room {
@@ -85,9 +84,8 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
   t->alarm.start(&alph_time_ring, (rawptr)t);
 }
 
-// sends tag and arg to an actor ms milliseconds after the call, up to a tick
-// late. the message comes from pid 0 and carries the ref this returns (above 0).
-// returns ALPH_FULL when every timer is in use.
+// sends tag and arg to an actor ms milliseconds after the call, up to a tick late, from pid 0 with
+// the ref this returns (above 0). returns ALPH_FULL when every timer is in use.
 export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
   var out: Word = ALPH_FULL;
   var was: int32 = t->gate.enter();

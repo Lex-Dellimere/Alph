@@ -1,6 +1,5 @@
 // draws a picture one row per job, by however many machines run it.
 // mettle --build -s --release examples/picture.mettle -I ports/host -o picture
-// no arguments runs two machines in one process; on two computers each takes the other's address: ./picture helper 192.168.1.10 and ./picture boss 192.168.1.20
 
 import "std/io";
 import "std/gpu";

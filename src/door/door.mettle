@@ -97,8 +97,7 @@ export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Wor
 }
 
 // sends watcher ALPH_ENDED when target ends, on any machine. returns the ref, ALPH_FULL when no
-// watch or way is free, ALPH_GONE when target or its machine is unreachable. a lost machine's
-// actors end with ALPH_LOST.
+// watch or way is free, ALPH_GONE when unreachable. actors of a lost machine end with ALPH_LOST.
 export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: Word, target: Word) -> Word {
   var ref: Word = d->life->watch(watcher, target);
   var first: Word = d->link->first_of((Word)(target >> ALPH_PLACE_SHIFT));

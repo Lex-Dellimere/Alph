@@ -6,22 +6,16 @@ import "alph/core/mailbox";
 import "alph/core/node";
 
 // restart strategies, for AlphSupSpec.strategy.
-//   ALPH_ONE_FOR_ONE   restart only the child that exited
-//   ALPH_ONE_FOR_ALL   stop every other child, then restart all of them
-//   ALPH_REST_FOR_ONE  stop the children started after it, then restart it and them
-export const ALPH_ONE_FOR_ONE: int64 = 0;
-export const ALPH_ONE_FOR_ALL: int64 = 1;
-export const ALPH_REST_FOR_ONE: int64 = 2;
+export const ALPH_ONE_FOR_ONE: int64 = 0;   // restart only the child that exited
+export const ALPH_ONE_FOR_ALL: int64 = 1;   // stop every other child, then restart all of them
+export const ALPH_REST_FOR_ONE: int64 = 2;  // stop the later children, then restart it and them
 
 // restart types, for AlphChildSpec.restart.
-//   ALPH_PERMANENT  always restarted
-//   ALPH_TRANSIENT  restarted unless it exited with ALPH_NORMAL or ALPH_SHUTDOWN
-//   ALPH_TEMPORARY  never restarted
-export const ALPH_PERMANENT: int64 = 0;
-export const ALPH_TRANSIENT: int64 = 1;
-export const ALPH_TEMPORARY: int64 = 2;
+export const ALPH_PERMANENT: int64 = 0;  // always restarted
+export const ALPH_TRANSIENT: int64 = 1;  // restarted, except after ALPH_NORMAL or ALPH_SHUTDOWN
+export const ALPH_TEMPORARY: int64 = 2;  // never restarted
 
-// children one supervisor can hold; nest supervisors, or use alph/heal/dynamic for many alike.
+// children one supervisor can hold. nest supervisors, or use alph/heal/dynamic for many alike.
 export const ALPH_SUP_MAX_CHILDREN: int64 = 64;
 
 // AlphChildSpec.shutdown_ms: wait for the child to stop, however long.
@@ -32,7 +26,7 @@ export const ALPH_TAG_ACK: int64 = 10;
 
 const ALPH_TAG_SUP_TIMER: int64 = 11;
 
-// the request alph_sup_which sends; both supervisor kinds answer it.
+// the request alph_sup_which sends. both supervisor kinds answer it.
 export const ALPH_TAG_SUP_WHICH: int64 = 44;
 
 // the request alph_sup_terminate sends: arg is the child's pid.
@@ -41,7 +35,7 @@ export const ALPH_TAG_SUP_STOP: int64 = 45;
 // the request alph_sup_restart sends: arg is the child's index.
 export const ALPH_TAG_SUP_RESTART: int64 = 46;
 
-// a supervisor's note to itself: a stopping child is past its shutdown_ms; arg is its pid.
+// a supervisor's note to itself: a stopping child is past its shutdown_ms. arg is its pid.
 export const ALPH_TAG_SUP_KILL: int64 = 47;
 
 // the answer to alph_sup_which: arg is the child count, the payload that many AlphChildInfo.
@@ -51,7 +45,7 @@ export const ALPH_TAG_CHILDREN: int64 = 48;
 // 0 on failure.
 export const ALPH_TAG_SUP_ANSWER: int64 = 49;
 
-// one child, as alph_sup_which lists it. pid is 0 while it is not running;
+// one child, as alph_sup_which lists it. pid is 0 while it is not running.
 // index is its place in a static supervisor's spec, -1 in a dynamic one.
 export struct AlphChildInfo {
   pid: int64;
@@ -65,16 +59,13 @@ const ALPH_SUP_STARTING: int64 = 1;
 const ALPH_SUP_STOPPING: int64 = 2;
 const ALPH_SUP_WAITING: int64 = 3;
 
-// one child, as alph_sup_add returns it; change these:
-//   restart      ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
-//   shutdown_ms  0 kills at once; ALPH_SUP_WAIT waits as long as it takes (default for a nested supervisor); default 5000
-//   sync_start   when true, the next child starts only after this one calls alph_sup_ack; default false
-//   flags        spawn flags besides ALPH_LINK, such as ALPH_BOUND for a child that may block
+// one child, as alph_sup_add returns it. change restart, shutdown_ms, sync_start and flags.
+// shutdown_ms defaults to ALPH_SUP_WAIT for a nested supervisor, else 5000.
 export struct AlphChildSpec {
-  restart: int64;
-  shutdown_ms: int64;
-  sync_start: bool;
-  flags: int64;
+  restart: int64;      // ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
+  shutdown_ms: int64;  // 0 kills at once. ALPH_SUP_WAIT waits as long as it takes
+  sync_start: bool;    // when true, the next child starts only after this one calls alph_sup_ack
+  flags: int64;        // spawn flags besides ALPH_LINK, such as ALPH_BOUND for a blocking child
   // the AlphSupSpec of a nested supervisor, until spawned, or 0.
   sup: int64;
   state: rawptr;
@@ -83,30 +74,21 @@ export struct AlphChildSpec {
   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm;
 }
 
-// a supervisor's definition: alph_sup_init, then alph_sup_add fills count and children; change
-// these, then spawn:
-//   max_restarts      restarts allowed within period_ms before giving up; default 1, at most 63
-//   period_ms         default 5000; 0 never gives up
-//   backoff_ms        wait before the first of consecutive restarts, doubling; 0 (default) is none
-//   backoff_max_ms    cap on the backoff; 0 means no cap
-//   jitter_pct        each backoff is cut by a random 0..jitter_pct percent; default 0
-//   start_timeout_ms  how long a sync_start child has to ack; default 5000
-// past max_restarts it stops every child in reverse start order (ALPH_SHUTDOWN, then ALPH_KILL
-// after shutdown_ms) and exits with ALPH_SHUTDOWN. a restarted child gets a fresh pid; its
-// ALPH_TAG_INIT arg counts its earlier starts.
+// a supervisor's definition: alph_sup_init, then alph_sup_add fills count and children.
+// past max_restarts it stops every child in reverse start order and exits with ALPH_SHUTDOWN.
 export struct AlphSupSpec {
   strategy: int64;
-  max_restarts: int64;
-  period_ms: int64;
-  backoff_ms: int64;
-  backoff_max_ms: int64;
-  jitter_pct: int64;
-  start_timeout_ms: int64;
+  max_restarts: int64;      // restarts within period_ms before giving up. default 1, at most 63
+  period_ms: int64;         // default 5000. 0 never gives up
+  backoff_ms: int64;        // wait before a restart, doubling for each in a row. default 0
+  backoff_max_ms: int64;    // cap on the backoff. 0 means no cap
+  jitter_pct: int64;        // each backoff is cut by a random 0..jitter_pct percent. default 0
+  start_timeout_ms: int64;  // how long a sync_start child has to ack. default 5000
   count: int64;
   children: AlphChildSpec[64];
 }
 
-// the running supervisor's state; the children's initial states follow it in the same block.
+// the running supervisor's state. the children's initial states follow it in the same block.
 struct AlphSup {
   spec: AlphSupSpec;
   pids: int64[64];
@@ -141,12 +123,11 @@ export fn alph_sup_init(spec: AlphSupSpec*, strategy: int64) {
   spec->start_timeout_ms = 5000;
 }
 
-// adds a child whose state starts as a copy of size bytes at state, read at spawn. children start
-// in the order added. returns the child spec, or 0 when spec holds ALPH_SUP_MAX_CHILDREN already.
-// thread: any.
+// adds a child whose state starts as a copy of size bytes at state, read at spawn. thread: any.
+// children start in the order added. returns the child spec, or 0 when spec is full.
 export fn alph_sup_add_bytes(
-    spec: AlphSupSpec*, state: rawptr, size: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
+  spec: AlphSupSpec*, state: rawptr, size: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
   if (spec->count >= ALPH_SUP_MAX_CHILDREN) {
     return (AlphChildSpec*)0;
   }
@@ -164,24 +145,23 @@ export fn alph_sup_add_bytes(
   return c;
 }
 
-// adds a child whose state starts as a copy of *state; otherwise as alph_sup_add_bytes. thread:
+// adds a child whose state starts as a copy of *state. otherwise as alph_sup_add_bytes. thread:
 // any.
 export fn alph_sup_add_value<T>(
-    spec: AlphSupSpec*, state: T*,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
+  spec: AlphSupSpec*, state: T*,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
   return alph_sup_add_bytes(spec, (rawptr)state, (int64)sizeof(T), handler);
 }
 
 // adds a child with no state. otherwise as alph_sup_add_bytes. thread: any.
 export fn alph_sup_add(
-    spec: AlphSupSpec*,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
+  spec: AlphSupSpec*,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec* {
   return alph_sup_add_bytes(spec, (rawptr)0, 0, handler);
 }
 
-// adds supervisor child as a child, so trees nest; keep child and the states its children copy
-// alive until the parent is spawned. its shutdown_ms is ALPH_SUP_WAIT. returns the child spec, or 0
-// when spec is full.
+// adds supervisor child as a child, so trees nest. returns the child spec, or 0 when spec is full.
+// keep child and the states its children copy alive until the parent is spawned.
 export fn alph_sup_add_sup(spec: AlphSupSpec*, child: AlphSupSpec*) -> AlphChildSpec* {
   var c: AlphChildSpec* = alph_sup_add_bytes(spec, (rawptr)0, 0, &alph_sup_handle);
   if (c != 0) {
@@ -191,7 +171,7 @@ export fn alph_sup_add_sup(spec: AlphSupSpec*, child: AlphSupSpec*) -> AlphChild
   return c;
 }
 
-// tells the supervisor a sync_start child finished starting; call it from the ALPH_TAG_INIT
+// tells the supervisor a sync_start child finished starting. call it from the ALPH_TAG_INIT
 // handler, passing that message.
 export fn alph_sup_ack(ctx: AlphCtx*, init: AlphMsg*) {
   alph_send(ctx, init->from, ALPH_TAG_ACK, 0);
@@ -216,23 +196,20 @@ fn alph_sup_stop_one(ctx: AlphCtx*, pid: int64, shutdown_ms: int64) {
   }
 }
 
-// asks supervisor sup (static or dynamic) for its children; ALPH_TAG_CHILDREN answers with arg the
-// count and the payload that many AlphChildInfo (read with alph_msg_bytes). returns as
-// alph_request.
+// asks supervisor sup (static or dynamic) for its children, answered by ALPH_TAG_CHILDREN.
+// read the payload with alph_msg_bytes. returns as alph_request.
 export fn alph_sup_which(ctx: AlphCtx*, sup: int64, timeout_ms: int64) -> int64 {
   return alph_request(ctx, sup, ALPH_TAG_SUP_WHICH, 0, timeout_ms);
 }
 
-// asks supervisor sup (static or dynamic) to stop child pid and not restart it.
-// ALPH_TAG_SUP_ANSWER: arg 1 once it exited, 0 at once if pid is not its child or it is busy
-// restarting. a static supervisor keeps the spec for alph_sup_restart. returns as alph_request.
+// asks supervisor sup to stop child pid and not restart it. returns as alph_request.
+// answers 0 if pid is no child or is restarting. a static one keeps the spec for alph_sup_restart.
 export fn alph_sup_terminate(ctx: AlphCtx*, sup: int64, pid: int64, timeout_ms: int64) -> int64 {
   return alph_request(ctx, sup, ALPH_TAG_SUP_STOP, pid, timeout_ms);
 }
 
 // asks static supervisor sup to restart child index, stopped by alph_sup_terminate.
-// ALPH_TAG_SUP_ANSWER: the restarted pid, or 0 when that child is not stopped, the index is wrong
-// or sup is dynamic. returns as alph_request.
+// answers the new pid, or 0 if no child at index is stopped. returns as alph_request.
 export fn alph_sup_restart(ctx: AlphCtx*, sup: int64, index: int64, timeout_ms: int64) -> int64 {
   return alph_request(ctx, sup, ALPH_TAG_SUP_RESTART, index, timeout_ms);
 }
@@ -423,7 +400,7 @@ fn alph_sup_drain_pending(ctx: AlphCtx*, s: AlphSup*) -> int64 {
 fn alph_sup_exited(ctx: AlphCtx*, s: AlphSup*, from: int64, reason: int64) -> int64 {
   var i: int64 = alph_sup_child_index(s, from);
   if (i < 0) {
-    // only the parent or an outside signal stops it; other linked exits are ignored, as in otp.
+    // only the parent or an outside signal stops it. other linked exits are ignored, as in otp.
     if (from == alph_parent(ctx) || from == 0) {
       return alph_sup_stop_range(ctx, s, 0, s->spec.count, true, reason);
     }
@@ -461,7 +438,7 @@ fn alph_sup_timeout(ctx: AlphCtx*, s: AlphSup*) -> int64 {
     return alph_sup_stop_range(ctx, s, 0, s->spec.count, true, ALPH_SHUTDOWN);
   }
   if (s->phase == ALPH_SUP_STOPPING) {
-    // it ignored the shutdown; its ALPH_TAG_EXIT follows the kill.
+    // it ignored the shutdown. its ALPH_TAG_EXIT follows the kill.
     alph_exit_signal(ctx, s->pids[s->at], ALPH_KILL);
     return ALPH_CONTINUE;
   }
@@ -498,8 +475,8 @@ export fn alph_sup_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     return alph_sup_timeout(ctx, s);
   }
   if (m->tag == ALPH_TAG_SUP_WHICH) {
-    var info: AlphChildInfo* = (AlphChildInfo*)alph_scratch(
-        ctx, s->spec.count * (int64)sizeof(AlphChildInfo) + 8);
+    var info: AlphChildInfo* =
+        (AlphChildInfo*)alph_scratch(ctx, s->spec.count * (int64)sizeof(AlphChildInfo) + 8);
     if (info == 0) {
       alph_reply(ctx, m, ALPH_TAG_CHILDREN, 0);
       return ALPH_CONTINUE;
@@ -601,14 +578,13 @@ fn alph_sup_state(spec: AlphSupSpec*, size: int64*) -> rawptr {
   return block;
 }
 
-// builds a supervisor's initial state from spec, for starts that take a state and handler, such as
-// alph_dyn_start_with with alph_sup_handle. returns a malloc'd block (size in *size; free it once
-// copied), or 0 when out of memory. thread: any.
+// builds a supervisor's initial state from spec, for alph_dyn_start_with with alph_sup_handle.
+// returns a malloc'd block of *size bytes to free once copied, or 0 when out of memory.
 export fn alph_sup_bytes(spec: AlphSupSpec*, size: int64*) -> rawptr {
   return alph_sup_state(spec, size);
 }
 
-// spawns a supervisor linked to the caller; spec is copied with every child's initial state.
+// spawns a supervisor linked to the caller. spec is copied with every child's initial state.
 // returns the pid, or 0 when full or out of memory.
 export fn alph_spawn_sup(ctx: AlphCtx*, spec: AlphSupSpec*) -> int64 {
   var size: int64 = 0;
@@ -621,7 +597,7 @@ export fn alph_spawn_sup(ctx: AlphCtx*, spec: AlphSupSpec*) -> int64 {
   return pid;
 }
 
-// as alph_spawn_sup, but a top-level supervisor with no parent; stop it with
+// as alph_spawn_sup, but a top-level supervisor with no parent. stop it with
 // alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). thread: any.
 export fn alph_node_spawn_sup(node: AlphNode*, spec: AlphSupSpec*) -> int64 {
   var size: int64 = 0;

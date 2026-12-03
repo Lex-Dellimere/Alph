@@ -10,9 +10,8 @@ const SEEK_END: int64 = 2;
 const READ_WRITE: int64 = 3;
 const MAP_SHARED: int64 = 1;
 
-// opens a file as memory, making it when missing. bytes above 0 sets its length,
-// 0 keeps the length it has. puts the length in *length. returns 0 when the file
-// cannot be opened.
+// opens a file as memory, making it when missing. bytes above 0 sets its length, 0 keeps it. puts
+// the length in *length. returns 0 when the file cannot be opened.
 export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* {
   var fd: int64 = alph_sys_open(path, O_RDWR | O_CREAT, 420);
   if (fd < 0) {

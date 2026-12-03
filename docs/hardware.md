@@ -25,7 +25,7 @@ mettle --build -s --release examples/mcu/line_watch.mettle -I ports/host -o line
 - bytes come that are not whole messages: it prints them, and a wrong baud rate looks like this.
 - answers come: the line works and the fault is higher up.
 
-## step 1: alph runs on the board
+## alph runs on the board
 
 ```bash
 mettle --release examples/mcu/blink.mettle --target riscv32-none --board pico2 --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu
@@ -35,7 +35,7 @@ a timer sends an actor a message every millisecond, and a second actor prints th
 
 if nothing prints, look at the board start (`pico2_init`) and the trap setup. those are the compiler's, and no alph code runs before the first print.
 
-## step 2: the line carries messages
+## the line carries messages
 
 ```bash
 mettle --release examples/mcu/tether.mettle --target riscv32-none --board pico2 --emit-flat tether.uf2 -I ports/pico2 -I ports/mcu
@@ -47,7 +47,7 @@ the computer sends 200 requests and the board answers each. this proves bytes cr
 
 if it stops short, count what arrived. no answers at all means wiring (TX and RX swapped, no common ground) or the wrong device. some answers lost means the line drops bytes, which a plain line does not repair: make the line sure with `tether.sure` on both ends and see `tests/mcu/sure_board.mettle`.
 
-## step 3: the board takes work
+## the board takes work
 
 ```bash
 mettle --release examples/mcu/arm.mettle --target riscv32-none --board pico2 --emit-flat arm.uf2 -I ports/pico2 -I ports/mcu
@@ -59,7 +59,7 @@ the computer asks for six joint angles, five moves and 200 chunks of primes, and
 
 the computer prints how many of each the board did. in QEMU the board counts about 7 of the 200 chunks of primes and the computer does the rest. a real board at 115200 baud should get fewer or none, since alph times both places and the line is slow.
 
-## step 4: two boards
+## two boards
 
 ```bash
 mettle --release examples/mcu/two_a.mettle --target riscv32-none --board pico2 --emit-flat two_a.uf2 -I ports/pico2 -I ports/mcu

@@ -76,7 +76,7 @@ fn stats() -> AlphStats {
   return st;
 }
 
-// runs the scenario once on a fresh node. returns whether damping engaged; if
+// runs the scenario once on a fresh node. returns whether damping engaged. if
 // it did, the checks ran.
 fn scenario(attempt: int64) -> bool {
   var cfg: AlphConfig;

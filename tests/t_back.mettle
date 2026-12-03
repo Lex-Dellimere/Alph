@@ -59,7 +59,7 @@ fn fill_job(job: AlphJob*) -> Word {
 
 fn step_job(job: AlphJob*) -> Word {
   g_stepped[job->in] = g_stepped[job->in] + 1;
-  job->out = job->in + 7;
+  job->out = job->in +7;
   return 0;
 }
 

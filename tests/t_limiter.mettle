@@ -1,17 +1,18 @@
-// limiter: a counting semaphore actor that grants permits in order and takes them back from holders that release, crash or die.
+// limiter: a counting semaphore actor that grants permits in order
+// and takes them back from holders that release, crash or die.
 
 import "std/io";
 import "std/mem";
 import "alph/sys/atomic";
 import "alph/alph";
 
-// holder to boss: request sent; arg: its number
+// holder to boss: request sent. arg: its number
 const TAG_ASKED: int64 = ALPH_TAG_USER;
-// holder to boss: granted; arg: its number
+// holder to boss: granted. arg: its number
 const TAG_HELD: int64 = ALPH_TAG_USER + 1;
 // boss to holder: give the permit back
 const TAG_RELEASE: int64 = ALPH_TAG_USER + 2;
-// holder to boss: release sent; arg: its number
+// holder to boss: release sent. arg: its number
 const TAG_RELEASED: int64 = ALPH_TAG_USER + 3;
 const TAG_CRASH: int64 = ALPH_TAG_USER + 4;
 const TAG_CHECK: int64 = ALPH_TAG_USER + 5;
@@ -79,7 +80,7 @@ fn spawn_holder(ctx: AlphCtx*, b: Boss*) {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    // the limiter is linked; its exit must not end the boss
+    // the limiter is linked. its exit must not end the boss
     alph_trap_exits(ctx, true);
     b->limiter = alph_spawn_limiter(ctx, PERMITS);
     expect(b->limiter != 0, "limiter spawned");

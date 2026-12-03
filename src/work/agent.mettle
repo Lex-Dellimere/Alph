@@ -39,7 +39,7 @@ export fn alph_agent_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns an agent holding a copy of size bytes at state; flags as alph_spawn.
+// spawns an agent holding a copy of size bytes at state. flags as alph_spawn.
 // returns its pid, or 0 when the node is full or out of memory.
 export fn alph_spawn_agent(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64) -> int64 {
   return alph_spawn_bytes(ctx, flags, state, size, &alph_agent_handle);
@@ -53,8 +53,13 @@ export fn alph_agent_get(ctx: AlphCtx*, agent: int64, timeout_ms: int64) -> int6
 
 // runs f(state, size, arg) inside agent, which may change the state in place. answered by
 // ALPH_TAG_AGENT_DONE, or ALPH_TAG_DOWN if f crashes. returns as alph_request.
-export fn alph_agent_update(ctx: AlphCtx*, agent: int64, arg: int64, timeout_ms: int64,
-                            f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_agent_update(
+  ctx: AlphCtx*,
+  agent: int64,
+  arg: int64,
+  timeout_ms: int64,
+  f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm
+) -> int64 {
   var op: AlphAgentOp;
   op.f = f;
   op.arg = arg;

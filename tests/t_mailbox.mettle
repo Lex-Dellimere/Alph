@@ -1,4 +1,5 @@
-// alph/core/mailbox and queue: several producers, one consumer, no loss, order kept, refusal when full.
+// alph/core/mailbox and queue: several producers, one
+// consumer, no loss, order kept, refusal when full.
 
 import "std/io";
 import "std/thread";

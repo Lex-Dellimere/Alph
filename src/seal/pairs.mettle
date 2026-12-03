@@ -1,6 +1,4 @@
-// seals with a key per machine: each pair of machines agrees its keys with a
-// noise kk handshake (Noise_KK_25519_ChaChaPoly_SHA256) when one of them first
-// has something to send.
+// seals with a key per machine: each pair agrees its keys in a noise kk handshake on first send.
 
 import "cryptex/cryptex";
 import "port/port";
@@ -16,15 +14,19 @@ const ANSWER: int64 = 2;
 const HELLO_BYTES: int64 = 80;
 const ANSWER_BYTES: int64 = 72;
 const RETRY_NS: Word = 250000000;
-// datagrams that do not open, with none that did for this long, mean the other
-// side holds other keys. another hello is sent, well before the link gives the
-// machine up.
+// MISSES datagrams that do not open, with none that did for QUIET_NS, mean the other side holds
+// other keys. another hello is sent, well before the link gives the machine up.
 const MISSES: Word = 4;
 const QUIET_NS: Word = 200000000;
 const NAME: string = "Noise_KK_25519_ChaChaPoly_SHA256";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 // one other machine, known by its first place and its public key.
 export struct AlphPair {
@@ -512,10 +514,8 @@ fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place
   return plain;
 }
 
-// seals a link with this machine's 32 byte secret key. pairs has room for that
-// many other machines; give each with add. call it after the link's init and
-// before its start. ALPH_GONE when the link is sealed already or the key or the
-// system's random bytes fail.
+// seals a link with this machine's 32 byte secret key. pairs has room for that many machines, each
+// given with add. call it between the link's init and start. ALPH_GONE if sealed or the key fails.
 export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: uint8*,
                                   pairs: AlphPair*, room: Word) -> Word {
   if (link->sealer != 0) {

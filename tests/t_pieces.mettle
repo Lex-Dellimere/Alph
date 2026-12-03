@@ -242,7 +242,7 @@ fn main() -> int32 {
   expect(g_m[0].pieces_of(ROWS, 50, 0, ROW, &took_row, (rawptr)(int64)ROW) == 50 && g_answers == 0,
          "rows with no bytes are not done");
 
-  // gpu jobs are much bigger than a core's; answers come back through program memory.
+  // gpu jobs are much bigger than a core's. answers come back through program memory.
   // the loop runs twice so the gpu's core must be the same thread the second time.
   g_g.init(4, 40, true);
   g_g.piece_of(ROWS, &row_sum);

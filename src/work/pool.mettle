@@ -8,15 +8,14 @@ import "alph/core/mailbox";
 import "alph/core/node";
 
 // the answers to alph_offload. a job that times out still runs and its result is dropped.
-//   ALPH_TAG_DONE    arg is the work function's return, the payload the bytes it put in its AlphOut
-//   ALPH_TAG_FAILED  arg is ALPH_CRASHED (trap), ALPH_FULL (queue full) or the reason given to alph_exit_now
-export const ALPH_TAG_DONE: int64 = 15;
+// ALPH_TAG_FAILED has arg ALPH_CRASHED (trap), ALPH_FULL (queue full) or an alph_exit_now reason.
+export const ALPH_TAG_DONE: int64 = 15;  // arg is the return, payload the bytes put in its AlphOut
 export const ALPH_TAG_FAILED: int64 = 16;
 
 const ALPH_TAG_POOL_JOB: int64 = 17;
 const ALPH_TAG_POOL_READY: int64 = 18;
 
-// where a work function puts its result bytes; fill it with alph_out_bytes.
+// where a work function puts its result bytes. fill it with alph_out_bytes.
 export struct AlphOut {
   ctx: AlphCtx*;
   data: int64;
@@ -85,7 +84,7 @@ fn alph_pool_worker(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   memset((rawptr)&request, 0, (int64)sizeof(AlphMsg));
   request.from = job->from;
   request.ref = job->ref;
-  // ready goes first so a requester sending its next job on ALPH_TAG_DONE finds this worker free;
+  // ready goes first so a requester sending its next job on ALPH_TAG_DONE finds this worker free.
   // it must not be lost or the pool shrinks, and this actor has its own thread, so it may wait.
   var dispatcher: int64 = alph_parent(ctx);
   var nap: int64 = 0;
@@ -250,7 +249,7 @@ fn alph_pool_init(st: AlphPoolState*, workers: int64, queue: int64) -> bool {
   return true;
 }
 
-// spawns a pool of workers threads (at least 1) holding up to queue waiting jobs (at least 1; more
+// spawns a pool of workers threads (at least 1) holding up to queue waiting jobs (at least 1. more
 // fail with ALPH_FULL), linked to the caller so it exits with it. returns its pid, or 0.
 export fn alph_spawn_pool(ctx: AlphCtx*, workers: int64, queue: int64) -> int64 {
   var st: AlphPoolState;
@@ -260,7 +259,7 @@ export fn alph_spawn_pool(ctx: AlphCtx*, workers: int64, queue: int64) -> int64 
   return alph_spawn_value<AlphPoolState>(ctx, ALPH_LINK, &st, &alph_pool_dispatch);
 }
 
-// as alph_spawn_pool, but a top-level pool with no parent; stop it with
+// as alph_spawn_pool, but a top-level pool with no parent. stop it with
 // alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). thread: any.
 export fn alph_node_spawn_pool(node: AlphNode*, workers: int64, queue: int64) -> int64 {
   var st: AlphPoolState;
@@ -270,10 +269,16 @@ export fn alph_node_spawn_pool(node: AlphNode*, workers: int64, queue: int64) ->
   return alph_node_spawn_value<AlphPoolState>(node, 0, &st, &alph_pool_dispatch);
 }
 
-// runs work(copy of input, size, out) on a worker thread, where it may block; work must not keep
+// runs work(copy of input, size, out) on a worker thread, where it may block. work must not keep
 // pointers into input or out. returns the ref, or ALPH_FULL or ALPH_NOMEM when not sent.
-export fn alph_offload(ctx: AlphCtx*, pool: int64, input: rawptr, size: int64, timeout_ms: int64,
-                       work: fn(rawptr, int64, AlphOut*) -> int64 with alloc, syscall, asm) -> int64 {
+export fn alph_offload(
+  ctx: AlphCtx*,
+  pool: int64,
+  input: rawptr,
+  size: int64,
+  timeout_ms: int64,
+  work: fn(rawptr, int64, AlphOut*) -> int64 with alloc, syscall, asm
+) -> int64 {
   var total: int64 = (int64)sizeof(AlphJob) + size;
   var block: rawptr = alph_scratch(ctx, total);
   if (block == 0) {

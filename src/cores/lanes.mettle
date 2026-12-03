@@ -5,7 +5,8 @@ import "port/port";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
 
 // a message in a lane, with the pid it is for.
 export struct AlphLetter {
@@ -13,9 +14,8 @@ export struct AlphLetter {
   msg: AlphMsg;
 }
 
-// the sender's half and the receiver's half sit on lines of their own. the lane from a core to
-// itself carries nothing; its tail is that core's idle: set while it goes to sleep, when a sender
-// must wake it.
+// the sender's half and the receiver's half sit on lines of their own. a lane from a core to itself
+// carries nothing: its tail is that core's idle, set while it goes to sleep so a sender wakes it.
 export struct AlphLane {
   tail: int32;
   head_seen: int32;
@@ -38,9 +38,8 @@ fn alph_lane(c: AlphCores*, from: Word, to: Word) -> AlphLane* {
   return &lanes[from * c->count + to];
 }
 
-// the cores' cross: only the thread that runs n gets here. the exchange that publishes tail is a
-// full barrier, so either the receiver sees the message or this sees it idle and wakes it through
-// its gate.
+// only the thread that runs n gets here. the exchange that publishes tail is a full barrier, so
+// either the receiver sees the message or this sees it idle and wakes it through its gate.
 fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var from: Word = n->place - c->first;
   var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
@@ -132,9 +131,8 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   return found;
 }
 
-// turns on lock-free lanes: lanes holds count * count lanes, mail count * count * room letters, a
-// lane holds room minus 1. call it before run. mail for an actor gone by arrival is dropped; mail
-// for a full mailbox holds up its lane.
+// turns on lock-free lanes before run: lanes holds count * count lanes, mail count * count * room
+// letters, a lane holds room minus 1. mail for a gone actor drops, for a full mailbox waits.
 export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word) {
   for i in 0..c->count * c->count {
     lanes[i].tail = 0;

@@ -1,9 +1,8 @@
 // a raspberry pi pico 2 on its risc-v cores: build with -I ports/pico2 -I
 // ports/mcu and the board set to pico2.
 
-// starts clocks, timer and uart0 (gp0 out, gp1 in, 115200 baud) and sends the
-// traps to one handler per cause. call it first in main. the console sends
-// every byte as it is, since it is also the line to another machine.
+// starts clocks, timer, uart0 (gp0 out, gp1 in, 115200 baud) and the trap handlers. call it first.
+// the console sends every byte as it is, since it is also the line to another machine.
 export fn alph_board_start() {
   pico2_init();
   mettle_board_trap_install();

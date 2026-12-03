@@ -16,7 +16,7 @@ export struct AlphNoiseCipher {
   n: int64;
 }
 
-// a handshake in progress; fill it with alph_noise_init.
+// a handshake in progress. fill it with alph_noise_init.
 export struct AlphNoise {
   initiator: int64;
   step: int64;
@@ -50,7 +50,7 @@ fn alph_noise_mix_hash(n: AlphNoise*, data: uint8*, len: int64) -> bool {
   return ok;
 }
 
-// noise's hkdf with hmac-sha-256; out3 is written only when not 0.
+// noise's hkdf with hmac-sha-256. out3 is written only when not 0.
 fn alph_noise_hkdf(ck: uint8*, ikm: uint8*, ikm_len: int64, out1: uint8*, out2: uint8*,
                    out3: uint8*) -> bool {
   var temp: CrHmacSha256;
@@ -151,7 +151,7 @@ fn alph_noise_decrypt(c: AlphNoiseCipher*, out: uint8*, ct: uint8*, len: int64, 
   return true;
 }
 
-// EncryptAndHash; returns the bytes written, or -1.
+// EncryptAndHash. returns the bytes written, or -1.
 fn alph_noise_encrypt_hash(n: AlphNoise*, out: uint8*, pt: uint8*, len: int64) -> int64 {
   var size: int64 = len;
   if (n->has_key != 0) {
@@ -168,7 +168,7 @@ fn alph_noise_encrypt_hash(n: AlphNoise*, out: uint8*, pt: uint8*, len: int64) -
   return size;
 }
 
-// DecryptAndHash; returns the plaintext length, or -1 when it does not authenticate.
+// DecryptAndHash. returns the plaintext length, or -1 when it does not authenticate.
 fn alph_noise_decrypt_hash(n: AlphNoise*, out: uint8*, ct: uint8*, len: int64) -> int64 {
   var size: int64 = len;
   if (n->has_key != 0) {
@@ -209,7 +209,7 @@ fn alph_noise_read_e(n: AlphNoise*, msg: uint8*) -> bool {
   return alph_noise_mix_hash(n, &n->re.b[0], 32) && alph_noise_mix_key(n, &n->re.b[0], 32);
 }
 
-// starts a handshake; initiator is true on the side that connects. psk is 32 bytes both sides share
+// starts a handshake. initiator is true on the side that connects. psk is 32 bytes both sides share
 // (the sha-256 of the cluster cookie in alph). returns false when cryptex fails. thread: any.
 export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*,
                           psk: uint8*) -> bool {
@@ -233,16 +233,15 @@ export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*,
 }
 
 // uses e_sk as the next ephemeral key instead of a random one. for tests
-// against known vectors only; a handshake in use must never reuse one.
+// against known vectors only. a handshake in use must never reuse one.
 export fn alph_noise_set_ephemeral(n: AlphNoise*, e_sk: CrX25519Secret*) -> bool {
   memcpy((rawptr)&n->e_sk.b[0], (rawptr)&e_sk->b[0], 32);
   n->fixed_e = 1;
   return cr_x25519_public_from_secret(&n->e_pk, &n->e_sk) == CR_OK;
 }
 
-// writes this side's next handshake message to out (cap at least 96 bytes) and its length to
-// *out_len. returns false when it is not this side's turn or cryptex fails. thread: the state's
-// owner.
+// writes this side's next handshake message to out (cap at least 96) and its length to *out_len.
+// returns false when it is not this side's turn or cryptex fails. thread: the state's owner.
 export fn alph_noise_write(n: AlphNoise*, out: uint8*, cap: int64, out_len: int64*) -> bool {
   if (cap < 96) {
     return false;
@@ -283,9 +282,8 @@ export fn alph_noise_write(n: AlphNoise*, out: uint8*, cap: int64, out_len: int6
   return true;
 }
 
-// reads the other side's next handshake message. returns false when it is not its turn, the length
-// is wrong or it does not authenticate (a wrong psk shows on the responder's third message).
-// thread: the state's owner.
+// reads the other side's next handshake message. a wrong psk shows on the responder's third one.
+// returns false when out of turn, the wrong length or unauthenticated. thread: the state's owner.
 export fn alph_noise_read(n: AlphNoise*, msg: uint8*, len: int64) -> bool {
   var plain: uint8[48];
   var at: int64 = 0;

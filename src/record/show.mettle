@@ -15,9 +15,8 @@ fn alph_record_pid(pid: Word) {
   print("{(Word)(pid >> ALPH_PLACE_SHIFT)}:{slot}.{turn}");
 }
 
-// prints the last most messages of up to 64 records, oldest first: microseconds
-// before the last, actor as place:slot.turn, tag, arg, ref and sender. records
-// with clocks merge in running order, else they print one after another.
+// prints the last most messages of up to 64 records, oldest first: microseconds before the last,
+// actor as place:slot.turn, tag, arg, ref and sender. records with clocks merge in running order.
 export fn alph_record_show(r: AlphRecord*, records: Word, most: Word) {
   var count: Word = records;
   if (count > 64) {

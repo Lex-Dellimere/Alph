@@ -1,6 +1,5 @@
-// the computer end of a board's serial line: asks the board for the next number 200 times, then stops it.
+// the computer end of a board's serial line: asks the board for 200 numbers, then stops it.
 // mettle --build -s --release examples/mcu/tether_host.mettle -I ports/host -o tether_host
-// ./tether_host 7421 waits for qemu's serial line on that tcp port, or name a serial device such as /dev/ttyUSB0.
 
 import "std/io";
 import "std/thread";

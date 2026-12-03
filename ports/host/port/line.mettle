@@ -9,8 +9,13 @@ const MSG_NOSIGNAL: int64 = 16384;
 const EINTR: int64 = -4;
 const ENOTSOCK: int64 = -88;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 const MSG_DONTWAIT: int64 = 64;
 const EAGAIN: int64 = -11;
@@ -31,9 +36,8 @@ var g_count: int32 = 0;
 var g_setup: int32 = 0;
 var g_lock: int32 = 0;
 
-// adds a line on fd, which must wait when read (not be non-blocking). at most
-// four: a fifth takes the fourth's place. alph_line_which names it until the next
-// opens.
+// adds a line on fd, which must block when read. at most four: a fifth takes the fourth's
+// place, and alph_line_which names it until the next opens.
 export fn alph_line_open(fd: int64) {
   while (mettle_atomic_exchange_i32(&g_lock, 1) != 0) {
   }
@@ -89,7 +93,7 @@ export fn alph_line_lock() {
   alph_line_use((Word)g_setup);
 }
 
-// lets the next sender have the line this thread holds.
+// hands the line this thread holds to the next sender.
 export fn alph_line_unlock() {
   var l: Line* = alph_line_held();
   l->holder = 0;

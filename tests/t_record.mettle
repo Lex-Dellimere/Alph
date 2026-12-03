@@ -1,4 +1,5 @@
-// records of what a node ran: last messages, forgetting, reads from memory and file, times, machines.
+// records of what a node ran: last messages, forgetting,
+// reads from memory and file, times, machines.
 
 import "std/io";
 import "port/sys";

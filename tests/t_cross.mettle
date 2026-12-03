@@ -53,7 +53,7 @@ fn place_of(pid: Word) -> Word {
 }
 
 // a hog keeps core 2 busy while the filler fills the lane from core 1 to core
-// 2, so nothing is taken out of the lane until the hog lets go.
+// 2, so nothing is taken out of the lane until the hog is done.
 var g_release: volatile int32 = 0;
 
 struct Fill {
@@ -138,7 +138,7 @@ fn ender(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
-// talkers send numbered messages to random others; each checks that what
+// talkers send numbered messages to random others. each checks that what
 // comes from each sender comes in order.
 struct Talker {
   id: Word;

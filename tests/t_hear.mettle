@@ -1,4 +1,5 @@
-// a node waiting on its own descriptors: echo over tcp, wakeups from threads, and a core that sleeps at once.
+// a node waiting on its own descriptors: echo over tcp,
+// wakeups from threads, and a core that sleeps at once.
 
 import "std/io";
 import "std/thread";
@@ -45,7 +46,8 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// writes back what is held, then reads more while there is room: until the socket has no more to give or takes no more, as hear asks.
+// writes back what is held, then reads more while there is room: until the socket has no more to
+// give or takes no more, as hear asks.
 fn serve(fd: int64) {
   var e: Echo* = &g_echo[fd];
   while (e->open != 0) {
@@ -108,7 +110,11 @@ fn server(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 fn cores_main(arg: cstring) -> uint32 {
   g_cores.run();
@@ -137,7 +143,8 @@ fn byte_of(conn: int64, at: int64) -> uint8 {
   return (uint8)((conn * 31 + at * 7 + (at >> 8)) & 255);
 }
 
-// sends EACH bytes on every connection, 4,000 at a time, and reads each lot back before the next. returns how many bytes came back wrong.
+// sends EACH bytes on every connection, 4,000 at a time, and reads each lot back before the next.
+// returns how many bytes came back wrong.
 fn talk(fds: int64*) -> int64 {
   var out: uint8[4000];
   var back: uint8[4000];

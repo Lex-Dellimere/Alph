@@ -1,4 +1,5 @@
-// worker pool: jobs run on their own threads, failures are answered, and timeouts drop late results.
+// worker pool: jobs run on their own threads, failures
+// are answered, and timeouts drop late results.
 
 import "std/io";
 import "std/mem";
@@ -97,7 +98,7 @@ fn slot_of(b: Boss*, ref: int64, count: int64) -> int64 {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    // the pool is linked; its exit must not end the boss
+    // the pool is linked. its exit must not end the boss
     alph_trap_exits(ctx, true);
     b->pool = alph_spawn_pool(ctx, 2, 4);
     expect(b->pool != 0, "pool spawned");

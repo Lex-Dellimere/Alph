@@ -1,4 +1,5 @@
-// a server's monitor on a request is dropped with the answer: by the server, or by the requester's DEMONITOR when forwarded.
+// a server's monitor on a request is dropped with the answer: by
+// the server, or by the requester's DEMONITOR when forwarded.
 
 import "std/io";
 import "std/thread";

@@ -6,36 +6,28 @@ import "alph/core/mailbox";
 import "alph/core/node";
 
 // what a repair function returns.
-//   ALPH_HEAL_RESUME  go on; drop that message
-//   ALPH_HEAL_RETRY   go on, and handle that message again
-//   ALPH_HEAL_RESET   start over from the state at attach; ALPH_TAG_INIT runs again
-//   ALPH_HEAL_FAIL    the actor exits and its supervisor takes over
-export const ALPH_HEAL_RESUME: int64 = 0;
-export const ALPH_HEAL_RETRY: int64 = 1;
-export const ALPH_HEAL_RESET: int64 = 2;
-export const ALPH_HEAL_FAIL: int64 = 3;
+export const ALPH_HEAL_RESUME: int64 = 0;  // go on. drop that message
+export const ALPH_HEAL_RETRY: int64 = 1;   // go on, and handle that message again
+export const ALPH_HEAL_RESET: int64 = 2;   // restore the attach state and run ALPH_TAG_INIT again
+export const ALPH_HEAL_FAIL: int64 = 3;    // the actor exits and its supervisor takes over
 
 const ALPH_HEAL_RING: int64 = 64;
 
-// one crash, as given to a repair function; valid only during the call. state is the actor's state
-// as the crash left it (repair may change it); message is the one it was handling; repairs counts
-// this period's, this one included.
+// one crash, as given to a repair function. valid only during the call.
 export struct AlphRepair {
   patient: int64;
   reason: int64;
-  state: rawptr;
+  state: rawptr;      // the actor's state as the crash left it, which repair may change
   state_size: int64;
-  message: AlphMsg*;
-  repairs: int64;
+  message: AlphMsg*;  // the one it was handling
+  repairs: int64;     // repairs this period, this one included
 }
 
-// a medic's definition: fill it with alph_medic_init, then change:
-//   max_repairs  repairs allowed within period_ms, one more is ALPH_HEAL_FAIL (default 3, at most 63)
-//   period_ms    default 10000
+// a medic's definition: fill it with alph_medic_init, then change.
 // a repair return that is not an ALPH_HEAL_ value counts as ALPH_HEAL_FAIL.
 export struct AlphMedicSpec {
-  max_repairs: int64;
-  period_ms: int64;
+  max_repairs: int64;  // repairs allowed in period_ms before ALPH_HEAL_FAIL. default 3, at most 63
+  period_ms: int64;    // default 10000
   repair: fn(AlphCtx*, AlphRepair*) -> int64 with alloc, syscall, asm;
 }
 
@@ -111,9 +103,8 @@ fn alph_medic_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// attaches a medic to the calling actor, copying spec; attach at the end of ALPH_TAG_INIT, since
-// ALPH_HEAL_RESET returns to the state at the call. returns the pid, or 0 when full or out of
-// memory. thread: the actor's handler.
+// attaches a medic to the calling actor, copying spec. returns the pid, or 0 when full or out of
+// memory. call it at the end of ALPH_TAG_INIT, since ALPH_HEAL_RESET returns to that state.
 export fn alph_attach_medic(ctx: AlphCtx*, spec: AlphMedicSpec*) -> int64 {
   var total: int64 = (int64)sizeof(AlphMedic) + ctx->state_size;
   var md: AlphMedic* = (AlphMedic*)malloc(total);

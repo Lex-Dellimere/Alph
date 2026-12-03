@@ -8,8 +8,7 @@ export const ALPH_OK: Word = 0;
 export const ALPH_FULL: Word = -1;
 export const ALPH_GONE: Word = -2;
 // a handler returns ALPH_END when its actor is finished. ALPH_CRASHED is the reason when a handler
-// crashes. ALPH_LOST is the reason when an actor's machine was lost, and a job's status when no one
-// can say if it was done.
+// crashes. ALPH_LOST is the reason when a machine was lost, and a job's status when it is unknown.
 export const ALPH_END: Word = 1;
 export const ALPH_CRASHED: Word = -9;
 export const ALPH_LOST: Word = -8;
@@ -26,7 +25,7 @@ export struct AlphMsg {
 export struct AlphActor {
   next: AlphActor*;
   node: AlphNode*;
-  pid: Word;     // this slot's pid; the next one's once the actor is gone
+  pid: Word;     // this slot's pid, the next one's once the actor is gone
   alive: Word;
   queued: Word;
   handle: fn(AlphActor*, AlphMsg*) -> Word;
@@ -127,8 +126,8 @@ export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Wo
   n->life = life;
 }
 
-// calls seen with each message right before its handler runs, on the node's own thread; seen must
-// not send. only in a port whose ALPH_ON_RUN is not 0; a board's port leaves it out to stay small.
+// calls seen with each message right before its handler runs, on the node's own thread. seen must
+// not send. only in a port whose ALPH_ON_RUN is not 0. a board's port leaves it out to stay small.
 export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
                                seer: rawptr) {
   n->seen = seen;
@@ -314,7 +313,7 @@ export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word)
   return a->node->put(m->from, &r);
 }
 
-// makes run return once the handler in progress is done; before run, the next
+// makes run return once the handler in progress is done. before run, the next
 // run returns at once.
 export fn AlphNode_stop__ptr(n: AlphNode*) {
   var was: int32 = n->gate.enter();
@@ -358,8 +357,7 @@ export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool {
 }
 
 // runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free actor waiting on
-// home, then gives it back; false when none. the actor stays home's: while lent, queued is 2, so
-// its mail waits in its mailbox and home does not run it.
+// home, then gives it back. false when none. while lent, queued is 2 and home does not run it.
 export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
   var m: AlphMsg;
   var was: int32 = home->gate.enter();
@@ -493,7 +491,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       n->seen(n, a, &m);
     }
 
-    // a crash in the handler comes back to the save, which then returns 1; registers may be stale
+    // a crash in the handler comes back to the save, which then returns 1. registers may be stale
     // there, so the actor is read back from the node.
     var end: Word = 0;
     n->guard.arm();
@@ -536,8 +534,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
 }
 
 // runs actors until stop. a handler that returns non-zero ends its actor with that return as the
-// reason; a crash ends it with ALPH_CRASHED and the node goes on (linux, in a program built with
-// -s).
+// reason. a crash ends it with ALPH_CRASHED and the node goes on (linux, built with -s).
 export fn AlphNode_run__ptr(n: AlphNode*) {
   alph_run(n, 1);
 }

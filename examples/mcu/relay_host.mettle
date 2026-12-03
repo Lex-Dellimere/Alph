@@ -1,6 +1,5 @@
 // a board, the computer on its serial line, and a third machine that asks the board for numbers.
 // mettle --build -s --release examples/mcu/relay_host.mettle -I ports/host -o relay_host
-// ./relay_host 7431 waits for qemu's serial line on that tcp port.
 
 import "std/io";
 import "std/thread";

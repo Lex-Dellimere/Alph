@@ -32,10 +32,10 @@ export fn alph_sys_epoll() -> int64 {
   return syscall(ALPH_SYS_EPOLL_CREATE1, ALPH_O_CLOEXEC);
 }
 
-// op is ALPH_EPOLL_CTL_ADD, _MOD or _DEL; data comes back with each event for
+// op is ALPH_EPOLL_CTL_ADD, _MOD or _DEL. data comes back with each event for
 // fd. returns 0 or a negative errno. thread: any.
 export fn alph_sys_epoll_ctl(ep: int64, op: int64, fd: int64, events: int64, data: int64) -> int64 {
-  // struct epoll_event { uint32 events; uint64 data; } packed: 12 bytes.
+  // epoll_event is a uint32 events then a uint64 data, packed in 12 bytes.
   var ev: uint8[16];
   var ev32: uint32* = (uint32*)&ev[0];
   *ev32 = (uint32)events;
@@ -44,7 +44,7 @@ export fn alph_sys_epoll_ctl(ep: int64, op: int64, fd: int64, events: int64, dat
   return syscall(ALPH_SYS_EPOLL_CTL, ep, op, fd, (int64)&ev[0]);
 }
 
-// waits up to timeout_ms (negative: no limit); stores up to max events of 12
+// waits up to timeout_ms (negative: no limit). stores up to max events of 12
 // bytes. returns how many, or a negative errno (-4: a signal interrupted).
 export fn alph_sys_epoll_wait(ep: int64, events: rawptr, max: int64, timeout_ms: int64) -> int64 {
   return syscall(ALPH_SYS_EPOLL_WAIT, ep, (int64)events, max, timeout_ms);

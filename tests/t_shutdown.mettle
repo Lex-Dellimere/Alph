@@ -23,7 +23,7 @@ var g_started: int64 = 0;     // actors of node 1 that have run INIT
 var g_stubborn_up: int64 = 0;
 var g_stubborn_saw: int64 = 0;
 var g_sig_hup: int64 = 0;
-var g_sleep_word: int64 = 0;  // never changes; a futex wait on it is a sleep
+var g_sleep_word: int64 = 0;  // never changes, a futex wait on it is a sleep
 
 fn expect(ok: bool, what: string) {
   if (!ok) {

@@ -1,4 +1,5 @@
-// a sure tether on its own: the test speaks the line by hand and checks numbers, acks, resends and restarts.
+// a sure tether on its own: the test speaks the line by
+// hand and checks numbers, acks, resends and restarts.
 
 import "std/io";
 import "port/sys";
@@ -349,7 +350,8 @@ fn main() -> int32 {
   settle();
   expect(s.notes == 4 && s.args[3] == 105, "the new run's first message arrives");
 
-  // nine messages at once for an actor with a mailbox of eight, node not running: the ninth is not said to be had, so it is sent again later and arrives.
+  // nine messages at once for an actor with a mailbox of eight, node not running: the ninth is not
+  // said to be had, so it is sent again later and arrives.
   while (hear(&h[0]) > 0) {
   }
   for i in 2..11 {

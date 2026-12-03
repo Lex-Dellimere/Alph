@@ -1,6 +1,5 @@
 // counts the primes below two million, with the chunks shared by two machines.
 // mettle --build --release examples/far.mettle -I ports/host -o far
-// no arguments runs two machines in one process; on two computers each takes the other's address: ./far helper 192.168.1.10 and ./far boss 192.168.1.20
 
 import "std/io";
 import "std/thread";

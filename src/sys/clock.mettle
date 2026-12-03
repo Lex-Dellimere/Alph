@@ -51,7 +51,7 @@ fn alph_cstr_is(p: int64, want: string) -> bool {
   return c[want.length] == 0;
 }
 
-// finds want through the vdso's DT_HASH symbol count; 0 when absent.
+// finds want through the vdso's DT_HASH symbol count. 0 when absent.
 fn alph_vdso_sym(base: int64, want: string) -> int64 {
   var phoff: int64 = alph_rd64(base + 32);
   var phnum: int64 = alph_rd16(base + 56);
@@ -113,7 +113,7 @@ fn alph_vdso_find() -> int64 {
   return at;
 }
 
-// monotonic ns, never going backwards; only differences mean anything.
+// monotonic ns, never going backwards. only differences mean anything.
 export fn alph_now_ns() -> int64 {
   var ts: int64[2];
   ts[0] = 0;
@@ -125,7 +125,8 @@ export fn alph_now_ns() -> int64 {
     alph_vdso_clock = at;
   }
   if (at > 0) {
-    var gettime: fn(int64, int64*) -> int64 with syscall = (fn(int64, int64*) -> int64 with syscall)(rawptr)at;
+    var gettime: fn(int64, int64*) -> int64 with syscall =
+      (fn(int64, int64*) -> int64 with syscall)(rawptr)at;
     if (gettime(ALPH_CLOCK_MONOTONIC, &ts[0]) == 0) {
       return ts[0] * ALPH_NS_PER_S + ts[1];
     }
@@ -146,7 +147,8 @@ export fn alph_realtime_ns() -> int64 {
     alph_vdso_clock = at;
   }
   if (at > 0) {
-    var gettime: fn(int64, int64*) -> int64 with syscall = (fn(int64, int64*) -> int64 with syscall)(rawptr)at;
+    var gettime: fn(int64, int64*) -> int64 with syscall =
+      (fn(int64, int64*) -> int64 with syscall)(rawptr)at;
     if (gettime(0, &ts[0]) == 0) {
       return ts[0] * ALPH_NS_PER_S + ts[1];
     }

@@ -1,4 +1,5 @@
-// a client asks a server and gets the reply matched by ref; a request to a gone server ends with DOWN.
+// a client asks a server and gets the reply matched
+// by ref. a request to a gone server ends with DOWN.
 
 import "std/io";
 import "alph/alph";

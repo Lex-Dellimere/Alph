@@ -1,10 +1,5 @@
-// the linux end of tests/mcu/sure_board.mettle, on a sure line that loses and damages frames both ways.
-//   sure_host <port> lossy    the board calls in; 300 answers, then stop it
-//   sure_host <port> first    call the board; leave after 150 answers with
-//                             questions still out, as a crash would
-//   sure_host <port> second   call it again: a new run; 150 answers, then
-//                             stop it
-// this side ticks the line every 50 ms from a timer.
+// the linux end of tests/mcu/sure_board.mettle, on a sure line that loses and damages frames.
+// lossy has the board call in. first leaves after 150 answers with questions out, as a crash would.
 
 import "std/io";
 import "port/sys";
@@ -141,7 +136,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var s: Asker;
   s.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   s.rounds = 150;
-  s.quit = mode == 115;  // second
+  s.quit = mode == 115;  // second: a new run after first, 150 answers, then stop it
   var listening: int64 = -1;
   var line: int64 = ALPH_LATER;
   if (mode == 108) {     // lossy: the board calls in

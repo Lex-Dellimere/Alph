@@ -22,8 +22,13 @@ const AT_FDCWD: int64 = -100;
 const RWF_NOWAIT: int64 = 8;
 const MOST_HELPERS: Word = 16;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
 export struct AlphFileAsk {
@@ -135,7 +140,7 @@ fn alph_files_helper(arg: cstring) -> uint32 {
   return 0;
 }
 
-// asks has room for that many calls in flight; helpers is at most 16.
+// asks has room for that many calls in flight. helpers is at most 16.
 export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAsk*, room: Word,
                               helpers: Word) {
   f->cores = cores;
@@ -206,9 +211,8 @@ fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
   return q->ref;
 }
 
-// each call returns the ref its answer will carry, or ALPH_FULL when every
-// ask is in use. the answer's arg is what the system call returned: -errno
-// on failure. path, other and bytes must stay as they are until it comes.
+// each call returns the ref its answer will carry, or ALPH_FULL when every ask is in use. the
+// answer's arg is the system call's result, -errno on failure. path, other and bytes must stay put.
 export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags: Word, mode: Word,
                               tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, OPEN, tag);

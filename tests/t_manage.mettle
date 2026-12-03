@@ -71,7 +71,8 @@ fn tm_exit_hook(ctx: AlphCtx*, reason: int64) -> int64 {
   return 0;
 }
 
-// counts its starts and exits, says hello to its boss, crashes on TM_CRASH and blocks for 30 ms on TM_PING.
+// counts its starts and exits, says hello to its boss,
+// crashes on TM_CRASH and blocks for 30 ms on TM_PING.
 fn tm_work(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var k: TmKid* = (TmKid*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -107,7 +108,8 @@ fn tm_finish(ctx: AlphCtx*) -> int64 {
   return alph_stop(ctx, ALPH_NORMAL);
 }
 
-// true at this step when m is the answer to the outstanding request, with the tag wanted. any other answer with that ref ends the scenario.
+// true at this step when m is the answer to the outstanding request, with the tag wanted. any other
+// answer with that ref ends the scenario.
 fn tm_is(co: TmCo*, m: AlphMsg*, step: int64, tag: int64) -> bool {
   if (co->step != step || m->ref == 0 || m->ref != co->ref) {
     return false;
@@ -121,7 +123,8 @@ fn tm_is(co: TmCo*, m: AlphMsg*, step: int64, tag: int64) -> bool {
   return true;
 }
 
-// as tm_is for a which answer that lists n children (all of them dynamic, with index -1, or static, with their spec index); copies their pids and starts.
+// as tm_is for a which answer that lists n children (all of them dynamic, with index -1, or static,
+// with their spec index). copies their pids and starts.
 fn tm_list(co: TmCo*, m: AlphMsg*, step: int64, n: int64, dyn: bool) -> bool {
   if (!tm_is(co, m, step, ALPH_TAG_CHILDREN)) {
     return false;
@@ -166,7 +169,8 @@ fn exits(idx: int64) -> int64 {
   return alph_atomic_load(&tm_exits[idx]);
 }
 
-// static supervisor with three workers: list, terminate and restart; a stranger's pid and a running index answer 0.
+// static supervisor with three workers: list, terminate and
+// restart. a stranger's pid and a running index answer 0.
 fn tm_static(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -252,7 +256,8 @@ fn tm_started(co: TmCo*, m: AlphMsg*) -> bool {
   return co->n == 3;
 }
 
-// dynamic supervisor: it lists its three children with index -1, forgets a terminated one and answers 0 to alph_sup_restart.
+// dynamic supervisor: it lists its three children with index -1,
+// forgets a terminated one and answers 0 to alph_sup_restart.
 fn tm_dynamic(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -286,7 +291,8 @@ fn tm_dynamic(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// a temporary child (alph_dyn_start_opts) is not restarted, a permanent one is, and an ALPH_BOUND child may block.
+// a temporary child (alph_dyn_start_opts) is not restarted,
+// a permanent one is, and an ALPH_BOUND child may block.
 fn tm_opts(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
@@ -331,7 +337,8 @@ fn tm_opts(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// crashes its child twice in a row and reads the gaps before each restart: backoff_ms, then twice that.
+// crashes its child twice in a row and reads the gaps
+// before each restart: backoff_ms, then twice that.
 fn tm_backoff(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var co: TmCo* = (TmCo*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {

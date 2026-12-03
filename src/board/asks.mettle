@@ -13,9 +13,8 @@ const LAST: Word = 4095;  // a run's last number: the next run starts before it
 // such jobs out at once: what the worker remembers of an asker
 const OUT: Word = 4;
 
-// one kind asked for at most once of the machine at the other end of the line, which shares it with
-// AlphBoard_share_once or AlphMachine_once. the actor gives took every message it gets and calls
-// tick a few times a second.
+// one kind asked for at most once of the other end's AlphBoard_share_once or AlphMachine_once.
+// the actor gives took every message it gets and calls tick a few times a second.
 export struct AlphBoardAsks {
   board: AlphBoard*;
   kind: Word;
@@ -71,15 +70,14 @@ fn alph_asks_tell(s: AlphBoardAsks*, at: Word, status: Word, out: Word) {
   s->ref[at] = 0;
 }
 
-// asks for one job with `in`, always from the same actor: the worker knows jobs by who asks.
-// returns the job's ref, which took ends, or ALPH_FULL when it cannot go out yet (worker unknown,
-// hello unanswered, four jobs out): ask again after the next tick or answer.
+// asks for one job with `in`, always from the same actor. returns the job's ref, which took ends,
+// or ALPH_FULL while the worker is unknown or four jobs are out: ask again after the next tick.
 export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> Word {
   var b: AlphBoard* = s->board;
   var to: Word = b->helpers[s->kind];
   if (to == 0) {
     var where_is: AlphMsg = { tag: ALPH_WHERE, from: b->door, arg: ALPH_SHARED + s->kind,
-                              ref: s->kind + 1 };
+      ref: s->kind + 1 };
     b->node.put(alph_door_of(b->tether.first), &where_is);
     return ALPH_FULL;
   }
@@ -111,9 +109,8 @@ export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> 
   return next;
 }
 
-// returns how many jobs the message ended, 0 for most: s->told_ref, told_status and told_out say
-// which, how and with what, until the next call. a job ends as ALPH_OK with its out, ALPH_FULL or
-// ALPH_GONE when the worker did not and will not take it, or ALPH_LOST.
+// returns how many jobs the message ended, 0 for most. s->told_ref, told_status and told_out say
+// which. status is ALPH_OK with out, ALPH_FULL or ALPH_GONE (never taken), or ALPH_LOST.
 export fn AlphBoardAsks_took__ptr(s: AlphBoardAsks*, a: AlphActor*, m: AlphMsg*) -> Word {
   s->told = 0;
   if (m->from == 0 || m->from != s->board->helpers[s->kind]) {

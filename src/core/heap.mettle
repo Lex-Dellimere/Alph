@@ -4,7 +4,7 @@ import "std/mem";
 import "alph/sys/atomic";
 import "alph/sys/linux";
 
-// before every block; keeps 16-byte alignment
+// before every block. keeps 16-byte alignment
 const ALPH_HEADER: int64 = 16;
 // blocks of 32 << class bytes, 32 B to 32 KiB
 const ALPH_CLASSES: int64 = 11;
@@ -18,13 +18,11 @@ const ALPH_CHUNK_HEADER: int64 = 16;     // next chunk, chunk size
 const ALPH_LARGE_MARK: int64 = -1;
 const ALPH_LARGE_HEADER: int64 = 32;     // next, prev, mark, mapped size
 
-// a block's size class sits in the 16 bytes before it: a class number, or
-// ALPH_LARGE_MARK for a block mapped on its own. a free block keeps its
-// free-list link in the header's second word.
+// the 16 bytes before a block hold its size class, or ALPH_LARGE_MARK for a block mapped alone.
+// a free block keeps its free-list link in the second word.
 
-// reusable chunks of each size, one pool per scheduler; zeroed memory is an
-// empty pool. chunks come from the lowest-address slab, so high slabs empty out
-// after a peak and the watchdog purges them.
+// reusable chunks of each size, one pool per scheduler. zeroed memory is an empty pool.
+// chunks come from the lowest-address slab, so high slabs empty out and the watchdog purges them.
 export struct AlphPool {
   lock: int64;
   // per chunk size: a bitmap over the region's slabs that have a chunk to give,
@@ -62,7 +60,7 @@ var g_pools_lock: int64 = 0;
 
 // advanced by the watchdog every 100 ms.
 export var alph_pool_epoch: int64 = 0;
-// epochs a slab may stay empty before it is purged; 0 never purges.
+// epochs a slab may stay empty before it is purged. 0 never purges.
 export var alph_pool_decay: int64 = 100;
 // bytes given back to the system so far
 export var alph_pool_purged: int64 = 0;
@@ -88,7 +86,7 @@ export struct AlphScratch {
   extra: int64;
 }
 
-// 2 KiB so a 1 KiB block (a state of 497 to 1008 bytes) fits with room left;
+// 2 KiB so a 1 KiB block (a state of 497 to 1008 bytes) fits with room left.
 // a 1 KiB first chunk would push every such actor to 8 KiB.
 fn alph_chunk_size(index: int64) -> int64 {
   if (index == 0) {
@@ -489,7 +487,7 @@ export fn alph_heap_size(ptr: rawptr) -> int64 {
   return alph_class_size(mark) - ALPH_HEADER;
 }
 
-// returns a block to the heap. ptr must come from this heap; 0 is ignored.
+// returns a block to the heap. ptr must come from this heap. 0 is ignored.
 // thread: the heap's owner.
 export fn alph_heap_free(heap: AlphHeap*, ptr: rawptr) {
   if (ptr == 0) {

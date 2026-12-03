@@ -1,5 +1,5 @@
 // both cores of one chip, each counting primes in chunks that the boss hands out.
-// mettle --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt --isa rv32imac --emit-flat harts.bin -I ports/harts -I ports/mcu
+// build as the other boards, plus --isa rv32imac and -I ports/harts ahead of -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

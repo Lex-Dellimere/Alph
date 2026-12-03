@@ -50,7 +50,7 @@ fn conn(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
       break;
     }
     if (n <= 0) {
-      // the client closed; the runtime closes h
+      // the client closed. the runtime closes h
       return alph_stop(ctx, ALPH_NORMAL);
     }
     // 'X': crash with the socket open

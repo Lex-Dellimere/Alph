@@ -1,4 +1,5 @@
-// timer lanes: timers of one span fall due in start order from a fifo per span; a ninth span goes to the heap.
+// timer lanes: timers of one span fall due in start order
+// from a fifo per span. a ninth span goes to the heap.
 import "std/io";
 import "std/thread";
 import "alph/sys/atomic";
@@ -138,7 +139,8 @@ fn a3_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// GO 1 cancels a timer at once; GO 2 lets one fall due, then cancels it. both start an uncancelled control timer.
+// GO 1 cancels a timer at once. GO 2 waits for one to fall due, then cancels it. both start an
+// uncancelled control timer.
 fn a4_actor(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     if (m->arg == 1) {
@@ -374,7 +376,7 @@ fn main() -> int32 {
   expect(g_a6_at - g_a6_ts >= 20 * MS, "A6: not before 20 ms ({late6} us)");
   expect(g_a6_at - g_a6_ts <= 120 * MS, "A6: within 120 ms ({late6} us)");
 
-  // 9 actors alive (mute, echo, a1..a6, and the exiter) of 16 slots; the
+  // 9 actors alive (mute, echo, a1..a6, and the exiter) of 16 slots. the
   // 8 probes cannot all fit unless they reuse the exiter's slot.
   var ex: int64 = alph_node_spawn(&g_node, 0, &a7_exiter);
   expect(ex != 0, "A7: exiter spawned");

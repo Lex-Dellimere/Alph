@@ -252,7 +252,7 @@ fn coordinator(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
 }
 
 // spawns a watcher per target in its slice of ter_pids, then sends each target its stop.
-// arg is the slice's first index; the stop lands while the watcher starts on another thread.
+// arg is the slice's first index. the stop lands while the watcher starts on another thread.
 fn spawner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag != TER_BATCH) {
     return ALPH_CONTINUE;

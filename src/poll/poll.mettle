@@ -61,9 +61,8 @@ export struct AlphPoll {
   events: AlphEpollEvent[256];
 }
 
-// tells an ear's actor what is ready. false when its mailbox is full, or a
-// quarter full with a node's own poll, so word of descriptors never crowds out
-// other mail. called inside the gate.
+// tells an ear's actor what is ready. false when its mailbox is full, or a quarter full with a
+// node's own poll, so word of descriptors never crowds out other mail. called inside the gate.
 fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
   var m: AlphMsg = { tag: e->tag, from: 0, arg: (Word)e->fd, ref: e->owed };
   var out: Word = ALPH_OK;
@@ -195,10 +194,8 @@ fn alph_poll_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the node's nap (see the port's gate). with sleep it waits in the kernel,
-// outside the gate, until a descriptor is ready or the node is roused, keeping
-// what it was told. without, inside the gate, it tells the actors what the
-// sleep ended with, or what is ready.
+// the node's nap (see the port's gate). with sleep it waits in the kernel, outside the gate, for a
+// ready descriptor or a rouse. without, inside the gate, it tells the actors what is ready.
 fn alph_poll_nap(napper: rawptr, sleep: int32) {
   var p: AlphPoll* = (AlphPoll*)napper;
   if (p->epoll < 0) {
@@ -228,9 +225,8 @@ fn alph_poll_rouse(napper: rawptr) {
   syscall(ALPH_NR_WRITE, p->rouser, (int64)&one, 8);
 }
 
-// ears holds room ears, one for each descriptor asked about at a time. a thread
-// that sleeps in the kernel sends the messages through node. returns ALPH_GONE
-// when the kernel gave no epoll.
+// ears holds room ears, one for each descriptor asked about at a time. a thread that sleeps in the
+// kernel sends the messages through node. returns ALPH_GONE when the kernel gave no epoll.
 export fn AlphPoll_init__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room: Word) -> Word {
   var out: Word = p->init_wide(node, ears, room);
   alph_poll_reach(p, room - 1);
@@ -263,10 +259,8 @@ export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   return ALPH_OK;
 }
 
-// as init_wide, with no thread between the kernel and the node: the node sleeps
-// on the descriptors when idle and looks between messages when busy. only this
-// node's own actors can be told, and want and forget are for its handlers. call
-// it before the node runs, and stop after it has stopped.
+// as init_wide, but the node sleeps on the descriptors itself. only its own actors can be told, and
+// want and forget are for its handlers. call it before the node runs, stop after it stops.
 export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
                                  room: Word) -> Word {
   var event: AlphEpollEvent;
@@ -302,18 +296,14 @@ export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   return ALPH_OK;
 }
 
-// asks for one message when fd is ready for reading (ALPH_READ), writing
-// (ALPH_WRITE) or either, with the given tag, fd in arg and in ref what it is
-// ready for (ALPH_ERROR if it failed). ask again for the next. returns
-// ALPH_FULL when every ear is in use, ALPH_GONE when the kernel refuses fd.
+// asks for one message when fd is ready for reading, writing or both (what), with fd in arg and the
+// ready bits in ref. ALPH_FULL when every ear is in use, ALPH_GONE when the kernel refuses fd.
 export fn AlphPoll_want__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word) -> Word {
   return alph_poll_ask(p, fd, what, to, tag, EPOLLONESHOT);
 }
 
-// asks for a message every time fd becomes ready (edge triggered), otherwise as
-// want. the actor must take all there is each time: read until a read gives
-// fewer bytes than it had room for, write until a write takes fewer than it was
-// given.
+// as want, but a message every time fd becomes ready (edge triggered). the actor must take all
+// there is: read until a read comes up short, write until a write takes less than it was given.
 export fn AlphPoll_hear__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word) -> Word {
   return alph_poll_ask(p, fd, what, to, tag, EPOLLET);
 }

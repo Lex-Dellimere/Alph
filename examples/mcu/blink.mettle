@@ -1,5 +1,5 @@
 // a timer, a clock and a lamp on a bare board with no os: the lamp prints the count and stops.
-// mettle --release examples/mcu/blink.mettle --target riscv32-none --board qemu-virt --emit-flat blink.bin -I ports/mcu
+// build with --release --target riscv32-none --board qemu-virt --emit-flat blink.bin -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

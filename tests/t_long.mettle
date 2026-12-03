@@ -49,7 +49,8 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-// message n has this many bytes, and byte i of it is this. the first few sizes are the edges: one byte more than a parcel, whole pieces, and all that fits.
+// message n has this many bytes, and byte i of it is this. the first few sizes are the edges: one
+// byte more than a parcel, whole pieces, and all that fits.
 fn size_of(n: Word) -> Word {
   if (n == 0) {
     return 1025;
@@ -70,7 +71,8 @@ fn byte_of(n: Word, i: Word) -> uint8 {
   return (uint8)((n * 7 + i * 3 + i / 1024) & 255);
 }
 
-// on machine b: checks each long message, gives its buffer back and answers with the sum of its bytes. while it hoards, it keeps the buffers.
+// on machine b: checks each long message, gives its buffer back and answers with the sum of its
+// bytes. while it hoards, it keeps the buffers.
 struct Checker {
   next: Word;
   bad: Word;
@@ -127,7 +129,8 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// on machine a: sends the long messages, at most two not yet answered, a short one after each, and checks the answers.
+// on machine a: sends the long messages, at most two not yet
+// answered, a short one after each, and checks the answers.
 struct Sender {
   to: Word;
   total: Word;
@@ -289,7 +292,8 @@ fn main() -> int32 {
          "and arrives with no bytes ({c.none}, {g_b_link.skipped} skipped)");
   expect(c.bad == 0 && c.next == TOTAL, "with nothing else disturbed");
 
-  // machine b keeps the next two buffers: it has no more, so the third long message waits on machine a until b gives one back. nothing is lost.
+  // machine b keeps the next two buffers: it has no more, so the third long message waits on
+  // machine a until b gives one back. nothing is lost.
   c.hoard = 1;
   s.sent = TOTAL;
   s.back = TOTAL;
@@ -314,7 +318,8 @@ fn main() -> int32 {
          "once B gives them back the rest arrive, none lost ({s.back - TOTAL} of 4, {s.bad} " +
          "and {c.bad} bad)");
 
-  // machine a gives up long messages on their way to b, freeing their buffers. when b is heard again, it is told to drop what had arrived of them.
+  // machine a gives up long messages on their way to b, freeing their buffers. when b is heard
+  // again, it is told to drop what had arrived of them.
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);

@@ -48,12 +48,9 @@ struct AlphOnLine {
   workers: Word[8]; // by kind: its actor that does it, 0 for none
   asked: Word[8];   // by kind: the ref of the question out to it
   asked_at: Word;
-  // what the board's clock read in the answer its time is taken from (0 for
-  // none yet), the machines' time then, and the way there and back of that
-  // asking.
-  ticks: Word;
-  ticks_at: Word;
-  ticks_trip: Word;
+  ticks: Word;       // the board's clock in the answer its time is taken from, 0 for none
+  ticks_at: Word;    // the machines' time then
+  ticks_trip: Word;  // the way there and back of that asking
 }
 
 struct AlphTaken {
@@ -63,7 +60,7 @@ struct AlphTaken {
   busy: Word;
   once: Word;   // it must not be done twice: its end is remembered
   // the long buffer its bytes came in, kept while it runs, and one for what it
-  // gives back; 0 for none.
+  // gives back. 0 for none.
   whole: AlphLong*;
   whole_back: AlphLong*;
   bytes: uint8[1024];
@@ -141,18 +138,13 @@ export struct AlphMachine {
   work_fill: fn(AlphBatch*, AlphJob*, Word) -> void;
   work_took: fn(AlphBatch*, AlphJob*, Word) -> void;
   work_ctx: rawptr;
-  // pieces: how many go in one job, the piece the jobs of this batch start
-  // from, how many there are in all, the least time one piece took when
-  // tried alone here and on another machine (the way there and back
-  // included) in ns, pieces not done, and the program's function for each
-  // answer with its own.
-  run: Word;
-  run_first: Word;
+  run: Word;            // pieces in one job
+  run_first: Word;      // the next piece to hand out
   run_total: Word;
-  run_least: Word;
-  run_least_far: Word;
+  run_least: Word;      // the least ns one piece took alone here
+  run_least_far: Word;  // the same on another machine, the way there and back included
   run_undone: Word;
-  run_took: fn(Word, Word, rawptr) -> void;
+  run_took: fn(Word, Word, rawptr) -> void;  // the program's function for each answer
   run_ctx: rawptr;
   // pieces with bytes: every piece's bytes one after another, 0 for none, and
   // how many a piece has.
@@ -249,7 +241,7 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
         m->board_refs = 1;
       }
       var ask: AlphMsg = { tag: ALPH_WHERE, from: a->pid, arg: ALPH_SHARED + (Word)k,
-                           ref: m->board_refs };
+        ref: m->board_refs };
       b->asked[k] = a->node->put(alph_door_of(b->first), &ask);
       if (b->asked[k] == ALPH_OK) {
         b->asked[k] = m->board_refs;
@@ -500,9 +492,8 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   var taken: bool = false;
   var why: Word = ALPH_FULL;
   var room: bool = true;
-  // a job from a board on this machine's line is placed as this machine's own
-  // and may go on to another machine. one from another machine stays here, and
-  // is refused if this machine cannot do the kind itself.
+  // a job from a board on this machine's line may go on to another machine. one from another
+  // machine stays here, refused if this machine cannot do the kind itself.
   var from_board: bool = false;
   var asker_place: Word = (Word)(msg->from >> ALPH_PLACE_SHIFT);
   for i in 0..m->board_count {
@@ -626,9 +617,8 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   return 0;
 }
 
-// sets the machine up with `cores` cores (1 to 16), its places starting at
-// `first`. with gpu, the last core is the gpu's place and takes no other work.
-// call it before anything else.
+// sets the machine up with cores cores (1 to 16), its places starting at first. with gpu, the
+// last core is the gpu's place and takes no other work. call it before anything else.
 export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: bool) {
   var n: Word = cores;
   if (n < 1) {
@@ -703,9 +693,8 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   }
 }
 
-// another machine: where its places start, how many it has, and where it
-// listens. it gets a place of its own here, which work for it goes through.
-// returns ALPH_FULL after eight.
+// another machine: where its places start, how many it has and where it listens. work for it
+// goes through a place of its own here. returns ALPH_FULL after eight.
 export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: uint32,
                                 port: int64) -> Word {
   if (m->peer_count >= 8 || m->link.peer(first, count, ip, port) != ALPH_OK) {
@@ -777,11 +766,8 @@ fn alph_machine_serves(m: AlphMachine*, kind: Word) -> Word {
   return m->names.set(ALPH_SHARED + kind, pid);
 }
 
-// a board on one of this machine's serial lines (src/board): where its places
-// start and how many it has. this machine passes its mail on. give the port the
-// line's descriptor first (alph_line_open): the board is on the line opened
-// last. call it before start and run, once for each board, up to four. returns
-// ALPH_FULL when there is no room.
+// a board on this machine's serial line opened last (alph_line_open). call it before start and
+// run, up to four times. returns ALPH_FULL when there is no room.
 export fn AlphMachine_board__ptr(m: AlphMachine*, first: Word, count: Word) -> Word {
   if (m->lines >= 4) {
     return ALPH_FULL;
@@ -794,7 +780,7 @@ export fn AlphMachine_board__ptr(m: AlphMachine*, first: Word, count: Word) -> W
   return out;
 }
 
-// the line to the n-th board added with board, counted from 0; 0 when n is not
+// the line to the n-th board added with board, counted from 0. 0 when n is not
 // 0 to 3.
 export fn AlphMachine_line__ptr(m: AlphMachine*, n: Word) -> AlphTether* {
   if (n == 0) {
@@ -806,9 +792,8 @@ export fn AlphMachine_line__ptr(m: AlphMachine*, n: Word) -> AlphTether* {
   return &m->more[n - 1];
 }
 
-// a board on another machine's serial line: peer is where that machine's places
-// start, and must be a peer already. returns ALPH_GONE when it is not,
-// ALPH_FULL when there is no room for the board.
+// a board on another machine's serial line: peer is that machine's first place and must be a
+// peer already. returns ALPH_GONE when it is not, ALPH_FULL when there is no room.
 export fn AlphMachine_beyond__ptr(m: AlphMachine*, peer: Word, first: Word, count: Word) -> Word {
   if (m->link.through(peer, first, count) != ALPH_OK) {
     return ALPH_GONE;
@@ -825,13 +810,8 @@ export fn AlphMachine_kind__ptr(m: AlphMachine*, kind: Word, cpu: fn(AlphJob*) -
   }
 }
 
-// shares a kind with the other machines: this machine does it for them and its
-// own jobs of the kind may go to them. call it after kind, on every machine
-// that takes part. a machine with no way of its own (kind given 0 and 0) only
-// sends it, as for work only a board can do. a job from a board on this
-// machine's line is placed as its own. only jobs with no home leave a machine.
-// returns ALPH_FULL when the first core has no room for one more actor,
-// ALPH_GONE for a kind not 0 to 7.
+// shares a kind with the other machines. call it after kind, on every machine that takes part.
+// returns ALPH_FULL when core 0 has no room for an actor, ALPH_GONE for a kind not 0 to 7.
 export fn AlphMachine_share__ptr(m: AlphMachine*, kind: Word) -> Word {
   if (kind < 0 || kind >= 8) {
     return ALPH_GONE;
@@ -843,11 +823,8 @@ export fn AlphMachine_share__ptr(m: AlphMachine*, kind: Word) -> Word {
   return alph_machine_serves(m, kind);
 }
 
-// gives the machine long buffers so a job for another machine can carry more
-// bytes than a parcel holds and give more back: `count` of them (up to 16),
-// each of `each` bytes, in `memory`, which must hold count times each. a job's
-// bytes, or what it gives back and eight bytes more, must fit one. half are
-// kept for what arrives. call it on every machine, before start.
+// count long buffers (up to 16) of each bytes in memory, for jobs too big for a parcel. a job's
+// bytes, or its answer and 8 more, must fit one. call it on every machine, before start.
 export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8*, each: Word, count: Word) {
   var n: Word = count;
   if (n > 16) {
@@ -856,20 +833,16 @@ export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8*, each: Word, co
   m->link.longs(&m->longs[0], n, memory, each);
 }
 
-// says that a job of this kind (0 to 7) gives back up to `bytes` bytes. needed
-// only for more than ALPH_BACK_BYTES: a job taken for another machine then gets
-// a long buffer (see longs). call it on every machine.
+// a job of this kind (0 to 7) gives back up to bytes. needed only past ALPH_BACK_BYTES, when a
+// job taken for another machine gets a long buffer. call it on every machine.
 export fn AlphMachine_gives__ptr(m: AlphMachine*, kind: Word, bytes: Word) {
   if (kind >= 0 && kind < 8) {
     m->gives[kind] = bytes;
   }
 }
 
-// ties a batch to this machine in place of the batch's own init, with room for
-// two pieces out for each core at work, each board's hold, and sixteen answers
-// on their way. call it after the last peer and board. the machine has room for
-// 128 pieces out over all its batches: one that finds less left takes what
-// there is, or keeps its own sixteen.
+// ties a batch to this machine in place of its own init: two pieces out per core at work, each
+// board's hold and sixteen answers. call it after the last peer and board.
 export fn AlphMachine_batch__ptr(m: AlphMachine*, b: AlphBatch*) {
   b->init(&m->places);
   var room: Word = ROOM;
@@ -888,9 +861,8 @@ export fn AlphMachine_batch__ptr(m: AlphMachine*, b: AlphBatch*) {
   }
 }
 
-// says that a job of this kind (0 to 7) is never done twice, whatever is lost
-// on the way: see AlphPlaces_once. call it after kind, on every machine. a
-// piece whose worker was lost comes back with the status ALPH_LOST.
+// a job of this kind (0 to 7) is never done twice (see AlphPlaces_once). call it after kind, on
+// every machine. a piece whose worker was lost comes back with the status ALPH_LOST.
 export fn AlphMachine_once__ptr(m: AlphMachine*, kind: Word) {
   if (kind >= 0 && kind < 8) {
     m->places.once(kind);
@@ -918,9 +890,8 @@ fn alph_machine_found(ctx: rawptr, first: Word, count: Word, ip: uint32, port: i
   m->found_count = m->found_count + 1;
 }
 
-// finds the other machines on a lan, or on this machine, without peer: each
-// says where it is once a second to ip on port (see AlphLink_beacon). call it
-// before start. ALPH_GONE when the port cannot be had.
+// finds the other machines with no peer calls: each says where it is once a second to ip on
+// port. call it before start. returns ALPH_GONE when the port cannot be had.
 export fn AlphMachine_find__ptr(m: AlphMachine*, port: int64, ip: uint32) -> Word {
   m->link.find = &alph_machine_found;
   m->link.finder = (rawptr)m;
@@ -948,10 +919,8 @@ fn alph_machine_recorded(m: AlphMachine*) {
   }
 }
 
-// keeps a record of the last messages every core ran, with their times
-// (src/record), in the program's memory, or a file's (alph_record_file) to have
-// it when the program is gone. call it after init and before run. returns how
-// many messages are kept for each core, 0 when the memory is too small.
+// keeps a record of the last messages every core ran, in memory or a file (alph_record_file).
+// call it after init, before run. returns the messages kept per core, 0 for too little memory.
 export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8*, bytes: Word) -> Word {
   var n: Word = m->cores.count;
   var room: Word = alph_records_init(&m->records[0], n, memory, bytes);
@@ -974,20 +943,14 @@ fn alph_machine_clock(m: AlphMachine*) -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]) + m->time_skew;
 }
 
-// the time the machines agree on, in nanoseconds. every machine follows the one
-// with the lowest places among those it reaches, so all read about the same
-// time at the same moment, within the way to that machine and back. it can step
-// by that much when a better asking comes in. a machine with no peers reads its
-// own clock.
+// the time the machines agree on, in ns: each follows the lowest machine it reaches, within half
+// the way there and back. a machine with no peers reads its own clock.
 export fn AlphMachine_now__ptr(m: AlphMachine*) -> Word {
   return alph_machine_clock(m) + m->time_off;
 }
 
-// the machines' time (now) at which a board's clock read `ticks`: a stamp the
-// board took with its alph_now. the board must have set its clock (AlphBoard's
-// clock) and be on this machine's own line, with its first place `first`. good
-// to a millisecond or two (a board tick is 1,024 microseconds). returns -1
-// while the board's clock has not been heard.
+// the machines' time at which board first on this machine's line read ticks on its clock, to a
+// millisecond or two. returns -1 while the board's clock has not been heard.
 export fn AlphMachine_board_now__ptr(m: AlphMachine*, first: Word, ticks: Word) -> Word {
   for i in 0..m->board_count {
     var b: AlphOnLine* = &m->boards[i];
@@ -1001,8 +964,7 @@ export fn AlphMachine_board_now__ptr(m: AlphMachine*, first: Word, ticks: Word) 
   return -1;
 }
 
-// how far now may be from the time of the machine this one follows, in
-// nanoseconds: half the way there and back of the asking it was set from. 0 on
+// how far now may be from the followed machine's time, in ns: half the way there and back. 0 on
 // the machine the others follow, -1 before it has heard from it.
 export fn AlphMachine_apart__ptr(m: AlphMachine*) -> Word {
   if (m->time_trip < 0) {
@@ -1016,10 +978,8 @@ export fn AlphMachine_apart__ptr(m: AlphMachine*) -> Word {
   return (Word)(m->time_trip / 2);
 }
 
-// the answer plus half the way there and back is the time. the asking with the
-// shortest way is trusted, and an older asking's way counts an eighth longer
-// each round so that a drifting clock is followed. if the machine followed is
-// lost the next lowest goes on from the time it had, so the time does not jump.
+// the time is the answer plus half the way there and back. the shortest way wins, and an older
+// way counts an eighth longer each round, so a drifting clock is followed.
 fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
   var m: AlphMachine* = (AlphMachine*)a->state;
   if (msg->tag == ALPH_TIME) {
@@ -1082,11 +1042,8 @@ fn alph_machine_work(a: AlphActor*, msg: AlphMsg*) -> Word {
   return 0;
 }
 
-// does `total` pieces of a kind of work and returns when every one is answered.
-// fill and took are a batch's (see AlphBatch_begin), and so is ctx. fill may be
-// 0 when a piece needs only its number. call it from the main thread, after
-// kind, the peers and start, not from an actor. returns how many pieces were
-// not done. m->worked is the batch, for its counts by way.
+// does total pieces of a kind and returns when all are answered. fill and took are a batch's,
+// fill may be 0. call it from the main thread after kind, peers and start. returns pieces undone.
 export fn AlphMachine_work__ptr(m: AlphMachine*, kind: Word, total: Word,
                                 fill: fn(AlphBatch*, AlphJob*, Word) -> void,
                                 took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word {
@@ -1160,7 +1117,7 @@ fn alph_machine_pieces_of(job: AlphJob*, with: fn(Word, uint8*, Word) -> Word, f
 fn alph_machine_pieces_gpu(job: AlphJob*) -> Word {
   var f: fn(Word, uint8*, Word, Word, Word*) -> Word = g_piece[job->kind].gpu;
   var count: Word = (Word)(job->in >> RUN_SHIFT);
-  var first: Word = (Word)(job->in - (count << RUN_SHIFT));
+  var first: Word = (Word)(job->in -(count << RUN_SHIFT));
   if (f == 0) {
     return 1;
   }
@@ -1183,14 +1140,13 @@ fn alph_machine_pieces_gpu(job: AlphJob*) -> Word {
   return 0;
 }
 
-// one piece when the in is its number alone, which is also what a board is
-// asked, and a run of them when a count is above it. a run's answers go back as
-// bytes, 8 a piece.
+// one piece when in is its number alone, as a board is asked, and a run of them when a count is
+// above it. a run's answers go back as bytes, 8 a piece.
 fn alph_machine_pieces(job: AlphJob*) -> Word {
   var f: fn(Word) -> Word = g_piece[job->kind].run;
   var with: fn(Word, uint8*, Word) -> Word = g_piece[job->kind].with;
   var count: Word = (Word)(job->in >> RUN_SHIFT);
-  var first: Word = (Word)(job->in - (count << RUN_SHIFT));
+  var first: Word = (Word)(job->in -(count << RUN_SHIFT));
   if (with != 0) {
     return alph_machine_pieces_of(job, with, first, count);
   }
@@ -1215,10 +1171,8 @@ fn alph_machine_pieces(job: AlphJob*) -> Word {
   return 0;
 }
 
-// sets how one piece of a kind (0 to 7) is done: a function from a number to a
-// number with nothing else in or out, so it can run on any core of any machine.
-// it takes the place of kind for such work. a board shares the same function
-// with AlphBoard_share. call it on every machine, then share.
+// one piece of a kind (0 to 7) is a function from a number to a number, so any core of any machine
+// or a board (AlphBoard_share) can run it. call it on every machine, then share.
 export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> Word) {
   if (kind >= 0 && kind < 8) {
     g_piece[kind].run = run;
@@ -1229,10 +1183,8 @@ export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> W
   }
 }
 
-// as piece, for work where every piece has bytes of its own (a record, a
-// packet, a row): the function is given the piece's number, its bytes and how
-// many they are, and must read nothing else. call it on every machine, then
-// share.
+// as piece, for pieces with bytes of their own: run gets the piece's number, its bytes and how
+// many, and must read nothing else. call it on every machine, then share.
 export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
                                     run: fn(Word, uint8*, Word) -> Word) {
   if (kind >= 0 && kind < 8) {
@@ -1244,14 +1196,8 @@ export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
   }
 }
 
-// sets how pieces of a kind set up with piece or piece_of run on the gpu, many
-// at once: run(first, bytes, each, count, outs) does the count pieces from
-// first on and puts each answer in outs. bytes is the first piece's and each
-// how many a piece has, both 0 for a kind with no bytes. it returns non-zero
-// when there is no gpu, after which the gpu is not tried again. it runs on the
-// gpu's own core. outs is the program's memory for the answers, with room for
-// `room`: two jobs share it, so a job is at most half. call it after piece or
-// piece_of.
+// run(first, bytes, each, count, outs) does count pieces on the gpu's core, answers in outs, and
+// returns non-zero with no gpu. outs has room for room answers, two jobs. call it after piece.
 export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word,
                                      run: fn(Word, uint8*, Word, Word, Word*) -> Word, outs: Word*,
                                      room: Word) {
@@ -1346,9 +1292,8 @@ fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
   job->back_room = (Word)(want * 8);
 }
 
-// a big job gives its long buffer back. the next one is twice as big when it
-// was done there in less than GPU_NS, and they stop growing when one was
-// refused there or done elsewhere.
+// a big job gives its long buffer back. the next is twice as big when it was done there in under
+// GPU_NS, and they stop growing once one was refused there or done elsewhere.
 fn alph_machine_far_done(m: AlphMachine*, job: AlphJob*, slot: Word, sent: bool) {
   var peer: Word = m->rows_peer[slot] - 1;
   if (m->rows_long[slot] == 0) {
@@ -1474,9 +1419,8 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
       b->gone = b->gone + 1;
       continue;
     }
-    // no place has room: the run waits. the next answer tries again, or with
-    // none out the actor is sent a word two milliseconds on, so it does not
-    // spin.
+    // no place has room: the run waits for the next answer, or with none out the actor is sent
+    // a word two milliseconds on, so it does not spin.
     m->rows_again_from[m->rows_again] = m->rows_from[slot];
     m->rows_again_len[m->rows_again] = m->rows_len[slot];
     m->rows_again = m->rows_again + 1;
@@ -1613,14 +1557,8 @@ fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
   m->run_took(at, job->out, m->run_ctx);
 }
 
-// does pieces 0 up to total of a kind set up with piece and returns when all
-// are answered. took is called with each piece's number, what it gave, and ctx.
-// pieces of little work go several to a job (up to 64) after the first few,
-// which are done alone to time one. a gpu set up with piece_gpu gets much
-// bigger jobs, and so does another machine when both have long buffers (two
-// jobs at a time). call it as work is called. returns how many pieces were not
-// done. m->rows_by then says how many pieces each way did (ALPH_CPU, ALPH_GPU,
-// ALPH_FAR).
+// does pieces 0 up to total of a kind set up with piece. took gets each piece's number, answer
+// and ctx. runs grow for a gpu and other machines. returns pieces not done, m->rows_by by way.
 export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
                                   took: fn(Word, Word, rawptr) -> void, ctx: rawptr) -> Word {
   m->run_bytes = 0;
@@ -1628,10 +1566,8 @@ export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
   return alph_machine_run_all(m, kind, total, took, ctx);
 }
 
-// as pieces, for a kind set up with piece_of. bytes holds every piece's bytes
-// one after another, `each` for a piece, and must stay as it is until this
-// returns. pieces of more bytes than fit one message (ALPH_PARCEL_BYTES) go one
-// to a job and need long buffers (longs) to leave this machine.
+// as pieces, for piece_of: bytes holds every piece's bytes, each a piece, and must stay until this
+// returns. pieces bigger than a parcel need long buffers to leave this machine.
 export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
                                      each: Word, took: fn(Word, Word, rawptr) -> void,
                                      ctx: rawptr) -> Word {

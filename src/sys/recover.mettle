@@ -8,7 +8,7 @@ extern fn mettle_crash_set_quiet_recovery(on: int32) with none;
 const ALPH_RECOVER_MAX: int64 = 256;
 
 // one thread's recovery point: register it, then save into regs. crashes counts
-// resumes; owner is free for the registrant.
+// resumes. owner is free for the registrant.
 export struct AlphRecover {
   // rbx, rbp, 2 unused, r12, r13, r14, r15, rsp, rip: the layout the runtime's
   // signal path restores (crash_handler.c).
@@ -24,9 +24,8 @@ var g_alph_recover_table: int64[256];
 var g_alph_recover_count: int64 = 0;
 var g_alph_recover_installed: int64 = 0;
 
-// saves callee-saved registers, rsp and the return address; returns 0, and 1 again when a crash
-// resumes here. arm first, keep the frame alive, re-read locals after a resume. needs -s, and not
-// the safe mode (no shadow stack unwind).
+// saves callee-saved registers, rsp and the return address. returns 0, and 1 again after a crash.
+// arm first, keep the frame alive, re-read locals after a resume. needs -s, and not the safe mode.
 @naked export fn alph_recover_save(regs: int64*) -> int64 {
   asm {
     mov [rdi], rbx
@@ -45,7 +44,7 @@ var g_alph_recover_installed: int64 = 0;
 }
 
 // jumps to the point saved in regs, where alph_recover_save returns 1. thread: the one that saved
-// regs; its frame must still be live.
+// regs. its frame must still be live.
 @naked export fn alph_recover_resume(regs: int64) {
   asm {
     mov rax, rdi
@@ -138,7 +137,7 @@ export fn alph_recover_register(r: AlphRecover*, lo: int64, hi: int64) -> bool {
   return true;
 }
 
-// registers a thread alph did not create, such as the main thread; its stack runs from here minus
+// registers a thread alph did not create, such as the main thread. its stack runs from here minus
 // below to here plus above. returns false when the table is full.
 export fn alph_recover_register_here(r: AlphRecover*, below: int64, above: int64) -> bool {
   var here: int64 = 0;

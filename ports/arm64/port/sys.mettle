@@ -1,4 +1,4 @@
-// linux system calls on 64-bit arm; open, fork and epoll_wait are openat, clone
+// linux system calls on 64-bit arm. open, fork and epoll_wait are openat, clone
 // and epoll_pwait here.
 
 export const ALPH_NR_READ: int64 = 63;

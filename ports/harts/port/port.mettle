@@ -14,8 +14,13 @@ const SOFTWARE: uint64 = 8;
 // the clint: one word a hart, at 0x2000000
 const WAKE_BASE: int32 = 33554432;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 // a lock as well as interrupts off: another hart's interrupts do not keep this
 // hart out.
@@ -49,7 +54,7 @@ export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
 }
 
 // wfi returns on a pending interrupt even with interrupts off, so a wake that
-// comes between the unlock and the wfi is not missed.
+// comes after the lock is let go and before the wfi is not missed.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var hart: int32 = (int32)mettle_csr_mhartid();
   g->hart = hart;

@@ -3,8 +3,13 @@
 
 extern fn mettle_crash_set_live_recovery(point: int64, wait: int64, jump: int64) with none;
 extern fn mettle_crash_set_quiet_recovery(on: int32) with none;
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none = "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(target: int32*, exchange: int32, comparand: int32) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 const GUARDS: int64 = 64;
 const BELOW: int64 = 1048576;
@@ -61,7 +66,7 @@ var g_guard_hooked: int32 = 0;
   }
 }
 
-// the runtime calls these on a crash; this one runs inside a signal handler, so
+// the runtime calls these on a crash. this one runs inside a signal handler, so
 // it only reads.
 fn alph_guard_point(stack: int64) -> int64 {
   for i in 0..GUARDS {

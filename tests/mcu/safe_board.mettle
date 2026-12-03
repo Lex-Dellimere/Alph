@@ -1,5 +1,5 @@
-// a board that stops by itself when its computer goes silent, for tests/mcu/arm_test.mettle (mode quiet):
-// a second and a half with nothing new, after the computer was heard, means it is gone.
+// a board that stops by itself when its computer goes silent, for tests/mcu/arm_test.mettle (mode
+// quiet): a second and a half with nothing new, after the computer was heard, means it is gone.
 
 import "port/board";
 import "alph/actor/actor";

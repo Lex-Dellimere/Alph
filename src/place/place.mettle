@@ -56,13 +56,13 @@ export struct AlphJob {
   // bytes sent with its in, up to ALPH_PARCEL_BYTES, and how many: 0 for none.
   bytes: uint8*;
   count: Word;
-  // where bytes the job gives back go, 0 for none; how many fit (at most
+  // where bytes the job gives back go, 0 for none. how many fit (at most
   // ALPH_BACK_BYTES from another machine), how many came.
   back: uint8*;
   back_room: Word;
   back_count: Word;
   stay: Word;    // not 0: it must be done on this machine
-  // ALPH_CPU, ALPH_GPU or ALPH_NOWHERE; alph sets it to where the job ran.
+  // ALPH_CPU, ALPH_GPU or ALPH_NOWHERE. alph sets it to where the job ran.
   home: Word;
   // ALPH_OK, ALPH_GONE when no place can run it, ALPH_FULL to ask again.
   status: Word;
@@ -164,7 +164,7 @@ export struct AlphPlace {
   own: AlphTimes*;
   own_kinds: Word;
   // a far place: a job with this many bytes or more does not fit its machine,
-  // and the most bytes it can give back; 0 when none was refused.
+  // and the most bytes it can give back. 0 when none was refused.
   too_big: Word;
   back_most: Word;
 }
@@ -288,9 +288,8 @@ export fn AlphPlaces_kind__ptr(p: AlphPlaces*, kind: Word, cpu: fn(AlphJob*) -> 
   }
 }
 
-// a job of this kind is never done twice. far, it goes as ALPH_WORK_ONCE; if
-// its worker is lost the job returns ALPH_LOST (it may have been done). carries
-// one word, no bytes. call it after kind.
+// a job of this kind is never done twice: far, it goes as ALPH_WORK_ONCE, and ALPH_LOST comes back
+// if its worker is lost (it may have been done). it carries one word, no bytes. call it after kind.
 export fn AlphPlaces_once__ptr(p: AlphPlaces*, kind: Word) {
   p->kinds[kind].once = 1;
 }
@@ -301,9 +300,8 @@ export fn AlphPlaces_bring__ptr(p: AlphPlaces*, kind: Word, bring: fn(AlphJob*) 
   p->kinds[kind].bring = bring;
 }
 
-// calls fit with the job, the place's way and ctx when a place is picked, on
-// the asking thread. it may change what the job carries and its size. call it
-// after kind.
+// calls fit with the job, the place's way and ctx when a place is picked, on the asking thread. it
+// may change what the job carries and its size. call it after kind.
 export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void,
                               ctx: rawptr) {
   p->kinds[kind].fit = fit;
@@ -324,10 +322,8 @@ fn alph_place_far_open(p: AlphPlaces*, kind: Word) {
   }
 }
 
-// sets the actor on another machine that does a kind for far place `place`, 0
-// to take it away. kind is below 16: call after kind. have the place watch the
-// worker so ALPH_ENDED ends its work. returns ALPH_GONE if no such place or
-// kind.
+// sets the actor that does a kind (below 16) for far place `place`, 0 to remove it. call after
+// kind. have the place watch it so ALPH_ENDED ends its work. ALPH_GONE: bad place or kind.
 export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker: Word) -> Word {
   var out: Word = ALPH_GONE;
   if (kind < 0 || kind >= 16 || kind >= p->kind_count) {
@@ -346,9 +342,8 @@ export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker
   return out;
 }
 
-// lets a place have no more than `jobs` jobs at once, 0 for any number. for a
-// small machine such as a board that does jobs one after another: it gets no
-// bytes. returns ALPH_GONE when there is no such place.
+// gives a place at most `jobs` jobs at once, 0 for any number. for a small machine such as a board
+// that does jobs one after another, with no bytes. returns ALPH_GONE when there is no such place.
 export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word {
   var out: Word = ALPH_GONE;
   var was: int32 = p->gate.enter();
@@ -362,9 +357,8 @@ export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word
   return out;
 }
 
-// sets how many jobs a place does at once: 1 for a core or a gpu (the start
-// value), for another machine its cores, 0 when not known. returns ALPH_GONE
-// when there is no such place.
+// sets how many jobs a place does at once: 1 for a core or a gpu (the start value), for another
+// machine its cores, 0 when not known. returns ALPH_GONE when there is no such place.
 export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word {
   var out: Word = ALPH_GONE;
   var was: int32 = p->gate.enter();
@@ -398,7 +392,7 @@ export fn AlphPlaces_own__ptr(p: AlphPlaces*, place: Word, times: AlphTimes*, ki
   return out;
 }
 
-// has a far place look for jobs out too long; use it when timers may have run
+// has a far place look for jobs out too long. use it when timers may have run
 // out.
 export fn AlphPlaces_look__ptr(p: AlphPlaces*, a: AlphActor*, place: Word) -> Word {
   return a->send(place, ALPH_LOOK, 1);
@@ -414,16 +408,14 @@ export fn AlphPlaces_far__ptr(p: AlphPlaces*, kind: Word, worker: Word) {
   }
 }
 
-// gives the places a clock: a far job not answered in eight times its usual
-// time (one second at least) is placed again. without a clock a far job whose
-// request or answer was lost waits for ever.
+// gives the places a clock: a far job not answered in eight times its usual time (1 s at least) is
+// placed again. without one, a far job whose request or answer was lost waits for ever.
 export fn AlphPlaces_clock__ptr(p: AlphPlaces*, time: AlphTime*) {
   p->time = time;
 }
 
-// gives the places the link so a far job can carry bytes. give the link its
-// parcels first. the worker gets ALPH_WORK_BYTES with a parcel and gives it
-// back to its link when read.
+// gives the places the link so a far job can carry bytes. give the link its parcels first. the
+// worker gets ALPH_WORK_BYTES with a parcel and gives it back to its link when read.
 export fn AlphPlaces_net__ptr(p: AlphPlaces*, link: AlphLink*) {
   p->link = link;
 }
@@ -477,9 +469,8 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
   return x;
 }
 
-// a place on one core. a gpu's place needs a core to itself, as a gpu belongs
-// to the thread that opened it. returns its pid, 0 when the core or the places
-// are full. set places up one at a time.
+// a place on one core. a gpu's place needs a core to itself, as a gpu belongs to the thread that
+// opened it. returns its pid, 0 when the core or the places are full. set places up one at a time.
 export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word,
                                   way: Word) -> Word {
   var x: AlphPlace* = p->add(way);
@@ -690,9 +681,8 @@ fn alph_place_left(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   }
 }
 
-// sends a job to the place where it should finish first; set kind, size and
-// home first. the job is alph's until its ALPH_DONE answer. returns ALPH_FULL
-// when that place's mailbox is full, ALPH_GONE when no place can run the kind.
+// sends a job where it should finish first. set kind, size and home first. the job is alph's until
+// its ALPH_DONE answer. ALPH_FULL: that place's mailbox is full. ALPH_GONE: no place runs the kind.
 export fn AlphPlaces_ask__ptr(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
   return alph_place_ask(p, a, job, false);
 }

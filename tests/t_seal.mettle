@@ -206,7 +206,8 @@ fn main() -> int32 {
   g_a.run();
   expect(d.sum == want, "and arrive whole ({d.sum} for {want})");
 
-  // the link counts a message as taken a moment after it hands it to its actor: wait, so the number given to the note below is the next one.
+  // the link counts a message as taken a moment after it hands it to its actor: wait, so the number
+  // given to the note below is the next one.
   thread_sleep_ms(20);
 
   // from the third socket: a note for the driver, made as B would make it.

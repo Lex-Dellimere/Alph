@@ -58,7 +58,7 @@ fn owner(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
     alph_atomic_store(&g_h, o->h);
     alph_io_arm(ctx, o->h, ALPH_IO_IN);
   } else if (m->tag == SEND) {
-    // case 7: 4 MB through the queue; the socket takes far less at once.
+    // case 7: 4 MB through the queue. the socket takes far less at once.
     var chunk: uint8[4096];
     for i: int64 in 0..4096 {
       chunk[i] = (uint8)(i & 255);

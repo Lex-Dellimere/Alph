@@ -1,10 +1,4 @@
-// harder cases for a board that shares work; check.sh runs each mode, the board in qemu.
-//   lost     the board stops mid-batch: every piece is still answered, and the program hears it is down
-//   beyond   the board is on another machine's line: a machine that reaches it only through that one still shares work with it
-//   asks     tests/mcu/asking_board.mettle asks this machine for six prime counts, and the board checks the answers
-//   quiet    tests/mcu/safe_board.mettle: the line goes silent, and the board must stop by itself
-//   two      two boards on two serial lines, the second is tests/mcu/second_board on port + 1
-//   slow     tests/mcu/slow_board.mettle, 700 ms a job: all are answered, and none is taken for lost
+// harder cases for a board that shares work. check.sh runs each mode, the board in qemu.
 
 import "std/io";
 import "std/thread";
@@ -31,12 +25,12 @@ var g_wrong: Word = 0;
 var g_late: Word = 0;
 var g_down: Word = 0;
 var g_quit: Word = 0;
-var g_lost: bool = false;
-var g_slow: bool = false;
-var g_beyond: bool = false;
-var g_asks: bool = false;
-var g_quiet: bool = false;
-var g_two: bool = false;
+var g_lost: bool = false;  // the board stops mid-batch: every piece is still answered
+var g_slow: bool = false;  // slow_board.mettle, 700 ms a job: none is taken for lost
+var g_beyond: bool = false;  // the board is on another machine's line, reached through it
+var g_asks: bool = false;  // asking_board.mettle asks this machine for six prime counts
+var g_quiet: bool = false;  // safe_board.mettle: the line goes silent and the board stops itself
+var g_two: bool = false;  // two boards on two serial lines, second_board on port + 1
 var g_passes: bool = false;
 var g_ups: Word = 0;
 var g_by_first: Word = 0;

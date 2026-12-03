@@ -1,4 +1,5 @@
-// time slices: an actor's run ends after ALPH_RUN_NS, checked every 4 messages; one long handler is never cut.
+// time slices: an actor's run ends after ALPH_RUN_NS,
+// checked every 4 messages. one long handler is never cut.
 
 import "std/io";
 import "std/thread";
@@ -49,7 +50,8 @@ fn victim(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// spawns both, so they share its scheduler, and on KICK queues the hog's work and then the victim's message, from that scheduler.
+// spawns both, so they share its scheduler, and on KICK queues the
+// hog's work and then the victim's message, from that scheduler.
 fn parent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     g_hog = alph_spawn(ctx, 0, &hog);

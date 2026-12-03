@@ -25,7 +25,7 @@ fn alph_thread_protect(page: int64, prot: int64) -> int64 {
 }
 
 fn alph_thread_sigaltstack(sp: int64, flags: int64, size: int64) -> int64 {
-  // struct stack_t { void *ss_sp; int ss_flags; size_t ss_size; }
+  // stack_t holds ss_sp, ss_flags and ss_size, a word each.
   var ss: int64[3];
   ss[0] = sp;
   ss[1] = flags;

@@ -1,4 +1,5 @@
-// load shedding (alph_mailbox_shed) never drops a reply or a timeout, and waits out a standing delay.
+// load shedding (alph_mailbox_shed) never drops a
+// reply or a timeout, and waits out a standing delay.
 
 import "std/io";
 import "std/thread";
@@ -75,8 +76,8 @@ fn silent(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// GO queues two PADs, then asks the backend or the silent one and stays busy 5 ms, so the second PAD waits above the 1 ms target.
-// the first PAD starts the shedding interval.
+// GO queues two PADs, then asks the backend or the silent one and stays busy 5 ms, so the second
+// PAD waits above the 1 ms target. the first PAD starts the shedding interval.
 fn server_a(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == GO) {
     alph_mailbox_shed(ctx, 1000, 1000);
@@ -154,7 +155,7 @@ fn server_c(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   return ALPH_CONTINUE;
 }
 
-// each request costs 2 ms; waits above 0.5 ms count.
+// each request costs 2 ms. waits above 0.5 ms count.
 fn server_d(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   if (m->tag == ALPH_TAG_INIT) {
     alph_mailbox_shed(ctx, 500, 100000);
@@ -242,7 +243,7 @@ fn main() -> int32 {
     wait_for(&b_ready, 1, 1000);
     alph_node_send(&g_solo, ask, ASK, 1);   // SLOW then FAST: FAST waits 3 ms
     thread_sleep_ms(200);
-    // the asker runs first and queues FAST; the hog then holds the only
+    // the asker runs first and queues FAST. the hog then holds the only
     // scheduler for 5 ms before server_b gets to it.
     alph_node_send(&g_solo, ask, ASK, 2);
     alph_node_send(&g_solo, g_hog, HOG, 0);

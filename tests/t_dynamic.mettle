@@ -1,4 +1,5 @@
-// dynamic supervisors: children on request, restarts, restart limits and shutdown of stubborn children.
+// dynamic supervisors: children on request, restarts,
+// restart limits and shutdown of stubborn children.
 
 import "std/io";
 import "std/mem";
@@ -81,7 +82,7 @@ struct Boss {
 fn boss(ctx: AlphCtx*, m: AlphMsg*) -> int64 {
   var b: Boss* = (Boss*)ctx->state;
   if (m->tag == ALPH_TAG_INIT) {
-    // the supervisor is linked; its exit must not end the boss
+    // the supervisor is linked. its exit must not end the boss
     alph_trap_exits(ctx, true);
     var spec: AlphDynSpec;
     alph_dyn_init(&spec, &kid);

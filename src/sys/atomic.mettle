@@ -8,7 +8,7 @@
   }
 }
 
-// writes v to *p with release order. a later load may still pass it; use
+// writes v to *p with release order. a later load may still pass it. use
 // alph_atomic_store_sc when that matters.
 @naked export fn alph_atomic_store(p: int64*, v: int64) {
   asm {
@@ -62,7 +62,7 @@
   }
 }
 
-// a spin loop hint: lets the sibling hyperthread run. no effect on memory.
+// a spin loop hint: the sibling hyperthread may run. no effect on memory.
 @naked export fn alph_cpu_relax() {
   asm {
     pause

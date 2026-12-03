@@ -13,48 +13,30 @@ The whole runtime in one import. imports carry through the whole import graph.
 An event loop for one thread: fds, nanosecond timers and wakes from any thread.
 
 readiness bits, for alph_rx_add and AlphRxEvent.events.
-```text
-ALPH_RX_READ         data to read, or a peer to accept
-ALPH_RX_WRITE        room to write, or a connect finished
-ALPH_RX_ERROR        an error is pending (always reported)
-ALPH_RX_HANGUP       hung up (always reported)
-ALPH_RX_PEER_CLOSED  the peer closed its writing side
-```
 
 ```mettle
-export const ALPH_RX_READ: int64 = 1;
-export const ALPH_RX_WRITE: int64 = 4;
-export const ALPH_RX_ERROR: int64 = 8;
-export const ALPH_RX_HANGUP: int64 = 16;
-export const ALPH_RX_PEER_CLOSED: int64 = 8192;
+export const ALPH_RX_READ: int64 = 1;            // data to read, or a peer to accept
+export const ALPH_RX_WRITE: int64 = 4;           // room to write, or a connect finished
+export const ALPH_RX_ERROR: int64 = 8;           // an error is pending (always reported)
+export const ALPH_RX_HANGUP: int64 = 16;         // hung up (always reported)
+export const ALPH_RX_PEER_CLOSED: int64 = 8192;  // the peer closed its writing side
 ```
 
 arming modes, for alph_rx_add and alph_rx_modify.
-```text
-ALPH_RX_LEVEL    reported on every wait while ready
-ALPH_RX_ONESHOT  reported once, until alph_rx_modify arms it again
-ALPH_RX_EDGE     reported when it becomes ready; drain until ALPH_IO_AGAIN
-```
 
 ```mettle
-export const ALPH_RX_LEVEL: int64 = 0;
-export const ALPH_RX_ONESHOT: int64 = 1;
-export const ALPH_RX_EDGE: int64 = 2;
+export const ALPH_RX_LEVEL: int64 = 0;    // reported on every wait while ready
+export const ALPH_RX_ONESHOT: int64 = 1;  // reported once, until alph_rx_modify arms it again
+export const ALPH_RX_EDGE: int64 = 2;     // reported on becoming ready. drain until ALPH_IO_AGAIN
 ```
 
 event kinds, in AlphRxEvent.kind.
-```text
-ALPH_RX_FD      data is the fd's data; events is what is ready
-ALPH_RX_TIMER   data is the timer's data; events is its id
-ALPH_RX_WAKE    alph_rx_wake was called, once or more
-ALPH_RX_SIGNAL  data is the signal number
-```
 
 ```mettle
-export const ALPH_RX_FD: int64 = 1;
-export const ALPH_RX_TIMER: int64 = 2;
-export const ALPH_RX_WAKE: int64 = 3;
-export const ALPH_RX_SIGNAL: int64 = 4;
+export const ALPH_RX_FD: int64 = 1;      // data is the fd's data. events is what is ready
+export const ALPH_RX_TIMER: int64 = 2;   // data is the timer's data. events is its id
+export const ALPH_RX_WAKE: int64 = 3;    // alph_rx_wake was called, once or more
+export const ALPH_RX_SIGNAL: int64 = 4;  // data is the signal number
 ```
 
 ### `AlphRxEvent`
@@ -75,7 +57,7 @@ one event from alph_rx_wait.
 export struct AlphReactor {
   epfd: int64;
   wakefd: int64;
-  // only on kernels without epoll_pwait2, made at the first wait that needs it;
+  // only on kernels without epoll_pwait2, made at the first wait that needs it.
   // -1 until then.
   timerfd: int64;
   sigfd: int64;
@@ -93,7 +75,7 @@ export struct AlphReactor {
 }
 ```
 
-declare one, start it with alph_rx_init, and keep it in place; its fields are
+declare one, start it with alph_rx_init, and keep it in place. its fields are
 its own.
 
 ### `alph_rx_init`
@@ -110,9 +92,8 @@ returns false when the kernel refuses an epoll set or eventfd, or memory runs ou
 export fn alph_rx_reset(r: AlphReactor*)
 ```
 
-readies the reactor for its next owner with descriptors kept open: drops timers, disarms the
-timerfd, drains a wake. a late wake from a thread still holding it is harmless: an open
-descriptor is never reused.
+readies the reactor for its next owner, descriptors kept open: drops timers and drains a wake.
+a late wake from a thread still holding it is harmless, since an open descriptor is never reused.
 
 ### `alph_rx_free`
 
@@ -129,9 +110,8 @@ export fn alph_rx_add(r: AlphReactor*, fd: int64, events: int64, mode: int64,
                       data: int64) -> int64
 ```
 
-starts watching fd for ALPH_RX_READ, _WRITE and _PEER_CLOSED (errors and hang-ups always come),
-armed by mode. data is returned with each event and must not be negative. returns 0 or -errno:
--17 when already watched, -1 for a regular file.
+watches fd for ALPH_RX_READ, _WRITE and _PEER_CLOSED, armed by mode. data must not be negative.
+returns 0 or -errno: -17 when already watched, -1 for a regular file.
 
 ### `alph_rx_modify`
 
@@ -140,7 +120,7 @@ export fn alph_rx_modify(r: AlphReactor*, fd: int64, events: int64, mode: int64,
                          data: int64) -> int64
 ```
 
-changes what fd is watched for, its mode or its data; for a one-shot fd this
+changes what fd is watched for, its mode or its data. for a one-shot fd this
 arms it again. returns 0 or a negative errno.
 
 ### `alph_rx_remove`
@@ -199,7 +179,7 @@ timers pending.
 export fn alph_rx_wake(r: AlphReactor*)
 ```
 
-wakes the reactor: its current or next alph_rx_wait returns an ALPH_RX_WAKE event; many wakes
+wakes the reactor: its current or next alph_rx_wait returns an ALPH_RX_WAKE event. many wakes
 make one. thread: any, the only call another thread may make.
 
 ### `alph_rx_signals`
@@ -208,9 +188,8 @@ make one. thread: any, the only call another thread may make.
 export fn alph_rx_signals(r: AlphReactor*, mask: int64) -> bool
 ```
 
-delivers signals (mask bit n for signal n, 1 << 28 for sigwinch) as ALPH_RX_SIGNAL events. blocks
-them for the calling thread, so call it before starting threads that inherit the block. returns
-false when the kernel refuses.
+delivers signals (mask bit n for signal n, 1 << 28 for sigwinch) as ALPH_RX_SIGNAL events.
+blocks them for the calling thread, so call it before threads start. false if the kernel refuses.
 
 ### `alph_rx_wait`
 
@@ -218,9 +197,8 @@ false when the kernel refuses.
 export fn alph_rx_wait(r: AlphReactor*, out: AlphRxEvent*, cap: int64, timeout_ns: int64) -> int64
 ```
 
-waits until something happens or timeout_ns passes (-1: no limit; 0: only look), filling out with
-up to cap events. returns the count, 0 on a timeout, or -errno (-4: a signal interrupted). timers
-fire to the nanosecond.
+waits for events or timeout_ns (-1: no limit, 0: only look), filling out with up to cap events.
+returns the count, 0 on a timeout, or -errno (-4: a signal interrupted). timers are ns exact.
 
 ## a work-stealing executor for plain tasks, one reactor per worker. a task
 
@@ -231,33 +209,26 @@ crash ends the process.
 
 ```mettle
 export struct AlphExecConfig {
-  threads: int64;
-  spin_us: int64;
-  stack_size: int64;
+  threads: int64;     // worker threads. default one per cpu
+  spin_us: int64;     // how long an idle worker looks for work before sleeping. default 50
+  stack_size: int64;  // bytes of stack per worker. default 1 mib
 }
 ```
 
-fill it with alph_exec_config, then change what you need:
-```text
-threads     worker threads; default one per cpu
-spin_us     how long an idle worker looks for work before sleeping; default 50
-stack_size  bytes of stack per worker; default 1 mib
-```
+fill it with alph_exec_config, then change what you need.
 
 ### `AlphTaskCtx`
 
 ```mettle
 export struct AlphTaskCtx {
   exec: AlphExec*;
-  worker: int64;
-  events: int64;
-  self: int64;
+  worker: int64;  // the index of the worker running the task
+  events: int64;  // what was ready for a task from alph_task_on_ready (ALPH_RX_READ, ...), else 0
+  self: int64;    // the runtime's own
 }
 ```
 
-worker is the index of the worker running the task; events is what was ready
-for a task from alph_task_on_ready (ALPH_RX_READ, ...), else 0. the context
-is valid until the task returns; self is the runtime's own.
+the context a task runs with, valid until the task returns.
 
 ### `AlphGroup`
 
@@ -267,9 +238,8 @@ export struct AlphGroup {
 }
 ```
 
-a group of tasks to wait for, for fork and join. start it with
-alph_group_init; tasks join it when spawned with an _in function and leave
-when they return.
+a group of tasks to wait for, for fork and join. start it with alph_group_init.
+tasks join it when spawned with an _in function and leave when they return.
 
 ### `AlphExec`
 
@@ -334,9 +304,8 @@ export fn alph_task_spawn_in(tc: AlphTaskCtx*, g: AlphGroup*, arg: int64,
                              f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> bool
 ```
 
-queues a subtask on this worker's own deque, where it runs next unless
-another worker steals it. it joins group g (0 for none). returns false when
-memory runs out. thread: a task.
+queues a subtask on this worker's own deque, where it runs next unless another worker steals it.
+it joins group g (0 for none). returns false when memory runs out. thread: a task.
 
 ### `alph_task_spawn`
 
@@ -394,15 +363,12 @@ not count). thread: not a worker.
 
 ```mettle
 export fn alph_task_on_ready(
-    tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
-    f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64
+  tc: AlphTaskCtx*, fd: int64, events: int64, arg: int64,
+  f: fn(AlphTaskCtx*, int64) -> int64 with alloc, syscall, asm) -> int64
 ```
 
-runs f(ctx, arg) on this worker once fd is ready for events (ALPH_RX_READ,
-ALPH_RX_WRITE); ctx->events says which. one shot: call again only after the
-previous wait on fd has run, or it is lost with its memory. fd must be
-non-blocking; alph_rx_remove it before closing it. returns 0 or a negative
-errno. thread: a task.
+runs f(ctx, arg) on this worker once fd is ready. one shot: call again only after it has run.
+fd must be non-blocking. alph_rx_remove it before closing. returns 0 or -errno. thread: a task.
 
 ### `alph_task_after`
 
@@ -420,9 +386,8 @@ for alph_task_cancel, or 0 when memory runs out. thread: a task.
 export fn alph_task_cancel(tc: AlphTaskCtx*, id: int64) -> bool
 ```
 
-cancels a timer from alph_task_after, on the worker that started it. returns
-false when it already ran or was cancelled. thread: a task on the same
-worker.
+cancels a timer from alph_task_after, on the worker that started it.
+returns false when it already ran or was cancelled. thread: a task on the same worker.
 
 ### `alph_task_reactor`
 
@@ -438,118 +403,68 @@ this worker's reactor, to add or remove fds directly. thread: a task.
 export fn alph_exec_stop(ex: AlphExec*)
 ```
 
-workers finish their current task and exit; queued tasks are dropped, so call
+workers finish their current task and exit. queued tasks are dropped, so call
 alph_exec_wait_idle first to run them. thread: not a worker.
 
 ## alph/core/node
 
 Actors and the node that runs them.
 
-exit reasons, carried in m->arg of EXIT and DOWN; yours start at
-ALPH_REASON_USER.
-
-```text
-ALPH_NORMAL        a clean exit; links ignore it
-ALPH_KILL          send with alph_exit_signal to kill; cannot be trapped
-ALPH_KILLED        how a killed actor exits
-ALPH_NOPROC        the actor was already gone
-ALPH_CRASHED       a trap or fault in the handler; failed checks are caught
-                   only in programs built with -s
-ALPH_SHUTDOWN      an orderly stop, from a supervisor
-ALPH_NOCONNECTION  the actor was on another node, and the connection is gone
-```
+exit reasons, carried in m->arg of EXIT and DOWN. yours start at ALPH_REASON_USER.
 
 ```mettle
-export const ALPH_NORMAL: int64 = 0;
-export const ALPH_KILL: int64 = 1;
-export const ALPH_KILLED: int64 = 2;
-export const ALPH_NOPROC: int64 = 3;
-export const ALPH_CRASHED: int64 = 4;
-export const ALPH_SHUTDOWN: int64 = 5;
-export const ALPH_NOCONNECTION: int64 = 6;
+export const ALPH_NORMAL: int64 = 0;  // a clean exit. links ignore it
+export const ALPH_KILL: int64 = 1;  // send with alph_exit_signal to kill. cannot be trapped
+export const ALPH_KILLED: int64 = 2;  // how a killed actor exits
+export const ALPH_NOPROC: int64 = 3;  // the actor was already gone
+export const ALPH_CRASHED: int64 = 4;  // a trap or fault in the handler or, with -s, a failed check
+export const ALPH_SHUTDOWN: int64 = 5;  // an orderly stop, from a supervisor
+export const ALPH_NOCONNECTION: int64 = 6;  // the actor was on a node whose connection is gone
 export const ALPH_REASON_USER: int64 = 100;
 ```
 
-tags the runtime delivers; yours start at ALPH_TAG_USER.
-
-```text
-ALPH_TAG_INIT       first message; from = parent (0 if none); arg = restarts
-                    so far under a supervisor, else 0
-ALPH_TAG_BUSY       a request the server shed for waiting too long; ref = that
-                    request
-ALPH_TAG_EXIT       a linked actor exited (alph_trap_exits on); from = it,
-                    arg = reason
-ALPH_TAG_DOWN       a monitored actor exited; from = it, ref = the monitor,
-                    arg = reason
-ALPH_TAG_TIMEOUT    a request got no reply in time; ref = the request, arg =
-                    the server
-ALPH_TAG_CRASHED    to a medic: its patient crashed; from = it, arg = reason
-ALPH_TAG_IO         an armed handle is ready; ref = the handle, arg =
-                    ALPH_IO_ bits
-ALPH_TAG_IO_GIVEN   a handle was handed to this actor; ref = it, from = the
-                    giver
-ALPH_TAG_PROC_EXIT  a child ended; ref = its handle, arg = exit code, or
-                    128 + signal
-ALPH_TAG_LINKED     to a proxy: from linked to it
-ALPH_TAG_UNLINKED   to a proxy: from unlinked from it
-```
+tags the runtime delivers. yours start at ALPH_TAG_USER.
 
 ```mettle
-export const ALPH_TAG_INIT: int64 = 1;
-export const ALPH_TAG_BUSY: int64 = 60;
-export const ALPH_TAG_EXIT: int64 = 2;
-export const ALPH_TAG_DOWN: int64 = 3;
-export const ALPH_TAG_TIMEOUT: int64 = 4;
-export const ALPH_TAG_CRASHED: int64 = 6;
-export const ALPH_TAG_IO: int64 = 7;
-export const ALPH_TAG_IO_GIVEN: int64 = 8;
-export const ALPH_TAG_PROC_EXIT: int64 = 9;
-export const ALPH_TAG_LINKED: int64 = 26;
-export const ALPH_TAG_UNLINKED: int64 = 27;
+export const ALPH_TAG_INIT: int64 = 1;  // first message. from = parent (0 if none), arg = restarts
+export const ALPH_TAG_BUSY: int64 = 60;  // a request the server shed. ref = that request
+export const ALPH_TAG_EXIT: int64 = 2;  // a trapped link exit. from = it, arg = reason
+export const ALPH_TAG_DOWN: int64 = 3;  // a monitored exit. from = it, ref = monitor, arg = reason
+export const ALPH_TAG_TIMEOUT: int64 = 4;  // no reply in time. ref = the request, arg = the server
+export const ALPH_TAG_CRASHED: int64 = 6;  // to a medic: patient crashed. from = it, arg = reason
+export const ALPH_TAG_IO: int64 = 7;  // an armed handle is ready. ref = handle, arg = ALPH_IO_ bits
+export const ALPH_TAG_IO_GIVEN: int64 = 8;  // handle handed to you. ref = it, from = the giver
+export const ALPH_TAG_PROC_EXIT: int64 = 9;  // ref = handle, arg = exit code or 128 + signal
+export const ALPH_TAG_LINKED: int64 = 26;  // to a proxy: from linked to it
+export const ALPH_TAG_UNLINKED: int64 = 27;  // to a proxy: from unlinked from it
 export const ALPH_TAG_USER: int64 = 100;
 ```
 
-what a handler returns. to exit, return alph_stop(ctx, reason) instead of
-ALPH_STOP. a handler must not block or loop without bound: a scheduler
-switches actors only between handlers.
+what a handler returns. return alph_stop(ctx, reason) to exit with a reason. a handler must not
+block or loop without bound: a scheduler switches actors only between handlers.
 
 ```mettle
 export const ALPH_CONTINUE: int64 = 0;
 export const ALPH_STOP: int64 = 1;
 ```
 
-what sending returns; all but ALPH_SENT mean nothing was sent.
-
-```text
-ALPH_SENT   delivered to the receiver's mailbox
-ALPH_FULL   the receiver's mailbox is full
-ALPH_GONE   the receiver has exited
-ALPH_NOMEM  no memory for a large payload
-ALPH_BUSY   alph_request only: the server sheds load (alph_mailbox_shed)
-```
+what sending returns. all but ALPH_SENT mean nothing was sent.
 
 ```mettle
 export const ALPH_SENT: int64 = 0;
-export const ALPH_FULL: int64 = -1;
-export const ALPH_GONE: int64 = -2;
-export const ALPH_NOMEM: int64 = -3;
-export const ALPH_BUSY: int64 = -4;
+export const ALPH_FULL: int64 = -1;  // the receiver's mailbox is full
+export const ALPH_GONE: int64 = -2;  // the receiver has exited
+export const ALPH_NOMEM: int64 = -3;  // no memory for a large payload
+export const ALPH_BUSY: int64 = -4;  // alph_request only: the server sheds load (alph_mailbox_shed)
 ```
 
 what a handle is ready for, in alph_io_arm and in m->arg of ALPH_TAG_IO.
 
-```text
-ALPH_IO_IN   readable, or a listener has a connection waiting
-ALPH_IO_OUT  writable, or a connect finished (check alph_io_error)
-ALPH_IO_ERR  an error is pending; only reported, never armed
-ALPH_IO_HUP  the other end hung up; only reported, never armed
-```
-
 ```mettle
-export const ALPH_IO_IN: int64 = 1;
-export const ALPH_IO_OUT: int64 = 4;
-export const ALPH_IO_ERR: int64 = 8;
-export const ALPH_IO_HUP: int64 = 16;
+export const ALPH_IO_IN: int64 = 1;  // readable, or a listener has a connection waiting
+export const ALPH_IO_OUT: int64 = 4;  // writable, or a connect finished (check alph_io_error)
+export const ALPH_IO_ERR: int64 = 8;  // an error is pending. only reported, never armed
+export const ALPH_IO_HUP: int64 = 16;  // the other end hung up. only reported, never armed
 ```
 
 returned by alph_io_read, alph_io_write and alph_tcp_accept when they would
@@ -559,28 +474,19 @@ block: arm the handle and retry on ALPH_TAG_IO.
 export const ALPH_IO_AGAIN: int64 = -11;
 ```
 
-flag for alph_tcp_listen: lets several listeners share a port.
+flag for alph_tcp_listen: several listeners may share a port.
 
 ```mettle
 export const ALPH_TCP_REUSEPORT: int64 = 1;
 ```
 
-spawn flags; combine with |.
-
-```text
-ALPH_LINK     link the new actor to the caller
-ALPH_MONITOR  the caller monitors the new actor
-ALPH_BOUND    the new actor gets a thread of its own and may block
-ALPH_PROXY    stands for an actor on another node (alph/net/dist); may trap
-              ALPH_KILL, gets ALPH_TAG_LINKED and ALPH_TAG_UNLINKED, and
-              accepts replies whatever their ref
-```
+spawn flags. combine with |. a proxy may trap ALPH_KILL and accepts replies whatever their ref.
 
 ```mettle
-export const ALPH_LINK: int64 = 1;
-export const ALPH_MONITOR: int64 = 2;
-export const ALPH_BOUND: int64 = 4;
-export const ALPH_PROXY: int64 = 8;
+export const ALPH_LINK: int64 = 1;  // link the new actor to the caller
+export const ALPH_MONITOR: int64 = 2;  // the caller monitors the new actor
+export const ALPH_BOUND: int64 = 4;  // the new actor gets a thread of its own and may block
+export const ALPH_PROXY: int64 = 8;  // stands for an actor on another node (alph/net/dist)
 ```
 
 alph_outq_send writes before the run ends once it holds this much.
@@ -612,45 +518,22 @@ one holder of a registry key.
 
 ```mettle
 export struct AlphConfig {
-  schedulers: int64;
-  max_actors: int64;
-  mailbox_size: int64;
-  stack_size: int64;
-  heap_limit: int64;
-  max_handles: int64;
-  signals: int64;
-  spin_us: int64;
-  crash_reports: int64;
-  keep_fd_limit: int64;
-  mem_decay_ms: int64;
+  schedulers: int64;  // scheduler threads. default: one per cpu
+  max_actors: int64;  // actors alive at once. default 65536
+  mailbox_size: int64;  // messages a mailbox holds before senders get ALPH_FULL. default 64
+  stack_size: int64;  // bytes of stack per scheduler, bounding handler call depth. default 1 MiB
+  heap_limit: int64;  // bytes one actor's heap may hold, state included. 0 (default) is none
+  max_handles: int64;  // io handles open at once. default 65536
+  signals: int64;  // os signals the node takes over, as bits (1 << ALPH_SIGINT). default 0
+  spin_us: int64;  // us an idle scheduler spins before it sleeps. default 2, 0 sleeps at once
+  crash_reports: int64;  // 1 prints a stack trace per crash (about 60 us each). default 0
+  keep_fd_limit: int64;  // default 0 raises the soft fd limit to the hard one (1024 fails accept)
+  mem_decay_ms: int64;  // ms a fully free heap slab stays committed. default 10000, 0 keeps it
 }
 ```
 
-how to run a node. fill it with alph_config, then change what you need.
-
-```text
-schedulers    scheduler threads; default: one per cpu
-max_actors    actors alive at once; default 65536
-mailbox_size  messages a mailbox holds before senders get ALPH_FULL, unless
-              the actor sets alph_mailbox_limit; default 64
-stack_size    bytes of stack per scheduler, which bounds handler call depth;
-              default 1 MiB
-heap_limit    bytes one actor's heap may hold, state included; past it
-              alph_alloc returns 0 and spawning fails. 0 (default) is none
-max_handles   io handles open at once; default 65536
-signals       os signals the node takes over, as bits (1 << ALPH_SIGINT);
-              default 0. see alph_node_signals
-spin_us       how long an idle scheduler checks for work before it sleeps;
-              default 2. 0 sleeps at once
-crash_reports 1 prints the stack trace for every actor crash, which costs
-              about 60 us of scheduler time; default 0
-mem_decay_ms  how long a wholly free slab of actor-heap memory stays
-              committed before it goes back to the system; default 10000,
-              0 keeps it
-keep_fd_limit 1 leaves the open-descriptor limit alone; default 0 raises
-              the soft limit to the hard one (a soft limit of 1024 makes
-              accept fail with EMFILE). children get the old limit back
-```
+how to run a node. fill it with alph_config, then change what you need. past heap_limit
+alph_alloc returns 0 and spawning fails. children get the old descriptor limit back.
 
 ### `AlphStats`
 
@@ -658,50 +541,29 @@ keep_fd_limit 1 leaves the open-descriptor limit alone; default 0 raises
 export struct AlphStats {
   live: int64;
   spawned: int64;
-  crashed: int64;
-  healed: int64;
+  crashed: int64;  // crashes that ended an actor
+  healed: int64;  // crashes a medic repaired
   shed: int64;
-  rehomed: int64;
-  rescued: int64;
-  io_demoted: int64;
+  rehomed: int64;  // wakes that moved an actor to its sender's scheduler
+  rescued: int64;  // schedulers the watchdog woke or activated for stuck work
+  io_demoted: int64;  // handles watched one-shot since alph_io_fd took their fd
   active: int64;
-  refused: int64;
-  yields: int64;
-  isolated: int64;
-  io_hup_rearms: int64;
-  stolen: int64;
-  moves_held: int64;
-  timers_heaped: int64;
-  timers_handed: int64;
-  isolate_no_spare: int64;
-  mem_purged: int64;
-  bound_waits: int64;
-  bound_wait_max_ns: int64;
+  refused: int64;  // requests refused at once with ALPH_BUSY
+  yields: int64;  // actor runs cut short after ALPH_RUN_NS, with mail left
+  isolated: int64;  // actors cut short twice, moved to a scheduler of their own
+  io_hup_rearms: int64;  // arms answered at once with an already reported hang-up or error
+  stolen: int64;  // actors an idle scheduler took from another's queue
+  moves_held: int64;  // optional moves refused by flap damping
+  timers_heaped: int64;  // timers no lane took, which went to the timer heap
+  timers_handed: int64;  // times a scheduler handed its timers to scheduler 0
+  isolate_no_spare: int64;  // isolations wanted with no spare scheduler
+  mem_purged: int64;  // bytes of actor-heap memory returned to the system
+  bound_waits: int64;  // bound spawns that waited for a spare about to park
+  bound_wait_max_ns: int64;  // the longest of those waits
 }
 ```
 
 counters from alph_node_stats.
-
-```text
-spawned           actors started since the node started
-crashed           crashes that ended an actor
-healed            crashes a medic repaired
-rehomed           wakes that moved an actor to its sender's scheduler
-rescued           schedulers the watchdog woke or activated for stuck work
-io_demoted        handles watched one-shot since alph_io_fd took their fd
-refused           requests refused at once with ALPH_BUSY
-yields            actor runs cut short after ALPH_RUN_NS, with mail left
-isolated          actors cut short twice and moved to a scheduler of their own
-stolen            actors an idle scheduler took from another's queue
-moves_held        optional moves refused by flap damping
-io_hup_rearms     arms answered at once with an already reported hang-up or error
-timers_heaped     timers no lane took, which went to the timer heap
-isolate_no_spare  isolations wanted with no spare scheduler
-bound_waits       bound spawns that waited for a spare about to park
-bound_wait_max_ns the longest of those waits
-mem_purged        bytes of actor-heap memory returned to the system
-timers_handed     times a scheduler handed its timers to scheduler 0
-```
 
 ### `AlphNode`
 
@@ -729,7 +591,7 @@ export struct AlphNode {
   // bound schedulers whose actor exited, threads parked for the next one
   bound_spare: int64;
   bound_dead: int64;    // bound schedulers whose thread ended, not yet joined
-  // bound schedulers whose thread ended; kept with their descriptors, never freed
+  // bound schedulers whose thread ended. kept with their descriptors, never freed
   bound_cold: int64;
   bound_unjoined: int64; // cold ones not yet joined
   bound_live: int64;
@@ -744,12 +606,12 @@ export struct AlphNode {
   bound_peak_at: int64;
   mem_decay: int64;     // AlphConfig.mem_decay_ms in 100 ms epochs, 0 never
   purge_at: int64;
-  // unowned lane blocks, chained by their first word; never freed
+  // unowned lane blocks, chained by their first word. never freed
   lane_pool: int64;
   lane_pool_lock: int64;
   sysmon: AlphThread;
   sysmon_handle: int64;
-  sysmon_word: int64;   // futex word it sleeps on; bumped to wake it
+  sysmon_word: int64;   // futex word it sleeps on, bumped to wake it
   // 1 while it sleeps long because nothing ran
   sysmon_idle: int64;
   bound_lock: int64;
@@ -773,7 +635,7 @@ export struct AlphNode {
   hungry: int64;
   spinners: int64;
   max_spinners: int64;
-  // schedulers below active take new work; the rest drain and sleep
+  // schedulers below active take new work. the rest drain and sleep
   active: int64;
   balance_at: int64;    // next load check (ns)
   balance_lock: int64;
@@ -783,7 +645,7 @@ export struct AlphNode {
   low_max: int64;
   rise_at: int64;       // last activation by a busy scheduler (ns)
   shed: int64;
-  // unused; moves are counted per scheduler
+  // unused. moves are counted per scheduler
   rehomed: int64;
   moves_other: int64;   // moves made from a non-scheduler thread
   rescued: int64;
@@ -803,31 +665,24 @@ export struct AlphNode {
 }
 ```
 
-a node: start it with alph_node_start; it must not move until alph_node_wait
+a node: start it with alph_node_start. it must not move until alph_node_wait
 returns.
 
 ### `AlphCtx`
 
 ```mettle
 export struct AlphCtx {
-  self: int64;
-  state: rawptr;
-  state_size: int64;
-  node: AlphNode*;
+  self: int64;  // this actor's pid
+  state: rawptr;  // this actor's state block. cast it to your state type
+  state_size: int64;  // size of state in bytes
+  node: AlphNode*;  // for the alph_node_ functions
   proc: int64;
   sched: int64;
   stop_reason: int64;
 }
 ```
 
-what a handler gets besides the message; valid until the handler returns.
-
-```text
-self        this actor's pid
-state       this actor's state block; cast it to your state type
-state_size  its size in bytes
-node        the node, for the alph_node_ functions
-```
+what a handler gets besides the message. valid until the handler returns.
 
 ### `alph_send`
 
@@ -835,9 +690,8 @@ node        the node, for the alph_node_ functions
 export fn alph_send(ctx: AlphCtx*, to: int64, tag: int64, arg: int64) -> int64
 ```
 
-sends a tag (yours start at ALPH_TAG_USER) and one word arg to actor to.
-returns ALPH_SENT, or ALPH_FULL or ALPH_GONE with nothing sent. messages from
-one sender arrive in order.
+sends a tag (yours start at ALPH_TAG_USER) and one word arg to actor to. messages from one sender
+arrive in order. returns ALPH_SENT, or ALPH_FULL or ALPH_GONE with nothing sent.
 
 ### `alph_send_value`
 
@@ -845,9 +699,8 @@ one sender arrive in order.
 export fn alph_send_value<T>(ctx: AlphCtx*, to: int64, tag: int64, value: T*) -> int64
 ```
 
-sends a copy of one T as the payload, read with alph_msg_value<T>. returns as
-alph_send, plus ALPH_NOMEM when a payload over ALPH_INLINE bytes cannot be
-allocated.
+sends a copy of one T as the payload, read with alph_msg_value<T>. returns as alph_send, plus
+ALPH_NOMEM when a payload over ALPH_INLINE bytes cannot be allocated.
 
 ### `alph_send_bytes`
 
@@ -865,7 +718,7 @@ alph_send_value.
 export fn alph_node_send(node: AlphNode*, to: int64, tag: int64, arg: int64) -> int64
 ```
 
-as alph_send, from outside the node; m->from is 0.
+as alph_send, from outside the node. m->from is 0.
 
 ### `alph_node_send_value`
 
@@ -899,20 +752,8 @@ export fn alph_request(ctx: AlphCtx*, to: int64, tag: int64, arg: int64,
                        timeout_ms: int64) -> int64
 ```
 
-sends a request whose answer comes back with the same ref. timeout_ms is the
-wait for the reply, 0 for ever. returns the ref (above 0), ALPH_FULL or
-ALPH_NOMEM when not sent, or ALPH_BUSY when the server sheds load
-(alph_mailbox_shed). after a ref, exactly one of these arrives with it:
-
-```text
-the reply           tag and payload as the server sent them
-ALPH_TAG_DOWN       the server exited first, or was gone; arg = its reason
-ALPH_TAG_TIMEOUT    no reply within timeout_ms; arg = the server
-ALPH_TAG_BUSY       the server shed it unhandled for waiting too long
-```
-
-anything later for that ref is dropped. alph_demonitor(ctx, ref) abandons the
-request. the server answers with alph_reply.
+sends a request, answered by alph_reply. returns its ref, or ALPH_FULL, ALPH_NOMEM or ALPH_BUSY.
+timeout_ms 0 waits for ever. then one reply, ALPH_TAG_DOWN, _TIMEOUT or _BUSY comes with the ref.
 
 ### `alph_request_at`
 
@@ -922,7 +763,7 @@ export fn alph_request_at(ctx: AlphCtx*, to: int64, tag: int64, arg: int64, time
 ```
 
 as alph_request, for a request that arrived at sent_at (monotonic ns, as from
-alph_io_recv); a shedding server counts its wait from then.
+alph_io_recv). a shedding server counts its wait from then.
 
 ### `alph_request_value`
 
@@ -984,9 +825,8 @@ export fn alph_node_forward(node: AlphNode*, to: int64, from: int64, tag: int64,
                             ref: int64, flags: int64, data: rawptr, size: int64) -> int64
 ```
 
-posts a message as if from actor from, with another node's request or reply
-marks: flags is ALPH_MSG_FLAG_REQUEST, ALPH_MSG_FLAG_REPLY or 0; ref is the
-message's ref. for alph/net/dist.
+posts a message as if from actor from, with another node's request or reply marks. flags is
+ALPH_MSG_FLAG_REQUEST, ALPH_MSG_FLAG_REPLY or 0, ref the message's ref. for alph/net/dist.
 
 request and reply marks for m->flags and alph_node_forward.
 
@@ -1001,10 +841,8 @@ export const ALPH_MSG_FLAG_REPLY: int64 = 2;
 export fn alph_link(ctx: AlphCtx*, pid: int64)
 ```
 
-links this actor with pid both ways: when either exits with a reason other
-than ALPH_NORMAL, the other exits with it, or gets ALPH_TAG_EXIT if it traps
-exits. a gone pid counts as exited with ALPH_NOPROC. linking twice is one
-link.
+links this actor with pid both ways: when either exits with a reason other than ALPH_NORMAL, the
+other exits with it, or gets ALPH_TAG_EXIT if it traps exits. a gone pid exits with ALPH_NOPROC.
 
 ### `alph_unlink`
 
@@ -1012,7 +850,7 @@ link.
 export fn alph_unlink(ctx: AlphCtx*, pid: int64)
 ```
 
-removes the link with pid, both ways; does nothing if there is none.
+removes the link with pid, both ways. does nothing if there is none.
 
 ### `alph_monitor`
 
@@ -1020,9 +858,8 @@ removes the link with pid, both ways; does nothing if there is none.
 export fn alph_monitor(ctx: AlphCtx*, pid: int64) -> int64
 ```
 
-watches pid one way. when it exits, ALPH_TAG_DOWN arrives with the returned
-ref and the exit reason in arg (ALPH_NOPROC if already gone). each call makes
-a separate monitor.
+watches pid one way. when it exits, ALPH_TAG_DOWN arrives with the returned ref and the exit
+reason in arg (ALPH_NOPROC if already gone). each call makes a separate monitor.
 
 ### `alph_monitors_held`
 
@@ -1039,7 +876,7 @@ not yet answered.
 export fn alph_demonitor(ctx: AlphCtx*, ref: int64)
 ```
 
-stops a monitor (ref from alph_monitor); a DOWN already on its way is dropped.
+stops a monitor (ref from alph_monitor). a DOWN already on its way is dropped.
 
 ### `alph_trap_exits`
 
@@ -1047,9 +884,8 @@ stops a monitor (ref from alph_monitor); a DOWN already on its way is dropped.
 export fn alph_trap_exits(ctx: AlphCtx*, on: bool)
 ```
 
-with on, exits of linked actors arrive as ALPH_TAG_EXIT messages (from = the
-linked actor, arg = its reason) and do not end this actor; kills still do.
-off by default.
+with on, exits of linked actors arrive as ALPH_TAG_EXIT messages and do not end this actor. kills
+still do. off by default.
 
 ### `alph_exit_signal`
 
@@ -1057,10 +893,8 @@ off by default.
 export fn alph_exit_signal(ctx: AlphCtx*, pid: int64, reason: int64)
 ```
 
-sends an exit signal to pid, as erlang:exit/2. the target exits with reason,
-or gets ALPH_TAG_EXIT if it traps exits. ALPH_KILL cannot be trapped (the
-target exits with ALPH_KILLED). a target that does not trap ignores
-ALPH_NORMAL.
+sends an exit signal to pid, as erlang:exit/2. the target exits with reason, or gets
+ALPH_TAG_EXIT if trapping. ALPH_KILL cannot be trapped. ALPH_NORMAL is ignored unless trapped.
 
 ### `alph_node_exit_signal`
 
@@ -1068,7 +902,7 @@ ALPH_NORMAL.
 export fn alph_node_exit_signal(node: AlphNode*, pid: int64, reason: int64)
 ```
 
-as alph_exit_signal, from outside the node; the message's from is 0.
+as alph_exit_signal, from outside the node. the message's from is 0.
 
 ### `alph_stop`
 
@@ -1076,7 +910,7 @@ as alph_exit_signal, from outside the node; the message's from is 0.
 export fn alph_stop(ctx: AlphCtx*, reason: int64) -> int64
 ```
 
-ends this actor once the handler returns: `return alph_stop(ctx, reason);`.
+ends this actor once the handler returns `alph_stop(ctx, reason)`.
 links and monitors see reason. returns ALPH_STOP.
 
 ### `alph_exit_now`
@@ -1085,9 +919,8 @@ links and monitors see reason. returns ALPH_STOP.
 export fn alph_exit_now(reason: int64)
 ```
 
-ends the running actor at once from any call depth in its handler, as if the
-handler returned alph_stop(reason). frames between are abandoned and their
-defers do not run. does nothing outside a handler.
+ends the running actor at once from any call depth, as if the handler returned alph_stop(reason).
+frames between are abandoned and their defers do not run. does nothing outside a handler.
 
 ### `alph_parent`
 
@@ -1104,7 +937,7 @@ export fn alph_mailbox_limit(ctx: AlphCtx*, limit: int64)
 ```
 
 sets the messages the mailbox holds before senders get ALPH_FULL, replacing
-AlphConfig.mailbox_size; queued messages stay. limit is at least 1.
+AlphConfig.mailbox_size. queued messages stay. limit is at least 1.
 
 ### `alph_on_exit`
 
@@ -1112,10 +945,8 @@ AlphConfig.mailbox_size; queued messages stay. limit is at least 1.
 export fn alph_on_exit(ctx: AlphCtx*, hook: fn(AlphCtx*, int64) -> int64 with alloc, syscall, asm)
 ```
 
-sets a hook run once when this actor exits, before links and monitors are
-told, on every exit (crashes included) except ALPH_KILL and a medic giving up
-on its patient. it gets a ctx with the actor's state and the exit reason; a
-crash inside it ends only the hook. setting it again replaces it.
+sets a hook run once when this actor exits, before links and monitors are told, on every exit
+(crashes too) except ALPH_KILL and a medic giving up. a crash in it ends only the hook.
 
 ### `alph_continue`
 
@@ -1124,7 +955,7 @@ export fn alph_continue(ctx: AlphCtx*, tag: int64, arg: int64)
 ```
 
 delivers tag and arg to this actor before any message in its mailbox, as
-otp's handle_continue; signals (exits, timers) may still come first.
+otp's handle_continue. signals (exits, timers) may still come first.
 
 ### `alph_mailbox_shed`
 
@@ -1132,13 +963,8 @@ otp's handle_continue; signals (exits, timers) may still come first.
 export fn alph_mailbox_shed(ctx: AlphCtx*, target_us: int64, interval_us: int64)
 ```
 
-sheds requests by waiting time (adaptive codel): once requests have waited
-over target_us for interval_us with the queue never emptying, each one still
-over target is dropped and answered at once with ALPH_TAG_BUSY (ref = the
-request's, arg = wait in us). alph_request to a dropping server returns
-ALPH_BUSY unsent. replies, DOWN, TIMEOUT, EXIT and plain sends are not shed
-(see alph_mailbox_shed_casts). while on, senders stamp messages, one clock
-read per send. target_us 0 turns it off.
+sheds requests that waited over target_us for interval_us with the queue never emptying (codel),
+answering ALPH_TAG_BUSY. casts are not shed (see alph_mailbox_shed_casts). target_us 0 is off.
 
 ### `alph_mailbox_shed_casts`
 
@@ -1147,7 +973,7 @@ export fn alph_mailbox_shed_casts(ctx: AlphCtx*, on: bool)
 ```
 
 with on, alph_mailbox_shed also drops plain user messages that waited too
-long; for traffic that tolerates loss, such as telemetry. off by default.
+long. for traffic that tolerates loss, such as telemetry. off by default.
 
 ### `alph_send_after`
 
@@ -1164,9 +990,8 @@ and is never dropped for a full mailbox.
 export fn alph_start_timer(ctx: AlphCtx*, ms: int64, tag: int64, arg: int64) -> int64
 ```
 
-starts a timer for this actor: after ms milliseconds a message with tag and
-arg arrives, with the returned value as its ref, unless alph_cancel_timer
-runs first.
+starts a timer for this actor: after ms milliseconds a message with tag and arg arrives, with the
+returned value as its ref, unless alph_cancel_timer runs first.
 
 ### `alph_cancel_timer`
 
@@ -1183,9 +1008,8 @@ already due.
 export fn alph_alloc(ctx: AlphCtx*, size: int64) -> rawptr
 ```
 
-allocates size bytes from this actor's heap: 16-byte aligned, not zeroed,
-unlocked, freed on exit even after a crash. returns 0 past
-AlphConfig.heap_limit or when memory ran out.
+allocates size bytes from this actor's heap: 16-byte aligned, not zeroed, unlocked, freed on exit
+even after a crash. returns 0 past AlphConfig.heap_limit or when memory ran out.
 
 ### `alph_free`
 
@@ -1193,7 +1017,7 @@ AlphConfig.heap_limit or when memory ran out.
 export fn alph_free(ctx: AlphCtx*, ptr: rawptr)
 ```
 
-frees memory from alph_alloc or alph_realloc; freeing 0 does nothing.
+frees memory from alph_alloc or alph_realloc. freeing 0 does nothing.
 
 ### `alph_realloc`
 
@@ -1201,9 +1025,8 @@ frees memory from alph_alloc or alph_realloc; freeing 0 does nothing.
 export fn alph_realloc(ctx: AlphCtx*, ptr: rawptr, size: int64) -> rawptr
 ```
 
-resizes memory from alph_alloc, keeping contents up to the smaller size; ptr
-0 allocates. returns the new address, which may differ, or 0 with ptr
-unchanged when there is no room.
+resizes memory from alph_alloc, keeping contents up to the smaller size. ptr 0 allocates. returns
+the new address, which may differ, or 0 with ptr unchanged when there is no room.
 
 ### `alph_scratch`
 
@@ -1229,25 +1052,15 @@ export fn alph_spawn(ctx: AlphCtx*, flags: int64,
                      handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
-spawns an actor with no state.
-
-```text
-flags    0, or any of ALPH_LINK, ALPH_MONITOR and ALPH_BOUND. link and
-         monitor exist before the new actor runs, so a crash in its INIT
-         reaches the caller; its DOWN has from = the new pid. ALPH_BOUND
-         gives it a thread of its own, so its handler may block.
-handler  its handler; its first message is ALPH_TAG_INIT
-```
-
-returns the new pid, or 0 when the node is full (max_actors) or out of
-memory.
+spawns an actor with no state. link and monitor flags take effect before it runs, so a crash in
+its INIT reaches the caller. returns the new pid, or 0 when the node is full or out of memory.
 
 ### `alph_spawn_value`
 
 ```mettle
 export fn alph_spawn_value<T>(
-    ctx: AlphCtx*, flags: int64, state: T*,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, flags: int64, state: T*,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_spawn, with a copy of *state as the state (read as (T*)ctx->state).
@@ -1256,8 +1069,8 @@ as alph_spawn, with a copy of *state as the state (read as (T*)ctx->state).
 
 ```mettle
 export fn alph_spawn_bytes(
-    ctx: AlphCtx*, flags: int64, state: rawptr, size: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, flags: int64, state: rawptr, size: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_spawn, with a copy of size bytes at state as the state.
@@ -1266,8 +1079,8 @@ as alph_spawn, with a copy of size bytes at state as the state.
 
 ```mettle
 export fn alph_spawn_bytes_arg(
-    ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, flags: int64, state: rawptr, size: int64, arg: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_spawn_bytes, with arg in the INIT message: supervisors pass the number
@@ -1277,8 +1090,8 @@ of earlier starts.
 
 ```mettle
 export fn alph_node_spawn(
-    node: AlphNode*, flags: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  node: AlphNode*, flags: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 spawns an actor with no state from outside the node: no parent, INIT from 0,
@@ -1288,8 +1101,8 @@ no links. flags is 0 or ALPH_BOUND. returns the pid, or 0.
 
 ```mettle
 export fn alph_node_spawn_value<T>(
-    node: AlphNode*, flags: int64, state: T*,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  node: AlphNode*, flags: int64, state: T*,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_node_spawn, with a copy of *state as the state.
@@ -1298,8 +1111,8 @@ as alph_node_spawn, with a copy of *state as the state.
 
 ```mettle
 export fn alph_node_spawn_bytes(
-    node: AlphNode*, flags: int64, state: rawptr, size: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  node: AlphNode*, flags: int64, state: rawptr, size: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_node_spawn, with a copy of size bytes at state as the state.
@@ -1310,17 +1123,8 @@ as alph_node_spawn, with a copy of size bytes at state as the state.
 export fn alph_node_reg_new(node: AlphNode*, kind: int64) -> int64
 ```
 
-makes a registry of keys held by actors, each holder with a value. handler
-lookups take no lock; a holder's keys drop when it exits, before its links
-and monitors are told.
-
-```text
-kind  ALPH_REG_UNIQUE: a key has at most one holder (names, sessions);
-      ALPH_REG_DUPLICATE: any number (subscribers, roles)
-```
-
-returns the registry, which lives as long as the node, or 0 when out of
-memory.
+makes a key registry. a holder's keys drop when it exits, before its links and monitors are told.
+returns the registry, which lives as long as the node, or 0 when out of memory.
 
 ### `alph_reg_register`
 
@@ -1328,10 +1132,8 @@ memory.
 export fn alph_reg_register(ctx: AlphCtx*, reg: int64, key: string, value: int64) -> bool
 ```
 
-registers key for the calling actor with value in reg (key copied). a unique
-registry refuses a key another live actor holds; a duplicate one adds an
-entry per call. returns false when the key is taken or empty, or memory ran
-out.
+registers key (copied) with value in reg for this actor. a duplicate registry adds an entry per
+call. returns false when key is empty, a unique registry already holds it, or memory ran out.
 
 ### `alph_reg_unregister`
 
@@ -1347,7 +1149,7 @@ drops every entry the calling actor holds for key in reg.
 export fn alph_reg_update(ctx: AlphCtx*, reg: int64, key: string, value: int64) -> bool
 ```
 
-sets the value of every entry the calling actor holds for key in reg; false
+sets the value of every entry the calling actor holds for key in reg. false
 when it holds none.
 
 ### `alph_reg_lookup`
@@ -1358,7 +1160,7 @@ export fn alph_reg_lookup(ctx: AlphCtx*, reg: int64, key: string, out: AlphRegEn
 ```
 
 copies up to cap holders of key in reg into out and returns how many exist,
-possibly more than cap. takes no lock; a holder may exit at any time.
+possibly more than cap. takes no lock. a holder may exit at any time.
 
 ### `alph_reg_whereis`
 
@@ -1385,9 +1187,8 @@ export fn alph_reg_dispatch(ctx: AlphCtx*, reg: int64, key: string, mask: int64,
                             arg: int64) -> int64
 ```
 
-as alph_reg_send, but only to holders whose value has a bit of mask set (mask
--1 reaches every holder). returns how many got it, or ALPH_GONE when none
-did.
+as alph_reg_send, but only to holders whose value has a bit of mask set (mask -1 reaches every
+holder). returns how many got it, or ALPH_GONE when none did.
 
 ### `alph_node_reg_count`
 
@@ -1395,7 +1196,7 @@ did.
 export fn alph_node_reg_count(node: AlphNode*, reg: int64) -> int64
 ```
 
-entries in reg, one per holder per key; approximate while actors come and go.
+entries in reg, one per holder per key. approximate while actors come and go.
 
 ### `alph_register`
 
@@ -1403,9 +1204,8 @@ entries in reg, one per holder per key; approximate while actors come and go.
 export fn alph_register(ctx: AlphCtx*, name: string) -> bool
 ```
 
-registers name (copied) for the calling actor, which may hold several. dropped
-on exit or by alph_unregister. returns false when another live actor holds
-the name, name is empty, or memory ran out.
+registers name (copied) for the calling actor, which may hold several. it drops on exit or
+alph_unregister. returns false if another actor holds it, name is empty, or memory ran out.
 
 ### `alph_unregister`
 
@@ -1430,7 +1230,7 @@ then returns ALPH_GONE.
 export fn alph_whereis(ctx: AlphCtx*, name: string) -> int64
 ```
 
-as alph_node_whereis, but from a handler; takes no lock.
+as alph_node_whereis, but from a handler. takes no lock.
 
 ### `alph_group_join`
 
@@ -1438,9 +1238,8 @@ as alph_node_whereis, but from a handler; takes no lock.
 export fn alph_group_join(ctx: AlphCtx*, group: string) -> bool
 ```
 
-adds the calling actor to group, creating it if needed (name copied). it
-leaves on exit or by alph_group_leave; an empty group is removed. returns
-false when group is empty or memory ran out.
+adds the calling actor to group, creating it if needed (name copied). it leaves on exit or by
+alph_group_leave. an empty group is removed. returns false when group is empty or memory ran out.
 
 ### `alph_group_leave`
 
@@ -1448,7 +1247,7 @@ false when group is empty or memory ran out.
 export fn alph_group_leave(ctx: AlphCtx*, group: string)
 ```
 
-takes the calling actor out of group; does nothing if it is not a member.
+takes the calling actor out of group. does nothing if it is not a member.
 
 ### `alph_node_group_size`
 
@@ -1456,7 +1255,7 @@ takes the calling actor out of group; does nothing if it is not a member.
 export fn alph_node_group_size(node: AlphNode*, group: string) -> int64
 ```
 
-actors in group; 0 if there is no such group.
+actors in group. 0 if there is no such group.
 
 ### `alph_node_group_send`
 
@@ -1464,9 +1263,8 @@ actors in group; 0 if there is no such group.
 export fn alph_node_group_send(node: AlphNode*, group: string, tag: int64, arg: int64) -> int64
 ```
 
-sends a tag and one word to every member of group from outside the node (from
-= 0). returns how many got it; members with a full mailbox or gone are
-skipped.
+sends a tag and one word to every member of group from outside the node (from = 0). returns how
+many got it. members with a full mailbox or gone are skipped.
 
 ### `alph_group_send`
 
@@ -1475,7 +1273,7 @@ export fn alph_group_send(ctx: AlphCtx*, group: string, tag: int64, arg: int64) 
 ```
 
 sends a tag and one word to every member of group, the caller included.
-returns how many got it; members with a full mailbox or gone are skipped.
+returns how many got it. members with a full mailbox or gone are skipped.
 
 ### `alph_group_send_value`
 
@@ -1500,10 +1298,8 @@ as alph_group_send, with size bytes at data copied for each member.
 export fn alph_io_open(ctx: AlphCtx*, fd: int64) -> int64
 ```
 
-makes the calling actor the owner of fd: non-blocking, closed when the actor
-exits (crashes included) unless closed or given away. a file epoll cannot
-watch is owned too, but alph_io_arm refuses it. returns the handle (above 0),
-a negative errno for an invalid fd, or ALPH_NOMEM when max_handles are open.
+makes this actor own fd, non-blocking, closed on exit (crashes too) unless closed or given away.
+returns the handle (above 0), a negative errno for a bad fd, or ALPH_NOMEM at max_handles.
 
 ### `alph_io_arm`
 
@@ -1511,12 +1307,8 @@ a negative errno for an invalid fd, or ALPH_NOMEM when max_handles are open.
 export fn alph_io_arm(ctx: AlphCtx*, h: int64, events: int64) -> int64
 ```
 
-asks for one ALPH_TAG_IO message when handle h is next ready for events
-(ALPH_IO_IN, ALPH_IO_OUT or both): ref is h, arg is what is ready, possibly
-with ALPH_IO_ERR or ALPH_IO_HUP. one message disarms every direction, so arm
-again after each. readiness that arrived while unarmed is reported at once,
-so a read may then return ALPH_IO_AGAIN. returns 0, -9 when h is not owned, or
--1 when h cannot be watched (a regular file).
+asks for one ALPH_TAG_IO when h is ready for events, then disarms: arm again after each. a read
+may still return ALPH_IO_AGAIN. returns 0, -9 if h is not owned, -1 for a regular file.
 
 ### `alph_io_read`
 
@@ -1524,9 +1316,8 @@ so a read may then return ALPH_IO_AGAIN. returns 0, -9 when h is not owned, or
 export fn alph_io_read(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64) -> int64
 ```
 
-reads up to size bytes from h into buf without blocking. returns the count, 0
-at end of stream, ALPH_IO_AGAIN (arm ALPH_IO_IN and retry), or a negative
-errno (-9 when h is not owned).
+reads up to size bytes from h into buf without blocking. returns the count, 0 at end of stream,
+ALPH_IO_AGAIN (arm ALPH_IO_IN and retry), or a negative errno (-9 when h is not owned).
 
 ### `alph_io_stamps`
 
@@ -1534,7 +1325,7 @@ errno (-9 when h is not owned).
 export fn alph_io_stamps(ctx: AlphCtx*, h: int64, on: bool) -> int64
 ```
 
-turns kernel arrival stamps on or off for socket handle h (see alph_io_recv);
+turns kernel arrival stamps on or off for socket handle h (see alph_io_recv).
 on costs a clock read per packet host-wide. returns 0 or a negative errno.
 
 ### `alph_io_recv`
@@ -1544,9 +1335,8 @@ export fn alph_io_recv(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64, from_n
                        to_ns: int64*) -> int64
 ```
 
-as alph_io_read, and reports when the bytes arrived: all between *from_ns and
-*to_ns (monotonic ns, as alph_now_ns). *to_ns is the kernel stamp of the last
-packet read. without alph_io_stamps both are the call time.
+as alph_io_read, plus the arrival window in *from_ns and *to_ns (monotonic ns, as alph_now_ns):
+*to_ns is the kernel stamp of the last packet. without alph_io_stamps both are the call time.
 
 ### `alph_io_write`
 
@@ -1554,9 +1344,8 @@ packet read. without alph_io_stamps both are the call time.
 export fn alph_io_write(ctx: AlphCtx*, h: int64, buf: rawptr, size: int64) -> int64
 ```
 
-writes up to size bytes from buf to h without blocking. returns the count,
-possibly under size, ALPH_IO_AGAIN (arm ALPH_IO_OUT and retry), or a negative
-errno.
+writes up to size bytes from buf to h without blocking. returns the count, possibly under size,
+ALPH_IO_AGAIN (arm ALPH_IO_OUT and retry), or a negative errno.
 
 ### `alph_io_close`
 
@@ -1564,7 +1353,7 @@ errno.
 export fn alph_io_close(ctx: AlphCtx*, h: int64)
 ```
 
-closes handle h and its descriptor; does nothing when this actor does not own
+closes handle h and its descriptor. does nothing when this actor does not own
 h.
 
 ### `alph_io_fd`
@@ -1573,9 +1362,8 @@ h.
 export fn alph_io_fd(ctx: AlphCtx*, h: int64) -> int64
 ```
 
-the descriptor behind handle h, or -9 when this actor does not own h. close h
-with alph_io_close, not the descriptor. h is then watched one-shot (a system
-call per alph_io_arm), counted as io_demoted in alph_node_stats.
+the descriptor behind handle h, or -9 when this actor does not own h. h is then watched one-shot
+(a system call per alph_io_arm, counted as io_demoted). close h with alph_io_close.
 
 ### `alph_io_give`
 
@@ -1583,10 +1371,8 @@ call per alph_io_arm), counted as io_demoted in alph_node_stats.
 export fn alph_io_give(ctx: AlphCtx*, h: int64, to: int64) -> int64
 ```
 
-hands handle h to actor `to`, which gets ALPH_TAG_IO_GIVEN (ref = h, from =
-this actor) and must arm it again. if `to` exits before taking it, h is
-closed. returns ALPH_SENT, ALPH_GONE when `to` has exited (h stays), or -9
-when this actor does not own h.
+hands h to actor `to`, who gets ALPH_TAG_IO_GIVEN and must arm it. h closes if `to` exits before
+taking it. returns ALPH_SENT, ALPH_GONE when `to` exited (h stays), or -9 if h is not owned.
 
 ### `alph_io_error`
 
@@ -1594,7 +1380,7 @@ when this actor does not own h.
 export fn alph_io_error(ctx: AlphCtx*, h: int64) -> int64
 ```
 
-the pending error on a socket handle; after a connect reports ALPH_IO_OUT, 0
+the pending error on a socket handle. after a connect reports ALPH_IO_OUT, 0
 means connected. returns a positive errno, 0, or -9 when h is not owned.
 
 ### `alph_ip4`
@@ -1612,17 +1398,8 @@ export fn alph_tcp_listen(ctx: AlphCtx*, ip4: int64, port: int64, backlog: int64
                           flags: int64) -> int64
 ```
 
-opens a tcp listener owned by the calling actor.
-
-```text
-ip4      address to listen on: alph_ip4(0, 0, 0, 0) for all
-port     port, or 0 to let the system pick (see alph_tcp_port)
-flags    0, or ALPH_TCP_REUSEPORT so several actors can listen on one port
-```
-
-arm it with ALPH_IO_IN; on ALPH_TAG_IO call alph_tcp_accept until
-ALPH_IO_AGAIN, then arm again. returns the handle, or a negative errno (-98
-for an address in use).
+opens a tcp listener owned by the caller. port 0 picks any. arm it with ALPH_IO_IN and call
+alph_tcp_accept on each ALPH_TAG_IO until ALPH_IO_AGAIN. returns the handle, or a negative errno.
 
 ### `alph_tcp_accept`
 
@@ -1639,9 +1416,8 @@ owned by the caller, ALPH_IO_AGAIN when none waits, or a negative errno.
 export fn alph_tcp_connect(ctx: AlphCtx*, ip4: int64, port: int64) -> int64
 ```
 
-starts connecting to ip4:port and returns the handle at once: arm
-ALPH_IO_OUT; alph_io_error is 0 once connected. returns a negative errno on
-immediate failure.
+starts connecting to ip4:port and returns the handle at once: arm ALPH_IO_OUT. alph_io_error is 0
+once connected. returns a negative errno on immediate failure.
 
 ### `alph_tcp_port`
 
@@ -1667,7 +1443,7 @@ the address of the other end of a connected tcp handle: *ip4 (host order) and
 export fn alph_tcp_local(ctx: AlphCtx*, h: int64, ip4: int64*, port: int64*) -> int64
 ```
 
-the local address of a tcp handle, as alph_tcp_peer; 0 or a negative errno.
+the local address of a tcp handle, as alph_tcp_peer. 0 or a negative errno.
 
 ### `alph_tcp_nodelay`
 
@@ -1675,7 +1451,7 @@ the local address of a tcp handle, as alph_tcp_peer; 0 or a negative errno.
 export fn alph_tcp_nodelay(ctx: AlphCtx*, h: int64, on: bool) -> int64
 ```
 
-disables nagle's algorithm (on true) for a tcp handle; 0 or a negative errno.
+disables nagle's algorithm (on true) for a tcp handle. 0 or a negative errno.
 
 ### `AlphOutq`
 
@@ -1690,15 +1466,14 @@ export struct AlphOutq {
   h: int64;
   held: int64;
   listed: int64;
-  // len when the current handler started; after a crash only earlier bytes are
+  // len when the current handler started. after a crash only earlier bytes are
   // trusted
   mark: int64;
 }
 ```
 
-an output queue of bytes waiting for a handle, in the actor's heap. keep it in
-the actor's state and start it with alph_outq_init; past limit bytes
-alph_outq_push returns ALPH_FULL.
+an output queue of bytes waiting for a handle, in the actor's heap. keep it in the actor's state
+and start it with alph_outq_init. past limit bytes alph_outq_push returns ALPH_FULL.
 
 ### `alph_outq_init`
 
@@ -1715,12 +1490,8 @@ export fn alph_outq_send(ctx: AlphCtx*, q: AlphOutq*, h: int64, data: rawptr,
                          size: int64) -> int64
 ```
 
-queues size bytes at data for handle h and writes them when the run ends,
-batched with other sends through q. writes early at ALPH_OUTQ_HOLD_BYTES or
-ALPH_OUTQ_HOLD_SENDS held, and before h is closed or given away. after a
-crash, earlier handlers' bytes are written and the crashing handler's are
-dropped as possibly corrupt. returns ALPH_SENT, ALPH_FULL (nothing queued),
-ALPH_NOMEM, or a negative errno from an early write.
+queues size bytes for h, written at the end of the run. a crashing handler's bytes are dropped as
+possibly corrupt. returns ALPH_SENT, ALPH_FULL, ALPH_NOMEM, or the errno of an early write.
 
 ### `alph_outq_pending`
 
@@ -1745,9 +1516,8 @@ that would pass the limit (nothing queued), or ALPH_NOMEM.
 export fn alph_outq_flush(ctx: AlphCtx*, q: AlphOutq*, h: int64) -> int64
 ```
 
-writes q to handle h until the socket stops accepting, then arms h for
-ALPH_IO_OUT; flush again on the next ALPH_TAG_IO. returns the bytes still
-waiting, 0 when all went out, or a negative errno.
+writes q to h until the socket stops accepting, then arms h for ALPH_IO_OUT. flush again on the
+next ALPH_TAG_IO. returns the bytes still waiting, 0 when all went out, or a negative errno.
 
 ### `alph_outq_free`
 
@@ -1757,53 +1527,34 @@ export fn alph_outq_free(ctx: AlphCtx*, q: AlphOutq*)
 
 frees q's buffer, leaving q empty.
 
-flags for AlphProcSpec.flags. an unpiped stream goes to spec.log if set, else
-to /dev/null with QUIET, else is inherited; stdin never goes to the log.
-
-```text
-ALPH_PROC_IN          pipe stdin
-ALPH_PROC_OUT         pipe stdout
-ALPH_PROC_ERR         pipe stderr
-ALPH_PROC_MERGE       stderr into the stdout pipe; needs ALPH_PROC_OUT
-ALPH_PROC_QUIET       unpiped streams go to /dev/null
-ALPH_PROC_KEEP_GROUP  stay in the node's process group
-```
+flags for AlphProcSpec.flags. an unpiped stream goes to spec.log if set, else to /dev/null with
+QUIET, else is inherited. stdin never goes to the log.
 
 ```mettle
-export const ALPH_PROC_IN: int64 = 1;
-export const ALPH_PROC_OUT: int64 = 2;
-export const ALPH_PROC_ERR: int64 = 4;
-export const ALPH_PROC_MERGE: int64 = 8;
-export const ALPH_PROC_QUIET: int64 = 16;
-export const ALPH_PROC_KEEP_GROUP: int64 = 32;
+export const ALPH_PROC_IN: int64 = 1;  // pipe stdin
+export const ALPH_PROC_OUT: int64 = 2;  // pipe stdout
+export const ALPH_PROC_ERR: int64 = 4;  // pipe stderr
+export const ALPH_PROC_MERGE: int64 = 8;  // stderr into the stdout pipe. needs ALPH_PROC_OUT
+export const ALPH_PROC_QUIET: int64 = 16;  // unpiped streams go to /dev/null
+export const ALPH_PROC_KEEP_GROUP: int64 = 32;  // stay in the node's process group
 ```
 
 ### `AlphProcSpec`
 
 ```mettle
 export struct AlphProcSpec {
-  argv: cstring*;
-  envp: cstring*;
-  cwd: cstring;
-  log: cstring;
+  argv: cstring*;  // program and arguments, ending with 0. searched in PATH without a slash
+  envp: cstring*;  // environment, ending with 0. 0 for this process's own
+  cwd: cstring;  // working directory. 0 for the node's
+  log: cstring;  // file for unpiped stdout and stderr, created or emptied (mode 0644). 0 for none
   flags: int64;
-  stdin_h: int64;
-  stdout_h: int64;
-  stderr_h: int64;
+  stdin_h: int64;  // out: handle for piped stdin, or 0
+  stdout_h: int64;  // out: handle for piped stdout, or 0
+  stderr_h: int64;  // out: handle for piped stderr, or 0
 }
 ```
 
-what to run, for alph_proc_spawn, which fills the three handles.
-
-```text
-argv      program and arguments, ending with 0; PATH is searched when
-          argv[0] has no slash
-envp      environment, ending with 0; 0 for this process's own
-cwd       working directory; 0 for the node's
-log       file for unpiped stdout and stderr, created or emptied (mode
-          0644); 0 for none
-stdin_h, stdout_h, stderr_h  out: handles for the piped streams, or 0
-```
+what to run, for alph_proc_spawn, which fills the three handles. close the piped ones when done.
 
 ### `alph_proc_spawn`
 
@@ -1811,12 +1562,8 @@ stdin_h, stdout_h, stderr_h  out: handles for the piped streams, or 0
 export fn alph_proc_spawn(ctx: AlphCtx*, spec: AlphProcSpec*) -> int64
 ```
 
-starts a child owned by the caller, in its own process group (the node's with
-ALPH_PROC_KEEP_GROUP). its end arrives once as ALPH_TAG_PROC_EXIT (ref =
-handle, arg = exit code or 128 + signal, 127 if it could not run). closing
-the handle or the owner's exit kills it; close the piped stream handles when
-done. returns the handle, or a negative errno with nothing started: -2 not
-found, -22 empty argv, -12 out of memory or handles, or the log open's errno.
+starts a child, ending with ALPH_TAG_PROC_EXIT (arg 127 if it could not run). closing the handle
+or the caller's exit kills it. returns the handle, or a negative errno with nothing started.
 
 ### `alph_proc_kill`
 
@@ -1824,9 +1571,8 @@ found, -22 empty argv, -12 out of memory or handles, or the log open's errno.
 export fn alph_proc_kill(ctx: AlphCtx*, h: int64, sig: int64) -> int64
 ```
 
-sends os signal sig to the child's process group (the child alone with
-ALPH_PROC_KEEP_GROUP). returns 0, -9 when the caller does not own h, -3 when
-the child has ended, or another negative errno.
+sends os signal sig to the child's process group (the child alone with ALPH_PROC_KEEP_GROUP).
+returns 0, -9 when the caller does not own h, -3 if it ended, or another negative errno.
 
 ### `alph_proc_os_pid`
 
@@ -1841,16 +1587,12 @@ own h or the child is reaped.
 
 ```mettle
 export fn alph_spawn_medic(
-    ctx: AlphCtx*, state: rawptr, size: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, state: rawptr, size: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
-spawns the calling actor's medic, which gets ALPH_TAG_CRASHED (from =
-patient, arg = reason) and answers with alph_patient_resume, _reset or _fail.
-the crashed patient is held with its pid, links, mailbox (still accepting)
-and the state the crash left, which may be corrupt. only _fail makes the
-crash visible to links, monitors and supervisors. state is copied; a live
-medic is kept. returns its pid, or 0.
+spawns the caller's medic, which answers ALPH_TAG_CRASHED with alph_patient_resume, _reset or
+_fail. the patient's state may be corrupt. a live medic is kept. returns the medic's pid, or 0.
 
 ### `alph_patient_state`
 
@@ -1858,7 +1600,7 @@ medic is kept. returns its pid, or 0.
 export fn alph_patient_state(ctx: AlphCtx*, pid: int64, size: int64*) -> rawptr
 ```
 
-for a medic: the crashed patient's state, which it may change; *size gets its
+for a medic: the crashed patient's state, which it may change. *size gets its
 size. valid until resume, reset or fail. 0 if pid is not its patient.
 
 ### `alph_patient_message`
@@ -1876,7 +1618,7 @@ fail. 0 if pid is not its patient.
 export fn alph_patient_resume(ctx: AlphCtx*, pid: int64, retry: bool) -> bool
 ```
 
-for a medic: lets the patient continue with its state; with retry the message
+for a medic: the patient goes on with its state. with retry the message
 it crashed on is handled again, else dropped. false if pid is not its patient.
 
 ### `alph_patient_reset`
@@ -1885,10 +1627,8 @@ it crashed on is handled again, else dropped. false if pid is not its patient.
 export fn alph_patient_reset(ctx: AlphCtx*, pid: int64, state: rawptr, size: int64) -> bool
 ```
 
-for a medic: restarts the patient from a copy of size bytes at state: heap
-emptied, INIT again, pid, links, monitors and mailbox kept. it exits with
-ALPH_CRASHED if the state exceeds its heap limit. false if pid is not its
-patient.
+restarts pid from a copy of size bytes at state: empty heap, INIT again, links and mailbox kept.
+it exits with ALPH_CRASHED if state exceeds its heap limit. false if pid is not its patient.
 
 ### `alph_patient_fail`
 
@@ -1905,10 +1645,8 @@ supervisor see. false if pid is not its patient.
 export fn alph_node_shutdown(node: AlphNode*, deadline_ms: int64, code: int64) -> bool
 ```
 
-stops the node in order: top-level actors get ALPH_SHUTDOWN, newest first; at
-deadline_ms (0 for no limit) the rest are killed and the node halts with
-code. a bound actor blocked in a system call cannot be killed, so give it
-timeouts. returns false if a shutdown has begun.
+stops the node: top-level actors get ALPH_SHUTDOWN, newest first. at deadline_ms (0 for none) the
+rest are killed, bound actors in system calls excepted, and it halts with code. false if begun.
 
 ### `alph_shutdown`
 
@@ -1924,11 +1662,8 @@ stops the node in order, as alph_node_shutdown.
 export fn alph_node_signals(node: AlphNode*, pid: int64, tag: int64)
 ```
 
-sends the signals taken over (AlphConfig.signals) to actor pid as messages
-(tag, arg = signal number). with pid 0 or an exited pid the first signal
-shuts the node down (5000 ms, code 128 + signal) and the second halts it.
-alph_node_start blocks the signals, so call it from main before other
-threads.
+sends AlphConfig.signals to actor pid as messages (arg = signal number). with pid 0 or a gone pid
+the first shuts the node down and the second halts it. call alph_node_start before other threads.
 
 ### `alph_config`
 
@@ -1953,7 +1688,7 @@ kept. returns false when cfg is out of range or resources run out.
 export fn alph_node_halt(node: AlphNode*, code: int64)
 ```
 
-stops the node; alph_node_wait returns code. live actors are not told.
+stops the node. alph_node_wait returns code. live actors are not told.
 
 ### `alph_halt`
 
@@ -1961,7 +1696,7 @@ stops the node; alph_node_wait returns code. live actors are not told.
 export fn alph_halt(ctx: AlphCtx*, code: int64)
 ```
 
-stops the node as alph_node_halt; the handler returns normally.
+stops the node as alph_node_halt. the handler returns normally.
 
 ### `alph_node_wait`
 
@@ -1969,7 +1704,7 @@ stops the node as alph_node_halt; the handler returns normally.
 export fn alph_node_wait(node: AlphNode*) -> int64
 ```
 
-waits for the halt and the scheduler threads to stop; returns the halt code.
+waits for the halt and the scheduler threads to stop. returns the halt code.
 call it once, not from a scheduler thread.
 
 ### `alph_node_stats`
@@ -1978,7 +1713,7 @@ call it once, not from a scheduler thread.
 export fn alph_node_stats(node: AlphNode*, stats: AlphStats*)
 ```
 
-copies the node's counters into *stats; they are read one at a time, so they
+copies the node's counters into *stats. they are read one at a time, so they
 may differ in time.
 
 ## alph/core/mailbox
@@ -1986,7 +1721,7 @@ may differ in time.
 Messages, and the bounded multi-producer, single-consumer
 mailbox that holds them.
 
-payloads up to this many bytes travel inside the message; larger ones are
+payloads up to this many bytes travel inside the message. larger ones are
 allocated and freed after the handler returns.
 
 ```mettle
@@ -1998,10 +1733,10 @@ export const ALPH_INLINE: int64 = 40;
 ```mettle
 export struct AlphMsg {
   tag: int64;
-  from: int64;
+  from: int64;      // the sender's pid, 0 from outside the node
   to: int64;
-  ref: int64;
-  arg: int64;
+  ref: int64;       // the request this answers, else 0
+  arg: int64;       // the exit reason on EXIT and DOWN
   flags: int64;
   size: int64;
   heap: int64;      // payload address when size > ALPH_INLINE, else 0
@@ -2009,10 +1744,8 @@ export struct AlphMsg {
 }
 ```
 
-a message as a handler receives it. tags below ALPH_TAG_USER (100) belong to
-the runtime. from is the sender's pid, 0 from outside the node; ref is the
-request this answers, else 0; arg is the exit reason on EXIT and DOWN. the
-payload is valid until the handler returns.
+a message as a handler receives it. tags below ALPH_TAG_USER (100) belong to the runtime.
+the payload is valid until the handler returns.
 
 ### `alph_msg_value`
 
@@ -2029,7 +1762,7 @@ false. thread: the handler that received m.
 export fn alph_msg_bytes(m: AlphMsg*, size: int64*) -> rawptr
 ```
 
-the payload's address, even when empty; *size, if size is not 0, receives the
+the payload's address, even when empty. *size, if size is not 0, receives the
 length. thread: the handler that received m.
 
 ### `AlphMailbox`
@@ -2044,17 +1777,16 @@ export struct AlphMailbox {
   // enq and tail (senders) and deq (receiver) sit on separate cache lines so
   // writes on one side do not take the line from the other.
   pad_a: int64[8];
-  enq: int64;    // next position to claim; senders
-  tail: int64;   // the segment holding position enq; senders
+  enq: int64;    // next position to claim, senders
+  tail: int64;   // the segment holding position enq, senders
   pad_b: int64[8];
-  deq: int64;    // next position to read; the receiver
+  deq: int64;    // next position to read, the receiver
   pad_c: int64[8];
 }
 ```
 
-a bounded multi-producer, single-consumer queue. position pos is cell pos %
-ALPH_LAP of its segment; each lap's last position is an end mark where a
-sender waits for the next segment. messages from one sender arrive in order.
+a bounded multi-producer, single-consumer queue. messages from one sender arrive in order.
+position pos is cell pos % ALPH_LAP of its segment. a lap's last position is an end mark.
 
 ### `alph_mailbox_init`
 
@@ -2079,7 +1811,7 @@ already in it stay.
 export fn alph_mailbox_count(mb: AlphMailbox*) -> int64
 ```
 
-messages waiting; approximate while senders are mid-send.
+messages waiting. approximate while senders are mid-send.
 
 ### `alph_mailbox_push`
 
@@ -2114,7 +1846,7 @@ for. returns false only when memory runs out.
 export fn alph_mailbox_stamp(mb: AlphMailbox*, on: bool)
 ```
 
-on true, senders note each send time for alph_mailbox_pop_at; costs a clock
+on true, senders note each send time for alph_mailbox_pop_at. costs a clock
 read per send.
 
 ### `alph_mailbox_pop`
@@ -2140,32 +1872,22 @@ stamping.
 Starts children in order and restarts them by strategy and restart type.
 
 restart strategies, for AlphSupSpec.strategy.
-```text
-ALPH_ONE_FOR_ONE   restart only the child that exited
-ALPH_ONE_FOR_ALL   stop every other child, then restart all of them
-ALPH_REST_FOR_ONE  stop the children started after it, then restart it and them
-```
 
 ```mettle
-export const ALPH_ONE_FOR_ONE: int64 = 0;
-export const ALPH_ONE_FOR_ALL: int64 = 1;
-export const ALPH_REST_FOR_ONE: int64 = 2;
+export const ALPH_ONE_FOR_ONE: int64 = 0;   // restart only the child that exited
+export const ALPH_ONE_FOR_ALL: int64 = 1;   // stop every other child, then restart all of them
+export const ALPH_REST_FOR_ONE: int64 = 2;  // stop the later children, then restart it and them
 ```
 
 restart types, for AlphChildSpec.restart.
-```text
-ALPH_PERMANENT  always restarted
-ALPH_TRANSIENT  restarted unless it exited with ALPH_NORMAL or ALPH_SHUTDOWN
-ALPH_TEMPORARY  never restarted
-```
 
 ```mettle
-export const ALPH_PERMANENT: int64 = 0;
-export const ALPH_TRANSIENT: int64 = 1;
-export const ALPH_TEMPORARY: int64 = 2;
+export const ALPH_PERMANENT: int64 = 0;  // always restarted
+export const ALPH_TRANSIENT: int64 = 1;  // restarted, except after ALPH_NORMAL or ALPH_SHUTDOWN
+export const ALPH_TEMPORARY: int64 = 2;  // never restarted
 ```
 
-children one supervisor can hold; nest supervisors, or use alph/heal/dynamic for many alike.
+children one supervisor can hold. nest supervisors, or use alph/heal/dynamic for many alike.
 
 ```mettle
 export const ALPH_SUP_MAX_CHILDREN: int64 = 64;
@@ -2183,7 +1905,7 @@ the tag a sync_start child acknowledges with, through alph_sup_ack.
 export const ALPH_TAG_ACK: int64 = 10;
 ```
 
-the request alph_sup_which sends; both supervisor kinds answer it.
+the request alph_sup_which sends. both supervisor kinds answer it.
 
 ```mettle
 export const ALPH_TAG_SUP_WHICH: int64 = 44;
@@ -2201,7 +1923,7 @@ the request alph_sup_restart sends: arg is the child's index.
 export const ALPH_TAG_SUP_RESTART: int64 = 46;
 ```
 
-a supervisor's note to itself: a stopping child is past its shutdown_ms; arg is its pid.
+a supervisor's note to itself: a stopping child is past its shutdown_ms. arg is its pid.
 
 ```mettle
 export const ALPH_TAG_SUP_KILL: int64 = 47;
@@ -2230,17 +1952,17 @@ export struct AlphChildInfo {
 }
 ```
 
-one child, as alph_sup_which lists it. pid is 0 while it is not running;
+one child, as alph_sup_which lists it. pid is 0 while it is not running.
 index is its place in a static supervisor's spec, -1 in a dynamic one.
 
 ### `AlphChildSpec`
 
 ```mettle
 export struct AlphChildSpec {
-  restart: int64;
-  shutdown_ms: int64;
-  sync_start: bool;
-  flags: int64;
+  restart: int64;      // ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
+  shutdown_ms: int64;  // 0 kills at once. ALPH_SUP_WAIT waits as long as it takes
+  sync_start: bool;    // when true, the next child starts only after this one calls alph_sup_ack
+  flags: int64;        // spawn flags besides ALPH_LINK, such as ALPH_BOUND for a blocking child
   // the AlphSupSpec of a nested supervisor, until spawned, or 0.
   sup: int64;
   state: rawptr;
@@ -2250,43 +1972,27 @@ export struct AlphChildSpec {
 }
 ```
 
-one child, as alph_sup_add returns it; change these:
-```text
-restart      ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
-shutdown_ms  0 kills at once; ALPH_SUP_WAIT waits as long as it takes (default for a nested supervisor); default 5000
-sync_start   when true, the next child starts only after this one calls alph_sup_ack; default false
-flags        spawn flags besides ALPH_LINK, such as ALPH_BOUND for a child that may block
-```
+one child, as alph_sup_add returns it. change restart, shutdown_ms, sync_start and flags.
+shutdown_ms defaults to ALPH_SUP_WAIT for a nested supervisor, else 5000.
 
 ### `AlphSupSpec`
 
 ```mettle
 export struct AlphSupSpec {
   strategy: int64;
-  max_restarts: int64;
-  period_ms: int64;
-  backoff_ms: int64;
-  backoff_max_ms: int64;
-  jitter_pct: int64;
-  start_timeout_ms: int64;
+  max_restarts: int64;      // restarts within period_ms before giving up. default 1, at most 63
+  period_ms: int64;         // default 5000. 0 never gives up
+  backoff_ms: int64;        // wait before a restart, doubling for each in a row. default 0
+  backoff_max_ms: int64;    // cap on the backoff. 0 means no cap
+  jitter_pct: int64;        // each backoff is cut by a random 0..jitter_pct percent. default 0
+  start_timeout_ms: int64;  // how long a sync_start child has to ack. default 5000
   count: int64;
   children: AlphChildSpec[64];
 }
 ```
 
-a supervisor's definition: alph_sup_init, then alph_sup_add fills count and children; change
-these, then spawn:
-```text
-max_restarts      restarts allowed within period_ms before giving up; default 1, at most 63
-period_ms         default 5000; 0 never gives up
-backoff_ms        wait before the first of consecutive restarts, doubling; 0 (default) is none
-backoff_max_ms    cap on the backoff; 0 means no cap
-jitter_pct        each backoff is cut by a random 0..jitter_pct percent; default 0
-start_timeout_ms  how long a sync_start child has to ack; default 5000
-```
-past max_restarts it stops every child in reverse start order (ALPH_SHUTDOWN, then ALPH_KILL
-after shutdown_ms) and exits with ALPH_SHUTDOWN. a restarted child gets a fresh pid; its
-ALPH_TAG_INIT arg counts its earlier starts.
+a supervisor's definition: alph_sup_init, then alph_sup_add fills count and children.
+past max_restarts it stops every child in reverse start order and exits with ALPH_SHUTDOWN.
 
 ### `alph_sup_init`
 
@@ -2300,31 +2006,30 @@ starts a definition with no children and the defaults listed at AlphSupSpec. thr
 
 ```mettle
 export fn alph_sup_add_bytes(
-    spec: AlphSupSpec*, state: rawptr, size: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
+  spec: AlphSupSpec*, state: rawptr, size: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
 ```
 
-adds a child whose state starts as a copy of size bytes at state, read at spawn. children start
-in the order added. returns the child spec, or 0 when spec holds ALPH_SUP_MAX_CHILDREN already.
-thread: any.
+adds a child whose state starts as a copy of size bytes at state, read at spawn. thread: any.
+children start in the order added. returns the child spec, or 0 when spec is full.
 
 ### `alph_sup_add_value`
 
 ```mettle
 export fn alph_sup_add_value<T>(
-    spec: AlphSupSpec*, state: T*,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
+  spec: AlphSupSpec*, state: T*,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
 ```
 
-adds a child whose state starts as a copy of *state; otherwise as alph_sup_add_bytes. thread:
+adds a child whose state starts as a copy of *state. otherwise as alph_sup_add_bytes. thread:
 any.
 
 ### `alph_sup_add`
 
 ```mettle
 export fn alph_sup_add(
-    spec: AlphSupSpec*,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
+  spec: AlphSupSpec*,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> AlphChildSpec*
 ```
 
 adds a child with no state. otherwise as alph_sup_add_bytes. thread: any.
@@ -2335,9 +2040,8 @@ adds a child with no state. otherwise as alph_sup_add_bytes. thread: any.
 export fn alph_sup_add_sup(spec: AlphSupSpec*, child: AlphSupSpec*) -> AlphChildSpec*
 ```
 
-adds supervisor child as a child, so trees nest; keep child and the states its children copy
-alive until the parent is spawned. its shutdown_ms is ALPH_SUP_WAIT. returns the child spec, or 0
-when spec is full.
+adds supervisor child as a child, so trees nest. returns the child spec, or 0 when spec is full.
+keep child and the states its children copy alive until the parent is spawned.
 
 ### `alph_sup_ack`
 
@@ -2345,7 +2049,7 @@ when spec is full.
 export fn alph_sup_ack(ctx: AlphCtx*, init: AlphMsg*)
 ```
 
-tells the supervisor a sync_start child finished starting; call it from the ALPH_TAG_INIT
+tells the supervisor a sync_start child finished starting. call it from the ALPH_TAG_INIT
 handler, passing that message.
 
 ### `alph_sup_which`
@@ -2354,9 +2058,8 @@ handler, passing that message.
 export fn alph_sup_which(ctx: AlphCtx*, sup: int64, timeout_ms: int64) -> int64
 ```
 
-asks supervisor sup (static or dynamic) for its children; ALPH_TAG_CHILDREN answers with arg the
-count and the payload that many AlphChildInfo (read with alph_msg_bytes). returns as
-alph_request.
+asks supervisor sup (static or dynamic) for its children, answered by ALPH_TAG_CHILDREN.
+read the payload with alph_msg_bytes. returns as alph_request.
 
 ### `alph_sup_terminate`
 
@@ -2364,9 +2067,8 @@ alph_request.
 export fn alph_sup_terminate(ctx: AlphCtx*, sup: int64, pid: int64, timeout_ms: int64) -> int64
 ```
 
-asks supervisor sup (static or dynamic) to stop child pid and not restart it.
-ALPH_TAG_SUP_ANSWER: arg 1 once it exited, 0 at once if pid is not its child or it is busy
-restarting. a static supervisor keeps the spec for alph_sup_restart. returns as alph_request.
+asks supervisor sup to stop child pid and not restart it. returns as alph_request.
+answers 0 if pid is no child or is restarting. a static one keeps the spec for alph_sup_restart.
 
 ### `alph_sup_restart`
 
@@ -2375,8 +2077,7 @@ export fn alph_sup_restart(ctx: AlphCtx*, sup: int64, index: int64, timeout_ms: 
 ```
 
 asks static supervisor sup to restart child index, stopped by alph_sup_terminate.
-ALPH_TAG_SUP_ANSWER: the restarted pid, or 0 when that child is not stopped, the index is wrong
-or sup is dynamic. returns as alph_request.
+answers the new pid, or 0 if no child at index is stopped. returns as alph_request.
 
 ### `alph_sup_handle`
 
@@ -2392,9 +2093,8 @@ a supervisor's handler, for use where a handler is asked for, with a state from 
 export fn alph_sup_bytes(spec: AlphSupSpec*, size: int64*) -> rawptr
 ```
 
-builds a supervisor's initial state from spec, for starts that take a state and handler, such as
-alph_dyn_start_with with alph_sup_handle. returns a malloc'd block (size in *size; free it once
-copied), or 0 when out of memory. thread: any.
+builds a supervisor's initial state from spec, for alph_dyn_start_with with alph_sup_handle.
+returns a malloc'd block of *size bytes to free once copied, or 0 when out of memory.
 
 ### `alph_spawn_sup`
 
@@ -2402,7 +2102,7 @@ copied), or 0 when out of memory. thread: any.
 export fn alph_spawn_sup(ctx: AlphCtx*, spec: AlphSupSpec*) -> int64
 ```
 
-spawns a supervisor linked to the caller; spec is copied with every child's initial state.
+spawns a supervisor linked to the caller. spec is copied with every child's initial state.
 returns the pid, or 0 when full or out of memory.
 
 ### `alph_node_spawn_sup`
@@ -2411,7 +2111,7 @@ returns the pid, or 0 when full or out of memory.
 export fn alph_node_spawn_sup(node: AlphNode*, spec: AlphSupSpec*) -> int64
 ```
 
-as alph_spawn_sup, but a top-level supervisor with no parent; stop it with
+as alph_spawn_sup, but a top-level supervisor with no parent. stop it with
 alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). thread: any.
 
 ## alph/heal/medic
@@ -2419,18 +2119,12 @@ alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). thread: any.
 A repair actor attached to another actor, so a crash keeps its pid and mailbox.
 
 what a repair function returns.
-```text
-ALPH_HEAL_RESUME  go on; drop that message
-ALPH_HEAL_RETRY   go on, and handle that message again
-ALPH_HEAL_RESET   start over from the state at attach; ALPH_TAG_INIT runs again
-ALPH_HEAL_FAIL    the actor exits and its supervisor takes over
-```
 
 ```mettle
-export const ALPH_HEAL_RESUME: int64 = 0;
-export const ALPH_HEAL_RETRY: int64 = 1;
-export const ALPH_HEAL_RESET: int64 = 2;
-export const ALPH_HEAL_FAIL: int64 = 3;
+export const ALPH_HEAL_RESUME: int64 = 0;  // go on. drop that message
+export const ALPH_HEAL_RETRY: int64 = 1;   // go on, and handle that message again
+export const ALPH_HEAL_RESET: int64 = 2;   // restore the attach state and run ALPH_TAG_INIT again
+export const ALPH_HEAL_FAIL: int64 = 3;    // the actor exits and its supervisor takes over
 ```
 
 ### `AlphRepair`
@@ -2439,32 +2133,26 @@ export const ALPH_HEAL_FAIL: int64 = 3;
 export struct AlphRepair {
   patient: int64;
   reason: int64;
-  state: rawptr;
+  state: rawptr;      // the actor's state as the crash left it, which repair may change
   state_size: int64;
-  message: AlphMsg*;
-  repairs: int64;
+  message: AlphMsg*;  // the one it was handling
+  repairs: int64;     // repairs this period, this one included
 }
 ```
 
-one crash, as given to a repair function; valid only during the call. state is the actor's state
-as the crash left it (repair may change it); message is the one it was handling; repairs counts
-this period's, this one included.
+one crash, as given to a repair function. valid only during the call.
 
 ### `AlphMedicSpec`
 
 ```mettle
 export struct AlphMedicSpec {
-  max_repairs: int64;
-  period_ms: int64;
+  max_repairs: int64;  // repairs allowed in period_ms before ALPH_HEAL_FAIL. default 3, at most 63
+  period_ms: int64;    // default 10000
   repair: fn(AlphCtx*, AlphRepair*) -> int64 with alloc, syscall, asm;
 }
 ```
 
-a medic's definition: fill it with alph_medic_init, then change:
-```text
-max_repairs  repairs allowed within period_ms, one more is ALPH_HEAL_FAIL (default 3, at most 63)
-period_ms    default 10000
-```
+a medic's definition: fill it with alph_medic_init, then change.
 a repair return that is not an ALPH_HEAL_ value counts as ALPH_HEAL_FAIL.
 
 ### `alph_medic_init`
@@ -2482,9 +2170,8 @@ fills spec with the defaults (3 repairs per 10000 ms) and the repair function. t
 export fn alph_attach_medic(ctx: AlphCtx*, spec: AlphMedicSpec*) -> int64
 ```
 
-attaches a medic to the calling actor, copying spec; attach at the end of ALPH_TAG_INIT, since
-ALPH_HEAL_RESET returns to the state at the call. returns the pid, or 0 when full or out of
-memory. thread: the actor's handler.
+attaches a medic to the calling actor, copying spec. returns the pid, or 0 when full or out of
+memory. call it at the end of ALPH_TAG_INIT, since ALPH_HEAL_RESET returns to that state.
 
 ## alph/heal/dynamic
 
@@ -2502,47 +2189,32 @@ export const ALPH_TAG_STARTED: int64 = 12;
 
 ```mettle
 export struct AlphDynSpec {
-  restart: int64;
-  shutdown_ms: int64;
-  max_restarts: int64;
-  period_ms: int64;
-  max_children: int64;
-  backoff_ms: int64;
-  backoff_max_ms: int64;
-  jitter_pct: int64;
+  restart: int64;         // ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
+  shutdown_ms: int64;     // time to stop before ALPH_KILL. 0 kills at once. default 5000
+  max_restarts: int64;    // restarts within period_ms before giving up. default 3, at most 63
+  period_ms: int64;       // default 5000. 0 means no limit
+  max_children: int64;    // 0 (default) is no limit
+  backoff_ms: int64;      // wait after a failure, doubling to backoff_max_ms. 0 (default) is none
+  backoff_max_ms: int64;  // cap on the backoff. 0 means no cap
+  jitter_pct: int64;      // each backoff is cut by a random 0..jitter_pct percent. default 0
   handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm;
 }
 ```
 
 a dynamic supervisor's definition: alph_dyn_init, change these, then alph_spawn_dyn.
-```text
-restart         ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY; alph_dyn_start_opts overrides
-shutdown_ms     time to stop before ALPH_KILL; 0 kills at once; default 5000
-max_restarts    restarts allowed within period_ms before giving up; default 3, at most 63
-period_ms       default 5000; 0 means no limit
-max_children    0 (default) is no limit
-backoff_ms      wait before restarting a failing child, doubling up to backoff_max_ms; 0 (default) is none
-backoff_max_ms  cap on the backoff; 0 means no cap
-jitter_pct      each backoff is cut by a random 0..jitter_pct percent; default 0
-```
-past max_restarts it exits with ALPH_SHUTDOWN; its children get ALPH_SHUTDOWN, then ALPH_KILL.
+past max_restarts it exits with ALPH_SHUTDOWN. its children get ALPH_SHUTDOWN, then ALPH_KILL.
 
 ### `AlphDynOpts`
 
 ```mettle
 export struct AlphDynOpts {
-  restart: int64;
-  shutdown_ms: int64;
-  flags: int64;
+  restart: int64;      // ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
+  shutdown_ms: int64;  // 0 kills at once. ALPH_SUP_WAIT waits as long as it takes. default 5000
+  flags: int64;        // spawn flags besides ALPH_LINK, such as ALPH_BOUND. default 0
 }
 ```
 
 options for one child, for alph_dyn_start_opts: fill with alph_dyn_opts, then change.
-```text
-restart      ALPH_PERMANENT (default), ALPH_TRANSIENT or ALPH_TEMPORARY
-shutdown_ms  0 kills at once; ALPH_SUP_WAIT waits as long as it takes; default 5000
-flags        spawn flags besides ALPH_LINK, such as ALPH_BOUND; default 0
-```
 
 ### `AlphDyn`
 
@@ -2562,7 +2234,7 @@ export struct AlphDyn {
 }
 ```
 
-a dynamic supervisor's state for alph_sup_add_dyn; the fields are private.
+a dynamic supervisor's state for alph_sup_add_dyn. the fields are private.
 
 ### `alph_dyn_init`
 
@@ -2579,7 +2251,7 @@ fills spec with the defaults listed at AlphDynSpec for children that run handler
 export fn alph_dyn_handle(ctx: AlphCtx*, m: AlphMsg*) -> int64
 ```
 
-a dynamic supervisor's handler; alph_sup_add_dyn uses it.
+a dynamic supervisor's handler. alph_sup_add_dyn uses it.
 
 ### `alph_spawn_dyn`
 
@@ -2587,7 +2259,7 @@ a dynamic supervisor's handler; alph_sup_add_dyn uses it.
 export fn alph_spawn_dyn(ctx: AlphCtx*, spec: AlphDynSpec*) -> int64
 ```
 
-spawns a dynamic supervisor linked to the caller; spec is copied. returns the pid, or 0 when full
+spawns a dynamic supervisor linked to the caller. spec is copied. returns the pid, or 0 when full
 or out of memory.
 
 ### `alph_node_spawn_dyn`
@@ -2596,7 +2268,7 @@ or out of memory.
 export fn alph_node_spawn_dyn(node: AlphNode*, spec: AlphDynSpec*) -> int64
 ```
 
-as alph_spawn_dyn, but with no parent; stop it with alph_node_exit_signal(node, pid,
+as alph_spawn_dyn, but with no parent. stop it with alph_node_exit_signal(node, pid,
 ALPH_SHUTDOWN). thread: any.
 
 ### `alph_dyn_start_bytes`
@@ -2606,9 +2278,8 @@ export fn alph_dyn_start_bytes(ctx: AlphCtx*, sup: int64, data: rawptr, size: in
                                timeout_ms: int64) -> int64
 ```
 
-asks dynamic supervisor sup to start a child whose state is size bytes at data (copied). answered
-by ALPH_TAG_STARTED (arg the child's pid, or 0), ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT. returns as
-alph_request.
+asks supervisor sup to start a child whose state is size bytes at data (copied).
+answered by ALPH_TAG_STARTED (arg the pid, or 0), ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT.
 
 ### `alph_dyn_start_value`
 
@@ -2632,13 +2303,12 @@ alph_dyn_start_bytes.
 
 ```mettle
 export fn alph_dyn_start_with(
-    ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, timeout_ms: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, timeout_ms: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
-asks sup to start a child that runs handler instead of the spec's, with size bytes at data
-(copied) as its state. for a supervisor child, pass alph_sup_bytes(&spec, &size) as data and free
-it after.
+asks sup to start a child that runs handler, with size bytes at data (copied) as its state.
+for a supervisor child, pass alph_sup_bytes(&spec, &size) as data and free it after.
 
 ### `alph_dyn_opts`
 
@@ -2652,8 +2322,8 @@ fills opts with the defaults listed at AlphDynOpts. thread: any.
 
 ```mettle
 export fn alph_dyn_start_opts(
-    ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, opts: AlphDynOpts*, timeout_ms: int64,
-    handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, sup: int64, data: rawptr, size: int64, opts: AlphDynOpts*, timeout_ms: int64,
+  handler: fn(AlphCtx*, AlphMsg*) -> int64 with alloc, syscall, asm) -> int64
 ```
 
 as alph_dyn_start_with, with the restart type, shutdown_ms and spawn flags from opts.
@@ -2665,7 +2335,7 @@ export fn alph_node_dyn_start_bytes(node: AlphNode*, sup: int64, data: rawptr,
                                     size: int64) -> int64
 ```
 
-as alph_dyn_start_bytes with the spec's handler, from outside the node; nobody hears the answer.
+as alph_dyn_start_bytes with the spec's handler, from outside the node. nobody hears the answer.
 returns ALPH_SENT, or as alph_node_send. thread: any.
 
 ### `alph_sup_add_dyn`
@@ -2675,7 +2345,7 @@ export fn alph_sup_add_dyn(spec: AlphSupSpec*, dyn: AlphDyn*,
                            dyn_spec: AlphDynSpec*) -> AlphChildSpec*
 ```
 
-adds dynamic supervisor dyn as a child of spec; dyn must stay alive until the parent is spawned.
+adds dynamic supervisor dyn as a child of spec. dyn must stay alive until the parent is spawned.
 returns the child spec, or 0 when spec is full. thread: any.
 
 ## alph/work/pool
@@ -2684,13 +2354,10 @@ Threads for blocking work such as file io, run by ALPH_BOUND workers a dispatche
 feeds.
 
 the answers to alph_offload. a job that times out still runs and its result is dropped.
-```text
-ALPH_TAG_DONE    arg is the work function's return, the payload the bytes it put in its AlphOut
-ALPH_TAG_FAILED  arg is ALPH_CRASHED (trap), ALPH_FULL (queue full) or the reason given to alph_exit_now
-```
+ALPH_TAG_FAILED has arg ALPH_CRASHED (trap), ALPH_FULL (queue full) or an alph_exit_now reason.
 
 ```mettle
-export const ALPH_TAG_DONE: int64 = 15;
+export const ALPH_TAG_DONE: int64 = 15;  // arg is the return, payload the bytes put in its AlphOut
 export const ALPH_TAG_FAILED: int64 = 16;
 ```
 
@@ -2705,7 +2372,7 @@ export struct AlphOut {
 }
 ```
 
-where a work function puts its result bytes; fill it with alph_out_bytes.
+where a work function puts its result bytes. fill it with alph_out_bytes.
 
 ### `alph_out_bytes`
 
@@ -2722,7 +2389,7 @@ is full (heap_limit). thread: the work function that got out.
 export fn alph_spawn_pool(ctx: AlphCtx*, workers: int64, queue: int64) -> int64
 ```
 
-spawns a pool of workers threads (at least 1) holding up to queue waiting jobs (at least 1; more
+spawns a pool of workers threads (at least 1) holding up to queue waiting jobs (at least 1. more
 fail with ALPH_FULL), linked to the caller so it exits with it. returns its pid, or 0.
 
 ### `alph_node_spawn_pool`
@@ -2731,17 +2398,23 @@ fail with ALPH_FULL), linked to the caller so it exits with it. returns its pid,
 export fn alph_node_spawn_pool(node: AlphNode*, workers: int64, queue: int64) -> int64
 ```
 
-as alph_spawn_pool, but a top-level pool with no parent; stop it with
+as alph_spawn_pool, but a top-level pool with no parent. stop it with
 alph_node_exit_signal(node, pid, ALPH_SHUTDOWN). thread: any.
 
 ### `alph_offload`
 
 ```mettle
-export fn alph_offload(ctx: AlphCtx*, pool: int64, input: rawptr, size: int64, timeout_ms: int64,
-                       work: fn(rawptr, int64, AlphOut*) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_offload(
+  ctx: AlphCtx*,
+  pool: int64,
+  input: rawptr,
+  size: int64,
+  timeout_ms: int64,
+  work: fn(rawptr, int64, AlphOut*) -> int64 with alloc, syscall, asm
+) -> int64
 ```
 
-runs work(copy of input, size, out) on a worker thread, where it may block; work must not keep
+runs work(copy of input, size, out) on a worker thread, where it may block. work must not keep
 pointers into input or out. returns the ref, or ALPH_FULL or ALPH_NOMEM when not sent.
 
 ## alph/work/limiter
@@ -2788,7 +2461,7 @@ export fn alph_release(ctx: AlphCtx*, limiter: int64, ref: int64) -> int64
 ```
 
 gives back the permit named by ref, or withdraws the request if it still waits. returns as
-alph_send; on ALPH_FULL retry later, or exit, which also gives it back.
+alph_send. on ALPH_FULL retry later, or exit, which also gives it back.
 
 ## alph/work/task
 
@@ -2818,7 +2491,7 @@ export struct AlphTaskResult {
 ```
 
 one item's outcome in an ALPH_TAG_TASK_ALL answer: ok is 1 when the function returned, 0 when it
-crashed or timed out; value is what it returned, 0 on failure.
+crashed or timed out. value is what it returned, 0 on failure.
 
 ### `alph_task`
 
@@ -2827,22 +2500,20 @@ export fn alph_task(ctx: AlphCtx*, data: rawptr, size: int64, timeout_ms: int64,
                     work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64
 ```
 
-runs work on a copy of size bytes at data in a task; work may allocate, send and spawn but not
-block. answered by ALPH_TAG_TASK_DONE, ALPH_TAG_DOWN on a crash or ALPH_TAG_TIMEOUT after
-timeout_ms (0: no limit). returns the ref; 0 when full.
+runs work, which must not block, on a copy of size bytes at data in a task. returns 0 when full.
+answered by ALPH_TAG_TASK_DONE, ALPH_TAG_DOWN or ALPH_TAG_TIMEOUT after timeout_ms (0: no limit).
 
 ### `alph_task_map`
 
 ```mettle
 export fn alph_task_map(
-    ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
-    item_timeout_ms: int64, timeout_ms: int64,
-    work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64
+  ctx: AlphCtx*, items: rawptr, count: int64, item_size: int64, max_tasks: int64,
+  item_timeout_ms: int64, timeout_ms: int64,
+  work: fn(AlphCtx*, rawptr, int64) -> int64 with alloc, syscall, asm) -> int64
 ```
 
-runs work over count items of item_size bytes at items (copied), max_tasks at once, each given
-item_timeout_ms; timeout_ms bounds the whole map (0: no limit for both). answered by
-ALPH_TAG_TASK_ALL, or ALPH_TAG_DOWN if the coordinator crashes.
+runs work over count items of item_size bytes at items (copied), max_tasks at once.
+item_timeout_ms limits each item and timeout_ms the map (0: none). answered by ALPH_TAG_TASK_ALL.
 
 ## alph/work/agent
 
@@ -2875,7 +2546,7 @@ an agent's handler, for alph_sup_add_bytes(spec, state, size,
 export fn alph_spawn_agent(ctx: AlphCtx*, flags: int64, state: rawptr, size: int64) -> int64
 ```
 
-spawns an agent holding a copy of size bytes at state; flags as alph_spawn.
+spawns an agent holding a copy of size bytes at state. flags as alph_spawn.
 returns its pid, or 0 when the node is full or out of memory.
 
 ### `alph_agent_get`
@@ -2890,8 +2561,13 @@ as alph_request.
 ### `alph_agent_update`
 
 ```mettle
-export fn alph_agent_update(ctx: AlphCtx*, agent: int64, arg: int64, timeout_ms: int64,
-                            f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm) -> int64
+export fn alph_agent_update(
+  ctx: AlphCtx*,
+  agent: int64,
+  arg: int64,
+  timeout_ms: int64,
+  f: fn(rawptr, int64, int64) -> int64 with alloc, syscall, asm
+) -> int64
 ```
 
 runs f(state, size, arg) inside agent, which may change the state in place. answered by
@@ -2924,16 +2600,16 @@ export fn alph_spawn_port_wait(ctx: AlphCtx*, ip4: int64, port: int64, interval_
                                tries: int64) -> int64
 ```
 
-spawns an actor, linked to the caller, that tries ip4:port (alph_ip4) every interval_ms, at most
-tries times (each at least 1), and answers once with ALPH_TAG_PORT_READY. an exit signal stops it
-early. returns its pid, or 0 on a bad argument or a full node.
+spawns a linked actor that tries ip4 (alph_ip4) and port every interval_ms, at most tries times.
+it answers once with ALPH_TAG_PORT_READY. returns its pid, or 0 on a bad argument or a full node.
 
 ## alph/net/dist
 
 Actors on other nodes, as on beam, over tcp encrypted with noise, reached through
 local proxy actors.
 
-the answer to alph_dist_connect: arg is the connection's pid, or 0.
+the answer to alph_dist_connect: arg is the connection's pid, or 0 when the node is unreachable
+or holds another cookie. monitor the pid to hear when the node goes away.
 
 ```mettle
 export const ALPH_TAG_DIST_UP: int64 = 30;
@@ -2948,14 +2624,8 @@ export const ALPH_TAG_DIST_READY: int64 = 42;
 export fn alph_dist_start(ctx: AlphCtx*, ip4: int64, port: int64, cookie: string) -> int64
 ```
 
-starts this node's dist manager, linked to the caller, listening on ip4:port
-(port 0 picks a free port). it registers as "alph.dist" and sends the caller
-ALPH_TAG_DIST_READY with the port; connect and look up names only after that.
-nodes connect only with the same cookie, whose sha-256 is the noise
-pre-shared key and never crosses the network: keep it secret, long and
-random. returns the pid, or 0 when the cookie is empty, there is no
-randomness for the key or the node is full. if listening fails, the manager
-exits at once with ALPH_SHUTDOWN.
+starts the dist manager, linked to the caller, on ip4:port (0 picks a free port). nodes connect
+only with the same cookie: keep it secret, long and random. returns the pid, or 0 when it fails.
 
 ### `alph_dist_connect`
 
@@ -2963,11 +2633,8 @@ exits at once with ALPH_SHUTDOWN.
 export fn alph_dist_connect(ctx: AlphCtx*, ip4: int64, port: int64, timeout_ms: int64) -> int64
 ```
 
-connects to the node listening on ip4:port. answered by ALPH_TAG_DIST_UP, arg
-the connection's pid, or 0 when the node is unreachable or holds another
-cookie. monitor that pid to hear when the node goes away; a connection whose
-send queue fills is closed and everything over it sees ALPH_NOCONNECTION.
-returns the ref, or ALPH_GONE when no dist manager runs, or ALPH_FULL.
+connects to the node on ip4:port, answered by ALPH_TAG_DIST_UP. a full send queue closes it.
+its users see ALPH_NOCONNECTION. returns the ref, ALPH_GONE if no manager runs, or ALPH_FULL.
 
 ### `alph_dist_whereis`
 
@@ -2975,12 +2642,8 @@ returns the ref, or ALPH_GONE when no dist manager runs, or ALPH_FULL.
 export fn alph_dist_whereis(ctx: AlphCtx*, conn: int64, name: string, timeout_ms: int64) -> int64
 ```
 
-looks up name in the registry of the node at the other end of conn. answered
-by ALPH_TAG_DIST_FOUND with arg a local proxy for that actor, or 0 when the
-name is not registered there. the proxy exits with the remote actor's reason,
-or ALPH_NOCONNECTION when the connection is lost; links are two way and an
-exit signal to it, kill included, reaches the remote actor. returns as
-alph_request.
+looks up name on the node conn reaches, answered by ALPH_TAG_DIST_FOUND. returns as alph_request.
+links to the proxy are two way: an exit signal to it, kill included, reaches the remote actor.
 
 ### `alph_dist_port`
 
@@ -2988,9 +2651,8 @@ alph_request.
 export fn alph_dist_port(ctx: AlphCtx*, timeout_ms: int64) -> int64
 ```
 
-asks this node's dist manager for the port it listens on, for one started
-with port 0. answered by ALPH_TAG_DIST_PORT with arg the port. returns the
-ref, or ALPH_GONE when no manager runs.
+asks this node's dist manager for the port it listens on. answered by ALPH_TAG_DIST_PORT.
+returns the ref, or ALPH_GONE when no manager runs. use it after starting with port 0.
 
 ## alph/net/noise
 
@@ -3036,7 +2698,7 @@ export struct AlphNoise {
 }
 ```
 
-a handshake in progress; fill it with alph_noise_init.
+a handshake in progress. fill it with alph_noise_init.
 
 ### `alph_noise_init`
 
@@ -3045,7 +2707,7 @@ export fn alph_noise_init(n: AlphNoise*, initiator: bool, s_sk: CrX25519Secret*,
                           psk: uint8*) -> bool
 ```
 
-starts a handshake; initiator is true on the side that connects. psk is 32 bytes both sides share
+starts a handshake. initiator is true on the side that connects. psk is 32 bytes both sides share
 (the sha-256 of the cluster cookie in alph). returns false when cryptex fails. thread: any.
 
 ### `alph_noise_set_ephemeral`
@@ -3055,7 +2717,7 @@ export fn alph_noise_set_ephemeral(n: AlphNoise*, e_sk: CrX25519Secret*) -> bool
 ```
 
 uses e_sk as the next ephemeral key instead of a random one. for tests
-against known vectors only; a handshake in use must never reuse one.
+against known vectors only. a handshake in use must never reuse one.
 
 ### `alph_noise_write`
 
@@ -3063,9 +2725,8 @@ against known vectors only; a handshake in use must never reuse one.
 export fn alph_noise_write(n: AlphNoise*, out: uint8*, cap: int64, out_len: int64*) -> bool
 ```
 
-writes this side's next handshake message to out (cap at least 96 bytes) and its length to
-*out_len. returns false when it is not this side's turn or cryptex fails. thread: the state's
-owner.
+writes this side's next handshake message to out (cap at least 96) and its length to *out_len.
+returns false when it is not this side's turn or cryptex fails. thread: the state's owner.
 
 ### `alph_noise_read`
 
@@ -3073,9 +2734,8 @@ owner.
 export fn alph_noise_read(n: AlphNoise*, msg: uint8*, len: int64) -> bool
 ```
 
-reads the other side's next handshake message. returns false when it is not its turn, the length
-is wrong or it does not authenticate (a wrong psk shows on the responder's third message).
-thread: the state's owner.
+reads the other side's next handshake message. a wrong psk shows on the responder's third one.
+returns false when out of turn, the wrong length or unauthenticated. thread: the state's owner.
 
 ### `alph_noise_done`
 
@@ -3138,7 +2798,7 @@ reads *p with acquire order: later reads and writes stay after it.
 export fn alph_atomic_store(p: int64*, v: int64)
 ```
 
-writes v to *p with release order. a later load may still pass it; use
+writes v to *p with release order. a later load may still pass it. use
 alph_atomic_store_sc when that matters.
 
 ### `alph_atomic_store_sc`
@@ -3189,7 +2849,7 @@ than mfence on x86. it writes the red zone, which a leaf may use.
 export fn alph_cpu_relax()
 ```
 
-a spin loop hint: lets the sibling hyperthread run. no effect on memory.
+a spin loop hint: the sibling hyperthread may run. no effect on memory.
 
 ## alph/sys/clock
 
@@ -3201,7 +2861,7 @@ Monotonic time and futex parking.
 export fn alph_now_ns() -> int64
 ```
 
-monotonic ns, never going backwards; only differences mean anything.
+monotonic ns, never going backwards. only differences mean anything.
 
 ### `alph_realtime_ns`
 
@@ -3305,7 +2965,7 @@ export struct AlphRecover {
 ```
 
 one thread's recovery point: register it, then save into regs. crashes counts
-resumes; owner is free for the registrant.
+resumes. owner is free for the registrant.
 
 ### `alph_recover_save`
 
@@ -3313,9 +2973,8 @@ resumes; owner is free for the registrant.
 export fn alph_recover_save(regs: int64*) -> int64
 ```
 
-saves callee-saved registers, rsp and the return address; returns 0, and 1 again when a crash
-resumes here. arm first, keep the frame alive, re-read locals after a resume. needs -s, and not
-the safe mode (no shadow stack unwind).
+saves callee-saved registers, rsp and the return address. returns 0, and 1 again after a crash.
+arm first, keep the frame alive, re-read locals after a resume. needs -s, and not the safe mode.
 
 ### `alph_recover_resume`
 
@@ -3324,7 +2983,7 @@ export fn alph_recover_resume(regs: int64)
 ```
 
 jumps to the point saved in regs, where alph_recover_save returns 1. thread: the one that saved
-regs; its frame must still be live.
+regs. its frame must still be live.
 
 ### `alph_recover_quiet`
 
@@ -3384,7 +3043,7 @@ keep r in place until alph_recover_unregister. returns false when 256 threads ar
 export fn alph_recover_register_here(r: AlphRecover*, below: int64, above: int64) -> bool
 ```
 
-registers a thread alph did not create, such as the main thread; its stack runs from here minus
+registers a thread alph did not create, such as the main thread. its stack runs from here minus
 below to here plus above. returns false when the table is full.
 
 ### `alph_recover_unregister`
@@ -3463,7 +3122,7 @@ closed on exec. returns the descriptor or a negative errno.
 export fn alph_sys_epoll_ctl(ep: int64, op: int64, fd: int64, events: int64, data: int64) -> int64
 ```
 
-op is ALPH_EPOLL_CTL_ADD, _MOD or _DEL; data comes back with each event for
+op is ALPH_EPOLL_CTL_ADD, _MOD or _DEL. data comes back with each event for
 fd. returns 0 or a negative errno. thread: any.
 
 ### `alph_sys_epoll_wait`
@@ -3472,7 +3131,7 @@ fd. returns 0 or a negative errno. thread: any.
 export fn alph_sys_epoll_wait(ep: int64, events: rawptr, max: int64, timeout_ms: int64) -> int64
 ```
 
-waits up to timeout_ms (negative: no limit); stores up to max events of 12
+waits up to timeout_ms (negative: no limit). stores up to max events of 12
 bytes. returns how many, or a negative errno (-4: a signal interrupted).
 
 ### `alph_sys_epoll_wait_ns`
@@ -3680,9 +3339,8 @@ export struct AlphPool {
 }
 ```
 
-reusable chunks of each size, one pool per scheduler; zeroed memory is an
-empty pool. chunks come from the lowest-address slab, so high slabs empty out
-after a peak and the watchdog purges them.
+reusable chunks of each size, one pool per scheduler. zeroed memory is an empty pool.
+chunks come from the lowest-address slab, so high slabs empty out and the watchdog purges them.
 
 ### `AlphHeap`
 
@@ -3772,7 +3430,7 @@ usable bytes of a block from alph_heap_alloc.
 export fn alph_heap_free(heap: AlphHeap*, ptr: rawptr)
 ```
 
-returns a block to the heap. ptr must come from this heap; 0 is ignored.
+returns a block to the heap. ptr must come from this heap. 0 is ignored.
 thread: the heap's owner.
 
 ### `alph_heap_release`
@@ -3810,8 +3468,8 @@ Intrusive multi-producer, single-consumer queue (vyukov).
 
 ```mettle
 export struct AlphQueue {
-  head: int64;  // last pushed node; producers swap it
-  tail: int64;  // next node to pop; consumer only
+  head: int64;  // last pushed node, producers swap it
+  tail: int64;  // next node to pop, consumer only
   stub: int64;  // a node made of only a next field
 }
 ```
@@ -3833,7 +3491,7 @@ export fn alph_queue_push(q: AlphQueue*, node: rawptr)
 ```
 
 appends node, whose first field must be `next: int64`. the queue keeps the
-node until it is popped; do not push it again before then. thread: any.
+node until it is popped. do not push it again before then. thread: any.
 
 ### `alph_queue_pop`
 

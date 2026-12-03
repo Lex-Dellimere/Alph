@@ -7,7 +7,7 @@ import "alph/board/board";
 import "alph/place/words";
 import "alph/place/once";
 
-// one such kind. a job sent again is answered from memory (alph/place/once);
+// one such kind. a job sent again is answered from memory (alph/place/once).
 // one from an asker the board does not know is refused as lost.
 export struct AlphBoardOnce {
   board: AlphBoard*;
@@ -45,8 +45,7 @@ fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 // as AlphBoard_share, with each job done at most once: `once` is its memory. the machines must ask
-// for the kind the same way (AlphMachine_once). returns ALPH_OK, ALPH_FULL when no actor is left,
-// or ALPH_GONE for a kind outside 0 to 7 or one shared already.
+// for the kind the same way (AlphMachine_once). returns what AlphBoard_share returns.
 export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word,
                                     once: AlphBoardOnce*) -> Word {
   if (kind < 0 || kind >= 8 || b->workers[kind] != 0) {

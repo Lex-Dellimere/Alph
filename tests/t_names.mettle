@@ -1,4 +1,5 @@
-// names and process groups: unique while the holder lives, and groups drop members that leave or crash.
+// names and process groups: unique while the holder
+// lives, and groups drop members that leave or crash.
 
 import "std/io";
 import "alph/sys/atomic";

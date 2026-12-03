@@ -1,6 +1,5 @@
 // mbuild build for alph: a library, with the examples as its bins.
-// every profile builds with -s: alph catches failed checks only in -s builds.
-// the cryptex package serves the opt-in alph/seal, alph/net/noise and alph/net/dist.
+// every profile builds with -s, because alph catches failed checks only in -s builds.
 
 import "mbuild/api";
 
@@ -20,5 +19,5 @@ fn project() {
 }
 
 fn deps() {
-  mb_dep_path("cryptex", "../cryptex");
+  mb_dep_path("cryptex", "../cryptex");  // serves opt-in alph/seal, alph/net/noise, alph/net/dist
 }
