@@ -1117,7 +1117,7 @@ fn alph_machine_pieces_of(job: AlphJob*, with: fn(Word, uint8*, Word) -> Word, f
 fn alph_machine_pieces_gpu(job: AlphJob*) -> Word {
   var f: fn(Word, uint8*, Word, Word, Word*) -> Word = g_piece[job->kind].gpu;
   var count: Word = (Word)(job->in >> RUN_SHIFT);
-  var first: Word = (Word)(job->in -(count << RUN_SHIFT));
+  var first: Word = (Word)(job->in - (count << RUN_SHIFT));
   if (f == 0) {
     return 1;
   }
@@ -1146,7 +1146,7 @@ fn alph_machine_pieces(job: AlphJob*) -> Word {
   var f: fn(Word) -> Word = g_piece[job->kind].run;
   var with: fn(Word, uint8*, Word) -> Word = g_piece[job->kind].with;
   var count: Word = (Word)(job->in >> RUN_SHIFT);
-  var first: Word = (Word)(job->in -(count << RUN_SHIFT));
+  var first: Word = (Word)(job->in - (count << RUN_SHIFT));
   if (with != 0) {
     return alph_machine_pieces_of(job, with, first, count);
   }
