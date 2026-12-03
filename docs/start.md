@@ -163,7 +163,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 
 ## files
 
-`AlphFiles` gives actors file IO. helper threads make the calls that can block, and each answer comes back as a message with the caller's tag, the system call's result in `arg` (`-errno` on failure) and the ref the call returned. a read the page cache can serve is done on the asking core and answered at once.
+`AlphFiles` gives actors file IO. helper threads make the calls that can block, and each answer comes back as a message with the caller's tag, the system call's result in `arg` (`-errno` on failure) and the ref the call returned. asks on one descriptor or one path are done in the order they were made. a read the page cache can serve, with no other ask on its file waiting, is done on the asking core and answered at once.
 
 ```mettle
 var g_files: AlphFiles;

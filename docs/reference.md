@@ -3158,8 +3158,14 @@ export struct AlphFileAsk {
 export struct AlphFileHelper {
   files: AlphFiles*;
   thread: int64;
+  first: Word;  // its asks, oldest first, -1 for none
+  last: Word;
+  posted: int32;
 }
 ```
+
+a helper does the asks on its files in the order they were made: an ask on a descriptor
+goes to helper fd % helpers, one on a path to the helper its name hashes to.
 
 ### `AlphFiles`
 
@@ -3169,12 +3175,11 @@ export struct AlphFiles {
   asks: AlphFileAsk*;
   room: Word;
   free: Word;
-  first: Word;
-  last: Word;
   refs: Word;
   lock: int32;
-  posted: int32;
   stopping: int32;
+  // asks queued or running by descriptor, fd & 63: a read is done on the asking core only at 0
+  busy: int32[64];
   helpers: Word;
   helper: AlphFileHelper[16];
 }
@@ -3210,8 +3215,8 @@ export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags
 
 Call it as `f->open(a, path, flags, mode, tag)`, or `f.open(a, path, flags, mode, tag)` on a value.
 
-each call returns the ref its answer will carry, or ALPH_FULL when every ask is in use. the
-answer's arg is the system call's result, -errno on failure. path, other and bytes must stay put.
+each call returns the ref its answer will carry, or ALPH_FULL when every ask is in use. asks on
+one descriptor or path are done in the order they were made. path, other and bytes stay put.
 
 ### `AlphFiles_close__ptr`
 
@@ -3230,8 +3235,8 @@ export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: ui
 
 Call it as `f->read(a, fd, bytes, count, at, tag)`, or `f.read(a, fd, bytes, count, at, tag)` on a value.
 
-a read that the page cache can serve is done here, on the asking core, and
-its answer is put straight in the asker's mailbox.
+a read the page cache can serve, with no other ask on fd queued, is done on the asking core and
+answered at once.
 
 ### `AlphFiles_write__ptr`
 

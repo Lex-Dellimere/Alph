@@ -45,9 +45,14 @@ export struct AlphFileAsk {
   next: Word;
 }
 
+// a helper does the asks on its files in the order they were made: an ask on a descriptor
+// goes to helper fd % helpers, one on a path to the helper its name hashes to.
 export struct AlphFileHelper {
   files: AlphFiles*;
   thread: int64;
+  first: Word;  // its asks, oldest first, -1 for none
+  last: Word;
+  posted: int32;
 }
 
 export struct AlphFiles {
@@ -55,12 +60,11 @@ export struct AlphFiles {
   asks: AlphFileAsk*;
   room: Word;
   free: Word;
-  first: Word;
-  last: Word;
   refs: Word;
   lock: int32;
-  posted: int32;
   stopping: int32;
+  // asks queued or running by descriptor, fd & 63: a read is done on the asking core only at 0
+  busy: int32[64];
   helpers: Word;
   helper: AlphFileHelper[16];
 }
@@ -111,15 +115,16 @@ fn alph_files_do(q: AlphFileAsk*) -> Word {
 }
 
 fn alph_files_helper(arg: cstring) -> uint32 {
-  var f: AlphFiles* = ((AlphFileHelper*)arg)->files;
+  var h: AlphFileHelper* = (AlphFileHelper*)arg;
+  var f: AlphFiles* = h->files;
   while (true) {
-    var seen: int32 = mettle_atomic_compare_exchange_i32(&f->posted, 0, 0);
+    var seen: int32 = mettle_atomic_compare_exchange_i32(&h->posted, 0, 0);
     alph_files_enter(f);
-    var i: Word = f->first;
+    var i: Word = h->first;
     if (i >= 0) {
-      f->first = f->asks[i].next;
-      if (f->first < 0) {
-        f->last = -1;
+      h->first = f->asks[i].next;
+      if (h->first < 0) {
+        h->last = -1;
       }
     }
     alph_files_leave(f);
@@ -127,15 +132,23 @@ fn alph_files_helper(arg: cstring) -> uint32 {
       if (f->stopping != 0) {
         return 0;
       }
-      syscall(ALPH_NR_FUTEX, (int64)&f->posted, FUTEX_WAIT, (int64)seen, 0);
+      syscall(ALPH_NR_FUTEX, (int64)&h->posted, FUTEX_WAIT, (int64)seen, 0);
       continue;
     }
     var q: AlphFileAsk* = &f->asks[i];
-    alph_files_answer(f, q->to, q->tag, alph_files_do(q), q->ref);
+    var result: Word = alph_files_do(q);
+    var to: Word = q->to;
+    var tag: Word = q->tag;
+    var ref: Word = q->ref;
+    // done before the answer goes, so a read the answer leads to may be done on its core
     alph_files_enter(f);
+    if (q->fd >= 0) {
+      f->busy[q->fd & 63] = f->busy[q->fd & 63] - 1;
+    }
     q->next = f->free;
     f->free = i;
     alph_files_leave(f);
+    alph_files_answer(f, to, tag, result, ref);
   }
   return 0;
 }
@@ -146,12 +159,12 @@ export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAs
   f->cores = cores;
   f->asks = asks;
   f->room = room;
-  f->first = -1;
-  f->last = -1;
   f->refs = 0;
   f->lock = 0;
-  f->posted = 0;
   f->stopping = 0;
+  for i in 0..64 {
+    f->busy[i] = 0;
+  }
   f->free = -1;
   for i in 0..room {
     asks[i].next = f->free;
@@ -161,8 +174,13 @@ export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAs
   if (f->helpers > MOST_HELPERS) {
     f->helpers = MOST_HELPERS;
   }
+  f->helper[0].first = -1;
+  f->helper[0].last = -1;
   for i in 0..f->helpers {
     f->helper[i].files = f;
+    f->helper[i].first = -1;
+    f->helper[i].last = -1;
+    f->helper[i].posted = 0;
     f->helper[i].thread = CreateThread(0, 0, &alph_files_helper, (cstring)&f->helper[i], 0, 0);
   }
 }
@@ -170,8 +188,10 @@ export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAs
 // no answer comes after this returns.
 export fn AlphFiles_stop__ptr(f: AlphFiles*) {
   mettle_atomic_exchange_i32(&f->stopping, 1);
-  mettle_atomic_inc_i32(&f->posted);
-  syscall(ALPH_NR_FUTEX, (int64)&f->posted, FUTEX_WAKE, (int64)f->helpers);
+  for i in 0..f->helpers {
+    mettle_atomic_inc_i32(&f->helper[i].posted);
+    syscall(ALPH_NR_FUTEX, (int64)&f->helper[i].posted, FUTEX_WAKE, 1);
+  }
   for i in 0..f->helpers {
     thread_join_infinite(f->helper[i].thread);
     thread_close(f->helper[i].thread);
@@ -191,28 +211,52 @@ fn alph_files_ask(f: AlphFiles*, a: AlphActor*, op: Word, tag: Word) -> AlphFile
     q->tag = tag;
     q->ref = f->refs;
     q->next = -1;
+    q->fd = -1;
+    q->path = 0;
   }
   alph_files_leave(f);
   return q;
 }
 
-fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
-  var i: Word = (Word)(((int64)q - (int64)f->asks) / (int64)sizeof(AlphFileAsk));
-  alph_files_enter(f);
-  if (f->last >= 0) {
-    f->asks[f->last].next = i;
-  } else {
-    f->first = i;
+fn alph_files_helper_of(f: AlphFiles*, q: AlphFileAsk*) -> AlphFileHelper* {
+  var key: Word = 0;
+  if (q->fd >= 0) {
+    key = (Word)q->fd;
+  } else if (q->path != 0) {
+    var n: int32 = 0;
+    while (q->path[n] != 0) {
+      key = (Word)((key * 31 + (Word)q->path[n]) & 1073741823);
+      n = n + 1;
+    }
   }
-  f->last = i;
-  alph_files_leave(f);
-  mettle_atomic_inc_i32(&f->posted);
-  syscall(ALPH_NR_FUTEX, (int64)&f->posted, FUTEX_WAKE, 1);
-  return q->ref;
+  if (f->helpers == 0) {
+    return &f->helper[0];  // nothing runs it
+  }
+  return &f->helper[key % f->helpers];
 }
 
-// each call returns the ref its answer will carry, or ALPH_FULL when every ask is in use. the
-// answer's arg is the system call's result, -errno on failure. path, other and bytes must stay put.
+fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
+  var i: Word = (Word)(((int64)q - (int64)f->asks) / (int64)sizeof(AlphFileAsk));
+  var h: AlphFileHelper* = alph_files_helper_of(f, q);
+  var ref: Word = q->ref;
+  alph_files_enter(f);
+  if (h->last >= 0) {
+    f->asks[h->last].next = i;
+  } else {
+    h->first = i;
+  }
+  h->last = i;
+  if (q->fd >= 0) {
+    f->busy[q->fd & 63] = f->busy[q->fd & 63] + 1;
+  }
+  alph_files_leave(f);
+  mettle_atomic_inc_i32(&h->posted);
+  syscall(ALPH_NR_FUTEX, (int64)&h->posted, FUTEX_WAKE, 1);
+  return ref;
+}
+
+// each call returns the ref its answer will carry, or ALPH_FULL when every ask is in use. asks on
+// one descriptor or path are done in the order they were made. path, other and bytes stay put.
 export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags: Word, mode: Word,
                               tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, OPEN, tag);
@@ -234,8 +278,8 @@ export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Wor
   return alph_files_post(f, q);
 }
 
-// a read that the page cache can serve is done here, on the asking core, and
-// its answer is put straight in the asker's mailbox.
+// a read the page cache can serve, with no other ask on fd queued, is done on the asking core and
+// answered at once.
 export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
                               at: Word, tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
@@ -246,10 +290,16 @@ export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: ui
   q->bytes = bytes;
   q->count = count;
   q->at = at;
+  alph_files_enter(f);
+  var clear: bool = fd >= 0 && f->busy[fd & 63] == 0;
+  alph_files_leave(f);
   var piece: int64[2];
   piece[0] = (int64)bytes;
   piece[1] = (int64)count;
-  var got: int64 = syscall(ALPH_NR_PREADV2, fd, (int64)&piece[0], 1, (int64)at, 0, RWF_NOWAIT);
+  var got: int64 = 0;
+  if (clear) {
+    got = syscall(ALPH_NR_PREADV2, fd, (int64)&piece[0], 1, (int64)at, 0, RWF_NOWAIT);
+  }
   if (got > 0) {
     var m: AlphMsg = { tag: tag, from: 0, arg: (Word)got, ref: q->ref };
     if (a->node->put(a->pid, &m) == ALPH_OK) {

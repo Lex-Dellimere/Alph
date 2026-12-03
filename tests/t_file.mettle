@@ -106,6 +106,22 @@ fn write_all(a: AlphActor*, w: Walker*) {
   w->step = 2;
 }
 
+// each write is followed at once by a read of the same bytes, with no wait for the write's answer.
+fn write_read(a: AlphActor*, w: Walker*) {
+  w->sent = 100;
+  w->left = 100;
+  for i in 0..50 {
+    var at: Word = (Word)i * 64;
+    w->refs[i * 2] = g_files.write(a, w->fd, &w->out[at], 64, 20000 + at, DONE);
+    w->refs[i * 2 + 1] = g_files.read(a, w->fd, &w->many[at], 64, 20000 + at, DONE);
+    if (w->refs[i * 2] == ALPH_FULL || w->refs[i * 2 + 1] == ALPH_FULL) {
+      expect(false, "step 13 found the ask list full at pair {i}");
+      a->cores()->stop();
+    }
+  }
+  w->step = 13;
+}
+
 fn read_slices(a: AlphActor*, w: Walker*) {
   w->sent = 100;
   w->left = 100;
@@ -129,11 +145,16 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   var step: Word = w->step;
-  if (step == 2 || step == 7) {
+  if (step == 2 || step == 7 || step == 13) {
     var k: Word = take(w, m->ref);
     expect(k >= 0, "step {step} answers with a ref it was given ({m->ref})");
     if (step == 2) {
       expect(m->arg == 2500, "write {k} wrote 2,500 bytes ({m->arg})");
+    } else if (step == 13 && k % 2 == 0) {
+      expect(m->arg == 64, "write {k / 2} wrote 64 bytes ({m->arg})");
+    } else if (step == 13) {
+      expect(m->arg == 64 && same(&w->many[(k / 2) * 64], &w->out[(k / 2) * 64], 64),
+             "read {k / 2} after its write gets the bytes written ({m->arg})");
     } else {
       expect(m->arg == 64, "read {k} read 64 bytes ({m->arg})");
       if (k >= 0) {
@@ -176,6 +197,10 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (step == 6) {
     expect(m->arg == 0, "a read past the end answers 0 ({m->arg})");
+    write_read(a, w);
+    return 0;
+  }
+  if (step == 13) {
     read_slices(a, w);
     return 0;
   }
@@ -224,6 +249,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("file ok: 10,000 bytes written and read back, 100 reads in flight, rename and remove");
+  println("file ok: 10,000 bytes written and read back, 50 reads right behind their writes, " +
+          "100 reads in flight, rename and remove");
   return 0;
 }

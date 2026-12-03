@@ -220,7 +220,7 @@ fn alph_core_main(arg: cstring) -> uint32 {
 // keeps its thread between runs, so thread state (a gpu a handler opened) lasts.
 export fn AlphCores_run__ptr(c: AlphCores*) {
   for i in 1..c->count {
-    c->cores[i].thread = alph_cpu_start(i, &alph_core_main, (cstring)&c->cores[i]);
+    c->cores[i].thread = alph_cpu_start((int32)i, &alph_core_main, (cstring)&c->cores[i]);
   }
   alph_core_main((cstring)&c->cores[0]);
   for i in 1..c->count {
