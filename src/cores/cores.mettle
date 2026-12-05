@@ -8,9 +8,11 @@ extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with
 
 // one core: its node and the thread or hart that runs it.
 export struct AlphCore {
+  before: int64[ALPH_APART];
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  after: int64[ALPH_APART];
 }
 
 // the cores of one machine, a node on each.

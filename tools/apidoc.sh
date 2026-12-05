@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# apidoc.sh: builds docs/reference.md from the doc comments in the source. an item with no comment is shown by its
-# signature alone and listed on standard error.
+# apidoc.sh: builds docs/reference.md from the doc comments in the source. an item with no comment
+# is shown by its signature alone and listed on standard error.
 #
 #   tools/apidoc.sh            writes docs/reference.md
 #   tools/apidoc.sh --check    fails if docs/reference.md is out of date
@@ -68,7 +68,10 @@ title_of() {
 render() {
   echo "# alph reference"
   echo
-  echo "This page lists the structs, constants and functions of alph, with the comment from the source above each. It is built by \`tools/apidoc.sh\` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers. A function named \`Type_name__ptr\` is a method: the line under its signature shows how to call it."
+  echo "This page lists the structs, constants and functions of alph, with the comment from the" \
+    "source above each. It is built by \`tools/apidoc.sh\` from the source files, so do not edit" \
+    "it by hand. [docs/start.md](start.md) shows how to use the layers. A function named" \
+    "\`Type_name__ptr\` is a method: the line under its signature shows how to call it."
   echo
   for file in "${MODULES[@]}"; do
     awk -v file="$file" -v title="$(title_of "$file")" -v missfile="$missing" \

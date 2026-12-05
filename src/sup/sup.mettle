@@ -20,7 +20,7 @@ export const ALPH_TEMPORARY: Word = 2;
 // to a child that starts, with its place in the list in arg. a supervisor that gets it starts its
 // own children, so a supervisor can be another's child.
 export const ALPH_BEGIN: Word = -31;
-// to a child or a supervisor: end now. a child returns ALPH_END for it; a supervisor stops its
+// to a child or a supervisor: end now. a child returns ALPH_END for it, and a supervisor stops its
 // children in the reverse order first.
 export const ALPH_QUIT: Word = -32;
 // the reason a supervisor ends with when its children ended more often than it may start them.

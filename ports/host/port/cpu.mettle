@@ -16,6 +16,10 @@ extern fn mettle_atomic_compare_exchange_i32(
   comparand: int32
 ) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
+// words of padding around each core's part, so what one core writes never shares a 64-byte line
+// with what another core or the program beside it reads
+export const ALPH_APART: int64 = 8;
+
 // a core keeps its thread between runs, so what belongs to a thread (a gpu a
 // handler opened) lasts.
 struct AlphKept {

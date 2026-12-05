@@ -824,16 +824,10 @@ the actor, the reason and of, before on_end's hook decides whether the actor goe
 ```mettle
 export struct AlphNode {
   gate: AlphGate;
+  // set once, read by every sender: kept apart from what the node writes as it runs
   actors: AlphActor*;
   slots: Word;
   room: Word;
-  free: AlphActor*;       // the slot free the longest: the next one used
-  free_last: AlphActor*;
-  first: AlphActor*;
-  last: AlphActor*;
-  live: Word;
-  stopped: Word;
-  refs: Word;
   place: Word;
   far: fn(AlphNode*, Word, AlphMsg*) -> Word;
   world: rawptr;
@@ -841,12 +835,19 @@ export struct AlphNode {
   life: rawptr;
   clears: AlphClear[2];
   heaps: rawptr;  // the heaps of its slots, when src/heap gave them
-  guard: AlphGuard;
-  running: AlphActor*;
   // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
+  free: AlphActor*;       // the slot free the longest: the next one used
+  free_last: AlphActor*;
+  first: AlphActor*;
+  last: AlphActor*;
+  live: Word;
+  stopped: Word;
+  refs: Word;
+  guard: AlphGuard;
+  running: AlphActor*;
 }
 ```
 
@@ -1105,9 +1106,11 @@ many nodes, one per core: a thread each on linux, a hart each on a chip with sev
 
 ```mettle
 export struct AlphCore {
+  before: int64[ALPH_APART];
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  after: int64[ALPH_APART];
 }
 ```
 
@@ -1298,15 +1301,17 @@ export struct AlphLane {
   head_seen: int32;
   mail: AlphLetter*;
   room: int32;
-  sender: int32[11];
+  sender: int32[19];
   head: int32;
   tail_seen: int32;
-  receiver: int64[7];
+  start: int32;  // in a core's lane to itself: the lane its next gather takes first
+  unused: int32;
+  receiver: int64[10];
 }
 ```
 
-the sender's half and the receiver's half sit on lines of their own. a lane from a core to itself
-carries nothing: its tail is that core's idle, set while it goes to sleep so a sender wakes it.
+the sender's words and the receiver's lie 64 bytes or more apart. a lane from a core to itself
+carries nothing: its tail says that core sleeps, so a sender wakes it.
 
 ### `AlphCores_lanes__ptr`
 

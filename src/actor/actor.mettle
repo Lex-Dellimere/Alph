@@ -48,16 +48,10 @@ export struct AlphClear {
 // a node: the actors of one place.
 export struct AlphNode {
   gate: AlphGate;
+  // set once, read by every sender: kept apart from what the node writes as it runs
   actors: AlphActor*;
   slots: Word;
   room: Word;
-  free: AlphActor*;       // the slot free the longest: the next one used
-  free_last: AlphActor*;
-  first: AlphActor*;
-  last: AlphActor*;
-  live: Word;
-  stopped: Word;
-  refs: Word;
   place: Word;
   far: fn(AlphNode*, Word, AlphMsg*) -> Word;
   world: rawptr;
@@ -65,12 +59,19 @@ export struct AlphNode {
   life: rawptr;
   clears: AlphClear[2];
   heaps: rawptr;  // the heaps of its slots, when src/heap gave them
-  guard: AlphGuard;
-  running: AlphActor*;
   // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
+  free: AlphActor*;       // the slot free the longest: the next one used
+  free_last: AlphActor*;
+  first: AlphActor*;
+  last: AlphActor*;
+  live: Word;
+  stopped: Word;
+  refs: Word;
+  guard: AlphGuard;
+  running: AlphActor*;
 }
 
 fn alph_cleared(n: AlphNode*, a: AlphActor*, why: Word) {

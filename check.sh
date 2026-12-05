@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# check.sh: checks that docs/reference.md matches the doc comments in the source, then builds every tests/t_*.mettle and examples/*.mettle in each mode and runs it.
+# check.sh: checks that docs/reference.md matches the doc comments in the source, then builds every
+# tests/t_*.mettle and examples/*.mettle in each mode and runs it.
 # a program passes when it exits 0. every test runs in debug and in release.
 #
 #   ./check.sh                  all tests and examples, then the board steps
@@ -9,10 +10,13 @@
 #   JOBS=4 ./check.sh           at most 4 builds or runs at once (default: one per CPU)
 #   METTLE=/path/to/mettle ./check.sh
 #
-# every mode carries -s: without it the compiler emits inserted traps as an inline exit that alph's crash recovery cannot catch.
+# every mode carries -s: without it the compiler emits inserted traps as an inline exit that alph's
+# crash recovery cannot catch.
 #
-# order of work: build everything JOBS at a time, run the programs JOBS at a time except those in ALONE (one after another at the end), then the board steps one after another.
-# results print in the order of a serial run (tests then examples, debug then release) once all programs have run.
+# order of work: build everything JOBS at a time, run the programs JOBS at a time except those in
+# ALONE (one after another at the end), then the board steps one after another.
+# results print in the order of a serial run (tests then examples, debug then release) once all
+# programs have run.
 
 set -u
 started=$SECONDS
@@ -22,25 +26,36 @@ METTLE="${METTLE:-$ROOT/../Mettle/bin/mettle}"
 OUT="build/check"
 # the pico2 board and its chip library come from the hal package.
 HAL="${HAL:-$ROOT/../hal}"
-PICO2=(--target riscv32-none --board "$HAL/src/board/pico2.mettle" -I "$OUT/inc" -I ports/pico2 -I ports/mcu)
+PICO2=(--target riscv32-none --board "$HAL/src/board/pico2.mettle"
+       -I "$OUT/inc" -I ports/pico2 -I ports/mcu)
 MODES=("-s" "-s --release")
 MCU_LIMIT=5120  # bytes: the whole RISC-V image, board startup included
 JOBS="${JOBS:-$(nproc)}"
-# tests that fail when the machine is loaded run alone, one at a time, after the parallel part. add a test here if it fails only in a full run.
-# t_places is here: beside examples/frames the gpu is sometimes tried once in 300 small jobs, rather than twice.
+# tests that fail when the machine is loaded run alone, one at a time, after the parallel part. add
+# a test here if it fails only in a full run.
+# t_places is here: beside examples/frames the gpu is sometimes tried once in 300 small jobs, rather
+# than twice.
 LOADED="t_places"
-# tests that crash on purpose by writing through null, which the compiler proves and refuses without --allow-faults.
+# tests that crash on purpose by writing through null, which the compiler proves and refuses without
+# --allow-faults.
 FAULTS=" t_heaps t_lend t_life t_record "
 ALONE="$LOADED"
-# programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the same lock never run at once.
+# programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the
+# same lock never run at once.
 # each lock is named after the lowest port of its range.
 # board steps take their own ranges, apart from each other, so they run at once:
-# tether 7421, relay 8431, arm 9441 to 13049, sure 13101, two 14431, lines 16431, clock 17431, pair 18031, once 18631.
-# ports worked out from the pid overlap: t_door 8000 to 9999 and t_poll 9000 to 9899; t_link 12000 to 31999 with t_parcel 13000 to 16999,
-# t_machine 14000 to 17999, t_three 15000 to 20999, t_own 21000 to 26999, t_wide 26000 to 31999, t_long 13000 to 16999, t_big 22000 to 25999,
-# t_bundle 28000 to 30999, t_pieces 24000 to 27999, t_clock 19000 to 24999, t_fallback 26000 to 29999 and t_many 30000 to 32411; t_far 10000 to 10999, t_seal 11000 to 11899, t_find 2000 to 3999,
-# t_pairs 6000 to 7199, t_far_gpu 7200 to 7399 and t_rekey 4000 to 4999 overlap only their own other mode.
-# examples on fixed ports take the same one in debug and release; examples/record writes one file, so its two runs take one lock too.
+# tether 7421, relay 8431, arm 9441 to 13049, sure 13101, two 14431, lines 16431, clock 17431, pair
+# 18031, once 18631.
+# ports worked out from the pid overlap: t_door 8000 to 9999 and t_poll 9000 to 9899; t_link 12000
+# to 31999 with t_parcel 13000 to 16999,
+# t_machine 14000 to 17999, t_three 15000 to 20999, t_own 21000 to 26999, t_wide 26000 to 31999,
+# t_long 13000 to 16999, t_big 22000 to 25999,
+# t_bundle 28000 to 30999, t_pieces 24000 to 27999, t_clock 19000 to 24999, t_fallback 26000 to
+# 29999 and t_many 30000 to 32411; t_far 10000 to 10999, t_seal 11000 to 11899, t_find 2000 to 3999,
+# t_pairs 6000 to 7199, t_far_gpu 7200 to 7399 and t_rekey 4000 to 4999 overlap only their own other
+# mode.
+# examples on fixed ports take the same one in debug and release; examples/record writes one file,
+# so its two runs take one lock too.
 PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   t_three:12000 t_own:12000 t_back:12000 t_wide:12000 t_long:12000
   t_big:12000 t_bundle:12000 t_pieces:12000 t_clock:12000 t_fallback:12000 t_many:12000
@@ -49,7 +64,8 @@ PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   far:7401 talk:7411 run:7441 share:7451 picture:7471 frames:7481 record:record"
 mkdir -p "$OUT"
 
-# any exit, Ctrl-C included, stops every process this script started and what those started: a test left running holds a CPU and its ports.
+# any exit, Ctrl-C included, stops every process this script started and what those started: a test
+# left running holds a CPU and its ports.
 # programs run under timeout, which makes its own process group, so they are found by parent pid.
 descendants() {
   local child
@@ -58,7 +74,8 @@ descendants() {
     descendants "$child"
   done
 }
-# a second Ctrl-C, or the copy of the signal that reaches the script through its process group, must not cut this short, so signals are ignored while it runs.
+# a second Ctrl-C, or the copy of the signal that reaches the script through its process group, must
+# not cut this short, so signals are ignored while it runs.
 # it goes over the tree twice: a job can start its next program between the listing and the kill.
 stop_children() {
   local pids _
@@ -73,8 +90,10 @@ stop_children() {
 trap stop_children EXIT
 trap 'trap "" INT TERM; echo "interrupted"; exit 130' INT TERM
 
-# runs the function $1 once for each further argument, at most JOBS at once, and returns when all are done. each job writes to files, never to the terminal.
-# set -m gives each job a process group of its own, so Ctrl-C reaches only this script, which stops the jobs whole; otherwise a job and flock die at once and leave their program running.
+# runs the function $1 once for each further argument, at most JOBS at once, and returns when all
+# are done. each job writes to files, never to the terminal.
+# set -m gives each job a process group of its own, so Ctrl-C reaches only this script, which stops
+# the jobs whole; otherwise a job and flock die at once and leave their program running.
 pool() {
   local fn="$1" item
   shift
@@ -87,7 +106,8 @@ pool() {
   set +m
 }
 
-# mettle.deps is generated (mbuild writes it on every build). without mbuild, write the two mappings the compiler needs, in mbuild's own block so a later mbuild run replaces them.
+# mettle.deps is generated (mbuild writes it on every build). without mbuild, write the two mappings
+# the compiler needs, in mbuild's own block so a later mbuild run replaces them.
 # alph is a Mettle project: no Erlang or Elixir sources may be tracked.
 foreign=$(git ls-files 2>/dev/null | grep -E '\.(erl|hrl|ex|exs)$')
 if [ -n "$foreign" ]; then
@@ -97,7 +117,8 @@ if [ -n "$foreign" ]; then
 fi
 
 if [ ! -f mettle.deps ]; then
-  printf '# >>> mbuild: generated, edits inside this block are overwritten\nalph=./src\ncryptex=../cryptex/src\n# <<< mbuild\n' > mettle.deps
+  printf '%s\n' '# >>> mbuild: generated, edits inside this block are overwritten' 'alph=./src' \
+    'cryptex=../cryptex/src' '# <<< mbuild' > mettle.deps
 fi
 
 case "$JOBS" in
@@ -109,7 +130,8 @@ if [ ! -x "$METTLE" ]; then
   exit 2
 fi
 
-# the files a program reads: itself and what it imports, followed through src, every port and the program's own folder; std and cryptex are not followed.
+# the files a program reads: itself and what it imports, followed through src, every port and the
+# program's own folder; std and cryptex are not followed.
 declare -A IMPORTS=()
 closure() {
   local -A seen=()
@@ -148,11 +170,13 @@ record=0 # a pass is written down, for --changed to start from
 if [ "${1:-}" = "--changed" ]; then
   shift
   base=$(cat "$OUT/passed" 2> /dev/null)
-  if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2> /dev/null || [ "$METTLE" -nt "$OUT/passed" ]; then
+  if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2> /dev/null ||
+      [ "$METTLE" -nt "$OUT/passed" ]; then
     set --
     echo "..    no pass to start from, or a newer compiler: checking everything"
   else
-    changed=$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)
+    changed=$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } |
+      sort -u)
     if echo "$changed" | grep -qE '^(check\.sh|tools/)'; then
       set --
       echo "..    check.sh or tools changed: checking everything"
@@ -164,7 +188,8 @@ if [ "${1:-}" = "--changed" ]; then
       done
       touched examples/mcu/*.mettle tests/mcu/*.mettle && boards=1
       echo "$changed" | grep -q '^src/' && full=2
-      echo "..    $(echo "$changed" | grep -c .) files changed since the last pass: ${#tests[@]} programs, board steps $([ "$boards" -eq 1 ] && echo yes || echo no)"
+      echo "..    $(echo "$changed" | grep -c .) files changed since the last pass:" \
+        "${#tests[@]} programs, board steps $([ "$boards" -eq 1 ] && echo yes || echo no)"
     fi
   fi
 fi
@@ -198,7 +223,8 @@ if [ "$full" -ge 1 ]; then
   fi
 fi
 
-# a program's two modes are built one after the other in one job: the compiler names its object file after the output without its extension, so t_x.s and t_x.srelease both write t_x.o.
+# a program's two modes are built one after the other in one job: the compiler names its object file
+# after the output without its extension, so t_x.s and t_x.srelease both write t_x.o.
 # each build or run writes what it would print to $OUT/<name>.<tag>.result.
 build_program() {
   local src="$1" name mode tag exe log result faults=""
@@ -246,24 +272,30 @@ run_program() {
   fi
 }
 
-# the board images and the Linux programs on their lines are built here with the rest, and each board step runs what was built.
+# the board images and the Linux programs on their lines are built here with the rest, and each
+# board step runs what was built.
 # a step's builds stay together in one job; its exit status goes to $OUT/<step>.built.
 pico2_inc() {
-  [ -f "$HAL/src/board/pico2.mettle" ] || { echo "no hal package at $HAL (set HAL)" >> "$log"; return 1; }
+  if [ ! -f "$HAL/src/board/pico2.mettle" ]; then
+    echo "no hal package at $HAL (set HAL)" >> "$log"
+    return 1
+  fi
   mkdir -p "$OUT/inc" && ln -sfn "$(cd "$HAL/src" && pwd)" "$OUT/inc/hal"
 }
 
 # rvsim as mbuild finds it, copied to $OUT/rvsim.
 find_rvsim() {
   local sim src
-  for sim in "${MBUILD_RVSIM:-}" "$(command -v rvsim)" "${MBUILD_HOME:-$HOME/.mbuild}/tools/rvsim"; do
+  for sim in "${MBUILD_RVSIM:-}" "$(command -v rvsim)" \
+      "${MBUILD_HOME:-$HOME/.mbuild}/tools/rvsim"; do
     if [ -n "$sim" ] && [ -x "$sim" ]; then
       [ "$sim" -ef "$OUT/rvsim" ] || cp "$sim" "$OUT/rvsim"
       return 0
     fi
   done
   src="$(dirname "$METTLE")/../tools/riscv-sim/rvsim.c"
-  [ -f "$src" ] && command -v gcc > /dev/null && gcc -std=c99 -O2 -o "$OUT/rvsim" "$src" -lm && return 0
+  [ -f "$src" ] && command -v gcc > /dev/null &&
+    gcc -std=c99 -O2 -o "$OUT/rvsim" "$src" -lm && return 0
   [ -x "$OUT/rvsim" ]
 }
 
@@ -282,12 +314,14 @@ build_board() {
       log="$OUT/tether.log"
       "$METTLE" --release examples/mcu/tether.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$bin" -I ports/mcu > "$log" 2>&1 &&
-      "$METTLE" --build -s --release examples/mcu/tether_host.mettle -I ports/host -o "$host" >> "$log" 2>&1 || status=1
+      "$METTLE" --build -s --release examples/mcu/tether_host.mettle \
+        -I ports/host -o "$host" >> "$log" 2>&1 || status=1
       ;;
     relay)
       host="$OUT/relay_host"
       log="$OUT/relay.log"
-      "$METTLE" --build -s --release examples/mcu/relay_host.mettle -I ports/host -o "$host" > "$log" 2>&1 || status=1
+      "$METTLE" --build -s --release examples/mcu/relay_host.mettle \
+        -I ports/host -o "$host" > "$log" 2>&1 || status=1
       ;;
     pico2)
       # the images, then the chip's model when rvsim is here.
@@ -303,7 +337,8 @@ build_board() {
         fi
       done
       # what speaks to the tether image on the model, and checks its answers.
-      "$METTLE" --build -s --release tests/mcu/model_line.mettle -I ports/host -o "$OUT/model_line" >> "$log" 2>&1 || status=1
+      "$METTLE" --build -s --release tests/mcu/model_line.mettle \
+        -I ports/host -o "$OUT/model_line" >> "$log" 2>&1 || status=1
       if [ "$status" -eq 0 ] && ! find_rvsim >> "$log" 2>&1; then
         status=2
       fi
@@ -321,15 +356,18 @@ build_board() {
         --emit-flat "$OUT/safe_board.bin" -I ports/mcu >> "$log" 2>&1 &&
       "$METTLE" --release tests/mcu/second_board.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/second_board.bin" -I ports/mcu >> "$log" 2>&1 &&
-      "$METTLE" --build -s --release examples/mcu/arm_host.mettle -I ports/host -o "$OUT/arm_host" >> "$log" 2>&1 &&
-      "$METTLE" --build -s --release examples/mcu/line_watch.mettle -I ports/host -o "$OUT/line_watch" >> "$log" 2>&1 &&
-      "$METTLE" --build -s --release tests/mcu/arm_test.mettle -I ports/host -o "$OUT/arm_test" >> "$log" 2>&1 || status=1
+      "$METTLE" --build -s --release examples/mcu/arm_host.mettle \
+        -I ports/host -o "$OUT/arm_host" >> "$log" 2>&1 &&
+      "$METTLE" --build -s --release examples/mcu/line_watch.mettle \
+        -I ports/host -o "$OUT/line_watch" >> "$log" 2>&1 &&
+      "$METTLE" --build -s --release tests/mcu/arm_test.mettle \
+        -I ports/host -o "$OUT/arm_test" >> "$log" 2>&1 || status=1
       ;;
     harts)
       bin="$OUT/harts.bin"
       log="$OUT/harts.log"
-      "$METTLE" --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt --isa rv32imac \
-        --emit-flat "$bin" -I ports/harts -I ports/mcu > "$log" 2>&1 || status=1
+      "$METTLE" --release examples/mcu/harts.mettle --target riscv32-none --board qemu-virt \
+        --isa rv32imac --emit-flat "$bin" -I ports/harts -I ports/mcu > "$log" 2>&1 || status=1
       ;;
     pair)
       bin="$OUT/asker.bin"
@@ -343,8 +381,10 @@ build_board() {
         --emit-flat "$OUT/sure_board.bin" -I ports/mcu > "$log" 2>&1 &&
       "$METTLE" --release tests/mcu/sure_arm_board.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/sure_arm_board.bin" -I ports/mcu >> "$log" 2>&1 &&
-      "$METTLE" --build -s --release tests/mcu/sure_host.mettle -I ports/host -o "$OUT/sure_host" >> "$log" 2>&1 &&
-      "$METTLE" --build -s --release tests/mcu/sure_arm.mettle -I ports/host -o "$OUT/sure_arm" >> "$log" 2>&1 || status=1
+      "$METTLE" --build -s --release tests/mcu/sure_host.mettle \
+        -I ports/host -o "$OUT/sure_host" >> "$log" 2>&1 &&
+      "$METTLE" --build -s --release tests/mcu/sure_arm.mettle \
+        -I ports/host -o "$OUT/sure_arm" >> "$log" 2>&1 || status=1
       ;;
     irq)
       log="$OUT/irq.log"
@@ -357,7 +397,8 @@ build_board() {
         --emit-flat "$OUT/heap_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
       ;;
     once)
-      # the asking board also as a Pico 2 image, for the board's own source of fresh numbers: built, not run.
+      # the asking board also as a Pico 2 image, for the board's own source of fresh numbers: built,
+      # not run.
       log="$OUT/once.log"
       "$METTLE" --release tests/mcu/once_asker.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/once_asker.bin" -I ports/mcu > "$log" 2>&1 &&
@@ -371,7 +412,8 @@ build_board() {
       log="$OUT/clock.log"
       "$METTLE" --release tests/mcu/clock_board.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/clock_board.bin" -I ports/mcu > "$log" 2>&1 &&
-      "$METTLE" --build -s --release tests/mcu/clock_host.mettle -I ports/host -o "$OUT/clock_host" >> "$log" 2>&1 || status=1
+      "$METTLE" --build -s --release tests/mcu/clock_host.mettle \
+        -I ports/host -o "$OUT/clock_host" >> "$log" 2>&1 || status=1
       ;;
     two)
       log="$OUT/two.log"
@@ -382,15 +424,16 @@ build_board() {
       ;;
     arm64)
       # every test and example as an object for 64-bit ARM Linux; linking needs an ARM machine.
-      for src in tests/t_*.mettle examples/*.mettle examples/mcu/arm_host.mettle examples/mcu/tether_host.mettle \
-          examples/mcu/relay_host.mettle tests/mcu/arm_test.mettle; do
+      for src in tests/t_*.mettle examples/*.mettle examples/mcu/arm_host.mettle \
+          examples/mcu/tether_host.mettle examples/mcu/relay_host.mettle \
+          tests/mcu/arm_test.mettle; do
         src="${src%.mettle}"
         name=$(basename "$src")
         faults=""
         [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
         # shellcheck disable=SC2086
-        if ! "$METTLE" -s --release $faults --target aarch64-linux "$src.mettle" -I ports/arm64 -I ports/host \
-            -o "$OUT/arm64_$name.o" > "$OUT/arm64_$name.log" 2>&1; then
+        if ! "$METTLE" -s --release $faults --target aarch64-linux "$src.mettle" \
+            -I ports/arm64 -I ports/host -o "$OUT/arm64_$name.o" > "$OUT/arm64_$name.log" 2>&1; then
           echo "$name" >> "$OUT/arm64.unbuilt"
           status=1
         fi
@@ -401,9 +444,11 @@ build_board() {
 }
 built() { [ "$(cat "$OUT/$1.built" 2> /dev/null)" = "${2:-0}" ]; }
 
-# a compiler without the riscv32-none target or std/board cannot build a board image: the board steps are skipped and said to be.
-if [ "$boards" -eq 1 ] && "$METTLE" --release examples/mcu/blink.mettle --target riscv32-none --board qemu-virt \
-    --emit-flat "$OUT/probe.bin" -I ports/mcu 2>&1 | grep -qE 'unknown (board|target)'; then
+# a compiler without the riscv32-none target or std/board cannot build a board image: the board
+# steps are skipped and said to be.
+if [ "$boards" -eq 1 ] && "$METTLE" --release examples/mcu/blink.mettle --target riscv32-none \
+    --board qemu-virt --emit-flat "$OUT/probe.bin" -I ports/mcu 2>&1 |
+    grep -qE 'unknown (board|target)'; then
   echo "skip  board steps: $METTLE has no riscv32-none target or no boards"
   boards=0
 fi
@@ -415,7 +460,8 @@ if [ "$boards" -eq 1 ]; then
   rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt"
 fi
 
-echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_steps[@]} board steps, $JOBS at a time"
+echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_steps[@]} board" \
+  "steps, $JOBS at a time"
 pool build_program "${tests[@]}"
 pool build_board "${board_steps[@]}"
 
@@ -447,7 +493,8 @@ for src in "${tests[@]}"; do
   done
 done
 
-# the board steps run one after another: each takes ports worked out from this script's pid, and some of those ranges overlap.
+# the board steps run one after another: each takes ports worked out from this script's pid, and
+# some of those ranges overlap.
 
 # the core on a bare 32-bit RISC-V board: it must run and stay small.
 step_blink() {
@@ -468,9 +515,11 @@ step_blink() {
   fi
 }
 
-# a board tied to this machine by its serial line: the board in QEMU, the other end a Linux process, 200 requests and replies between them.
+# a board tied to this machine by its serial line: the board in QEMU, the other end a Linux process,
+# 200 requests and replies between them.
 step_tether() {
-  local bin="$OUT/tether.bin" host="$OUT/tether_host" log="$OUT/tether.log" size port host_pid board code
+  local bin="$OUT/tether.bin" host="$OUT/tether_host" log="$OUT/tether.log"
+  local size port host_pid board code
   if ! built tether; then
     echo "FAIL  mcu/tether build (see $log)"
     fails=$((fails + 1))
@@ -481,7 +530,8 @@ step_tether() {
     host_pid=$!
     sleep 0.3
     timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-      -serial "tcp:127.0.0.1:$port" -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+      -serial "tcp:127.0.0.1:$port" \
+      -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
     board=$?
     wait "$host_pid"
     code=$?
@@ -508,7 +558,8 @@ step_relay() {
     host_pid=$!
     sleep 0.3
     timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-      -serial "tcp:127.0.0.1:$port" -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+      -serial "tcp:127.0.0.1:$port" \
+      -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
     board=$?
     wait "$host_pid"
     code=$?
@@ -522,7 +573,8 @@ step_relay() {
   fi
 }
 
-# the same board programs for a Raspberry Pi Pico 2: built, and the blink runs on the compiler's model of the chip when a C compiler is here to build it.
+# the same board programs for a Raspberry Pi Pico 2: built, and the blink runs on the compiler's
+# model of the chip when a C compiler is here to build it.
 step_pico2() {
   local log="$OUT/pico2.log" name got
   if built pico2 1; then
@@ -531,30 +583,37 @@ step_pico2() {
       fails=$((fails + 1))
     done < "$OUT/pico2.unbuilt"
   elif built pico2; then
-    got=$(timeout 30 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_blink.bin" --until-ms 3000 2>> "$log" | tr -d '\r\n')
+    got=$(timeout 30 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_blink.bin" --until-ms 3000 \
+      2>> "$log" | tr -d '\r\n')
     if [ "$got" = "12345" ]; then
-      echo "ok    pico2/blink [on the chip's model, $(stat -c %s "$OUT/pico2_blink.bin") bytes; asker and two build]"
+      echo "ok    pico2/blink [on the chip's model, $(stat -c %s "$OUT/pico2_blink.bin") bytes;" \
+        "asker and two build]"
     else
       echo "FAIL  pico2/blink printed '$got' on the model"
       fails=$((fails + 1))
     fi
-    # the tether image on the model: fifty questions come in on the chip's UART at 115,200 baud and its fifty answers are read back.
+    # the tether image on the model: fifty questions come in on the chip's UART at 115,200 baud and
+    # its fifty answers are read back.
     # any use of the chip the model finds wrong ends the run.
     "$OUT/model_line" script 50 > "$OUT/pico2_line.script"
-    got=$(timeout 60 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_tether.bin" --until-ms 400 --strict-fatal \
-      --uart-script "$OUT/pico2_line.script" 2>> "$log" | "$OUT/model_line" check 50)
+    got=$(timeout 60 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_tether.bin" --until-ms 400 \
+      --strict-fatal --uart-script "$OUT/pico2_line.script" 2>> "$log" | "$OUT/model_line" check 50)
     if [ "$got" = "50 answers over the board's UART, 0 wrong" ]; then
-      echo "ok    pico2/tether [on the chip's model, $(stat -c %s "$OUT/pico2_tether.bin") bytes: $got, at 115,200 baud]"
+      echo "ok    pico2/tether [on the chip's model, $(stat -c %s "$OUT/pico2_tether.bin") bytes:" \
+        "$got, at 115,200 baud]"
     else
       echo "FAIL  pico2/tether on the model: '$got' (see $log)"
       fails=$((fails + 1))
     fi
-    # the arm image the same way: who does each kind, six angles, four chunks of primes, and moves that must not be made twice (one is sent twice).
+    # the arm image the same way: who does each kind, six angles, four chunks of primes, and moves
+    # that must not be made twice (one is sent twice).
     "$OUT/model_line" arm > "$OUT/pico2_arm.script"
-    got=$(timeout 60 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_arm.bin" --until-ms 400 --strict-fatal \
-      --uart-script "$OUT/pico2_arm.script" 2>> "$log" | "$OUT/model_line" armcheck | tail -n 1)
+    got=$(timeout 60 "$OUT/rvsim" --machine rp2350 --load "$OUT/pico2_arm.bin" --until-ms 400 \
+      --strict-fatal --uart-script "$OUT/pico2_arm.script" 2>> "$log" |
+      "$OUT/model_line" armcheck | tail -n 1)
     if [ "$got" = "18 answers over the board's UART, 0 wrong" ]; then
-      echo "ok    pico2/arm [on the chip's model, $(stat -c %s "$OUT/pico2_arm.bin") bytes: angles, primes and a move made once though asked for twice]"
+      echo "ok    pico2/arm [on the chip's model, $(stat -c %s "$OUT/pico2_arm.bin") bytes:" \
+        "angles, primes and a move made once though asked for twice]"
     else
       echo "FAIL  pico2/arm on the model: '$got' (see $log)"
       fails=$((fails + 1))
@@ -564,17 +623,21 @@ step_pico2() {
   fi
 }
 
-# a board that shares work with the machine on its line: the six jobs only the board can do all go to it, and it takes some of the rest.
-# then the board is lost mid batch, reached from a machine that is not on its line, and a board with 700 ms jobs is waited for.
+# a board that shares work with the machine on its line: the six jobs only the board can do all go
+# to it, and it takes some of the rest.
+# then the board is lost mid batch, reached from a machine that is not on its line, and a board with
+# 700 ms jobs is waited for.
 step_arm() {
-  local bin="$OUT/arm.bin" log="$OUT/arm.log" base at run port prog mode board_bin host_pid board code
+  local bin="$OUT/arm.bin" log="$OUT/arm.log"
+  local base at run port prog mode board_bin host_pid board code
   if ! built arm; then
     echo "FAIL  mcu/arm build (see $log)"
     fails=$((fails + 1))
   else
     base=$((9441 + $$ % 300 * 12))
     at=0
-    for run in "arm_host" "arm_test lost" "arm_test beyond" "arm_test slow" "arm_test asks" "arm_test quiet" "arm_test passes"; do
+    for run in "arm_host" "arm_test lost" "arm_test beyond" "arm_test slow" "arm_test asks" \
+        "arm_test quiet" "arm_test passes"; do
       port=$((base + at * 3))
       at=$((at + 1))
       prog=${run%% *}
@@ -594,7 +657,8 @@ step_arm() {
       host_pid=$!
       sleep 0.3
       timeout 50 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-        -serial "tcp:127.0.0.1:$port" -device loader,file="$board_bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+        -serial "tcp:127.0.0.1:$port" \
+        -device loader,file="$board_bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
       board=$?
       wait "$host_pid"
       code=$?
@@ -610,7 +674,8 @@ step_arm() {
   fi
 }
 
-# the arm example over a serial device in place of a TCP port: QEMU gives its serial line a pseudo-terminal, and the computer's side opens it as it would a real board's /dev/ttyUSB0.
+# the arm example over a serial device in place of a TCP port: QEMU gives its serial line a
+# pseudo-terminal, and the computer's side opens it as it would a real board's /dev/ttyUSB0.
 step_device() {
   local log="$OUT/device.log" board_pid dev n code board
   built arm || return
@@ -635,9 +700,11 @@ step_device() {
     echo "FAIL  mcu/device: host exit $code, board exit $board, device '$dev' (see $log)"
     fails=$((fails + 1))
   fi
-  # the tool for the first day with a real board: it asks the board's door three questions over the same kind of device and shows the answers.
+  # the tool for the first day with a real board: it asks the board's door three questions over the
+  # same kind of device and shows the answers.
   timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-    -serial pty -device loader,file="$OUT/arm.bin",addr=0x80000000,force-raw=on > "$log.watch" 2>&1 &
+    -serial pty \
+    -device loader,file="$OUT/arm.bin",addr=0x80000000,force-raw=on > "$log.watch" 2>&1 &
   board_pid=$!
   n=0
   until grep -q '/dev/pts/' "$log.watch" || [ "$n" -ge 50 ]; do
@@ -658,7 +725,8 @@ step_device() {
   fi
 }
 
-# one computer with two boards, each on a serial line of its own: work only a board can do goes to both.
+# one computer with two boards, each on a serial line of its own: work only a board can do goes to
+# both.
 step_lines() {
   local log="$OUT/arm.log" port host_pid first_pid first second code
   built arm || return
@@ -667,11 +735,13 @@ step_lines() {
   host_pid=$!
   sleep 0.3
   timeout 50 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-    -serial "tcp:127.0.0.1:$port" -device loader,file="$OUT/arm.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1 &
+    -serial "tcp:127.0.0.1:$port" \
+    -device loader,file="$OUT/arm.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1 &
   first_pid=$!
   sleep 0.5
   timeout 50 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-    -serial "tcp:127.0.0.1:$((port + 1))" -device loader,file="$OUT/second_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+    -serial "tcp:127.0.0.1:$((port + 1))" \
+    -device loader,file="$OUT/second_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
   second=$?
   wait "$first_pid"
   first=$?
@@ -697,7 +767,10 @@ step_harts() {
     got=$(timeout 20 qemu-system-riscv32 -M virt -smp 2 -bios none -nographic \
       -device loader,file="$bin",addr=0x80000000,force-raw=on 2>> "$log" | tr -d '\r\n')
     case "$got" in
-      *" 2262 ") echo "ok    mcu/harts [riscv32, two harts, $(stat -c %s "$bin") bytes: chunks by hart and primes: $got]" ;;
+      *" 2262 ")
+        echo "ok    mcu/harts [riscv32, two harts, $(stat -c %s "$bin") bytes:" \
+          "chunks by hart and primes: $got]"
+        ;;
       *) echo "FAIL  mcu/harts printed '$got'"; fails=$((fails + 1)) ;;
     esac
   fi
@@ -718,12 +791,14 @@ step_pair() {
     other=$!
     sleep 0.4
     timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-      -serial "tcp:127.0.0.1:$port" -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+      -serial "tcp:127.0.0.1:$port" \
+      -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
     asked=$?
     wait "$other"
     answered=$?
     if [ "$asked" -eq 0 ] && [ "$answered" -eq 0 ]; then
-      echo "ok    mcu/pair [two boards, $(stat -c %s "$bin") and $(stat -c %s "$OUT/tether.bin") bytes, on one serial line]"
+      echo "ok    mcu/pair [two boards, $(stat -c %s "$bin") and $(stat -c %s "$OUT/tether.bin")" \
+        "bytes, on one serial line]"
     else
       echo "FAIL  mcu/pair: asking board exit $asked, answering board exit $answered (see $log)"
       fails=$((fails + 1))
@@ -731,7 +806,8 @@ step_pair() {
   fi
 }
 
-# two boards that share work with no bigger machine: each does one kind for the other and asks it for the kind it cannot do.
+# two boards that share work with no bigger machine: each does one kind for the other and asks it
+# for the kind it cannot do.
 step_two() {
   local log="$OUT/two.log" port other first second
   if ! built two; then
@@ -745,12 +821,14 @@ step_two() {
     other=$!
     sleep 0.4
     timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-      -serial "tcp:127.0.0.1:$port" -device loader,file="$OUT/two_a.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+      -serial "tcp:127.0.0.1:$port" \
+      -device loader,file="$OUT/two_a.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
     first=$?
     wait "$other"
     second=$?
     if [ "$first" -eq 0 ] && [ "$second" -eq 0 ]; then
-      echo "ok    mcu/two [two boards of $(stat -c %s "$OUT/two_a.bin") bytes each do a kind of work for the other]"
+      echo "ok    mcu/two [two boards of $(stat -c %s "$OUT/two_a.bin") bytes each do a kind of" \
+        "work for the other]"
     else
       echo "FAIL  mcu/two: first board exit $first, second board exit $second (see $log)"
       fails=$((fails + 1))
@@ -758,7 +836,8 @@ step_two() {
   fi
 }
 
-# a board asks another for work done at most once, with answers lost and both boards forgetting everything once: no job is done twice.
+# a board asks another for work done at most once, with answers lost and both boards forgetting
+# everything once: no job is done twice.
 step_once() {
   local log="$OUT/once.log" port other asked worked
   if ! built once; then
@@ -772,12 +851,14 @@ step_once() {
     other=$!
     sleep 0.4
     timeout 40 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-      -serial "tcp:127.0.0.1:$port" -device loader,file="$OUT/once_asker.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+      -serial "tcp:127.0.0.1:$port" \
+      -device loader,file="$OUT/once_asker.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
     asked=$?
     wait "$other"
     worked=$?
     if [ "$asked" -eq 0 ] && [ "$worked" -eq 0 ]; then
-      echo "ok    mcu/once [a board of $(stat -c %s "$OUT/once_asker.bin") bytes asks another for 32 jobs done at most once: answers lost, both forget everything once, none done twice]"
+      echo "ok    mcu/once [a board of $(stat -c %s "$OUT/once_asker.bin") bytes asks another for" \
+        "32 jobs done at most once: answers lost, both forget everything once, none done twice]"
     else
       echo "FAIL  mcu/once: asking board exit $asked, working board exit $worked (see $log)"
       fails=$((fails + 1))
@@ -785,7 +866,8 @@ step_once() {
   fi
 }
 
-# a board's stamps in the machines' time: forty jobs each give back what the board's clock read, and each reading falls in the moment its job was out.
+# a board's stamps in the machines' time: forty jobs each give back what the board's clock read, and
+# each reading falls in the moment its job was out.
 step_clock() {
   local log="$OUT/clock.log" port host_pid board code
   if ! built clock; then
@@ -797,7 +879,8 @@ step_clock() {
     host_pid=$!
     sleep 0.3
     timeout 30 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-      -serial "tcp:127.0.0.1:$port" -device loader,file="$OUT/clock_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+      -serial "tcp:127.0.0.1:$port" \
+      -device loader,file="$OUT/clock_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
     board=$?
     wait "$host_pid"
     code=$?
@@ -811,7 +894,8 @@ step_clock() {
   fi
 }
 
-# an interrupt as a message: the QEMU board's clock raises five alarms, and each reaches an actor as a message.
+# an interrupt as a message: the QEMU board's clock raises five alarms, and each reaches an actor as
+# a message.
 step_irq() {
   local log="$OUT/irq.log" code
   if ! built irq; then
@@ -823,7 +907,8 @@ step_irq() {
     -device loader,file="$OUT/irq_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
   code=$?
   if [ "$code" -eq 0 ]; then
-    echo "ok    mcu/irq [$(stat -c %s "$OUT/irq_board.bin") bytes: five interrupts from the board's clock arrive as five messages]"
+    echo "ok    mcu/irq [$(stat -c %s "$OUT/irq_board.bin") bytes: five interrupts from the" \
+      "board's clock arrive as five messages]"
   else
     echo "FAIL  mcu/irq: board exit $code (see $log)"
     fails=$((fails + 1))
@@ -850,8 +935,10 @@ step_heap() {
   fi
 }
 
-# a sure line that loses about a quarter of the frames each way and damages some: 300 requests and replies arrive once each and in order.
-# then the machine on the line leaves mid questions and returns as a new run, and then a machine shares work with a board over such a line.
+# a sure line that loses about a quarter of the frames each way and damages some: 300 requests and
+# replies arrive once each and in order.
+# then the machine on the line leaves mid questions and returns as a new run, and then a machine
+# shares work with a board over such a line.
 step_sure() {
   local log="$OUT/sure.log" port run prog bin board_pid host_pid first code board
   if ! built sure; then
@@ -886,7 +973,8 @@ step_sure() {
       host_pid=$!
       sleep 0.3
       timeout 60 qemu-system-riscv32 -M virt -bios none -display none -monitor none \
-        -serial "tcp:127.0.0.1:$port" -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+        -serial "tcp:127.0.0.1:$port" \
+        -device loader,file="$bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
       board=$?
       wait "$host_pid"
       code=$?
@@ -916,7 +1004,8 @@ step_arm64() {
   fi
 }
 
-# the board steps run JOBS at a time, each on its own ports, except clock and irq, which time what they see and run alone afterwards.
+# the board steps run JOBS at a time, each on its own ports, except clock and irq, which time what
+# they see and run alone afterwards.
 board_step() {
   local began=$SECONDS
   "step_$1" > "$OUT/$1.out" 2>&1
@@ -932,7 +1021,8 @@ if [ "$boards" -eq 1 ]; then
   fi
   pool board_step "${together[@]}"
   JOBS=1 pool board_step "${alone[@]}"
-  for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq heap arm64; do
+  for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq heap \
+      arm64; do
     [ -f "$OUT/$step.out" ] || continue
     cat "$OUT/$step.out"
     fails=$((fails + $(grep -c '^FAIL' "$OUT/$step.out")))

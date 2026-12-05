@@ -23,6 +23,9 @@ fn alph_cpu_entry(hart: int32) {
   mettle_atomic_exchange_i32(&g_done[hart], 1);
 }
 
+// the least padding around each core's part: a board has little memory to spend on it
+export const ALPH_APART: int64 = 1;
+
 // returns a handle for alph_cpu_join, or -1 when the chip has no such hart.
 export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring) -> int64 {
   if (index <= 0 || index >= HARTS || index >= mettle_board_hart_count()) {

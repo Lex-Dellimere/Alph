@@ -14,17 +14,19 @@ export struct AlphLetter {
   msg: AlphMsg;
 }
 
-// the sender's half and the receiver's half sit on lines of their own. a lane from a core to itself
-// carries nothing: its tail is that core's idle, set while it goes to sleep so a sender wakes it.
+// the sender's words and the receiver's lie 64 bytes or more apart. a lane from a core to itself
+// carries nothing: its tail says that core sleeps, so a sender wakes it.
 export struct AlphLane {
   tail: int32;
   head_seen: int32;
   mail: AlphLetter*;
   room: int32;
-  sender: int32[11];
+  sender: int32[19];
   head: int32;
   tail_seen: int32;
-  receiver: int64[7];
+  start: int32;  // in a core's lane to itself: the lane its next gather takes first
+  unused: int32;
+  receiver: int64[10];
 }
 
 // a read the compiler must make each time: another core writes the value.
@@ -101,9 +103,16 @@ fn alph_lanes_gather(near: rawptr) {
   if (idle->tail != 0) {
     mettle_atomic_exchange_i32(&idle->tail, 0);
   }
-  for i in 0..c->count {
-    if ((Word)i != core) {
-      alph_lane_take(n, alph_lane(c, (Word)i, core));
+  // the first lane turns round, so one busy sender cannot keep the mailboxes full alone
+  var from: Word = (Word)idle->start;
+  idle->start = (int32)(if (from + 1 == c->count) 0 else from + 1);
+  for k in 0..c->count {
+    var i: Word = from + (Word)k;
+    if (i >= c->count) {
+      i = i - c->count;
+    }
+    if (i != core) {
+      alph_lane_take(n, alph_lane(c, i, core));
     }
   }
 }
@@ -139,6 +148,7 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
     lanes[i].head_seen = 0;
     lanes[i].head = 0;
     lanes[i].tail_seen = 0;
+    lanes[i].start = 0;
     lanes[i].room = (int32)room;
     lanes[i].mail = &mail[(Word)i * room];
   }
