@@ -2133,8 +2133,8 @@ export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memor
 
 Call it as `h->init(heaps, room, memory, bytes, page)`, or `h.init(heaps, room, memory, bytes, page)` on a value.
 
-memory gives the pages, page bytes each (raised to a power of two, 64 at least). heaps holds room
-AlphHeap, one for each actor slot of the nodes added.
+memory gives the pages, page bytes each (raised to a power of two, 64 at least), and heaps
+gives room heaps, one for each actor slot of the nodes added.
 
 ### `AlphHeaps_add__ptr`
 
@@ -2177,7 +2177,7 @@ export fn AlphHeaps_limit__ptr(h: AlphHeaps*, a: AlphActor*, bytes: Word)
 
 Call it as `h->limit(a, bytes)`, or `h.limit(a, bytes)` on a value.
 
-the most bytes of pages actor a may hold until it ends, rounded up to pages; 0 for no limit.
+the most bytes of pages actor a may hold until it ends, rounded up to pages, or 0 for no limit.
 from its own handler.
 
 ### `AlphHeaps_held__ptr`
@@ -2580,7 +2580,7 @@ export const ALPH_DOWN: Word = -5;
 ```
 
 to the actor set by on_room: arg is the first place of a machine that has room again for what
-it refused because too much waited for its word.
+it refused because too much waited for its word, or 0 when parcels are free again.
 
 ```mettle
 export const ALPH_ROOM: Word = -30;
@@ -2771,6 +2771,7 @@ export struct AlphLink {
   parcel_free: Word;
   parcel_next: Word;
   parcel_gate: AlphGate;
+  starved: Word;  // a send found no parcel free: on_room's actor is told when one is
   longs: AlphLong*;
   long_room: Word;
   skipped: Word;

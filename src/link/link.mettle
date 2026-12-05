@@ -18,7 +18,7 @@ export const ALPH_UP: Word = -4;
 // to the watcher: arg is the first place of a machine that is lost.
 export const ALPH_DOWN: Word = -5;
 // to the actor set by on_room: arg is the first place of a machine that has room again for what
-// it refused because too much waited for its word.
+// it refused because too much waited for its word, or 0 when parcels are free again.
 export const ALPH_ROOM: Word = -30;
 const MAGIC: uint32 = 1095520328;   // "ALPH"
 const BEAT: uint32 = 1;
@@ -244,6 +244,7 @@ export struct AlphLink {
   parcel_free: Word;
   parcel_next: Word;
   parcel_gate: AlphGate;
+  starved: Word;  // a send found no parcel free: on_room's actor is told when one is
   longs: AlphLong*;
   long_room: Word;
   skipped: Word;
@@ -293,19 +294,45 @@ fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
       l->parcel_next = at + 1;
     }
   }
+  if (mine == 0 && keep > 0) {
+    l->starved = 1;
+  }
   l->parcel_gate.leave(was);
   return mine;
 }
 
-// gives a parcel back to the pool. the actor it was sent to calls this on its own machine's link
-// when it has read it. a machine whose actors keep every parcel takes no more bytes.
-export fn AlphLink_release__ptr(l: AlphLink*, parcel: AlphParcel*) {
+fn alph_link_give(l: AlphLink*, parcel: AlphParcel*) {
   var was: int32 = l->parcel_gate.enter();
   if (parcel->used != 0) {
     parcel->used = 0;
     l->parcel_free = l->parcel_free + 1;
   }
   l->parcel_gate.leave(was);
+}
+
+// tells on_room's actor that a send that found no parcel free would find one now. outside the
+// peers' gates.
+fn alph_link_roomy(l: AlphLink*) {
+  var was: int32 = l->parcel_gate.enter();
+  var tell: bool = l->starved != 0 && l->parcel_free > l->parcel_room / 2;
+  if (tell) {
+    l->starved = 0;
+  }
+  l->parcel_gate.leave(was);
+  if (tell && l->roomer != 0 && l->cores->send(l->roomer, ALPH_ROOM, 0) == ALPH_FULL) {
+    was = l->parcel_gate.enter();
+    l->starved = 1;
+    l->parcel_gate.leave(was);
+  }
+}
+
+// gives a parcel back to the pool. the actor it was sent to calls this on its own machine's link
+// when it has read it. a machine whose actors keep every parcel takes no more bytes.
+export fn AlphLink_release__ptr(l: AlphLink*, parcel: AlphParcel*) {
+  alph_link_give(l, parcel);
+  if (l->starved != 0) {
+    alph_link_roomy(l);
+  }
 }
 
 fn alph_link_long(l: AlphLink*, keep: Word) -> AlphLong* {
@@ -511,7 +538,7 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   p->refused = 0;
   for i in 0..64 {
     if (p->held[i] != 0) {
-      l->release(p->held[i]);
+      alph_link_give(l, p->held[i]);
       p->held[i] = 0;
     }
     if (p->ends[i] != 0) {
@@ -860,7 +887,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     while (p->acked != k->ack) {
       p->acked = p->acked + 1;
       if (p->held[p->acked % WINDOW] != 0) {
-        l->release(p->held[p->acked % WINDOW]);
+        alph_link_give(l, p->held[p->acked % WINDOW]);
         p->held[p->acked % WINDOW] = 0;
       }
       if (p->ends[p->acked % WINDOW] != 0) {
@@ -902,6 +929,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     p->again_ns = SOON_NS;
   }
   p->gate.leave(was);
+  if (l->starved != 0) {
+    alph_link_roomy(l);
+  }
   if (roomy && l->roomer != 0 && l->cores->send(l->roomer, ALPH_ROOM, p->first) == ALPH_FULL) {
     was = p->gate.enter();
     p->refused = 1;
@@ -1483,6 +1513,7 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
   l->parcels = 0;
   l->parcel_room = 0;
   l->parcel_free = 0;
+  l->starved = 0;
   l->parcel_next = 0;
   l->longs = 0;
   l->long_room = 0;

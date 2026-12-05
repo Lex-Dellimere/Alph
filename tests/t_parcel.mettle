@@ -32,6 +32,7 @@ var g_b_peers: AlphPeer[1];
 var g_b_parcels: AlphParcel[4];
 
 var g_checker: Word = 0;
+var g_rooms: Word = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -145,6 +146,14 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// on machine A: counts the times its link says parcels are free again.
+fn roomer(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == ALPH_ROOM && m->arg == 0) {
+    g_rooms = g_rooms + 1;
+  }
+  return 0;
+}
+
 fn b_main(arg: cstring) -> uint32 {
   g_b.run();
   return 0;
@@ -178,6 +187,7 @@ fn main() -> int32 {
   g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
   g_a_link.peer(2, 2, here, port_b);
   var sender_pid: Word = g_a.spawn_on(0, &sender, (rawptr)&s);
+  g_a_link.on_room(g_a.spawn_on(0, &roomer, 0));
 
   g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
@@ -297,6 +307,7 @@ fn main() -> int32 {
   // half the pool is kept for what arrives: with eight parcels and B not
   // answering, the fifth is refused.
   var taken: Word = 0;
+  g_rooms = 0;
   g_b_link.deaf = 1;
   for i in 0..8 {
     if (g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + (Word)i, &bytes[0],
@@ -306,6 +317,14 @@ fn main() -> int32 {
     taken = taken + 1;
   }
   expect(taken == 4, "what is sent leaves half the pool for what arrives ({taken} of 8 taken)");
+  g_b_link.deaf = 0;
+  waited = 0;
+  while (g_rooms == 0 && waited < 2000) {
+    g_a_core[0].node.turn();
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(g_rooms == 1, "once B has them, A's link says parcels are free again ({g_rooms})");
 
   g_b_link.stop();
   g_b.stop();

@@ -66,8 +66,8 @@ fn alph_heaps_clear(n: AlphNode*, a: AlphActor*) {
   alph_heap_empty(heap);
 }
 
-// memory gives the pages, page bytes each (raised to a power of two, 64 at least). heaps holds room
-// AlphHeap, one for each actor slot of the nodes added.
+// memory gives the pages, page bytes each (raised to a power of two, 64 at least), and heaps
+// gives room heaps, one for each actor slot of the nodes added.
 export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memory: uint8*,
                               bytes: Word, page: Word) {
   h->gate.init();
@@ -187,7 +187,7 @@ export fn AlphHeaps_free__ptr(h: AlphHeaps*, a: AlphActor*, p: rawptr) {
   heap->free[c] = block;
 }
 
-// the most bytes of pages actor a may hold until it ends, rounded up to pages; 0 for no limit.
+// the most bytes of pages actor a may hold until it ends, rounded up to pages, or 0 for no limit.
 // from its own handler.
 export fn AlphHeaps_limit__ptr(h: AlphHeaps*, a: AlphActor*, bytes: Word) {
   alph_heap_of(a)->most = (Word)((bytes + h->page - 1) / h->page);
