@@ -38,6 +38,7 @@ export struct AlphMachine {
   shared: Word[8];
   // by other machine and kind: the ref of the question to its door.
   asked: Word[256];
+  asked_round: Word[256];  // the sweep the question out was asked in
   watched: Word[256];  // by other machine and kind: the worker watched, 0 for none
   sweeps: Word;
   serving: AlphServing[8];
@@ -516,9 +517,10 @@ export struct AlphBatch {
   next: Word;
   back: Word;
   // gone: pieces no place could run. lost: at most once pieces whose worker was lost (done or not,
-  // no one can say)
+  // no one can say). crashed: pieces whose way crashed, given to took and not handed out again
   gone: Word;
   lost: Word;
+  crashed: Word;
   out: Word;
   by_way: Word[3];   // how many each way did: ALPH_CPU, ALPH_GPU, ALPH_FAR
   fill: fn(AlphBatch*, AlphJob*, Word) -> void;
@@ -568,7 +570,7 @@ export fn AlphBatch_begin__ptr(b: AlphBatch*, a: AlphActor*, kind: Word, total: 
 Call it as `b->begin(a, kind, total, fill, took, ctx)`, or `b.begin(a, kind, total, fill, took, ctx)` on a value.
 
 hands out total pieces of a kind, answered to a. returns ALPH_FULL while a batch has pieces out.
-fill may be 0. took gets ALPH_OK, ALPH_GONE (nowhere to run) or ALPH_LOST (worker lost) per job.
+fill may be 0. took gets ALPH_OK, ALPH_GONE, ALPH_LOST or ALPH_CRASHED in each job's status.
 
 ### `AlphBatch_took__ptr`
 
@@ -1655,6 +1657,7 @@ export struct AlphPlaces {
   time: AlphTime*;
   link: AlphLink*;
   late: Word;
+  crashed: Word;  // jobs whose way crashed: each is answered ALPH_CRASHED
 }
 ```
 
@@ -1977,6 +1980,12 @@ not of this asker's run: refuse with ALPH_LOST.
 export const ALPH_ONCE_STRANGER: Word = 4;
 ```
 
+begun and ended with no result, maybe done in part: refuse with what *out says.
+
+```mettle
+export const ALPH_ONCE_SPOILT: Word = 5;
+```
+
 ### `AlphOnceRow`
 
 ```mettle
@@ -1986,7 +1995,7 @@ export struct AlphOnceRow {
   last: Word;
   ref: Word[4];
   out: Word[4];
-  busy: Word[4];
+  busy: Word[4];  // 1 while it runs, 2 once spoilt
 }
 ```
 
@@ -2067,6 +2076,17 @@ export fn AlphOnce_done__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word)
 Call it as `o->done(from, ref, out)`, or `o.done(from, ref, out)` on a value.
 
 records what the job gave.
+
+### `AlphOnce_spoil__ptr`
+
+```mettle
+export fn AlphOnce_spoil__ptr(o: AlphOnce*, from: Word, ref: Word, why: Word)
+```
+
+Call it as `o->spoil(from, ref, why)`, or `o.spoil(from, ref, why)` on a value.
+
+records a job that ended with no result for reason why, such as ALPH_CRASHED or ALPH_LOST: a
+copy sent again is refused with it.
 
 ### `AlphOnce_undo__ptr`
 
@@ -3181,6 +3201,16 @@ export fn AlphLink_count_of__ptr(l: AlphLink*, first: Word) -> Word
 Call it as `l->count_of(first)`, or `l.count_of(first)` on a value.
 
 how many places the machine starting at first has, 0 when there is none.
+
+### `AlphLink_down__ptr`
+
+```mettle
+export fn AlphLink_down__ptr(l: AlphLink*, place: Word) -> bool
+```
+
+Call it as `l->down(place)`, or `l.down(place)` on a value.
+
+whether place is on a known machine that is down now.
 
 ### `AlphLink_reaches__ptr`
 
