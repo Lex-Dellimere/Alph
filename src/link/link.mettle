@@ -18,7 +18,7 @@ export const ALPH_UP: Word = -4;
 // to the watcher: arg is the first place of a machine that is lost.
 export const ALPH_DOWN: Word = -5;
 // to the actor set by on_room: arg is the first place of a machine that has room again for what
-// it refused because too much waited for its word, or 0 when parcels are free again.
+// it refused because too much waited for its word, or -1 when parcels are free again.
 export const ALPH_ROOM: Word = -30;
 const MAGIC: uint32 = 1095520328;   // "ALPH"
 const BEAT: uint32 = 1;
@@ -332,7 +332,7 @@ fn alph_link_roomy(l: AlphLink*) {
     l->starved = 0;
   }
   l->parcel_gate.leave(was);
-  if (tell && l->roomer != 0 && l->cores->send(l->roomer, ALPH_ROOM, 0) == ALPH_FULL) {
+  if (tell && l->roomer != 0 && l->cores->send(l->roomer, ALPH_ROOM, -1) == ALPH_FULL) {
     was = l->parcel_gate.enter();
     l->starved = 1;
     l->parcel_gate.leave(was);
@@ -522,7 +522,6 @@ fn alph_link_push(l: AlphLink*, p: AlphPeer*) {
       p->ends[at] = g;
       p->longs = g->next;
     }
-    p->owed = 0;
     if (p->sent - p->acked == 1) {
       p->waiting_since = alph_link_ns();
     }
@@ -671,7 +670,6 @@ fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint
   k->tag = (int64)m->tag;
   k->arg = (int64)m->arg;
   k->ref = (int64)m->ref;
-  p->owed = 0;
   if (p->sent - p->acked == 1) {
     p->waiting_since = alph_link_ns();
   }
@@ -970,6 +968,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   }
   if (p->life != k->from_life) {
     alph_link_fresh(l, p, k->from_life);
+    if (l->starved != 0) {
+      alph_link_roomy(l);
+    }
   }
   if (k->to_life != l->life) {
     // not counted as alive until it answers this run: something recorded before
@@ -994,6 +995,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
         p->ends[p->acked % WINDOW] = 0;
       }
       p->part[p->acked % WINDOW] = 0;
+    }
+    if (p->recover != 0 && (int32)(p->acked - p->recover) >= 0) {
+      p->recover = 0;
     }
     var now: Word = alph_link_ns();
     if (p->timed != 0 && (int32)(k->ack - p->timed) >= 0) {
@@ -1209,6 +1213,8 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     }
     if ((Word)(alph_now() - p->stuck_at) <= alph_ms(DOWN_MS)) {
       l->full = l->full + 1;
+      // the ones behind it were sent, not lost: WAIT says so, and MISSED would cut cwnd.
+      p->missed = k->seq;
       p->gate.leave(was);
       alph_link_say_as(l, p, WAIT);
       return;
@@ -1253,7 +1259,11 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) {
   var was: int32 = p->gate.enter();
   if (p->alive != 0 && p->sent != p->acked &&
       (Word)(now - p->waiting_since) >= p->again_ns) {
-    alph_link_cut(p);
+    // one late ack may be a busy machine: the second wait in a row cuts, unless the peer said WAIT
+    // since its last ack, which is a full mailbox.
+    if (p->again_ns > p->rto && p->hurry_wait == HURRY_NS) {
+      alph_link_cut(p);
+    }
     alph_link_again(l, p);
     p->waiting_since = now;
     p->owed = 0;
@@ -1441,9 +1451,13 @@ fn alph_link_main(arg: cstring) -> uint32 {
         got = l->wire.recv_now(&raw[0], 1200, &ip, &port);
       }
       if (got == 0) {
+        alph_link_burst(l);
         var now_ns: Word = alph_link_ns();
-        var next: Word = 0;
-        if (l->parked_try > now_ns) {
+        var next: Word = alph_link_due(l);
+        if (next <= now_ns) {
+          next = 0;
+        }
+        if (l->parked_try > now_ns && (next == 0 || l->parked_try < next)) {
           next = l->parked_try;
         }
         for i in 0..l->count {

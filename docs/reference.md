@@ -2619,7 +2619,7 @@ export const ALPH_DOWN: Word = -5;
 ```
 
 to the actor set by on_room: arg is the first place of a machine that has room again for what
-it refused because too much waited for its word, or 0 when parcels are free again.
+it refused because too much waited for its word, or -1 when parcels are free again.
 
 ```mettle
 export const ALPH_ROOM: Word = -30;

@@ -148,7 +148,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // on machine A: counts the times its link says parcels are free again.
 fn roomer(a: AlphActor*, m: AlphMsg*) -> Word {
-  if (m->tag == ALPH_ROOM && m->arg == 0) {
+  if (m->tag == ALPH_ROOM && m->arg == -1) {
     g_rooms = g_rooms + 1;
   }
   return 0;
