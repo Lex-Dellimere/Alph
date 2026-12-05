@@ -142,12 +142,14 @@ var g_slow: Word = 0;
 var g_slow_got: Word = 0;
 var g_slow_bad: Word = 0;
 var g_slow_stuck: int32 = 0;
+var g_slow_in: int32 = 0;  // set while it is stuck in its handler
 
 // on machine b: takes two milliseconds over each NOTE,
 // and checks they come in the order they were numbered.
 fn slow(a: AlphActor*, m: AlphMsg*) -> Word {
   // stuck: it stays in its handler, so its mailbox fills and stays full.
   while (g_slow_stuck != 0) {
+    g_slow_in = 1;
     Sleep(5);
   }
   if (m->tag == NOTE && m->arg < 100) {
@@ -333,12 +335,21 @@ fn main() -> int32 {
          "and the one that did not read gets all of its own in order ({g_slow_got} of 20, " +
          "{g_slow_bad} out of order, {g_b_link.shed - shed} dropped)");
 
-  // an actor that does not read at all: what neither its mailbox nor the link holds is dropped
+  // an actor stuck on its first note: its mailbox and the link hold 40 more, the rest is dropped
   // after half a second, and mail for the other actors of its machine crosses again.
+  g_slow_in = 0;
   g_slow_stuck = 1;
-  sent = 0;
+  while (g_a.send(g_slow, NOTE, 100) != ALPH_OK) {
+    Sleep(1);
+  }
+  waited = 0;
+  while (g_slow_in == 0 && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  sent = 1;
   tries = 0;
-  while (sent < 44 && tries < 20000) {
+  while (sent < 43 && tries < 20000) {
     if (g_a.send(g_slow, NOTE, 100 + sent) == ALPH_OK) {
       sent = sent + 1;
     } else {

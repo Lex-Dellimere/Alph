@@ -433,8 +433,28 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
   return true;
 }
 
+// puts the messages of a turn that a stop cut short back before the actor's others. false when
+// there is no room for them: then they run now.
+fn alph_unrun(n: AlphNode*, a: AlphActor*, batch: AlphMsg*, done: Word, take: Word) -> bool {
+  var left: Word = take - done;
+  var was: int32 = n->gate.enter();
+  var room: bool = a->count + left <= n->room;
+  if (room) {
+    for i in 0..left {
+      a->head = a->head - 1;
+      if (a->head < 0) {
+        a->head = n->room - 1;
+      }
+      a->mail[a->head] = batch[take - 1 - (Word)i];
+    }
+    a->count = a->count + left;
+  }
+  n->gate.leave(was);
+  return room;
+}
+
 fn alph_run(n: AlphNode*, wait: Word) -> Word {
-  var m: AlphMsg;
+  var batch: AlphMsg[ALPH_DRAIN];
   var ran: Word = 0;
   var offer: bool = false;
   // read again after each sleep: cores that start lending wake every core
@@ -474,38 +494,52 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     if (n->first == 0) {
       n->last = 0;
     }
-    m = a->mail[a->head];
-    a->head = a->head + 1;
-    if (a->head == n->room) {
-      a->head = 0;
+    // up to ALPH_DRAIN of its messages are taken at once and run in one turn
+    var take: Word = a->count;
+    if (take > ALPH_DRAIN) {
+      take = ALPH_DRAIN;
     }
-    a->count = a->count - 1;
+    for i in 0..take {
+      batch[i] = a->mail[a->head];
+      a->head = a->head + 1;
+      if (a->head == n->room) {
+        a->head = 0;
+      }
+    }
+    a->count = a->count - take;
     n->running = a;
-    since = since + 1;
+    since = since + take;
     n->gate.leave(was);
     if (offer) {
       offer = false;
       n->gate.offer();
     }
-    if (ALPH_ON_RUN != 0 && n->seen != 0) {
-      n->seen(n, a, &m);
-    }
-
-    // a crash in the handler comes back to the save, which then returns 1. registers may be stale
-    // there, so the actor is read back from the node.
     var end: Word = 0;
-    n->guard.arm();
-    if (n->guard.save() == 0) {
-      end = a->handle(a, &m);
-    } else {
-      a = n->running;
-      end = ALPH_CRASHED;
+    var done: Word = 0;
+    while (end == 0 && done < take) {
+      if (done > 0 && n->stopped != 0 && alph_unrun(n, a, &batch[0], done, take)) {
+        break;
+      }
+      var m: AlphMsg* = &batch[done];
+      if (ALPH_ON_RUN != 0 && n->seen != 0) {
+        n->seen(n, a, m);
+      }
+      // a crash in the handler comes back to the save, which then returns 1. registers may be
+      // stale there, so the actor is read back from the node.
+      n->guard.arm();
+      if (n->guard.save() == 0) {
+        end = a->handle(a, m);
+      } else {
+        a = n->running;
+        end = ALPH_CRASHED;
+      }
+      n->guard.disarm();
+      if (end != 0 && n->ended != 0 && n->ended(n, a, end) != 0) {
+        end = 0;
+      }
+      done = done + 1;
     }
-    n->guard.disarm();
-    if (end != 0 && n->ended != 0 && n->ended(n, a, end) != 0) {
-      end = 0;
-    }
-    ran = ran + 1;
+    ran = ran + done;
 
     was = n->gate.enter();
     if (end != 0) {

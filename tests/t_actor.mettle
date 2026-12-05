@@ -83,6 +83,25 @@ fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
+var g_halted: Word = 0;
+var g_halt_bad: Word = 0;
+
+// stops its node at its third note, and at its sixth, which ends it.
+fn halter(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->arg != g_halted) {
+    g_halt_bad = g_halt_bad + 1;
+  }
+  g_halted = g_halted + 1;
+  if (m->arg == 2) {
+    a->node->stop();
+  }
+  if (m->arg == 5) {
+    a->node->stop();
+    return 1;
+  }
+  return 0;
+}
+
 fn outside(arg: cstring) -> uint32 {
   var i: Word = 0;
   while (i < FROM_THREAD) {
@@ -118,6 +137,19 @@ fn main() -> int32 {
   expect(g_node.send(quiet, NOTE, 0) == ALPH_GONE, "the old pid stays gone");
   expect(g_node.send(again, NOTE, 0) == ALPH_OK, "the new one takes mail");
   g_node.run();
+
+  var halting: Word = g_node.spawn(&halter, 0);
+  for i in 0..6 {
+    g_node.send(halting, NOTE, (Word)i);
+  }
+  g_node.run();
+  expect(g_halted == 3, "a stop ends the run after the message that asked for it ({g_halted} ran)");
+  if (g_halted < 6) {
+    g_node.run();
+  }
+  expect(g_halted == 6 && g_halt_bad == 0,
+         "and the actor's other mail runs at the next, in order ({g_halted} ran, " +
+         "{g_halt_bad} out of order)");
 
 // pids never reach 0 or go negative: the generation wraps to 1.
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
