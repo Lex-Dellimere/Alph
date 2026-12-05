@@ -73,6 +73,9 @@ export struct AlphJob {
   ref: Word;
   owed: Word;
   at: Word;      // which of the kind's times this run is
+  // set by fit when it made the job longer for its place: where it cannot run it comes back
+  // ALPH_GONE to be cut.
+  grown: Word;
   was_home: Word;  // its home when its place was picked
   moved: Word;   // ns spent bringing its data
   far_ref: Word;
@@ -302,8 +305,8 @@ export fn AlphPlaces_bring__ptr(p: AlphPlaces*, kind: Word, bring: fn(AlphJob*) 
   p->kinds[kind].bring = bring;
 }
 
-// calls fit(job, way, ctx) on the asking thread when a place is picked, to change the job.
-// a job that cannot run where it went comes back ALPH_GONE to be cut. call it after kind.
+// calls fit(job, way, ctx) on the asking thread when a place is picked, to change the job and set
+// its grown. call it after kind.
 export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void,
                               ctx: rawptr) {
   p->kinds[kind].fit = fit;
@@ -705,6 +708,7 @@ fn alph_place_ask(p: AlphPlaces*, a: AlphActor*, job: AlphJob*, soon: bool) -> W
   if (x == 0) {
     return job->status;
   }
+  job->grown = 0;
   if (p->kinds[job->kind].fit != 0) {
     var size: Word = alph_place_size(job->size);
     p->kinds[job->kind].fit(job, x->way, p->kinds[job->kind].fit_ctx);
@@ -829,10 +833,10 @@ fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   p->gate.leave(was);
 }
 
-// the next place for a job that could not run where it was, or 0 for a job its asker sizes: it
-// goes back as ALPH_GONE to be cut for the places left.
+// the next place for a job that could not run where it was, or 0 for a grown job: it goes back as
+// ALPH_GONE to be cut for the places left.
 fn alph_place_onward(p: AlphPlaces*, job: AlphJob*) -> AlphPlace* {
-  if (p->kinds[job->kind].fit != 0) {
+  if (job->grown != 0) {
     job->status = ALPH_GONE;
     return 0;
   }

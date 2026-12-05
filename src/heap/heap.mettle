@@ -66,7 +66,7 @@ fn alph_heaps_clear(n: AlphNode*, a: AlphActor*) {
   alph_heap_empty(heap);
 }
 
-// memory gives the pages, page bytes each (raised to a power of two, 64 at least), and heaps
+// memory gives the pages, page bytes each (raised to a power of two, 64 to 128 MB), and heaps
 // gives room heaps, one for each actor slot of the nodes added.
 export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memory: uint8*,
                               bytes: Word, page: Word) {
@@ -75,7 +75,7 @@ export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memor
   h->room = room;
   h->used = 0;
   var size: Word = 64;
-  while (size < page) {
+  while (size < page && size < (16 << (CLASSES - 1))) {
     size = size * 2;
   }
   h->page = size;
@@ -171,8 +171,8 @@ export fn AlphHeaps_alloc__ptr(h: AlphHeaps*, a: AlphActor*, size: Word) -> rawp
   return (rawptr)(block + HEADER);
 }
 
-// gives back a block alloc gave actor a, from its own handler. its bytes are kept for its next
-// block of the same size.
+// gives back a block alloc gave actor a, once, from its own handler. its bytes are kept for its
+// next block of the same size.
 export fn AlphHeaps_free__ptr(h: AlphHeaps*, a: AlphActor*, p: rawptr) {
   if (p == 0) {
     return;

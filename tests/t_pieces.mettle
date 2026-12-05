@@ -345,6 +345,12 @@ fn main() -> int32 {
   expect(g_gpu_asked > 0 && g_g.rows_by[ALPH_CPU] <= g_g.worked.by_way[ALPH_CPU] * g_g.run,
          "and a run the GPU failed is cut for the cores ({g_g.rows_by[ALPH_CPU]} pieces in " +
          "{g_g.worked.by_way[ALPH_CPU]} jobs of {g_g.run})");
+  // runs into the program's array, for a GPU with room for 40 answers.
+  g_g.piece_gpu(SQUARE, &rows_gpu, &g_gpu_outs[0], 40);
+  g_gpu_most = 0;
+  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  expect(undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] > 0 && g_gpu_most <= 20,
+         "the GPU is never given more than half its room ({g_gpu_most} at most, run {g_g.run})");
   g_g.shut();
 
   for i in 0..2 {

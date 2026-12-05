@@ -1284,6 +1284,9 @@ fn alph_machine_rows_fit(job: AlphJob*, way: Word, ctx: rawptr) {
   } else if (way == ALPH_FAR) {
     alph_machine_rows_far(m, job, slot);
   }
+  if (m->rows_len[slot] > m->run) {
+    job->grown = 1;
+  }
 }
 
 // which other machine a far place is, -1 for none.
@@ -1647,8 +1650,8 @@ export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
   return alph_machine_run_all(m, kind, total, took, ctx, 0);
 }
 
-// as pieces, with each answer put in outs[piece], which must hold total. a run of pieces is as
-// long as its time asks, where pieces stops at 64.
+// as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
+// time asks, where pieces stops at 64. the entries of undone pieces may hold anything.
 export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
                                        outs: Word*) -> Word {
   if (outs == 0) {
@@ -1724,6 +1727,10 @@ fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
     }
     if (m->run_each > 0 && m->peer_count > 0 && (Word)(m->run * m->run_each) > ALPH_PARCEL_BYTES) {
       m->run = (Word)(ALPH_PARCEL_BYTES / m->run_each);
+    }
+    // a run the GPU may be given fits half its room.
+    if (m->gpu_outs[kind] != 0 && m->run > (Word)(m->gpu_room[kind] / 2)) {
+      m->run = (Word)(m->gpu_room[kind] / 2);
     }
     if (m->run < 1) {
       m->run = 1;

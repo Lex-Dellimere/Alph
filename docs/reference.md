@@ -419,8 +419,8 @@ export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
 
 Call it as `m->pieces_into(kind, total, outs)`, or `m.pieces_into(kind, total, outs)` on a value.
 
-as pieces, with each answer put in outs[piece], which must hold total. a run of pieces is as
-long as its time asks, where pieces stops at 64.
+as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
+time asks, where pieces stops at 64. the entries of undone pieces may hold anything.
 
 ### `AlphMachine_pieces_of__ptr`
 
@@ -1463,6 +1463,9 @@ export struct AlphJob {
   ref: Word;
   owed: Word;
   at: Word;      // which of the kind's times this run is
+  // set by fit when it made the job longer for its place: where it cannot run it comes back
+  // ALPH_GONE to be cut.
+  grown: Word;
   was_home: Word;  // its home when its place was picked
   moved: Word;   // ns spent bringing its data
   far_ref: Word;
@@ -1644,8 +1647,8 @@ export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word
 
 Call it as `p->fit(kind, fit, ctx)`, or `p.fit(kind, fit, ctx)` on a value.
 
-calls fit(job, way, ctx) on the asking thread when a place is picked, to change the job.
-a job that cannot run where it went comes back ALPH_GONE to be cut. call it after kind.
+calls fit(job, way, ctx) on the asking thread when a place is picked, to change the job and set
+its grown. call it after kind.
 
 ### `AlphPlaces_far_at__ptr`
 
@@ -2171,7 +2174,7 @@ export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memor
 
 Call it as `h->init(heaps, room, memory, bytes, page)`, or `h.init(heaps, room, memory, bytes, page)` on a value.
 
-memory gives the pages, page bytes each (raised to a power of two, 64 at least), and heaps
+memory gives the pages, page bytes each (raised to a power of two, 64 to 128 MB), and heaps
 gives room heaps, one for each actor slot of the nodes added.
 
 ### `AlphHeaps_add__ptr`
@@ -2204,8 +2207,8 @@ export fn AlphHeaps_free__ptr(h: AlphHeaps*, a: AlphActor*, p: rawptr)
 
 Call it as `h->free(a, p)`, or `h.free(a, p)` on a value.
 
-gives back a block alloc gave actor a, from its own handler. its bytes are kept for its next
-block of the same size.
+gives back a block alloc gave actor a, once, from its own handler. its bytes are kept for its
+next block of the same size.
 
 ### `AlphHeaps_limit__ptr`
 

@@ -238,6 +238,9 @@ fn main() -> int32 {
   node_heaps.init(&node_heap[0], 2, &node_memory[0], 5000, 1000);
   node_heaps.add(&node);
   expect(node_heaps.page == 1024 && node_heaps.pages == 4, "a bare node cuts its pages");
+  var huge: AlphHeaps;
+  huge.init(&node_heap[0], 2, &node_memory[0], 5000, (Word)(1 << 28));
+  expect(huge.page == (Word)(16 << 23) && huge.pages == 0, "a page is 128 MB at most");
   var b: User;
   fresh(&b, &node_heaps);
   var lone: Word = node.spawn(&user, (rawptr)&b);

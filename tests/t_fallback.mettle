@@ -1,4 +1,5 @@
-// a run made long for another machine that it refuses comes back and is cut for the cores.
+// a run made long for another machine that it refuses comes back and is cut for the cores, and a
+// run the helper's gpu fails is done by the helper's cores.
 
 import "std/io";
 import "std/thread";
@@ -12,6 +13,8 @@ const TOTAL: Word = 40000;
 var g_m: AlphMachine[2];
 var g_longs: uint8[69632];
 var g_outs: Word[40000];
+var g_gpu_outs: Word[256];
+var g_gpu_failed: Word = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -25,6 +28,15 @@ fn square(n: Word) -> Word {
   return (Word)(n * n + 7);
 }
 
+fn fails(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> Word {
+  if (count > 1) {
+    g_gpu_failed = g_gpu_failed + 1;
+    return 1;
+  }
+  outs[0] = square(first);
+  return 0;
+}
+
 fn helper_main(arg: cstring) -> uint32 {
   g_m[1].run();
   return 0;
@@ -35,13 +47,16 @@ fn main() -> int32 {
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   g_m[0].init(3, 0, false);
   g_m[0].peer(16, 3, here, port + 1);
-  g_m[1].init(3, 16, false);
+  g_m[1].init(4, 16, true);
   g_m[1].peer(0, 3, here, port);
   // the asker's long buffers hold 511 answers, the helper's 127.
   g_m[0].longs(&g_longs[0], 4096, 16);
   g_m[1].longs(&g_longs[65536], 1024, 4);
   for i in 0..2 {
     g_m[i].piece(SQUARE, &square);
+    if (i == 1) {
+      g_m[i].piece_gpu(SQUARE, &fails, &g_gpu_outs[0], 256);
+    }
     expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
@@ -66,6 +81,8 @@ fn main() -> int32 {
   expect(cpu <= jobs * g_m[0].run,
          "no job on the asker's cores holds more than a run ({cpu} pieces in {jobs} jobs " +
          "of {g_m[0].run})");
+  expect(g_gpu_failed > 0, "the helper's gpu fails a run");
+  expect(g_m[0].seats[2].workers[SQUARE] != 0, "the asker keeps the helper's worker");
   g_m[1].stop();
   thread_join_infinite(helper);
   thread_close(helper);
