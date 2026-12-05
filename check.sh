@@ -30,7 +30,7 @@ TIMED="t_bound t_fair t_shed t_shed_edge t_timer_handoff t_storm"
 # t_places is here: beside examples/frames the gpu is sometimes tried once in 300 small jobs, rather than twice.
 LOADED="t_places"
 # tests that crash on purpose by writing through null, which the compiler proves and refuses without --allow-faults.
-FAULTS=" t_exit_names t_heal t_lend t_life t_manage t_nested t_node t_outq_send t_record t_recover t_supervisor "
+FAULTS=" t_exit_names t_heal t_heaps t_lend t_life t_manage t_nested t_node t_outq_send t_record t_recover t_supervisor "
 ALONE="$TIMED $LOADED"
 # programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the same lock never run at once.
 # each lock is named after the lowest port of its range.

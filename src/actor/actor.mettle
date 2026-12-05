@@ -53,6 +53,8 @@ export struct AlphNode {
   world: rawptr;
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
   life: rawptr;
+  clear: fn(AlphNode*, AlphActor*) -> void;
+  clearer: rawptr;
   guard: AlphGuard;
   running: AlphActor*;
   // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
@@ -90,6 +92,8 @@ export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail
   n->world = 0;
   n->ended = 0;
   n->life = 0;
+  n->clear = 0;
+  n->clearer = 0;
   n->held = 0;
   if (ALPH_ON_RUN != 0) {
     n->seen = 0;
@@ -124,6 +128,14 @@ export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Wo
                                life: rawptr) {
   n->ended = ended;
   n->life = life;
+}
+
+// calls clear on the actor's thread when its handler fails or ends it, before on_end's hook decides
+// whether it goes on: a layer that holds something for each actor gives it back there.
+export fn AlphNode_on_clear__ptr(n: AlphNode*, clear: fn(AlphNode*, AlphActor*) -> void,
+                                 clearer: rawptr) {
+  n->clear = clear;
+  n->clearer = clearer;
 }
 
 // calls seen with each message right before its handler runs, on the node's own thread. seen must
@@ -414,6 +426,9 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
       end = ALPH_CRASHED;
     }
     n->guard.disarm();
+    if (end != 0 && home->clear != 0) {
+      home->clear(home, a);
+    }
     if (end != 0 && home->ended != 0 && home->ended(home, a, end) != 0) {
       end = 0;
     }
@@ -542,6 +557,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
         end = ALPH_CRASHED;
       }
       n->guard.disarm();
+      if (end != 0 && n->clear != 0) {
+        n->clear(n, a);
+      }
       if (end != 0 && n->ended != 0 && n->ended(n, a, end) != 0) {
         end = 0;
       }

@@ -766,6 +766,8 @@ export struct AlphNode {
   world: rawptr;
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
   life: rawptr;
+  clear: fn(AlphNode*, AlphActor*) -> void;
+  clearer: rawptr;
   guard: AlphGuard;
   running: AlphActor*;
   // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
@@ -811,6 +813,18 @@ Call it as `n->on_end(ended, life)`, or `n.on_end(ended, life)` on a value.
 
 calls ended whenever a handler returns non-zero, with the actor and the return, before the actor
 is gone. if ended returns non-zero the actor is not ended: it keeps its pid and mail.
+
+### `AlphNode_on_clear__ptr`
+
+```mettle
+export fn AlphNode_on_clear__ptr(n: AlphNode*, clear: fn(AlphNode*, AlphActor*) -> void,
+                                 clearer: rawptr)
+```
+
+Call it as `n->on_clear(clear, clearer)`, or `n.on_clear(clear, clearer)` on a value.
+
+calls clear on the actor's thread when its handler fails or ends it, before on_end's hook decides
+whether it goes on: a layer that holds something for each actor gives it back there.
 
 ### `AlphNode_on_run__ptr`
 
@@ -2070,6 +2084,111 @@ Call it as `l->lost(first, count)`, or `l.lost(first, count)` on a value.
 
 a machine was lost: every actor watched on its places ends with ALPH_LOST, and the watches kept
 here for its watchers are over. first and count are its places, as a link's ALPH_DOWN gives them.
+
+## alph/heap/heap
+
+memory for each actor, in pages that go back to a pool when the actor ends or fails.
+
+### `AlphHeap`
+
+```mettle
+export struct AlphHeap {
+  pool: AlphHeaps*;
+  first: Word;  // its pages, linked in the pool's table, NONE for none
+  last: Word;
+  at: Word;     // bytes of the last page in use
+  pages: Word;
+  most: Word;   // pages it may hold, 0 for no limit
+  free: uint8*[24];
+}
+```
+
+one actor's pages and free blocks.
+
+### `AlphHeaps`
+
+```mettle
+export struct AlphHeaps {
+  gate: AlphGate;
+  heaps: AlphHeap*;
+  room: Word;
+  used: Word;
+  page: Word;     // bytes, a power of two
+  links: Word*;   // for each page, the next in its list
+  base: uint8*;
+  pages: Word;
+  spare: Word;    // the first free page, NONE for none
+  left: Word;     // free pages
+}
+```
+
+a pool of pages and the heaps of the actors of the nodes added to it.
+
+### `AlphHeaps_init__ptr`
+
+```mettle
+export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memory: uint8*,
+                              bytes: Word, page: Word)
+```
+
+Call it as `h->init(heaps, room, memory, bytes, page)`, or `h.init(heaps, room, memory, bytes, page)` on a value.
+
+memory gives the pages, page bytes each (raised to a power of two, 64 at least). heaps holds room
+AlphHeap, one for each actor slot of the nodes added.
+
+### `AlphHeaps_add__ptr`
+
+```mettle
+export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool
+```
+
+Call it as `h->add(n)`, or `h.add(n)` on a value.
+
+gives each actor slot of n a heap of its own. false when too few heaps are left. call it before
+n runs.
+
+### `AlphHeaps_alloc__ptr`
+
+```mettle
+export fn AlphHeaps_alloc__ptr(h: AlphHeaps*, a: AlphActor*, size: Word) -> rawptr
+```
+
+Call it as `h->alloc(a, size)`, or `h.alloc(a, size)` on a value.
+
+size bytes for actor a, 16-byte aligned, from its own handler. 0 when size is more than a page
+less 16 bytes, its limit is reached or no page is left.
+
+### `AlphHeaps_free__ptr`
+
+```mettle
+export fn AlphHeaps_free__ptr(h: AlphHeaps*, a: AlphActor*, p: rawptr)
+```
+
+Call it as `h->free(a, p)`, or `h.free(a, p)` on a value.
+
+gives back a block alloc gave actor a, from its own handler. its bytes are kept for its next
+block of the same size.
+
+### `AlphHeaps_limit__ptr`
+
+```mettle
+export fn AlphHeaps_limit__ptr(h: AlphHeaps*, a: AlphActor*, bytes: Word)
+```
+
+Call it as `h->limit(a, bytes)`, or `h.limit(a, bytes)` on a value.
+
+the most bytes of pages actor a may hold until it ends, rounded up to pages; 0 for no limit.
+from its own handler.
+
+### `AlphHeaps_held__ptr`
+
+```mettle
+export fn AlphHeaps_held__ptr(h: AlphHeaps*, a: AlphActor*) -> Word
+```
+
+Call it as `h->held(a)`, or `h.held(a)` on a value.
+
+the bytes of pages actor a holds.
 
 ## alph/record/record
 

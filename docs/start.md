@@ -191,6 +191,26 @@ g_life.keep(kept, &mortal_reset, 2);
 - `keep(pid, reset, times)` restarts an actor that fails or crashes: alph calls `reset(state)` and the actor goes on with its pid and its mail. after `times` restarts it ends and its watchers are told. an actor that returns `ALPH_END` is not restarted.
 - if a watcher's mailbox is full the news waits. call `g_life.settle()` now and then in a program that fills them.
 
+## actor memory
+
+`AlphHeaps` gives each actor blocks from pages of its own and takes all the pages back when the actor ends, fails or crashes. the program hands it the memory and one `AlphHeap` for each actor slot, then adds each node before it runs. it works on a board too.
+
+```mettle
+import "alph/heap/heap";
+
+g_heaps.init(&g_heap[0], 16, &g_memory[0], 140000, 4096);
+g_heaps.add(&g_core[0].node);
+g_heaps.add(&g_core[1].node);
+
+var p: rawptr = g_heaps.alloc(a, 100);  // in the handler of actor a
+g_heaps.free(a, p);
+```
+
+- `alloc(a, size)` gives `size` bytes on a 16-byte line, or 0 when `size` is more than a page less 16 bytes, the actor is at its limit or no page is left.
+- `limit(a, bytes)` caps the pages the actor holds until it ends. `held(a)` is the bytes of pages it holds.
+- only the actor's own handler calls `alloc`, `free`, `limit` and `held`.
+- a kept actor starts again with no pages.
+
 ## message records
 
 `AlphRecord` holds the last messages a node ran, for reading after something goes wrong. it is for the host port.
@@ -379,5 +399,6 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a machine finds at most eight others.
 - a watch cannot be dropped across machines.
 - restart limits are counted in all, not over time, and there are no groups that restart together.
+- an actor's block is at most a page less 16 bytes. a block it frees is kept for its own next block of that size, and its pages go back only when it ends.
 - a crash in a handler ends only its actor on Linux, in a program built with `-s`. on a microcontroller it is the board's trap.
 - alph predicts a job's time from its size, so work whose time depends on something else is placed less well.

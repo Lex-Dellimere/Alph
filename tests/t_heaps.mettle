@@ -1,0 +1,250 @@
+// heaps: each actor's blocks come from its own pages, and all come back when it ends or fails.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/life/life";
+import "alph/heap/heap";
+
+const PAGE: Word = 4096;
+// arg: bytes of each of 16 blocks, filled and checked
+const FILL: Word = 1;
+const SIZES: Word = 2;
+const HOG: Word = 3;
+const CRASH: Word = 4;
+const END: Word = 5;
+const STOP: Word = 6;
+const CHURN: Word = 7;
+
+var g_cores: AlphCores;
+var g_core: AlphCore[2];
+var g_actors: AlphActor[16];
+var g_mail: AlphMsg[64];
+var g_life: AlphLife;
+var g_watches: AlphWatch[8];
+var g_keeps: AlphKeep[2];
+var g_heaps: AlphHeaps;
+var g_heap: AlphHeap[16];
+var g_memory: uint8[140000];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+struct User {
+  heaps: AlphHeaps*;
+  bad: Word;
+  fills: Word;
+  held: Word;  // bytes held as the last fill began
+  got: Word;   // pages hog took
+  after: Word; // bytes held at stop
+  resets: Word;
+}
+
+fn user_reset(state: rawptr) {
+  var u: User* = (User*)state;
+  u->resets = u->resets + 1;
+}
+
+// takes count blocks of size bytes, writes each and checks all. false if one is missing or wrong.
+fn fill(h: AlphHeaps*, a: AlphActor*, size: Word, salt: Word, keep: bool) -> bool {
+  var blocks: uint8*[16];
+  var good: bool = true;
+  for i in 0..16 {
+    var p: uint8* = (uint8*)h->alloc(a, size);
+    if (p == 0 || ((int64)p & 15) != 0) {
+      return false;
+    }
+    for j in 0..size {
+      p[j] = (uint8)((i * 7 + j + salt) & 255);
+    }
+    blocks[i] = p;
+  }
+  for i in 0..16 {
+    for j in 0..size {
+      if (blocks[i][j] != (uint8)((i * 7 + j + salt) & 255)) {
+        good = false;
+      }
+    }
+    if (!keep) {
+      h->free(a, (rawptr)blocks[i]);
+    }
+  }
+  return good;
+}
+
+fn user(a: AlphActor*, m: AlphMsg*) -> Word {
+  var u: User* = (User*)a->state;
+  var h: AlphHeaps* = u->heaps;
+  if (m->tag == FILL) {
+    u->held = h->held(a);
+    if (!fill(h, a, m->arg, u->fills, true)) {
+      u->bad = u->bad + 1;
+    }
+    u->fills = u->fills + 1;
+  } else if (m->tag == SIZES) {
+    var p: rawptr = h->alloc(a, 100);
+    h->free(a, p);
+    if (h->alloc(a, 60) != p) {
+      u->bad = u->bad + 1;
+    }
+    if (h->alloc(a, PAGE - 16) == 0 || h->alloc(a, PAGE - 15) != 0 || h->alloc(a, -1) != 0) {
+      u->bad = u->bad + 100;
+    }
+    if (h->alloc(a, 0) == 0 || h->alloc(a, (Word)((Word)1 << 40)) != 0) {
+      u->bad = u->bad + 10000;
+    }
+  } else if (m->tag == HOG) {
+    if (m->arg > 0) {
+      h->limit(a, m->arg);
+    }
+    while (h->alloc(a, PAGE - 16) != 0) {
+      u->got = u->got + 1;
+    }
+  } else if (m->tag == CHURN) {
+    for round in 0..200 {
+      if (!fill(h, a, (Word)(16 + (round * 37 + a->pid) % 700), (Word)round, false)) {
+        u->bad = u->bad + 1;
+      }
+    }
+    return 5;
+  } else if (m->tag == CRASH) {
+    var nothing: Word* = (Word*)a->node->life;
+    nothing = (Word*)((int64)nothing - (int64)nothing);
+    *nothing = 1;
+  } else if (m->tag == END) {
+    return 5;
+  } else if (m->tag == STOP) {
+    u->after = h->held(a);
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+// stops the cores at the ALPH_ENDED it waits for.
+struct Probe {
+  want: Word;
+  ended: Word;
+  reason: Word;
+}
+
+fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Probe* = (Probe*)a->state;
+  if (m->tag == ALPH_ENDED) {
+    p->ended = p->ended + 1;
+    p->reason = m->arg;
+    if (p->ended == p->want) {
+      a->cores()->stop();
+    }
+  }
+  return 0;
+}
+
+fn fresh(u: User*, h: AlphHeaps*) {
+  u->heaps = h;
+  u->bad = 0;
+  u->fills = 0;
+  u->held = 0;
+  u->got = 0;
+  u->after = 0;
+  u->resets = 0;
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 4);
+  g_life.init(&g_cores, &g_watches[0], 8, &g_keeps[0], 2);
+  g_heaps.init(&g_heap[0], 16, &g_memory[0], 140000, PAGE);
+  expect(g_heaps.add(&g_core[0].node) && g_heaps.add(&g_core[1].node), "both cores are added");
+  expect(!g_heaps.add(&g_core[0].node), "a node finds no heaps left");
+  var all: Word = g_heaps.pages;
+  expect(all >= 33 && g_heaps.left == all, "the memory is cut into pages, all free");
+  var p: Probe;
+  p.ended = 0;
+  p.want = 1;
+  var watcher: Word = g_cores.spawn_on(0, &probe, (rawptr)&p);
+  var u: User[6];
+  for i in 0..6 {
+    fresh(&u[i], &g_heaps);
+  }
+
+  var crasher: Word = g_cores.spawn_on(1, &user, (rawptr)&u[0]);
+  g_life.watch(watcher, crasher);
+  g_cores.send(crasher, FILL, 100);
+  g_cores.send(crasher, FILL, 1000);
+  g_cores.send(crasher, SIZES, 0);
+  g_cores.send(crasher, CRASH, 0);
+  g_cores.run();
+  expect(u[0].bad == 0, "blocks are aligned, keep their bytes, and a freed one is used again");
+  expect(u[0].fills == 2 && u[0].held > 0, "an actor holds pages while it lives");
+  expect(p.reason == ALPH_CRASHED && g_heaps.left == all, "a crash gives all its pages back");
+
+  var capped: Word = g_cores.spawn_on(1, &user, (rawptr)&u[1]);
+  g_life.watch(watcher, capped);
+  g_cores.send(capped, HOG, 2 * PAGE - 1);
+  g_cores.send(capped, END, 0);
+  p.ended = 0;
+  g_cores.run();
+  expect(u[1].got == 2, "a limit holds an actor to its pages");
+  expect(p.reason == 5 && g_heaps.left == all, "an end gives all its pages back");
+
+  var hog: Word = g_cores.spawn_on(0, &user, (rawptr)&u[2]);
+  g_life.watch(watcher, hog);
+  g_cores.send(hog, HOG, 0);
+  g_cores.send(hog, END, 0);
+  p.ended = 0;
+  g_cores.run();
+  expect(u[2].got == all && g_heaps.left == all,
+         "one actor may take every page, and gives them back");
+
+  var kept: Word = g_cores.spawn_on(1, &user, (rawptr)&u[3]);
+  expect(g_life.keep(kept, &user_reset, 2) == ALPH_OK, "an actor can be kept");
+  g_cores.send(kept, FILL, 100);
+  g_cores.send(kept, CRASH, 0);
+  g_cores.send(kept, FILL, 100);
+  g_cores.send(kept, STOP, 0);
+  g_cores.run();
+  expect(u[3].resets == 1 && u[3].fills == 2 && u[3].bad == 0,
+         "a kept actor goes on after a crash and takes blocks again");
+  expect(u[3].held == 0, "and starts again with no pages");
+  expect(g_heaps.left == all - 1 && u[3].after == PAGE, "it holds what it took since");
+
+  var left: Word = g_heaps.left;
+  var one: Word = g_cores.spawn_on(0, &user, (rawptr)&u[4]);
+  var two: Word = g_cores.spawn_on(1, &user, (rawptr)&u[5]);
+  g_life.watch(watcher, one);
+  g_life.watch(watcher, two);
+  g_cores.send(one, CHURN, 0);
+  g_cores.send(two, CHURN, 0);
+  p.ended = 0;
+  p.want = 2;
+  g_cores.run();
+  expect(u[4].bad == 0 && u[5].bad == 0, "two cores take and free blocks at once");
+  expect(g_heaps.left == left, "and give all their pages back");
+
+  var node: AlphNode;
+  var node_actors: AlphActor[2];
+  var node_mail: AlphMsg[8];
+  var node_heaps: AlphHeaps;
+  var node_heap: AlphHeap[2];
+  var node_memory: uint8[5000];
+  node.init(&node_actors[0], 2, &node_mail[0], 4);
+  node_heaps.init(&node_heap[0], 2, &node_memory[0], 5000, 1000);
+  node_heaps.add(&node);
+  expect(node_heaps.page == 1024 && node_heaps.pages == 4, "a bare node cuts its pages");
+  var b: User;
+  fresh(&b, &node_heaps);
+  var lone: Word = node.spawn(&user, (rawptr)&b);
+  node.send(lone, FILL, 40);
+  node.send(lone, END, 0);
+  node.turn();
+  expect(b.fills == 1 && b.bad == 0 && node_heaps.left == 4, "a bare node gives pages back too");
+
+  if (g_failures == 0) {
+    println("heaps: ok");
+  }
+  return g_failures;
+}

@@ -1,0 +1,199 @@
+// memory for each actor, in pages that go back to a pool when the actor ends or fails.
+
+import "port/port";
+import "alph/actor/actor";
+
+// bytes before each block: its class, then the next free block while it is free.
+const HEADER: Word = 16;
+// a block of class c is 16 << c bytes, header included.
+const CLASSES: Word = 24;
+const NONE: Word = -1;
+
+// one actor's pages and free blocks.
+export struct AlphHeap {
+  pool: AlphHeaps*;
+  first: Word;  // its pages, linked in the pool's table, NONE for none
+  last: Word;
+  at: Word;     // bytes of the last page in use
+  pages: Word;
+  most: Word;   // pages it may hold, 0 for no limit
+  free: uint8*[24];
+}
+
+// a pool of pages and the heaps of the actors of the nodes added to it.
+export struct AlphHeaps {
+  gate: AlphGate;
+  heaps: AlphHeap*;
+  room: Word;
+  used: Word;
+  page: Word;     // bytes, a power of two
+  links: Word*;   // for each page, the next in its list
+  base: uint8*;
+  pages: Word;
+  spare: Word;    // the first free page, NONE for none
+  left: Word;     // free pages
+}
+
+// a node added to the pool points to the heap of its first actor slot. a pid's low bits are its
+// slot.
+fn alph_heap_of(a: AlphActor*) -> AlphHeap* {
+  var index: Word = (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  return &((AlphHeap*)a->node->clearer)[index];
+}
+
+fn alph_heap_empty(heap: AlphHeap*) {
+  heap->first = NONE;
+  heap->last = NONE;
+  heap->at = 0;
+  heap->pages = 0;
+  heap->most = 0;
+  for i in 0..CLASSES {
+    heap->free[i] = 0;
+  }
+}
+
+// gives an actor's pages back. on the actor's thread, as its handler fails or ends it.
+fn alph_heaps_clear(n: AlphNode*, a: AlphActor*) {
+  var heap: AlphHeap* = alph_heap_of(a);
+  if (heap->first != NONE) {
+    var h: AlphHeaps* = heap->pool;
+    var was: int32 = h->gate.enter();
+    h->links[heap->last] = h->spare;
+    h->spare = heap->first;
+    h->left = h->left + heap->pages;
+    h->gate.leave(was);
+  }
+  alph_heap_empty(heap);
+}
+
+// memory gives the pages, page bytes each (raised to a power of two, 64 at least). heaps holds room
+// AlphHeap, one for each actor slot of the nodes added.
+export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memory: uint8*,
+                              bytes: Word, page: Word) {
+  h->gate.init();
+  h->heaps = heaps;
+  h->room = room;
+  h->used = 0;
+  var size: Word = 64;
+  while (size < page) {
+    size = size * 2;
+  }
+  h->page = size;
+  // the links come first, then the pages, each on a 16-byte line.
+  var start: Word = ((Word)(int64)memory + 15) / 16 * 16;
+  var end: Word = (Word)(int64)memory + bytes;
+  var count: Word = 0;
+  if (end > start + 16) {
+    count = (Word)((end - start - 16) / (size + (Word)sizeof(Word)));
+  }
+  h->links = (Word*)(int64)start;
+  var pages: Word = (start + count * (Word)sizeof(Word) + 15) / 16 * 16;
+  h->base = (uint8*)(int64)pages;
+  h->pages = count;
+  h->left = count;
+  h->spare = NONE;
+  var i: Word = count;
+  while (i > 0) {
+    i = i - 1;
+    h->links[i] = h->spare;
+    h->spare = i;
+  }
+}
+
+// gives each actor slot of n a heap of its own. false when too few heaps are left. call it before
+// n runs.
+export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool {
+  if (h->used + n->slots > h->room) {
+    return false;
+  }
+  var mine: AlphHeap* = &h->heaps[h->used];
+  for i in 0..n->slots {
+    mine[i].pool = h;
+    alph_heap_empty(&mine[i]);
+  }
+  h->used = h->used + n->slots;
+  n->on_clear(&alph_heaps_clear, (rawptr)mine);
+  return true;
+}
+
+fn alph_heap_grow(h: AlphHeaps*, heap: AlphHeap*) -> bool {
+  if (heap->most != 0 && heap->pages >= heap->most) {
+    return false;
+  }
+  var was: int32 = h->gate.enter();
+  var i: Word = h->spare;
+  if (i != NONE) {
+    h->spare = h->links[i];
+    h->left = h->left - 1;
+  }
+  h->gate.leave(was);
+  if (i == NONE) {
+    return false;
+  }
+  h->links[i] = NONE;
+  if (heap->first == NONE) {
+    heap->first = i;
+  } else {
+    h->links[heap->last] = i;
+  }
+  heap->last = i;
+  heap->at = 0;
+  heap->pages = heap->pages + 1;
+  return true;
+}
+
+// size bytes for actor a, 16-byte aligned, from its own handler. 0 when size is more than a page
+// less 16 bytes, its limit is reached or no page is left.
+export fn AlphHeaps_alloc__ptr(h: AlphHeaps*, a: AlphActor*, size: Word) -> rawptr {
+  if (size < 0 || size > h->page - HEADER) {
+    return 0;
+  }
+  var c: Word = 0;
+  var bytes: Word = 16;
+  while (bytes < size + HEADER) {
+    bytes = bytes * 2;
+    c = c + 1;
+  }
+  var heap: AlphHeap* = alph_heap_of(a);
+  var block: uint8* = heap->free[c];
+  if (block != 0) {
+    heap->free[c] = *(uint8**)(block + 8);
+  } else {
+    if (heap->first == NONE || heap->at + bytes > h->page) {
+      if (!alph_heap_grow(h, heap)) {
+        return 0;
+      }
+    }
+    block = h->base + heap->last * h->page + heap->at;
+    heap->at = heap->at + bytes;
+  }
+  *(Word*)block = c;
+  return (rawptr)(block + HEADER);
+}
+
+// gives back a block alloc gave actor a, from its own handler. its bytes are kept for its next
+// block of the same size.
+export fn AlphHeaps_free__ptr(h: AlphHeaps*, a: AlphActor*, p: rawptr) {
+  if (p == 0) {
+    return;
+  }
+  var block: uint8* = (uint8*)p - HEADER;
+  var c: Word = *(Word*)block;
+  if (c < 0 || c >= CLASSES) {
+    return;
+  }
+  var heap: AlphHeap* = alph_heap_of(a);
+  *(uint8**)(block + 8) = heap->free[c];
+  heap->free[c] = block;
+}
+
+// the most bytes of pages actor a may hold until it ends, rounded up to pages; 0 for no limit.
+// from its own handler.
+export fn AlphHeaps_limit__ptr(h: AlphHeaps*, a: AlphActor*, bytes: Word) {
+  alph_heap_of(a)->most = (Word)((bytes + h->page - 1) / h->page);
+}
+
+// the bytes of pages actor a holds.
+export fn AlphHeaps_held__ptr(h: AlphHeaps*, a: AlphActor*) -> Word {
+  return (Word)(alph_heap_of(a)->pages * h->page);
+}
