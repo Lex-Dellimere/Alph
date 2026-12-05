@@ -320,7 +320,7 @@ g_node.run();
 mettle --release examples/mcu/blink.mettle --target riscv32-none --board qemu-virt --emit-flat blink.bin -I ports/mcu
 ```
 
-for a Raspberry Pi Pico 2, build with `--board pico2 --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu`. hold BOOTSEL while plugging the board in and copy `blink.uf2` onto the `RP2350` drive. UART0 is TX on GP0 and RX on GP1 at 115200 baud. [hardware.md](hardware.md) gives the order to try a real board in.
+for a Raspberry Pi Pico 2, build with `--board ../hal/src/board/pico2.mettle --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu`, with the hal package beside alph and `hal=../hal/src` in `mettle.deps`. hold BOOTSEL while plugging the board in and copy `blink.uf2` onto the `RP2350` drive. UART0 is TX on GP0 and RX on GP1 at 115200 baud. [hardware.md](hardware.md) gives the order to try a real board in.
 
 for both harts of a chip, build with `-I ports/harts -I ports/mcu` and use `AlphCores`: core i runs on hart i. it needs `--isa rv32imac`, and only `qemu-virt` can start a second hart. timers and the tether belong to the first core's node. see [examples/mcu/harts.mettle](../examples/mcu/harts.mettle).
 

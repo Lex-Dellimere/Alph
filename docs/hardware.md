@@ -1,6 +1,6 @@
 # running alph on a pico 2
 
-alph has run in QEMU and on the compiler's model of the Pico 2's chip, with the computer's side played by a script over the chip's UART. it has not run on a real board. this page gives the order to try a real Pico 2 in, what each step proves and where to look when one fails. each step relies only on what the steps before it proved.
+alph has run in QEMU and on rvsim's model of the Pico 2's chip, with the computer's side played by a script over the chip's UART. it has not run on a real board. this page gives the order to try a real Pico 2 in, what each step proves and where to look when one fails. each step relies only on what the steps before it proved.
 
 ## what you need
 
@@ -9,6 +9,8 @@ alph has run in QEMU and on the compiler's model of the Pico 2's chip, with the 
 - three wires: ground to ground, the Pico's GP0 (TX) to the adapter's RX, and the Pico's GP1 (RX) to the adapter's TX.
 
 the board's line is UART0 on GP0 and GP1 at 115200 baud. the USB cable only powers the board and loads the program. on the computer the adapter is `/dev/ttyUSB0` for most adapters and `/dev/ttyACM0` for the Debug Probe, and your user must be allowed to open it (the `dialout` group on most linux systems).
+
+the Pico 2's board file and chip library come from the hal package. with hal checked out beside alph, add the line `hal=../hal/src` to alph's `mettle.deps` so the board file finds its imports.
 
 to load a program, hold BOOTSEL while you plug the board in and copy the `.uf2` file onto the `RP2350` drive.
 
@@ -28,17 +30,17 @@ mettle --build -s --release examples/mcu/line_watch.mettle -I ports/host -o line
 ## alph runs on the board
 
 ```bash
-mettle --release examples/mcu/blink.mettle --target riscv32-none --board pico2 --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu
+mettle --release examples/mcu/blink.mettle --target riscv32-none --board ../hal/src/board/pico2.mettle --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu
 ```
 
 a timer sends an actor a message every millisecond, and a second actor prints the count from 1 to 5. open the serial device in a terminal program at 115200 baud to see it. this proves the image starts, the clocks and timer come up, a timer interrupt arrives, and alph's core and timers run.
 
-if nothing prints, look at the board start (`pico2_init`) and the trap setup. those are the compiler's, and no alph code runs before the first print.
+if nothing prints, look at the board start (`pico2_init`) and the trap setup. those are hal's, and no alph code runs before the first print.
 
 ## the line carries messages
 
 ```bash
-mettle --release examples/mcu/tether.mettle --target riscv32-none --board pico2 --emit-flat tether.uf2 -I ports/pico2 -I ports/mcu
+mettle --release examples/mcu/tether.mettle --target riscv32-none --board ../hal/src/board/pico2.mettle --emit-flat tether.uf2 -I ports/pico2 -I ports/mcu
 mettle --build -s --release examples/mcu/tether_host.mettle -I ports/host -o tether_host
 ./tether_host /dev/ttyUSB0
 ```
@@ -50,7 +52,7 @@ if it stops short, count what arrived. no answers at all means wiring (TX and RX
 ## the board takes work
 
 ```bash
-mettle --release examples/mcu/arm.mettle --target riscv32-none --board pico2 --emit-flat arm.uf2 -I ports/pico2 -I ports/mcu
+mettle --release examples/mcu/arm.mettle --target riscv32-none --board ../hal/src/board/pico2.mettle --emit-flat arm.uf2 -I ports/pico2 -I ports/mcu
 mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_host
 ./arm_host /dev/ttyUSB0
 ```
@@ -62,8 +64,8 @@ the computer prints how many of each the board did. in QEMU the board counts abo
 ## two boards
 
 ```bash
-mettle --release examples/mcu/two_a.mettle --target riscv32-none --board pico2 --emit-flat two_a.uf2 -I ports/pico2 -I ports/mcu
-mettle --release examples/mcu/two_b.mettle --target riscv32-none --board pico2 --emit-flat two_b.uf2 -I ports/pico2 -I ports/mcu
+mettle --release examples/mcu/two_a.mettle --target riscv32-none --board ../hal/src/board/pico2.mettle --emit-flat two_a.uf2 -I ports/pico2 -I ports/mcu
+mettle --release examples/mcu/two_b.mettle --target riscv32-none --board ../hal/src/board/pico2.mettle --emit-flat two_b.uf2 -I ports/pico2 -I ports/mcu
 ```
 
 wire the boards ground to ground and each board's GP0 to the other's GP1. load `two_a.uf2` on one and `two_b.uf2` on the other. each does one kind of work for the other and asks for the kind it cannot do. no computer sits between them, so to watch, put the adapter's RX on one board's GP0 too and read the bytes that pass.
