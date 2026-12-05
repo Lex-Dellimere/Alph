@@ -1726,6 +1726,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
   var beat: Word = alph_now() - alph_ms(BEAT_MS);
   var chase: Word = alph_now();
   var warm: Word = 0;  // when the last datagram came, in ns
+  var empty: Word = 0;
   while (l->stopping == 0) {
     var got: int64 = 0;
     var count: Word = 0;
@@ -1790,6 +1791,11 @@ fn alph_link_main(arg: cstring) -> uint32 {
       if (got == 0) {
         count = -1;
         alph_link_burst(l);
+        // a core thread that shares this cpu gets it every few microseconds
+        empty = empty + 1;
+        if (empty % 8 == 0) {
+          syscall(ALPH_NR_SCHED_YIELD);
+        }
       }
     } else {
       // with a message out, the link waits for a datagram no longer than until it goes again.

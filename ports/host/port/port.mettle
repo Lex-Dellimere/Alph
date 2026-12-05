@@ -27,6 +27,7 @@ const MOST_SPINS: int32 = 32;
 const LEAST_SPINS: int32 = 1;
 const SOON_NS: int64 = 30000;
 const LONG_NS: int64 = 200000;
+const YIELD_US: int64 = 4;
 const AWAKE: int32 = 0;
 const LOOKING: int32 = 1;  // spinning: a wake only has to change wakes
 const ASLEEP: int32 = 2;   // in the kernel: a wake is a system call
@@ -249,23 +250,33 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   if (g_stamps_per_us == 0) {
     alph_gate_rate();
   }
-  var until: int64 = alph_sys_stamp() + (int64)g->spins * g_stamps_per_us;
+  var now: int64 = alph_sys_stamp();
+  var until: int64 = now + (int64)g->spins * g_stamps_per_us;
+  var yield_at: int64 = now + YIELD_US * g_stamps_per_us;
+  var wakes: volatile int32* = (volatile int32*)&g->wakes;
   var looks: int32 = 0;
   while (g->most > 0) {
-    if (mettle_atomic_compare_exchange_i32(&g->wakes, seen, seen) != seen) {
+    if (*wakes != seen) {
       return;
     }
     if (g->look != 0 && g->look(g->near, false)) {
       return;
     }
+    alph_sys_relax();
     looks = looks + 1;
     if (looks == 8) {
       looks = 0;
       if (alph_gate_lending(g) && g->borrow(g->lender, false)) {
         return;
       }
-      if (alph_sys_stamp() >= until) {
+      now = alph_sys_stamp();
+      if (now >= until) {
         break;
+      }
+      // a thread waiting for this cpu, such as the link's, gets it within YIELD_US
+      if (now >= yield_at) {
+        syscall(ALPH_NR_SCHED_YIELD);
+        yield_at = now + YIELD_US * g_stamps_per_us;
       }
     }
   }
