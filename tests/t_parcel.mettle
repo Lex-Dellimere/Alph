@@ -226,6 +226,7 @@ fn main() -> int32 {
          "in order ({s.back} of {TOTAL}, {s.bad} bad)");
   expect(c.bad == 0, "each arrived once, whole and in its turn ({c.bad} did not)");
   expect(g_a_link.resent > 0, "though some were sent again ({g_a_link.resent})");
+  expect(g_b_link.kept > 0, "B kept parcels that came after a lost one ({g_b_link.kept})");
   // a parcel is kept until the other machine says it has it, and that word
   // can come a moment after the answer: wait for it.
   var used: Word = 1;

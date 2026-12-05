@@ -421,6 +421,34 @@ fn main() -> int32 {
          "all 40 arrive in order ({g_tally_got}, {g_tally_bad} out of order)");
   expect(g_a_peers[0].cwnd > 8, "and cwnd grows as they are acked ({g_a_peers[0].cwnd})");
 
+  // one note in five is lost: B keeps those that come after a lost one, and A sends again only
+  // what was lost.
+  g_tally_got = 0;
+  g_tally_bad = 0;
+  var again: Word = g_a_link.resent;
+  var kept: Word = g_b_link.kept;
+  var lost: Word = g_a_link.lost;
+  g_a_link.lose = 5;
+  sent = 0;
+  for i in 0..60 {
+    if (g_a.send(g_tally, NOTE, (Word)i) == ALPH_OK) {
+      sent = sent + 1;
+    }
+  }
+  waited = 0;
+  while (g_tally_got < 60 && waited < 4000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_a_link.lose = 0;
+  var dropped: Word = (Word)(g_a_link.lost / 5 - lost / 5);
+  again = g_a_link.resent - again;
+  expect(sent == 60 && g_tally_got == 60 && g_tally_bad == 0,
+         "all 60 arrive in order ({g_tally_got}, {g_tally_bad} out of order)");
+  expect(g_b_link.kept > kept && again <= dropped + 4,
+         "B keeps what comes early, so A sends again {again} for {dropped} lost " +
+         "({g_b_link.kept - kept} kept)");
+
   // what a faulty machine might send, from a third socket claiming to be machine b.
   var notes: Word = 0;
   var sink_pid: Word = g_a.spawn_on(1, &sink, (rawptr)&notes);

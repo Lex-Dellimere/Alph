@@ -2741,6 +2741,8 @@ export struct AlphPeer {
   grown: Word;
   high: uint32;
   recover: uint32;
+  // which of the 63 messages after acked + 1 the peer said it holds, a bit each (RFC 2018).
+  sacked: uint64;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
   window: AlphPacket[64];
@@ -2752,6 +2754,12 @@ export struct AlphPeer {
   filling: AlphLong*;
   // one is arriving that cannot be taken: its bytes are dropped.
   skipping: Word;
+  // messages from it that came before the next one to take, with their bytes, kept so only what is
+  // missing is sent again. kind 0 for none. taking: the bytes of the one being taken.
+  early: AlphPacket[64];
+  early_bytes: AlphParcel*[64];
+  early_count: Word;
+  taking: AlphParcel*;
 }
 ```
 
@@ -2828,6 +2836,9 @@ export struct AlphLink {
   unsent: int32;
   unsent_at: Word;
   shared: Word;
+  // messages kept here that came early, and how many were taken from there in all.
+  early: Word;
+  kept: Word;
 }
 ```
 
