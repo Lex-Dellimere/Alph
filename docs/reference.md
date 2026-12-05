@@ -76,6 +76,7 @@ export struct AlphMachine {
   run_undone: Word;
   run_took: fn(Word, Word, rawptr) -> void;  // the program's function for each answer
   run_ctx: rawptr;
+  run_outs: Word*;      // pieces_into's answers by piece, 0 with run_took
   // pieces with bytes: every piece's bytes one after another, 0 for none, and
   // how many a piece has.
   run_bytes: uint8*;
@@ -395,6 +396,18 @@ Call it as `m->pieces(kind, total, took, ctx)`, or `m.pieces(kind, total, took, 
 does pieces 0 up to total of a kind set up with piece. took gets each piece's number, answer
 and ctx. runs grow for a gpu and other machines. returns pieces not done, m->rows_by by way.
 
+### `AlphMachine_pieces_into__ptr`
+
+```mettle
+export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
+                                       outs: Word*) -> Word
+```
+
+Call it as `m->pieces_into(kind, total, outs)`, or `m.pieces_into(kind, total, outs)` on a value.
+
+as pieces, with each answer put in outs[piece], which must hold total. a run of pieces is as
+long as its time asks, where pieces stops at 64.
+
 ### `AlphMachine_pieces_of__ptr`
 
 ```mettle
@@ -407,6 +420,17 @@ Call it as `m->pieces_of(kind, total, bytes, each, took, ctx)`, or `m.pieces_of(
 
 as pieces, for piece_of: bytes holds every piece's bytes, each a piece, and must stay until this
 returns. pieces bigger than a parcel need long buffers to leave this machine.
+
+### `AlphMachine_pieces_of_into__ptr`
+
+```mettle
+export fn AlphMachine_pieces_of_into__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
+                                          each: Word, outs: Word*) -> Word
+```
+
+Call it as `m->pieces_of_into(kind, total, bytes, each, outs)`, or `m.pieces_of_into(kind, total, bytes, each, outs)` on a value.
+
+as pieces_of, with each answer put in outs[piece], which must hold total.
 
 ### `AlphMachine_run__ptr`
 

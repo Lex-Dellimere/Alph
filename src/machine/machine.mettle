@@ -155,6 +155,7 @@ export struct AlphMachine {
   run_undone: Word;
   run_took: fn(Word, Word, rawptr) -> void;  // the program's function for each answer
   run_ctx: rawptr;
+  run_outs: Word*;      // pieces_into's answers by piece, 0 with run_took
   // pieces with bytes: every piece's bytes one after another, 0 for none, and
   // how many a piece has.
   run_bytes: uint8*;
@@ -1439,7 +1440,11 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
       job->bytes = m->run_bytes + (Word)(from * m->run_each);
       job->count = (Word)(len * m->run_each);
     }
-    if (m->run > 1) {
+    if (m->run > 1 && m->run_outs != 0) {
+      job->in = (Word)(from + (len << RUN_SHIFT));
+      job->back = (uint8*)&m->run_outs[from];
+      job->back_room = (Word)(len * 8);
+    } else if (m->run > 1) {
       job->in = (Word)(from + (len << RUN_SHIFT));
       job->back = &m->outs[slot * 512];
       job->back_room = 512;
@@ -1500,14 +1505,23 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
     b->total = b->total + 1;
     m->rows_by[job->way] = m->rows_by[job->way] + len;
     if (count <= 0) {
-      m->run_took(from, job->out, m->run_ctx);
-    }
-    for i in 0..count {
-      var out: int64 = 0;
-      for byte in 0..8 {
-        out = out | ((int64)job->back[(Word)i * 8 + (Word)byte] << ((int64)byte * 8));
+      alph_machine_answer(m, from, job->out);
+    } else if (m->run_outs != 0) {
+      // a job done here wrote its answers in place, one done elsewhere brought them back.
+      var mine: uint8* = (uint8*)&m->run_outs[from];
+      if (job->back != mine) {
+        for i in 0..count * 8 {
+          mine[i] = job->back[i];
+        }
       }
-      m->run_took(from + (Word)i, (Word)out, m->run_ctx);
+    } else {
+      for i in 0..count {
+        var out: int64 = 0;
+        for byte in 0..8 {
+          out = out | ((int64)job->back[(Word)i * 8 + (Word)byte] << ((int64)byte * 8));
+        }
+        m->run_took(from + (Word)i, (Word)out, m->run_ctx);
+      }
     }
     // the gpu's jobs grow while one is done quickly: starting one costs the
     // same however many pieces it holds.
@@ -1587,6 +1601,14 @@ fn alph_machine_run_fill(b: AlphBatch*, job: AlphJob*, at: Word) {
   }
 }
 
+fn alph_machine_answer(m: AlphMachine*, piece: Word, out: Word) {
+  if (m->run_outs != 0) {
+    m->run_outs[piece] = out;
+  } else {
+    m->run_took(piece, out, m->run_ctx);
+  }
+}
+
 fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
   var m: AlphMachine* = (AlphMachine*)b->ctx;
   if (job->status != ALPH_OK) {
@@ -1599,7 +1621,7 @@ fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
   if (job->way == ALPH_FAR && (m->run_least_far == 0 || job->ns < m->run_least_far)) {
     m->run_least_far = job->ns;
   }
-  m->run_took(at, job->out, m->run_ctx);
+  alph_machine_answer(m, at, job->out);
 }
 
 // does pieces 0 up to total of a kind set up with piece. took gets each piece's number, answer
@@ -1608,7 +1630,19 @@ export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
                                   took: fn(Word, Word, rawptr) -> void, ctx: rawptr) -> Word {
   m->run_bytes = 0;
   m->run_each = 0;
-  return alph_machine_run_all(m, kind, total, took, ctx);
+  return alph_machine_run_all(m, kind, total, took, ctx, 0);
+}
+
+// as pieces, with each answer put in outs[piece], which must hold total. a run of pieces is as
+// long as its time asks, where pieces stops at 64.
+export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
+                                       outs: Word*) -> Word {
+  if (outs == 0) {
+    return total;
+  }
+  m->run_bytes = 0;
+  m->run_each = 0;
+  return alph_machine_run_all(m, kind, total, 0, 0, outs);
 }
 
 // as pieces, for piece_of: bytes holds every piece's bytes, each a piece, and must stay until this
@@ -1621,17 +1655,29 @@ export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, b
   }
   m->run_bytes = bytes;
   m->run_each = each;
-  return alph_machine_run_all(m, kind, total, took, ctx);
+  return alph_machine_run_all(m, kind, total, took, ctx, 0);
+}
+
+// as pieces_of, with each answer put in outs[piece], which must hold total.
+export fn AlphMachine_pieces_of_into__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
+                                          each: Word, outs: Word*) -> Word {
+  if (bytes == 0 || each <= 0 || outs == 0) {
+    return total;
+  }
+  m->run_bytes = bytes;
+  m->run_each = each;
+  return alph_machine_run_all(m, kind, total, 0, 0, outs);
 }
 
 fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
-                        took: fn(Word, Word, rawptr) -> void, ctx: rawptr) -> Word {
+                        took: fn(Word, Word, rawptr) -> void, ctx: rawptr, outs: Word*) -> Word {
   var tried: Word = total;
   if (tried > RUN_TRIED) {
     tried = RUN_TRIED;
   }
   m->run_took = took;
   m->run_ctx = ctx;
+  m->run_outs = outs;
   m->run_total = total;
   m->run_undone = 0;
   m->run_least = 0;
@@ -1651,8 +1697,16 @@ fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
   if (m->run_least > 0 && m->board_count == 0 && kind >= 0 && kind < 8 &&
       m->kinds[kind].once == 0) {
     m->run = (Word)(RUN_NS / m->run_least);
-    if (m->run > RUN_MOST) {
+    if (m->run > RUN_MOST && outs == 0) {
       m->run = RUN_MOST;
+    }
+    // into outs: four jobs a core at least, and answers another machine can bring back.
+    var share: Word = (Word)((total - tried) / (m->cores.count * 4));
+    if (outs != 0 && m->run > share) {
+      m->run = share;
+    }
+    if (outs != 0 && m->peer_count > 0 && (Word)(m->run * 8) > ALPH_BACK_BYTES) {
+      m->run = (Word)(ALPH_BACK_BYTES / 8);
     }
     if (m->run_each > 0 && m->peer_count > 0 && (Word)(m->run * m->run_each) > ALPH_PARCEL_BYTES) {
       m->run = (Word)(ALPH_PARCEL_BYTES / m->run_each);

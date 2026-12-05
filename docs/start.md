@@ -56,6 +56,7 @@ fn main() -> int32 {
 ```
 
 - a piece is a function from a number to a number. `pieces` returns how many were not done. call it from the program's main thread.
+- `pieces_into(kind, total, &outs[0])` puts each answer in `outs[piece]` and calls nothing for it. a job then holds a quarter of a millisecond of work, where `pieces` stops at 64 pieces, and at most 127 when the machine has peers. `pieces_of_into` does the same for `pieces_of`.
 - `piece_gpu(kind, run, outs, room)` gives a kind a GPU way that does many pieces in one call. its jobs double in size while each takes less than a millisecond. with long buffers on both machines, two jobs at a time for another machine grow the same way, so a GPU there gets long runs too. see [tests/t_far_gpu.mettle](../tests/t_far_gpu.mettle).
 - `kind(kind, cpu, gpu)` and `work(kind, total, fill, took, ctx)` are for jobs that carry data or have a GPU way. a kind is 0 to 7, and 0 stands for a way a kind does not have.
 - the sizes are fixed: 1 to 16 cores, 32 actors a core, 16 messages a mailbox, 8 kinds.

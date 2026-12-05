@@ -36,6 +36,7 @@ var g_gpu_outs: Word[4096];
 var g_gpu_jobs: Word = 0;
 var g_gpu_most: Word = 0;      // the most pieces one job for the gpu had
 var g_gpu_asked: Word = 0;
+var g_outs: Word[50000];
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -125,6 +126,25 @@ fn took_slow(piece: Word, out: Word, ctx: rawptr) {
   if (out != (Word)(0 - piece - 3)) {
     g_wrong = g_wrong + 1;
   }
+}
+
+// how many of the first count answers in g_outs are right, for squares or for rows of each bytes.
+fn right(count: Word, each: Word) -> Word {
+  var n: Word = 0;
+  for i in 0..count {
+    var want: Word = (Word)(i * i + 7);
+    if (each > 0) {
+      want = (Word)(i * 31 + each);
+      for at in 0..each {
+        want = want + (Word)row_byte((Word)i, (Word)at) * (Word)(at + 1);
+      }
+    }
+    if (g_outs[i] == want) {
+      n = n + 1;
+    }
+    g_outs[i] = -1;
+  }
+  return n;
 }
 
 fn clear() {
@@ -242,6 +262,18 @@ fn main() -> int32 {
   expect(g_m[0].pieces_of(ROWS, 50, 0, ROW, &took_row, (rawptr)(int64)ROW) == 50 && g_answers == 0,
          "rows with no bytes are not done");
 
+  // answers put in place: a run is as long as its time asks, so there are far fewer jobs.
+  right(MANY, 0);
+  undone = g_m[0].pieces_into(SQUARE, MANY, &g_outs[0]);
+  var into_run: Word = g_m[0].run;
+  expect(undone == 0 && right(MANY, 0) == MANY, "pieces_into puts every answer in its place");
+  expect(into_run > 64 && g_m[0].worked.total < (Word)(MANY / 64),
+         "in runs longer than 64 ({into_run}, {g_m[0].worked.total} jobs)");
+  undone = g_m[0].pieces_of_into(ROWS, ROW_COUNT, &g_rows[0], ROW, &g_outs[0]);
+  expect(undone == 0 && right(ROW_COUNT, ROW) == ROW_COUNT, "and so does pieces_of_into");
+  expect(g_m[0].pieces_into(SQUARE, 0, &g_outs[0]) == 0 && g_m[0].pieces_into(SQUARE, 9, 0) == 9,
+         "no pieces is no work, and with nowhere for answers none is done");
+
   // gpu jobs are much bigger than a core's. answers come back through program memory.
   // the loop runs twice so the gpu's core must be the same thread the second time.
   g_g.init(4, 40, true);
@@ -269,6 +301,13 @@ fn main() -> int32 {
            "a job for the GPU holds more rows than a core's, " +
            "and no more than half its room ({g_gpu_most} against {g_g.run})");
   }
+  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  expect(undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] > 0,
+         "the GPU's answers are put in place too ({g_g.rows_by[ALPH_GPU]} there)");
+  undone = g_g.pieces_of_into(ROWS, ROW_COUNT, &g_rows[0], ROW, &g_outs[0]);
+  expect(undone == 0 && right(ROW_COUNT, ROW) == ROW_COUNT && g_g.rows_by[ALPH_GPU] > 0,
+         "and those it gives back in its own memory are copied there " +
+         "({g_g.rows_by[ALPH_GPU]})");
   var gpu_rows: Word = g_g.rows_by[ALPH_GPU];
   var gpu_most: Word = g_gpu_most;
   clear();
@@ -355,6 +394,11 @@ fn main() -> int32 {
          "rightly ({seen()} of 6000, {g_twice} twice, {g_wrong} wrong)");
   expect(g_m[0].worked.by_way[ALPH_FAR] == g_m[0].worked.total,
          "all of them there ({g_m[0].worked.by_way[ALPH_FAR]} jobs of {rows_there})");
+  undone = g_m[0].pieces_into(THERE, 6000, &g_outs[0]);
+  expect(undone == 0 && right(6000, 0) == 6000 && g_m[0].run <= 127,
+         "answers from the other machine are put in place ({g_m[0].run} a job)");
+  undone = g_m[0].pieces_of_into(ROWS_THERE, 6000, &g_rows[0], ROW, &g_outs[0]);
+  expect(undone == 0 && right(6000, ROW) == 6000, "rows' answers from there too");
 
   // rows of 2,000 bytes: one to a job, each in a long buffer.
   clear();
