@@ -128,7 +128,7 @@ fn b_main(arg: cstring) -> uint32 {
 }
 
 fn main() -> int32 {
-  var port_a: int64 = 11000 + (syscall(ALPH_NR_GETPID) % 300) * 3;
+  var port_a: int64 = 11000 + (syscall(ALPH_NR_GETPID) % 225) * 4;
   var port_b: int64 = port_a + 1;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   var key: uint8[32];
@@ -242,7 +242,17 @@ fn main() -> int32 {
   third.send(here, port_a, &sealed[0], n);      // changed on the way
   n = g_b_seal.make(&sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);      // sound: arrives
-  third.send(here, port_a, &sealed[0], n);      // the same datagram again
+  var fourth: AlphWire;
+  expect(fourth.open(port_a + 3, 10), "a fourth socket");
+  fourth.send(here, port_a, &sealed[0], n);     // the same datagram again, from elsewhere
+  var waited: int32 = 0;
+  while (g_a_link.refused < 4 && waited < 100000) {
+    thread_sleep_ms(0);
+    waited = waited + 1;
+  }
+  expect(g_a_peers[0].port != port_a + 3,
+         "a datagram played again from elsewhere does not move B ({g_a_peers[0].port - port_a})");
+  fourth.close();
   k.seq = k.seq + 1;
   k.tag = (int64)END;
   n = g_b_seal.make(&sealed[0], (uint8*)&k, 80);

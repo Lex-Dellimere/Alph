@@ -1177,8 +1177,6 @@ fn alph_link_main(arg: cstring) -> uint32 {
           l->refused = l->refused + 1;
           got = 0;
           count = -1;
-        } else {
-          l->moved((Word)place, ip, port);
         }
       }
     }
@@ -1188,6 +1186,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
       var at: int64 = 0;
       if (l->open != 0 && !alph_link_new(l, k, got, born, count)) {
         at = got;
+      } else if (l->open != 0) {
+        l->moved((Word)(int64)k->from_place, ip, port);
       }
       while (at + BEAT_BYTES <= got) {
         var one: AlphPacket* = (AlphPacket*)(whole + at);
