@@ -8,7 +8,7 @@ add it to `mbuild.mettle`:
 
 ```mettle
 fn deps() {
-  mb_dep("alph", "v0.3.0");
+  mb_dep("alph", "v0.4.0");
 }
 ```
 
