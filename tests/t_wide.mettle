@@ -7,6 +7,7 @@ import "alph/actor/actor";
 import "alph/machine/machine";
 import "alph/batch/batch";
 import "port/sys";
+import "port/clock";
 
 const GO: Word = 1;
 const SQUARE: Word = 0;  // out is in times in, after two milliseconds
@@ -105,8 +106,10 @@ fn main() -> int32 {
   expect(g_m[0].seats[1].workers[SQUARE] != 0 && g_m[0].seats[2].workers[SQUARE] != 0,
          "the first machine finds a worker on each helper");
 
+  var began: int64 = alph_ns();
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
+  var took_ms: int64 = (alph_ns() - began) / 1000000;
   var answered: Word = 0;
   for i in 0..600 {
     answered = answered + (Word)g_seen[i];
@@ -138,7 +141,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("wide ok: {PIECES} pieces, up to {g_most} out at once, {g_batch.by_way[ALPH_CPU]} " +
-          "done here, {by1} and {by2} on two helpers of eight working cores");
+  println("wide ok: {PIECES} pieces of 2 ms in {took_ms} ms, up to {g_most} out at once, " +
+          "{g_batch.by_way[ALPH_CPU]} done here, {by1} and {by2} on two helpers of eight " +
+          "working cores");
   return 0;
 }
