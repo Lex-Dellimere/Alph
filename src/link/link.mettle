@@ -51,7 +51,9 @@ const BEAT_MS: Word = 50;
 const BEACON_MS: Word = 1000;
 const BEACON_MAGIC: Word = 1634496616;
 const DOWN_MS: Word = 500;
-const BEAT_BYTES: int64 = 32;
+// a beat is 24 bytes at least, and 32 with what its sender holds.
+const BEAT_BYTES: int64 = 24;
+const HELD_BYTES: int64 = 32;
 const MAIL_BYTES: int64 = 80;
 // messages to one machine that may be waiting for its word.
 const WINDOW: uint32 = 64;
@@ -308,8 +310,18 @@ fn alph_link_out(l: AlphLink*, p: AlphPeer*, bytes: uint8*, count: int64) {
 // what is sent keeps half the pool free for what arrives: two machines that each filled their pools
 // with their own unanswered bytes could never take the other's.
 fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
-  var mine: AlphParcel* = 0;
   var was: int32 = l->parcel_gate.enter();
+  var mine: AlphParcel* = alph_link_take(l, keep);
+  if (mine == 0 && keep > 0) {
+    l->starved = 1;
+  }
+  l->parcel_gate.leave(was);
+  return mine;
+}
+
+// a free parcel while more than keep are free, else 0. called inside the parcel gate.
+fn alph_link_take(l: AlphLink*, keep: Word) -> AlphParcel* {
+  var mine: AlphParcel* = 0;
   if (l->parcel_free > keep) {
     var at: Word = l->parcel_next;
     for i in 0..l->parcel_room {
@@ -329,10 +341,6 @@ fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
       l->parcel_next = at + 1;
     }
   }
-  if (mine == 0 && keep > 0) {
-    l->starved = 1;
-  }
-  l->parcel_gate.leave(was);
   return mine;
 }
 
@@ -767,7 +775,7 @@ fn alph_link_say_as(l: AlphLink*, p: AlphPeer*, kind: uint32) {
   var was: int32 = p->gate.enter();
   k.ack = p->got;
   p->owed = 0;
-  alph_link_out(l, p, (uint8*)&k, BEAT_BYTES);
+  alph_link_out(l, p, (uint8*)&k, HELD_BYTES);
   p->gate.leave(was);
 }
 
@@ -796,10 +804,9 @@ fn alph_link_hold(l: AlphLink*, p: AlphPeer*, k: AlphPacket*) {
   }
   var parcel: AlphParcel* = 0;
   if (k->kind == PARCEL || k->kind == PART) {
-    if (l->parcel_free <= l->parcel_room / 2) {
-      return;
-    }
-    parcel = alph_link_parcel(l, 0);
+    var was: int32 = l->parcel_gate.enter();
+    parcel = alph_link_take(l, (Word)(l->parcel_room / 2 + 1));
+    l->parcel_gate.leave(was);
     if (parcel == 0) {
       return;
     }
@@ -831,12 +838,13 @@ fn alph_link_unhold(l: AlphLink*, p: AlphPeer*, at: uint32) {
 }
 
 // takes in order the kept messages from the machine at place that are next now. a hole after
-// them with more kept behind it is told at once. on the link's thread.
+// them, with more kept behind it, is told at once. on the link's thread.
 fn alph_link_drain(l: AlphLink*, place: Word) {
   var p: AlphPeer* = alph_link_peer(l, place);
   if (p == 0 || p->early_count == 0) {
     return;
   }
+  var took: bool = false;
   while (p->early_count > 0) {
     var next: uint32 = p->got + 1;
     var at: uint32 = next % WINDOW;
@@ -860,10 +868,12 @@ fn alph_link_drain(l: AlphLink*, place: Word) {
       return;
     }
     l->kept = l->kept + 1;
+    took = true;
   }
+  // told only when kept ones were taken: otherwise the sender is already sending the hole again.
   var tell: bool = false;
   var was: int32 = p->gate.enter();
-  if (p->early_count > 0 && p->missed != p->got + 1) {
+  if (took && p->early_count > 0 && p->missed != p->got + 1) {
     p->missed = p->got + 1;
     tell = true;
   }
@@ -1180,7 +1190,14 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     }
   }
   if ((k->kind == BEAT || k->kind == MISSED || k->kind == WAIT) && k->ack == p->acked) {
-    p->sacked = ((AlphBeat*)k)->held;
+    p->sacked = 0;
+    var out: uint32 = p->sent - p->acked;
+    if (got >= HELD_BYTES && out >= 2) {
+      p->sacked = ((AlphBeat*)k)->held;
+      if (out - 1 < 63) {
+        p->sacked = p->sacked & (((uint64)1 << (uint64)(out - 1)) - 1);
+      }
+    }
   }
   if (k->kind == MISSED && k->ack == p->acked && p->sent != p->acked) {
     // a message after the last one it has did not arrive: send again at once what it lacks, or
@@ -1248,6 +1265,12 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
       p->filling = 0;
     }
     p->skipping = 1;
+    // pieces kept early may be of a long message its sender gave up: they go too.
+    for i in 0..64 {
+      if (p->early[i].kind == PART || p->early[i].kind == LONG) {
+        alph_link_unhold(l, p, (uint32)i);
+      }
+    }
     was = p->gate.enter();
     p->got = k->seq;
     alph_link_owe(p, true);
@@ -1532,6 +1555,9 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) {
     l->free(p->filling);
     p->filling = 0;
     p->skipping = 1;
+  }
+  for i in 0..64 {
+    alph_link_unhold(l, p, (uint32)i);
   }
 }
 

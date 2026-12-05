@@ -327,6 +327,34 @@ fn main() -> int32 {
   }
   expect(g_rooms == 1, "once B has them, A's link says parcels are free again ({g_rooms})");
 
+  // A's parcel is lost, B keeps the one after it, and A is gone for good: B gives it back once
+  // it counts A as lost.
+  waited = 0;
+  while (g_b_link.parcel_free != 4 && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_a_link.deaf = 1;
+  g_a_link.lose = 1;
+  g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next, &bytes[0], 8);
+  g_a_link.lose = 0;
+  g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + 1, &bytes[0], 8);
+  g_a_link.stop();
+  waited = 0;
+  while (g_b_link.early == 0 && waited < 200) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  var early: Word = g_b_link.early;
+  waited = 0;
+  while (g_b_link.parcel_free != 4 && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(early == 1 && g_b_link.early == 0 && g_b_link.parcel_free == 4,
+         "a parcel kept for a machine that is lost goes back to the pool " +
+         "({early} kept, {g_b_link.parcel_free} of 4 free)");
+
   g_b_link.stop();
   g_b.stop();
   thread_join_infinite(b_thread);

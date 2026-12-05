@@ -449,6 +449,33 @@ fn main() -> int32 {
          "B keeps what comes early, so A sends again {again} for {dropped} lost " +
          "({g_b_link.kept - kept} kept)");
 
+  // six notes in a row are lost and 24 more arrive: each lost one is sent again once.
+  waited = 0;
+  while (g_a_peers[0].acked != g_a_peers[0].sent && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_tally_got = 0;
+  g_tally_bad = 0;
+  again = g_a_link.resent;
+  g_a_peers[0].cwnd = 32;
+  g_a_link.lose = 1;
+  for i in 0..6 {
+    g_a.send(g_tally, NOTE, (Word)i);
+  }
+  g_a_link.lose = 0;
+  for i in 6..30 {
+    g_a.send(g_tally, NOTE, (Word)i);
+  }
+  waited = 0;
+  while (g_tally_got < 30 && waited < 4000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  again = g_a_link.resent - again;
+  expect(g_tally_got == 30 && g_tally_bad == 0 && again <= 8,
+         "six lost in a row are sent again about once each ({again}, {g_tally_got} arrived)");
+
   // what a faulty machine might send, from a third socket claiming to be machine b.
   var notes: Word = 0;
   var sink_pid: Word = g_a.spawn_on(1, &sink, (rawptr)&notes);

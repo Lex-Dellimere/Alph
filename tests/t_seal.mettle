@@ -179,7 +179,7 @@ fn main() -> int32 {
   k.to_life = g_a_link.life - 5000;
   k.ack = 0;
   for i in 0..5 {
-    n = g_old_seal.make(&sealed[0], (uint8*)&k, 32);
+    n = g_old_seal.make(&sealed[0], (uint8*)&k, 24);
     third.send(here, port_a, &sealed[0], n);
     thread_sleep_ms(20);
   }
@@ -267,7 +267,7 @@ fn main() -> int32 {
   // is from before the latest run heard.
   k.kind = 1;
   k.from_life = g_old_link.life;
-  n = g_old_seal.make(&sealed[0], (uint8*)&k, 32);
+  n = g_old_seal.make(&sealed[0], (uint8*)&k, 24);
   third.send(here, port_a, &sealed[0], n);
   thread_sleep_ms(50);
   third.close();
