@@ -165,8 +165,13 @@ last core is the gpu's place and takes no other work. call it before anything el
 ### `AlphMachine_peer__ptr`
 
 ```mettle
-export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: uint32,
-                                port: int64) -> Word
+export fn AlphMachine_peer__ptr(
+  m: AlphMachine*,
+  first: Word,
+  count: Word,
+  ip: uint32,
+  port: int64
+) -> Word
 ```
 
 Call it as `m->peer(first, count, ip, port)`, or `m.peer(first, count, ip, port)` on a value.
@@ -210,8 +215,12 @@ peer already. returns ALPH_GONE when it is not, ALPH_FULL when there is no room.
 ### `AlphMachine_kind__ptr`
 
 ```mettle
-export fn AlphMachine_kind__ptr(m: AlphMachine*, kind: Word, cpu: fn(AlphJob*) -> Word,
-                                gpu: fn(AlphJob*) -> Word)
+export fn AlphMachine_kind__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  cpu: fn(AlphJob*) -> Word,
+  gpu: fn(AlphJob*) -> Word
+)
 ```
 
 Call it as `m->kind(kind, cpu, gpu)`, or `m.kind(kind, cpu, gpu)` on a value.
@@ -310,8 +319,12 @@ the port cannot be had. a machine with no peers need not call it.
 ### `AlphMachine_memory__ptr`
 
 ```mettle
-export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8*, bytes: Word,
-                                  page: Word) -> Word
+export fn AlphMachine_memory__ptr(
+  m: AlphMachine*,
+  memory: uint8*,
+  bytes: Word,
+  page: Word
+) -> Word
 ```
 
 Call it as `m->memory(memory, bytes, page)`, or `m.memory(memory, bytes, page)` on a value.
@@ -366,9 +379,14 @@ the machine the others follow, -1 before it has heard from it.
 ### `AlphMachine_work__ptr`
 
 ```mettle
-export fn AlphMachine_work__ptr(m: AlphMachine*, kind: Word, total: Word,
-                                fill: fn(AlphBatch*, AlphJob*, Word) -> void,
-                                took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word
+export fn AlphMachine_work__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  fill: fn(AlphBatch*, AlphJob*, Word) -> void,
+  took: fn(AlphBatch*, AlphJob*, Word) -> void,
+  ctx: rawptr
+) -> Word
 ```
 
 Call it as `m->work(kind, total, fill, took, ctx)`, or `m.work(kind, total, fill, took, ctx)` on a value.
@@ -390,8 +408,11 @@ or a board (AlphBoard_share) can run it. call it on every machine, then share.
 ### `AlphMachine_piece_of__ptr`
 
 ```mettle
-export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
-                                    run: fn(Word, uint8*, Word) -> Word)
+export fn AlphMachine_piece_of__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  run: fn(Word, uint8*, Word) -> Word
+)
 ```
 
 Call it as `m->piece_of(kind, run)`, or `m.piece_of(kind, run)` on a value.
@@ -402,9 +423,13 @@ many, and must read nothing else. call it on every machine, then share.
 ### `AlphMachine_piece_gpu__ptr`
 
 ```mettle
-export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word,
-                                     run: fn(Word, uint8*, Word, Word, Word*) -> Word, outs: Word*,
-                                     room: Word)
+export fn AlphMachine_piece_gpu__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  run: fn(Word, uint8*, Word, Word, Word*) -> Word,
+  outs: Word*,
+  room: Word
+)
 ```
 
 Call it as `m->piece_gpu(kind, run, outs, room)`, or `m.piece_gpu(kind, run, outs, room)` on a value.
@@ -415,8 +440,13 @@ returns non-zero with no gpu. outs has room for room answers, two jobs. call it 
 ### `AlphMachine_pieces__ptr`
 
 ```mettle
-export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
-                                  took: fn(Word, Word, rawptr) -> void, ctx: rawptr) -> Word
+export fn AlphMachine_pieces__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  took: fn(Word, Word, rawptr) -> void,
+  ctx: rawptr
+) -> Word
 ```
 
 Call it as `m->pieces(kind, total, took, ctx)`, or `m.pieces(kind, total, took, ctx)` on a value.
@@ -427,8 +457,12 @@ and ctx. runs grow for a gpu and other machines. returns pieces not done, m->row
 ### `AlphMachine_pieces_into__ptr`
 
 ```mettle
-export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
-                                       outs: Word*) -> Word
+export fn AlphMachine_pieces_into__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  outs: Word*
+) -> Word
 ```
 
 Call it as `m->pieces_into(kind, total, outs)`, or `m.pieces_into(kind, total, outs)` on a value.
@@ -439,9 +473,15 @@ time asks, where pieces stops at 64. the entries of undone pieces may hold anyth
 ### `AlphMachine_pieces_of__ptr`
 
 ```mettle
-export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
-                                     each: Word, took: fn(Word, Word, rawptr) -> void,
-                                     ctx: rawptr) -> Word
+export fn AlphMachine_pieces_of__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  bytes: uint8*,
+  each: Word,
+  took: fn(Word, Word, rawptr) -> void,
+  ctx: rawptr
+) -> Word
 ```
 
 Call it as `m->pieces_of(kind, total, bytes, each, took, ctx)`, or `m.pieces_of(kind, total, bytes, each, took, ctx)` on a value.
@@ -452,8 +492,14 @@ returns. pieces bigger than a parcel need long buffers to leave this machine.
 ### `AlphMachine_pieces_of_into__ptr`
 
 ```mettle
-export fn AlphMachine_pieces_of_into__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
-                                          each: Word, outs: Word*) -> Word
+export fn AlphMachine_pieces_of_into__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  bytes: uint8*,
+  each: Word,
+  outs: Word*
+) -> Word
 ```
 
 Call it as `m->pieces_of_into(kind, total, bytes, each, outs)`, or `m.pieces_of_into(kind, total, bytes, each, outs)` on a value.
@@ -564,9 +610,15 @@ sixteen. call it after init, while no batch is running.
 ### `AlphBatch_begin__ptr`
 
 ```mettle
-export fn AlphBatch_begin__ptr(b: AlphBatch*, a: AlphActor*, kind: Word, total: Word,
-                               fill: fn(AlphBatch*, AlphJob*, Word) -> void,
-                               took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word
+export fn AlphBatch_begin__ptr(
+  b: AlphBatch*,
+  a: AlphActor*,
+  kind: Word,
+  total: Word,
+  fill: fn(AlphBatch*, AlphJob*, Word) -> void,
+  took: fn(AlphBatch*, AlphJob*, Word) -> void,
+  ctx: rawptr
+) -> Word
 ```
 
 Call it as `b->begin(a, kind, total, fill, took, ctx)`, or `b.begin(a, kind, total, fill, took, ctx)` on a value.
@@ -701,8 +753,12 @@ one from an asker the board does not know is refused as lost.
 ### `AlphBoard_share_once__ptr`
 
 ```mettle
-export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word,
-                                    once: AlphBoardOnce*) -> Word
+export fn AlphBoard_share_once__ptr(
+  b: AlphBoard*,
+  kind: Word,
+  run: fn(Word) -> Word,
+  once: AlphBoardOnce*
+) -> Word
 ```
 
 Call it as `b->share_once(kind, run, once)`, or `b.share_once(kind, run, once)` on a value.
@@ -939,8 +995,13 @@ a node: the actors of one place.
 ### `AlphNode_init__ptr`
 
 ```mettle
-export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail: AlphMsg*,
-                             room: Word)
+export fn AlphNode_init__ptr(
+  n: AlphNode*,
+  actors: AlphActor*,
+  slots: Word,
+  mail: AlphMsg*,
+  room: Word
+)
 ```
 
 Call it as `n->init(actors, slots, mail, room)`, or `n.init(actors, slots, mail, room)` on a value.
@@ -950,8 +1011,12 @@ mail holds slots * room messages.
 ### `AlphNode_join__ptr`
 
 ```mettle
-export fn AlphNode_join__ptr(n: AlphNode*, place: Word, far: fn(AlphNode*, Word, AlphMsg*) -> Word,
-                             world: rawptr)
+export fn AlphNode_join__ptr(
+  n: AlphNode*,
+  place: Word,
+  far: fn(AlphNode*, Word, AlphMsg*) -> Word,
+  world: rawptr
+)
 ```
 
 Call it as `n->join(place, far, world)`, or `n.join(place, far, world)` on a value.
@@ -962,8 +1027,11 @@ call it before the first spawn.
 ### `AlphNode_on_end__ptr`
 
 ```mettle
-export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Word) -> Word,
-                               life: rawptr)
+export fn AlphNode_on_end__ptr(
+  n: AlphNode*,
+  ended: fn(AlphNode*, AlphActor*, Word) -> Word,
+  life: rawptr
+)
 ```
 
 Call it as `n->on_end(ended, life)`, or `n.on_end(ended, life)` on a value.
@@ -999,8 +1067,11 @@ takes a hook away, once nothing it holds is used.
 ### `AlphNode_on_run__ptr`
 
 ```mettle
-export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
-                               seer: rawptr)
+export fn AlphNode_on_run__ptr(
+  n: AlphNode*,
+  seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
+  seer: rawptr
+)
 ```
 
 Call it as `n->on_run(seen, seer)`, or `n.on_run(seen, seer)` on a value.
@@ -1032,8 +1103,11 @@ whether a pid names an actor here that is alive.
 ### `AlphNode_spawn__ptr`
 
 ```mettle
-export fn AlphNode_spawn__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                              state: rawptr) -> Word
+export fn AlphNode_spawn__ptr(
+  n: AlphNode*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word
 ```
 
 Call it as `n->spawn(handle, state)`, or `n.spawn(handle, state)` on a value.
@@ -1043,8 +1117,11 @@ returns the spawned actor's pid, or 0 when every slot is taken.
 ### `AlphNode_spawn_free__ptr`
 
 ```mettle
-export fn AlphNode_spawn_free__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                                   state: rawptr) -> Word
+export fn AlphNode_spawn_free__ptr(
+  n: AlphNode*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word
 ```
 
 Call it as `n->spawn_free(handle, state)`, or `n.spawn_free(handle, state)` on a value.
@@ -1220,8 +1297,12 @@ the cores of one machine, a node on each.
 ### `AlphCores_join__ptr`
 
 ```mettle
-export fn AlphCores_join__ptr(c: AlphCores*, first: Word,
-                              far: fn(AlphCores*, Word, AlphMsg*) -> Word, world: rawptr)
+export fn AlphCores_join__ptr(
+  c: AlphCores*,
+  first: Word,
+  far: fn(AlphCores*, Word, AlphMsg*) -> Word,
+  world: rawptr
+)
 ```
 
 Call it as `c->join(first, far, world)`, or `c.join(first, far, world)` on a value.
@@ -1232,8 +1313,15 @@ and far takes the mail for the rest. call it before the first spawn.
 ### `AlphCores_init__ptr`
 
 ```mettle
-export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, actors: AlphActor*,
-                              slots: Word, mail: AlphMsg*, room: Word)
+export fn AlphCores_init__ptr(
+  c: AlphCores*,
+  cores: AlphCore*,
+  count: Word,
+  actors: AlphActor*,
+  slots: Word,
+  mail: AlphMsg*,
+  room: Word
+)
 ```
 
 Call it as `c->init(cores, count, actors, slots, mail, room)`, or `c.init(cores, count, actors, slots, mail, room)` on a value.
@@ -1243,8 +1331,12 @@ actors holds count * slots actors, mail holds count * slots * room messages.
 ### `AlphCores_spawn_on__ptr`
 
 ```mettle
-export fn AlphCores_spawn_on__ptr(c: AlphCores*, core: Word,
-                                  handle: fn(AlphActor*, AlphMsg*) -> Word, state: rawptr) -> Word
+export fn AlphCores_spawn_on__ptr(
+  c: AlphCores*,
+  core: Word,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word
 ```
 
 Call it as `c->spawn_on(core, handle, state)`, or `c.spawn_on(core, handle, state)` on a value.
@@ -1255,8 +1347,11 @@ is full.
 ### `AlphCores_spawn__ptr`
 
 ```mettle
-export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                               state: rawptr) -> Word
+export fn AlphCores_spawn__ptr(
+  c: AlphCores*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word
 ```
 
 Call it as `c->spawn(handle, state)`, or `c.spawn(handle, state)` on a value.
@@ -1267,8 +1362,11 @@ core is full.
 ### `AlphCores_spawn_free__ptr`
 
 ```mettle
-export fn AlphCores_spawn_free__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                                    state: rawptr) -> Word
+export fn AlphCores_spawn_free__ptr(
+  c: AlphCores*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word
 ```
 
 Call it as `c->spawn_free(handle, state)`, or `c.spawn_free(handle, state)` on a value.
@@ -1279,9 +1377,12 @@ core at a time. it must not keep thread state (a gpu, a poll). returns its pid, 
 ### `AlphCores_spawn_free_on__ptr`
 
 ```mettle
-export fn AlphCores_spawn_free_on__ptr(c: AlphCores*, core: Word,
-                                       handle: fn(AlphActor*, AlphMsg*) -> Word,
-                                       state: rawptr) -> Word
+export fn AlphCores_spawn_free_on__ptr(
+  c: AlphCores*,
+  core: Word,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word
 ```
 
 Call it as `c->spawn_free_on(core, handle, state)`, or `c.spawn_free_on(core, handle, state)` on a value.
@@ -1597,8 +1698,14 @@ the timers and the spokes they wait in.
 ### `AlphWheel_init__ptr`
 
 ```mettle
-export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelTimer*, room: Word,
-    spokes: Word*, spoke_count: Word)
+export fn AlphWheel_init__ptr(
+  w: AlphWheel*,
+  node: AlphNode*,
+  timers: AlphWheelTimer*,
+  room: Word,
+  spokes: Word*,
+  spoke_count: Word
+)
 ```
 
 Call it as `w->init(node, timers, room, spokes, spoke_count)`, or `w.init(node, timers, room, spokes, spoke_count)` on a value.
@@ -1829,8 +1936,13 @@ the places of one machine and the kinds of job they run.
 ### `AlphPlaces_init__ptr`
 
 ```mettle
-export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace*, room: Word, kinds: AlphKind*,
-                               count: Word)
+export fn AlphPlaces_init__ptr(
+  p: AlphPlaces*,
+  places: AlphPlace*,
+  room: Word,
+  kinds: AlphKind*,
+  count: Word
+)
 ```
 
 Call it as `p->init(places, room, kinds, count)`, or `p.init(places, room, kinds, count)` on a value.
@@ -1840,8 +1952,12 @@ places holds room places, kinds holds count kinds.
 ### `AlphPlaces_kind__ptr`
 
 ```mettle
-export fn AlphPlaces_kind__ptr(p: AlphPlaces*, kind: Word, cpu: fn(AlphJob*) -> Word,
-                               gpu: fn(AlphJob*) -> Word)
+export fn AlphPlaces_kind__ptr(
+  p: AlphPlaces*,
+  kind: Word,
+  cpu: fn(AlphJob*) -> Word,
+  gpu: fn(AlphJob*) -> Word
+)
 ```
 
 Call it as `p->kind(kind, cpu, gpu)`, or `p.kind(kind, cpu, gpu)` on a value.
@@ -1874,8 +1990,12 @@ non-zero when it could not, and is then not tried again. call it after kind.
 ### `AlphPlaces_fit__ptr`
 
 ```mettle
-export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void,
-                              ctx: rawptr)
+export fn AlphPlaces_fit__ptr(
+  p: AlphPlaces*,
+  kind: Word,
+  fit: fn(AlphJob*, Word, rawptr) -> void,
+  ctx: rawptr
+)
 ```
 
 Call it as `p->fit(kind, fit, ctx)`, or `p.fit(kind, fit, ctx)` on a value.
@@ -1994,8 +2114,12 @@ then put the pid in it. returns 0 when there is no room.
 ### `AlphPlaces_on_core__ptr`
 
 ```mettle
-export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word,
-                                  way: Word) -> Word
+export fn AlphPlaces_on_core__ptr(
+  p: AlphPlaces*,
+  cores: AlphCores*,
+  core: Word,
+  way: Word
+) -> Word
 ```
 
 Call it as `p->on_core(cores, core, way)`, or `p.on_core(cores, core, way)` on a value.
@@ -2333,8 +2457,14 @@ or is watched. nothing calls it when a mailbox empties, so a program that fills 
 ### `AlphLife_init__ptr`
 
 ```mettle
-export fn AlphLife_init__ptr(l: AlphLife*, cores: AlphCores*, watches: AlphWatch*, watch_room: Word,
-                             keeps: AlphKeep*, keep_room: Word)
+export fn AlphLife_init__ptr(
+  l: AlphLife*,
+  cores: AlphCores*,
+  watches: AlphWatch*,
+  watch_room: Word,
+  keeps: AlphKeep*,
+  keep_room: Word
+)
 ```
 
 Call it as `l->init(cores, watches, watch_room, keeps, keep_room)`, or `l.init(cores, watches, watch_room, keeps, keep_room)` on a value.
@@ -2387,8 +2517,12 @@ stops watching. returns ALPH_GONE when the watch is over or its message is on th
 ### `AlphLife_keep__ptr`
 
 ```mettle
-export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
-                             times: Word) -> Word
+export fn AlphLife_keep__ptr(
+  l: AlphLife*,
+  pid: Word,
+  reset: fn(rawptr) -> void,
+  times: Word
+) -> Word
 ```
 
 Call it as `l->keep(pid, reset, times)`, or `l.keep(pid, reset, times)` on a value.
@@ -2585,8 +2719,14 @@ a pool of pages and the heaps of the actors of the nodes added to it.
 ### `AlphHeaps_init__ptr`
 
 ```mettle
-export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memory: uint8*,
-                              bytes: Word, page: Word)
+export fn AlphHeaps_init__ptr(
+  h: AlphHeaps*,
+  heaps: AlphHeap*,
+  room: Word,
+  memory: uint8*,
+  bytes: Word,
+  page: Word
+)
 ```
 
 Call it as `h->init(heaps, room, memory, bytes, page)`, or `h.init(heaps, room, memory, bytes, page)` on a value.
@@ -3056,8 +3196,13 @@ a machine's door and the layers it answers from.
 ### `AlphDoor_init__ptr`
 
 ```mettle
-export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, names: AlphNames*,
-                             life: AlphLife*) -> Word
+export fn AlphDoor_init__ptr(
+  d: AlphDoor*,
+  cores: AlphCores*,
+  link: AlphLink*,
+  names: AlphNames*,
+  life: AlphLife*
+) -> Word
 ```
 
 Call it as `d->init(cores, link, names, life)`, or `d.init(cores, link, names, life)` on a value.
@@ -3432,8 +3577,13 @@ refused. ALPH_FULL past 16 tags.
 ### `AlphLink_init__ptr`
 
 ```mettle
-export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*,
-                             room: Word)
+export fn AlphLink_init__ptr(
+  l: AlphLink*,
+  cores: AlphCores*,
+  first: Word,
+  peers: AlphPeer*,
+  room: Word
+)
 ```
 
 Call it as `l->init(cores, first, peers, room)`, or `l.init(cores, first, peers, room)` on a value.
@@ -3444,8 +3594,13 @@ holds room peers. call it before the first spawn.
 ### `AlphLink_peer__ptr`
 
 ```mettle
-export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32,
-                             port: int64) -> Word
+export fn AlphLink_peer__ptr(
+  l: AlphLink*,
+  first: Word,
+  count: Word,
+  ip: uint32,
+  port: int64
+) -> Word
 ```
 
 Call it as `l->peer(first, count, ip, port)`, or `l.peer(first, count, ip, port)` on a value.
@@ -3467,8 +3622,15 @@ bytes. call it before start.
 ### `AlphLink_send_bytes__ptr`
 
 ```mettle
-export fn AlphLink_send_bytes__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                   bytes: uint8*, count: Word) -> Word
+export fn AlphLink_send_bytes__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word
 ```
 
 Call it as `l->send_bytes(from, to, tag, ref, bytes, count)`, or `l.send_bytes(from, to, tag, ref, bytes, count)` on a value.
@@ -3479,8 +3641,13 @@ ALPH_FULL: no parcel free or too much waits. ALPH_GONE: unreachable actor or too
 ### `AlphLink_longs__ptr`
 
 ```mettle
-export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory: uint8*,
-                              each: Word)
+export fn AlphLink_longs__ptr(
+  l: AlphLink*,
+  longs: AlphLong*,
+  room: Word,
+  memory: uint8*,
+  each: Word
+)
 ```
 
 Call it as `l->longs(longs, room, memory, each)`, or `l.longs(longs, room, memory, each)` on a value.
@@ -3502,8 +3669,14 @@ the bytes in ->bytes, up to ->room, and how many in ->count. free it if it is no
 ### `AlphLink_send_long__ptr`
 
 ```mettle
-export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                  buffer: AlphLong*) -> Word
+export fn AlphLink_send_long__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  buffer: AlphLong*
+) -> Word
 ```
 
 Call it as `l->send_long(from, to, tag, ref, buffer)`, or `l.send_long(from, to, tag, ref, buffer)` on a value.
@@ -3514,8 +3687,15 @@ after ALPH_OK, and a later short message may pass it. ALPH_GONE: unreachable, or
 ### `AlphLink_send_much__ptr`
 
 ```mettle
-export fn AlphLink_send_much__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                  bytes: uint8*, count: Word) -> Word
+export fn AlphLink_send_much__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word
 ```
 
 Call it as `l->send_much(from, to, tag, ref, bytes, count)`, or `l.send_much(from, to, tag, ref, bytes, count)` on a value.
@@ -3526,8 +3706,16 @@ buffer. returns as send_bytes does, and ALPH_BIG when no long buffer here holds 
 ### `AlphLink_send_with__ptr`
 
 ```mettle
-export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                  word: Word, bytes: uint8*, count: Word) -> Word
+export fn AlphLink_send_with__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  word: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word
 ```
 
 Call it as `l->send_with(from, to, tag, ref, word, bytes, count)`, or `l.send_with(from, to, tag, ref, word, bytes, count)` on a value.
@@ -3673,8 +3861,13 @@ ALPH_GONE when the link is sealed already or the system gave no random bytes.
 ### `AlphSeal_make__ptr`
 
 ```mettle
-export fn AlphSeal_make__ptr(s: AlphSeal*, to: Word, out: uint8*, plain: uint8*,
-                             count: int64) -> int64
+export fn AlphSeal_make__ptr(
+  s: AlphSeal*,
+  to: Word,
+  out: uint8*,
+  plain: uint8*,
+  count: int64
+) -> int64
 ```
 
 Call it as `s->make(to, out, plain, count)`, or `s.make(to, out, plain, count)` on a value.
@@ -3743,8 +3936,13 @@ a link sealed with a key per machine: this machine's keys and a pair for each pe
 ### `AlphSealPairs_init__ptr`
 
 ```mettle
-export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: uint8*,
-                                  pairs: AlphPair*, room: Word) -> Word
+export fn AlphSealPairs_init__ptr(
+  p: AlphSealPairs*,
+  link: AlphLink*,
+  secret: uint8*,
+  pairs: AlphPair*,
+  room: Word
+) -> Word
 ```
 
 Call it as `p->init(link, secret, pairs, room)`, or `p.init(link, secret, pairs, room)` on a value.
@@ -3854,8 +4052,12 @@ kernel sends the messages through node. returns ALPH_GONE when the kernel gave n
 ### `AlphPoll_init_wide__ptr`
 
 ```mettle
-export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
-                                  room: Word) -> Word
+export fn AlphPoll_init_wide__ptr(
+  p: AlphPoll*,
+  node: AlphNode*,
+  ears: AlphEar*,
+  room: Word
+) -> Word
 ```
 
 Call it as `p->init_wide(node, ears, room)`, or `p.init_wide(node, ears, room)` on a value.
@@ -3866,8 +4068,12 @@ the array costs memory only as far as the descriptors go.
 ### `AlphPoll_init_own__ptr`
 
 ```mettle
-export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
-                                 room: Word) -> Word
+export fn AlphPoll_init_own__ptr(
+  p: AlphPoll*,
+  node: AlphNode*,
+  ears: AlphEar*,
+  room: Word
+) -> Word
 ```
 
 Call it as `p->init_own(node, ears, room)`, or `p.init_own(node, ears, room)` on a value.
@@ -3980,8 +4186,13 @@ files for actors: calls handed to helper threads, each answered by a message.
 ### `AlphFiles_init__ptr`
 
 ```mettle
-export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAsk*, room: Word,
-                              helpers: Word)
+export fn AlphFiles_init__ptr(
+  f: AlphFiles*,
+  cores: AlphCores*,
+  asks: AlphFileAsk*,
+  room: Word,
+  helpers: Word
+)
 ```
 
 Call it as `f->init(cores, asks, room, helpers)`, or `f.init(cores, asks, room, helpers)` on a value.
@@ -4001,8 +4212,14 @@ no answer comes after this returns.
 ### `AlphFiles_open__ptr`
 
 ```mettle
-export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags: Word, mode: Word,
-                              tag: Word) -> Word
+export fn AlphFiles_open__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  path: cstring,
+  flags: Word,
+  mode: Word,
+  tag: Word
+) -> Word
 ```
 
 Call it as `f->open(a, path, flags, mode, tag)`, or `f.open(a, path, flags, mode, tag)` on a value.
@@ -4023,8 +4240,15 @@ closes fd once the calls on it before this one are done.
 ### `AlphFiles_read__ptr`
 
 ```mettle
-export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
-                              at: Word, tag: Word) -> Word
+export fn AlphFiles_read__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  fd: int64,
+  bytes: uint8*,
+  count: Word,
+  at: Word,
+  tag: Word
+) -> Word
 ```
 
 Call it as `f->read(a, fd, bytes, count, at, tag)`, or `f.read(a, fd, bytes, count, at, tag)` on a value.
@@ -4035,8 +4259,15 @@ core and answered at once.
 ### `AlphFiles_write__ptr`
 
 ```mettle
-export fn AlphFiles_write__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
-                               at: Word, tag: Word) -> Word
+export fn AlphFiles_write__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  fd: int64,
+  bytes: uint8*,
+  count: Word,
+  at: Word,
+  tag: Word
+) -> Word
 ```
 
 Call it as `f->write(a, fd, bytes, count, at, tag)`, or `f.write(a, fd, bytes, count, at, tag)` on a value.
@@ -4066,8 +4297,13 @@ answers the file's length in bytes.
 ### `AlphFiles_rename__ptr`
 
 ```mettle
-export fn AlphFiles_rename__ptr(f: AlphFiles*, a: AlphActor*, from: cstring, to: cstring,
-                                tag: Word) -> Word
+export fn AlphFiles_rename__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  from: cstring,
+  to: cstring,
+  tag: Word
+) -> Word
 ```
 
 Call it as `f->rename(a, from, to, tag)`, or `f.rename(a, from, to, tag)` on a value.
@@ -4380,8 +4616,13 @@ machine may listen on too.
 ### `AlphWire_send__ptr`
 
 ```mettle
-export fn AlphWire_send__ptr(w: AlphWire*, ip: uint32, port: int64, bytes: uint8*,
-                             count: int64) -> bool
+export fn AlphWire_send__ptr(
+  w: AlphWire*,
+  ip: uint32,
+  port: int64,
+  bytes: uint8*,
+  count: int64
+) -> bool
 ```
 
 Call it as `w->send(ip, port, bytes, count)`, or `w.send(ip, port, bytes, count)` on a value.
@@ -4391,8 +4632,13 @@ any thread may send. false when the datagram could not go out.
 ### `AlphWire_recv__ptr`
 
 ```mettle
-export fn AlphWire_recv__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*,
-                             port: int64*) -> int64
+export fn AlphWire_recv__ptr(
+  w: AlphWire*,
+  bytes: uint8*,
+  room: int64,
+  ip: uint32*,
+  port: int64*
+) -> int64
 ```
 
 Call it as `w->recv(bytes, room, ip, port)`, or `w.recv(bytes, room, ip, port)` on a value.
@@ -4403,8 +4649,13 @@ time.
 ### `AlphWire_recv_now__ptr`
 
 ```mettle
-export fn AlphWire_recv_now__ptr(w: AlphWire*, bytes: uint8*, room: int64, ip: uint32*,
-                                 port: int64*) -> int64
+export fn AlphWire_recv_now__ptr(
+  w: AlphWire*,
+  bytes: uint8*,
+  room: int64,
+  ip: uint32*,
+  port: int64*
+) -> int64
 ```
 
 Call it as `w->recv_now(bytes, room, ip, port)`, or `w.recv_now(bytes, room, ip, port)` on a value.
@@ -4613,8 +4864,13 @@ are first, first + 1, ... whether mail is passed on (relay) is kept.
 ### `AlphTether_init__ptr`
 
 ```mettle
-export fn AlphTether_init__ptr(t: AlphTether*, node: AlphNode*, place: Word, first: Word,
-                               count: Word)
+export fn AlphTether_init__ptr(
+  t: AlphTether*,
+  node: AlphNode*,
+  place: Word,
+  first: Word,
+  count: Word
+)
 ```
 
 Call it as `t->init(node, place, first, count)`, or `t.init(node, place, first, count)` on a value.

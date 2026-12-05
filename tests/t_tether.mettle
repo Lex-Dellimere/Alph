@@ -65,8 +65,18 @@ fn fold(value: int64) -> int64 {
 
 // a message as the line carries it, before the escapes: to and from as place,
 // generation and slot, then tag, arg, ref and the sum. returns its length.
-fn frame(out: uint8*, to_place: int64, to_gen: int64, to_slot: int64, from_place: int64,
-         from_gen: int64, from_slot: int64, tag: int64, arg: int64, ref: int64) -> int64 {
+fn frame(
+  out: uint8*,
+  to_place: int64,
+  to_gen: int64,
+  to_slot: int64,
+  from_place: int64,
+  from_gen: int64,
+  from_slot: int64,
+  tag: int64,
+  arg: int64,
+  ref: int64
+) -> int64 {
   var n: int64 = small(&out[0], to_place);
   n = n + small(&out[n], to_gen);
   n = n + small(&out[n], to_slot);

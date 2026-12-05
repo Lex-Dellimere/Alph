@@ -160,8 +160,13 @@ fn alph_files_helper(arg: cstring) -> uint32 {
 }
 
 // asks has room for that many calls in flight. helpers is at most 16.
-export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAsk*, room: Word,
-                              helpers: Word) {
+export fn AlphFiles_init__ptr(
+  f: AlphFiles*,
+  cores: AlphCores*,
+  asks: AlphFileAsk*,
+  room: Word,
+  helpers: Word
+) {
   f->cores = cores;
   f->asks = asks;
   f->room = room;
@@ -263,8 +268,14 @@ fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
 
 // each call returns the ref its answer will carry, or ALPH_FULL when every ask is in use. asks on
 // one descriptor or path are done in the order they were made. path, other and bytes stay put.
-export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags: Word, mode: Word,
-                              tag: Word) -> Word {
+export fn AlphFiles_open__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  path: cstring,
+  flags: Word,
+  mode: Word,
+  tag: Word
+) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, OPEN, tag);
   if (q == 0) {
     return ALPH_FULL;
@@ -287,8 +298,15 @@ export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Wor
 
 // a read the page cache can serve whole, with no other ask on fd queued, is done on the asking
 // core and answered at once.
-export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
-                              at: Word, tag: Word) -> Word {
+export fn AlphFiles_read__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  fd: int64,
+  bytes: uint8*,
+  count: Word,
+  at: Word,
+  tag: Word
+) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
   if (q == 0) {
     return ALPH_FULL;
@@ -322,8 +340,15 @@ export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: ui
 }
 
 // answers how many bytes were written at `at`.
-export fn AlphFiles_write__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
-                               at: Word, tag: Word) -> Word {
+export fn AlphFiles_write__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  fd: int64,
+  bytes: uint8*,
+  count: Word,
+  at: Word,
+  tag: Word
+) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, WRITE, tag);
   if (q == 0) {
     return ALPH_FULL;
@@ -356,8 +381,13 @@ export fn AlphFiles_size__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word
 }
 
 // replaces `to` if it is there.
-export fn AlphFiles_rename__ptr(f: AlphFiles*, a: AlphActor*, from: cstring, to: cstring,
-                                tag: Word) -> Word {
+export fn AlphFiles_rename__ptr(
+  f: AlphFiles*,
+  a: AlphActor*,
+  from: cstring,
+  to: cstring,
+  tag: Word
+) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, RENAME, tag);
   if (q == 0) {
     return ALPH_FULL;

@@ -51,8 +51,12 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 
 // makes the cores some of the places of a wider world: theirs start at first,
 // and far takes the mail for the rest. call it before the first spawn.
-export fn AlphCores_join__ptr(c: AlphCores*, first: Word,
-                              far: fn(AlphCores*, Word, AlphMsg*) -> Word, world: rawptr) {
+export fn AlphCores_join__ptr(
+  c: AlphCores*,
+  first: Word,
+  far: fn(AlphCores*, Word, AlphMsg*) -> Word,
+  world: rawptr
+) {
   c->first = first;
   c->far = far;
   c->world = world;
@@ -62,8 +66,15 @@ export fn AlphCores_join__ptr(c: AlphCores*, first: Word,
 }
 
 // actors holds count * slots actors, mail holds count * slots * room messages.
-export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, actors: AlphActor*,
-                              slots: Word, mail: AlphMsg*, room: Word) {
+export fn AlphCores_init__ptr(
+  c: AlphCores*,
+  cores: AlphCore*,
+  count: Word,
+  actors: AlphActor*,
+  slots: Word,
+  mail: AlphMsg*,
+  room: Word
+) {
   c->cores = cores;
   c->count = count;
   c->first = 0;
@@ -85,15 +96,22 @@ export fn AlphCores_init__ptr(c: AlphCores*, cores: AlphCore*, count: Word, acto
 
 // spawns on a chosen core, counted from 0. returns the pid, or 0 when that core
 // is full.
-export fn AlphCores_spawn_on__ptr(c: AlphCores*, core: Word,
-                                  handle: fn(AlphActor*, AlphMsg*) -> Word, state: rawptr) -> Word {
+export fn AlphCores_spawn_on__ptr(
+  c: AlphCores*,
+  core: Word,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word {
   return c->cores[core].node.spawn(handle, state);
 }
 
 // spawns on the core with the fewest actors. returns the pid, or 0 when every
 // core is full.
-export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                               state: rawptr) -> Word {
+export fn AlphCores_spawn__ptr(
+  c: AlphCores*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word {
   var best: Word = 0;
   for i in 1..c->count {
     if (c->cores[i].node.live < c->cores[best].node.live) {
@@ -111,8 +129,11 @@ export fn AlphCores_spawn__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -
 
 // spawns an actor on the core with the fewest, and any idle core may run it while it waits, one
 // core at a time. it must not keep thread state (a gpu, a poll). returns its pid, or 0 when full.
-export fn AlphCores_spawn_free__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                                    state: rawptr) -> Word {
+export fn AlphCores_spawn_free__ptr(
+  c: AlphCores*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word {
   alph_cores_lending(c);
   var best: Word = 0;
   for i in 1..c->count {
@@ -130,9 +151,12 @@ export fn AlphCores_spawn_free__ptr(c: AlphCores*, handle: fn(AlphActor*, AlphMs
 }
 
 // as spawn_free, on a chosen core.
-export fn AlphCores_spawn_free_on__ptr(c: AlphCores*, core: Word,
-                                       handle: fn(AlphActor*, AlphMsg*) -> Word,
-                                       state: rawptr) -> Word {
+export fn AlphCores_spawn_free_on__ptr(
+  c: AlphCores*,
+  core: Word,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word {
   alph_cores_lending(c);
   return c->cores[core].node.spawn_free(handle, state);
 }

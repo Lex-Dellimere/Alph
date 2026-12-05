@@ -240,8 +240,13 @@ fn alph_place_size(size: Word) -> Word {
 }
 
 // places holds room places, kinds holds count kinds.
-export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace*, room: Word, kinds: AlphKind*,
-                               count: Word) {
+export fn AlphPlaces_init__ptr(
+  p: AlphPlaces*,
+  places: AlphPlace*,
+  room: Word,
+  kinds: AlphKind*,
+  count: Word
+) {
   p->gate.init();
   p->places = places;
   p->room = room;
@@ -271,8 +276,12 @@ fn alph_place_clear(t: AlphTimes*) {
 
 // says how a kind is run each way, 0 for a way it lacks. a run returns non-zero
 // when it cannot run here (no gpu), and that way is then not tried again.
-export fn AlphPlaces_kind__ptr(p: AlphPlaces*, kind: Word, cpu: fn(AlphJob*) -> Word,
-                               gpu: fn(AlphJob*) -> Word) {
+export fn AlphPlaces_kind__ptr(
+  p: AlphPlaces*,
+  kind: Word,
+  cpu: fn(AlphJob*) -> Word,
+  gpu: fn(AlphJob*) -> Word
+) {
   var k: AlphKind* = &p->kinds[kind];
   k->cpu = cpu;
   k->gpu = gpu;
@@ -323,8 +332,12 @@ export fn AlphPlaces_bring__ptr(p: AlphPlaces*, kind: Word, bring: fn(AlphJob*) 
 
 // calls fit(job, way, ctx) on the asking thread when a place is picked, to change the job and set
 // its grown. call it after kind.
-export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void,
-                              ctx: rawptr) {
+export fn AlphPlaces_fit__ptr(
+  p: AlphPlaces*,
+  kind: Word,
+  fit: fn(AlphJob*, Word, rawptr) -> void,
+  ctx: rawptr
+) {
   p->kinds[kind].fit = fit;
   p->kinds[kind].fit_ctx = ctx;
 }
@@ -531,8 +544,12 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
 
 // a place on one core. a gpu's place needs a core to itself, as a gpu belongs to the thread that
 // opened it. returns its pid, 0 when the core or the places are full. set places up one at a time.
-export fn AlphPlaces_on_core__ptr(p: AlphPlaces*, cores: AlphCores*, core: Word,
-                                  way: Word) -> Word {
+export fn AlphPlaces_on_core__ptr(
+  p: AlphPlaces*,
+  cores: AlphCores*,
+  core: Word,
+  way: Word
+) -> Word {
   var x: AlphPlace* = p->add(way);
   if (x == 0) {
     return 0;

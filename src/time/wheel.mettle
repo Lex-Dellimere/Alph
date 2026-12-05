@@ -165,8 +165,14 @@ fn alph_wheel_ring(ctx: rawptr) {
 
 // timers holds room timers, and spokes holds spoke_count list heads (at least 1, rounded down to a
 // power of two). make a turn longer than most delays, or the alarm rings once a turn for nothing.
-export fn AlphWheel_init__ptr(w: AlphWheel*, node: AlphNode*, timers: AlphWheelTimer*, room: Word,
-    spokes: Word*, spoke_count: Word) {
+export fn AlphWheel_init__ptr(
+  w: AlphWheel*,
+  node: AlphNode*,
+  timers: AlphWheelTimer*,
+  room: Word,
+  spokes: Word*,
+  spoke_count: Word
+) {
   w->gate.init();
   w->node = node;
   w->slots = timers;

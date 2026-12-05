@@ -122,8 +122,15 @@ fn camera(n: Word, to: uint8*) {
   }
 }
 
-fn machine(m: AlphMachine*, first: Word, other: Word, ip: uint32, port: int64, gpu: bool,
-           longs: uint8*) {
+fn machine(
+  m: AlphMachine*,
+  first: Word,
+  other: Word,
+  ip: uint32,
+  port: int64,
+  gpu: bool,
+  longs: uint8*
+) {
   m->init(3, first, gpu);
   m->peer(other, 3, ip, port);
   if (gpu) {

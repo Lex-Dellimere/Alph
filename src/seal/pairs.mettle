@@ -518,8 +518,15 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
   return HEAD + sealed;
 }
 
-fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place: uint32*,
-                   born: Word*, which: Word*) -> int64 {
+fn alph_pairs_open(
+  ctx: rawptr,
+  out: uint8*,
+  sealed: uint8*,
+  count: int64,
+  place: uint32*,
+  born: Word*,
+  which: Word*
+) -> int64 {
   var p: AlphSealPairs* = (AlphSealPairs*)ctx;
   if (count < HEAD + TAG) {
     return -1;
@@ -597,8 +604,13 @@ fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place
 
 // seals a link with this machine's 32 byte secret key. pairs has room for that many machines, each
 // given with add. call it between the link's init and start. ALPH_GONE if sealed or the key fails.
-export fn AlphSealPairs_init__ptr(p: AlphSealPairs*, link: AlphLink*, secret: uint8*,
-                                  pairs: AlphPair*, room: Word) -> Word {
+export fn AlphSealPairs_init__ptr(
+  p: AlphSealPairs*,
+  link: AlphLink*,
+  secret: uint8*,
+  pairs: AlphPair*,
+  room: Word
+) -> Word {
   if (link->sealer != 0) {
     return ALPH_GONE;
   }

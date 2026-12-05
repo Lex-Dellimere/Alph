@@ -820,8 +820,13 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
 
 // another machine: where its places start, how many it has and where it listens. work for it
 // goes through a place of its own here. returns ALPH_FULL after ALPH_PEERS.
-export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: uint32,
-                                port: int64) -> Word {
+export fn AlphMachine_peer__ptr(
+  m: AlphMachine*,
+  first: Word,
+  count: Word,
+  ip: uint32,
+  port: int64
+) -> Word {
   if (m->peer_count >= ALPH_PEERS) {
     return ALPH_FULL;
   }
@@ -933,8 +938,12 @@ export fn AlphMachine_beyond__ptr(m: AlphMachine*, peer: Word, first: Word, coun
 
 // says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way
 // it does not have.
-export fn AlphMachine_kind__ptr(m: AlphMachine*, kind: Word, cpu: fn(AlphJob*) -> Word,
-                                gpu: fn(AlphJob*) -> Word) {
+export fn AlphMachine_kind__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  cpu: fn(AlphJob*) -> Word,
+  gpu: fn(AlphJob*) -> Word
+) {
   if (kind >= 0 && kind < 8) {
     m->places.kind(kind, cpu, gpu);
   }
@@ -1058,8 +1067,12 @@ fn alph_machine_recorded(m: AlphMachine*) {
 
 // gives each actor of every core pages of memory, page bytes each, for m->heaps.alloc in its
 // handler. call it after init, before run. returns the pages.
-export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8*, bytes: Word,
-                                  page: Word) -> Word {
+export fn AlphMachine_memory__ptr(
+  m: AlphMachine*,
+  memory: uint8*,
+  bytes: Word,
+  page: Word
+) -> Word {
   m->heaps.init(&m->heap[0], 1024, memory, bytes, page);
   for i in 0..m->cores.count {
     m->heaps.add(&m->core[i].node);
@@ -1221,9 +1234,14 @@ fn alph_machine_work(a: AlphActor*, msg: AlphMsg*) -> Word {
 
 // does total pieces of a kind and returns when all are answered. fill and took are a batch's,
 // fill may be 0. call it from the main thread after kind, peers and start. returns pieces undone.
-export fn AlphMachine_work__ptr(m: AlphMachine*, kind: Word, total: Word,
-                                fill: fn(AlphBatch*, AlphJob*, Word) -> void,
-                                took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word {
+export fn AlphMachine_work__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  fill: fn(AlphBatch*, AlphJob*, Word) -> void,
+  took: fn(AlphBatch*, AlphJob*, Word) -> void,
+  ctx: rawptr
+) -> Word {
   if (m->work_actor == 0) {
     m->batch(&m->worked);
     m->work_actor = m->cores.spawn_on(0, &alph_machine_work, (rawptr)m);
@@ -1268,8 +1286,12 @@ const ROWS: Word = 128;  // jobs of pieces out at once, each with its slot in th
 
 // the job's bytes are its pieces' bytes one after another, the same number for
 // each.
-fn alph_machine_pieces_of(job: AlphJob*, with: fn(Word, uint8*, Word) -> Word, first: Word,
-                          count: Word) -> Word {
+fn alph_machine_pieces_of(
+  job: AlphJob*,
+  with: fn(Word, uint8*, Word) -> Word,
+  first: Word,
+  count: Word
+) -> Word {
   if (job->bytes == 0 || job->count <= 0) {
     return 1;
   }
@@ -1363,8 +1385,11 @@ export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> W
 
 // as piece, for pieces with bytes of their own: run gets the piece's number, its bytes and how
 // many, and must read nothing else. call it on every machine, then share.
-export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
-                                    run: fn(Word, uint8*, Word) -> Word) {
+export fn AlphMachine_piece_of__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  run: fn(Word, uint8*, Word) -> Word
+) {
   if (kind >= 0 && kind < 8) {
     g_piece[kind].run = 0;
     g_piece[kind].with = run;
@@ -1376,9 +1401,13 @@ export fn AlphMachine_piece_of__ptr(m: AlphMachine*, kind: Word,
 
 // run(first, bytes, each, count, outs) does count pieces on the gpu's core, answers in outs, and
 // returns non-zero with no gpu. outs has room for room answers, two jobs. call it after piece.
-export fn AlphMachine_piece_gpu__ptr(m: AlphMachine*, kind: Word,
-                                     run: fn(Word, uint8*, Word, Word, Word*) -> Word, outs: Word*,
-                                     room: Word) {
+export fn AlphMachine_piece_gpu__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  run: fn(Word, uint8*, Word, Word, Word*) -> Word,
+  outs: Word*,
+  room: Word
+) {
   if (kind >= 0 && kind < 8) {
     g_piece[kind].gpu = run;
     m->gpu_outs[kind] = outs;
@@ -1767,8 +1796,13 @@ fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
 
 // does pieces 0 up to total of a kind set up with piece. took gets each piece's number, answer
 // and ctx. runs grow for a gpu and other machines. returns pieces not done, m->rows_by by way.
-export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
-                                  took: fn(Word, Word, rawptr) -> void, ctx: rawptr) -> Word {
+export fn AlphMachine_pieces__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  took: fn(Word, Word, rawptr) -> void,
+  ctx: rawptr
+) -> Word {
   m->run_bytes = 0;
   m->run_each = 0;
   return alph_machine_run_all(m, kind, total, took, ctx, 0);
@@ -1776,8 +1810,12 @@ export fn AlphMachine_pieces__ptr(m: AlphMachine*, kind: Word, total: Word,
 
 // as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
 // time asks, where pieces stops at 64. the entries of undone pieces may hold anything.
-export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
-                                       outs: Word*) -> Word {
+export fn AlphMachine_pieces_into__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  outs: Word*
+) -> Word {
   if (outs == 0) {
     return total;
   }
@@ -1788,9 +1826,15 @@ export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, total: Word,
 
 // as pieces, for piece_of: bytes holds every piece's bytes, each a piece, and must stay until this
 // returns. pieces bigger than a parcel need long buffers to leave this machine.
-export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
-                                     each: Word, took: fn(Word, Word, rawptr) -> void,
-                                     ctx: rawptr) -> Word {
+export fn AlphMachine_pieces_of__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  bytes: uint8*,
+  each: Word,
+  took: fn(Word, Word, rawptr) -> void,
+  ctx: rawptr
+) -> Word {
   if (bytes == 0 || each <= 0) {
     return total;
   }
@@ -1800,8 +1844,14 @@ export fn AlphMachine_pieces_of__ptr(m: AlphMachine*, kind: Word, total: Word, b
 }
 
 // as pieces_of, with each answer put in outs[piece], which must hold total.
-export fn AlphMachine_pieces_of_into__ptr(m: AlphMachine*, kind: Word, total: Word, bytes: uint8*,
-                                          each: Word, outs: Word*) -> Word {
+export fn AlphMachine_pieces_of_into__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  bytes: uint8*,
+  each: Word,
+  outs: Word*
+) -> Word {
   if (bytes == 0 || each <= 0 || outs == 0) {
     return total;
   }
@@ -1810,8 +1860,14 @@ export fn AlphMachine_pieces_of_into__ptr(m: AlphMachine*, kind: Word, total: Wo
   return alph_machine_run_all(m, kind, total, 0, 0, outs);
 }
 
-fn alph_machine_run_all(m: AlphMachine*, kind: Word, total: Word,
-                        took: fn(Word, Word, rawptr) -> void, ctx: rawptr, outs: Word*) -> Word {
+fn alph_machine_run_all(
+  m: AlphMachine*,
+  kind: Word,
+  total: Word,
+  took: fn(Word, Word, rawptr) -> void,
+  ctx: rawptr,
+  outs: Word*
+) -> Word {
   var tried: Word = total;
   if (tried > RUN_TRIED) {
     tried = RUN_TRIED;

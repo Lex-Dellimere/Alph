@@ -94,8 +94,13 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
 }
 
 // mail holds slots * room messages.
-export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail: AlphMsg*,
-                             room: Word) {
+export fn AlphNode_init__ptr(
+  n: AlphNode*,
+  actors: AlphActor*,
+  slots: Word,
+  mail: AlphMsg*,
+  room: Word
+) {
   n->actors = actors;
   n->slots = slots;
   n->room = room;
@@ -131,8 +136,12 @@ export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail
 
 // makes the node one place of many: far takes the mail for the others.
 // call it before the first spawn.
-export fn AlphNode_join__ptr(n: AlphNode*, place: Word, far: fn(AlphNode*, Word, AlphMsg*) -> Word,
-                             world: rawptr) {
+export fn AlphNode_join__ptr(
+  n: AlphNode*,
+  place: Word,
+  far: fn(AlphNode*, Word, AlphMsg*) -> Word,
+  world: rawptr
+) {
   n->place = place;
   n->far = far;
   n->world = world;
@@ -144,8 +153,11 @@ export fn AlphNode_join__ptr(n: AlphNode*, place: Word, far: fn(AlphNode*, Word,
 
 // calls ended whenever a handler returns non-zero, with the actor and the return, before the actor
 // is gone. if ended returns non-zero the actor is not ended: it keeps its pid and mail.
-export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Word) -> Word,
-                               life: rawptr) {
+export fn AlphNode_on_end__ptr(
+  n: AlphNode*,
+  ended: fn(AlphNode*, AlphActor*, Word) -> Word,
+  life: rawptr
+) {
   n->ended = ended;
   n->life = life;
 }
@@ -179,8 +191,11 @@ export fn AlphNode_off_clear__ptr(n: AlphNode*, of: rawptr) {
 
 // calls seen with each message right before its handler runs, on the node's own thread. seen must
 // not send. only in a port whose ALPH_ON_RUN is not 0. a board's port leaves it out to stay small.
-export fn AlphNode_on_run__ptr(n: AlphNode*, seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
-                               seer: rawptr) {
+export fn AlphNode_on_run__ptr(
+  n: AlphNode*,
+  seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void,
+  seer: rawptr
+) {
   n->seen = seen;
   n->seer = seer;
 }
@@ -206,21 +221,31 @@ export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool {
 }
 
 // returns the spawned actor's pid, or 0 when every slot is taken.
-export fn AlphNode_spawn__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                              state: rawptr) -> Word {
+export fn AlphNode_spawn__ptr(
+  n: AlphNode*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word {
   return alph_spawn(n, handle, state, 1);
 }
 
 // spawns an actor that an idle core of the same cores may run while it waits here (see AlphCores
 // spawn_free). its pid and mail stay on this node. returns the pid, or 0 when every slot is taken.
-export fn AlphNode_spawn_free__ptr(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word,
-                                   state: rawptr) -> Word {
+export fn AlphNode_spawn_free__ptr(
+  n: AlphNode*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr
+) -> Word {
   return alph_spawn(n, handle, state, 2);
 }
 
 // alive is 1 for an actor that runs only here, 2 for one that may be lent.
-fn alph_spawn(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word, state: rawptr,
-              alive: Word) -> Word {
+fn alph_spawn(
+  n: AlphNode*,
+  handle: fn(AlphActor*, AlphMsg*) -> Word,
+  state: rawptr,
+  alive: Word
+) -> Word {
   var was: int32 = n->gate.enter();
   var a: AlphActor* = n->free;
   var pid: Word = 0;

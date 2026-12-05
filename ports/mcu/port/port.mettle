@@ -58,8 +58,12 @@ export fn alph_gate_look(g: AlphGate*, most: int32) {
 }
 
 // a board does not lend actors between cores.
-export fn AlphGate_lend_by__ptr(g: AlphGate*, lend: fn(rawptr, bool) -> bool,
-                                offer: fn(rawptr) -> void, lender: rawptr) {
+export fn AlphGate_lend_by__ptr(
+  g: AlphGate*,
+  lend: fn(rawptr, bool) -> bool,
+  offer: fn(rawptr) -> void,
+  lender: rawptr
+) {
 }
 
 export fn AlphGate_lend__ptr(g: AlphGate*, run: bool) -> bool {

@@ -126,9 +126,15 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
 
 // hands out total pieces of a kind, answered to a. returns ALPH_FULL while a batch has pieces out.
 // fill may be 0. took gets ALPH_OK, ALPH_GONE, ALPH_LOST or ALPH_CRASHED in each job's status.
-export fn AlphBatch_begin__ptr(b: AlphBatch*, a: AlphActor*, kind: Word, total: Word,
-                               fill: fn(AlphBatch*, AlphJob*, Word) -> void,
-                               took: fn(AlphBatch*, AlphJob*, Word) -> void, ctx: rawptr) -> Word {
+export fn AlphBatch_begin__ptr(
+  b: AlphBatch*,
+  a: AlphActor*,
+  kind: Word,
+  total: Word,
+  fill: fn(AlphBatch*, AlphJob*, Word) -> void,
+  took: fn(AlphBatch*, AlphJob*, Word) -> void,
+  ctx: rawptr
+) -> Word {
   if (b->out != 0) {
     return ALPH_FULL;
   }

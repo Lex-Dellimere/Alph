@@ -68,8 +68,14 @@ fn alph_heaps_clear(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
 
 // memory gives the pages, page bytes each (raised to a power of two, 64 to 128 MB), and heaps
 // gives room heaps, one for each actor slot of the nodes added.
-export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memory: uint8*,
-                              bytes: Word, page: Word) {
+export fn AlphHeaps_init__ptr(
+  h: AlphHeaps*,
+  heaps: AlphHeap*,
+  room: Word,
+  memory: uint8*,
+  bytes: Word,
+  page: Word
+) {
   h->gate.init();
   h->heaps = heaps;
   h->room = room;

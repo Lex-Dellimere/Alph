@@ -104,8 +104,12 @@ fn alph_gate_lending(g: AlphGate*) -> bool {
   return g->borrow != 0 && g->lender != 0;
 }
 
-export fn AlphGate_lend_by__ptr(g: AlphGate*, lend: fn(rawptr, bool) -> bool,
-                                offer: fn(rawptr) -> void, lender: rawptr) {
+export fn AlphGate_lend_by__ptr(
+  g: AlphGate*,
+  lend: fn(rawptr, bool) -> bool,
+  offer: fn(rawptr) -> void,
+  lender: rawptr
+) {
   g->lender = lender;
   g->offer_to = offer;
   g->borrow = lend;

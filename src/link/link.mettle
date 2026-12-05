@@ -661,8 +661,14 @@ fn alph_pid_fits(place: uint32, gen: uint32, index: uint32) -> bool {
 
 // ALPH_FULL when too many messages to that machine wait for its word, or no
 // parcel is left for its bytes.
-fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint8*,
-                  count: Word) -> Word {
+fn alph_link_send(
+  l: AlphLink*,
+  p: AlphPeer*,
+  to: Word,
+  m: AlphMsg*,
+  bytes: uint8*,
+  count: Word
+) -> Word {
   var parcel: AlphParcel* = 0;
   if (count > 0) {
     parcel = alph_link_parcel(l, (Word)(l->parcel_room / 2));
@@ -1923,8 +1929,13 @@ export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word {
 
 // makes the cores one machine among several. its places start at first. peers
 // holds room peers. call it before the first spawn.
-export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*,
-                             room: Word) {
+export fn AlphLink_init__ptr(
+  l: AlphLink*,
+  cores: AlphCores*,
+  first: Word,
+  peers: AlphPeer*,
+  room: Word
+) {
   l->cores = cores;
   l->peers = peers;
   l->room = room;
@@ -1979,8 +1990,13 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
 
 // another machine: where its places start, how many it has, and where it
 // listens. returns ALPH_FULL when there is no room.
-export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32,
-                             port: int64) -> Word {
+export fn AlphLink_peer__ptr(
+  l: AlphLink*,
+  first: Word,
+  count: Word,
+  ip: uint32,
+  port: int64
+) -> Word {
   if (l->count == l->room) {
     return ALPH_FULL;
   }
@@ -2037,13 +2053,28 @@ export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel*, room: Word) 
 
 // sends a message with up to ALPH_PARCEL_BYTES bytes as a parcel in arg, to give back with release.
 // ALPH_FULL: no parcel free or too much waits. ALPH_GONE: unreachable actor or too many bytes.
-export fn AlphLink_send_bytes__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                   bytes: uint8*, count: Word) -> Word {
+export fn AlphLink_send_bytes__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word {
   return alph_link_bytes(l, from, to, tag, ref, 0, bytes, count);
 }
 
-fn alph_link_bytes(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, word: Word,
-                   bytes: uint8*, count: Word) -> Word {
+fn alph_link_bytes(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  word: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word {
   var m: AlphMsg = { tag: tag, from: from, arg: word, ref: ref };
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var core: Word = place - l->cores->first;
@@ -2077,8 +2108,13 @@ fn alph_link_bytes(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word, wor
 
 // gives the link its long buffers: room of them, each of `each` bytes, in `memory`, which must hold
 // room times each. without any, nothing over ALPH_PARCEL_BYTES is carried. call it before start.
-export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong*, room: Word, memory: uint8*,
-                              each: Word) {
+export fn AlphLink_longs__ptr(
+  l: AlphLink*,
+  longs: AlphLong*,
+  room: Word,
+  memory: uint8*,
+  each: Word
+) {
   l->longs = longs;
   l->long_room = room;
   for i in 0..room {
@@ -2097,8 +2133,14 @@ export fn AlphLink_long__ptr(l: AlphLink*) -> AlphLong* {
 
 // sends a long buffer to a far actor, which gets its own in arg (0 if none fits). the link owns it
 // after ALPH_OK, and a later short message may pass it. ALPH_GONE: unreachable, or count past room.
-export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                  buffer: AlphLong*) -> Word {
+export fn AlphLink_send_long__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  buffer: AlphLong*
+) -> Word {
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var p: AlphPeer* = alph_link_peer(l, place);
   if (p == 0 || place < p->first || place >= p->first + p->count || buffer->count < 0 ||
@@ -2129,15 +2171,30 @@ export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 
 // sends a message with any number of bytes: in a parcel when they fit, else copied into a long
 // buffer. returns as send_bytes does, and ALPH_BIG when no long buffer here holds them.
-export fn AlphLink_send_much__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                  bytes: uint8*, count: Word) -> Word {
+export fn AlphLink_send_much__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word {
   return l->send_with(from, to, tag, ref, 0, bytes, count);
 }
 
 // as send_much, with a word the actor reads from the parcel's or the long
 // buffer's ->word.
-export fn AlphLink_send_with__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
-                                  word: Word, bytes: uint8*, count: Word) -> Word {
+export fn AlphLink_send_with__ptr(
+  l: AlphLink*,
+  from: Word,
+  to: Word,
+  tag: Word,
+  ref: Word,
+  word: Word,
+  bytes: uint8*,
+  count: Word
+) -> Word {
   if (count <= ALPH_PARCEL_BYTES) {
     return alph_link_bytes(l, from, to, tag, ref, word, bytes, count);
   }
