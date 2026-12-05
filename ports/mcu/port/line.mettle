@@ -1,5 +1,4 @@
-// a line of bytes to one other machine: the board's console, both ways, with
-// the board's external interrupt handler.
+// a line of bytes to one other machine: the board's console both ways, by its external interrupt.
 
 import "port/port";
 

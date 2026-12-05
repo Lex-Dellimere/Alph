@@ -1,5 +1,4 @@
 // renders a picture in tiles on the cores and the gpu of one machine.
-// mettle --build -s --release examples/tiles.mettle -I ports/host -o tiles
 
 import "std/io";
 import "std/gpu";

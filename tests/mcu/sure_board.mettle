@@ -1,5 +1,4 @@
-// the board end of tests/mcu/sure_host.mettle, on a line that loses one frame in four and
-// damages one in nine. numbers come once each, in order, from 0 after a restart. exits 0 if so.
+// the board end of sure_host: numbers come once each and in order over a lossy line.
 
 import "port/board";
 import "alph/actor/actor";

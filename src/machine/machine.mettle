@@ -1,5 +1,4 @@
-// a machine: the layers put together with sizes that suit most programs (16 cores, 64 actors a
-// core, 32 other machines).
+// a machine: the layers in one call, sized for 16 cores, 64 actors a core and 32 other machines.
 
 import "port/port";
 import "alph/actor/actor";

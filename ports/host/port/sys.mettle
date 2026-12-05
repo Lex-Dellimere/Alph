@@ -1,5 +1,4 @@
-// linux system calls on x86-64: their numbers, and the few calls another cpu
-// makes in another shape.
+// linux system calls on x86-64: their numbers, and the calls another cpu makes in another shape.
 
 export const ALPH_NR_READ: int64 = 0;
 export const ALPH_NR_RT_SIGPROCMASK: int64 = 14;

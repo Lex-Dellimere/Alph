@@ -1,5 +1,4 @@
-// the board's one timer: its interrupt calls ring. the program installs the
-// traps and turns interrupts on.
+// the board's one timer: its interrupt calls ring once the program turns interrupts on.
 
 import "port/port";
 

@@ -1,5 +1,4 @@
-// a raspberry pi pico 2 on its risc-v cores: build with --board on hal's src/board/pico2.mettle,
-// -I ports/pico2 and -I ports/mcu.
+// a raspberry pi pico 2 on its risc-v cores, built with --board on hal's src/board/pico2.mettle.
 
 // starts clocks, timer, uart0 (gp0 out, gp1 in, 115200 baud) and the trap handlers. call it first.
 // the console sends every byte as it is, since it is also the line to another machine.

@@ -1,5 +1,4 @@
-// a run made long for another machine that it refuses comes back and is cut for the cores, and a
-// run the helper's gpu fails is done by the helper's cores.
+// a run another machine refuses is cut for the cores, and one its gpu fails goes to its cores.
 
 import "std/io";
 import "std/thread";

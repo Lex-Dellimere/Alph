@@ -1,5 +1,4 @@
 // an echo server and a client over tcp in one process, with no handler that waits.
-// mettle --build -s --release examples/talk.mettle -I ports/host -o talk
 
 import "std/io";
 import "port/net";

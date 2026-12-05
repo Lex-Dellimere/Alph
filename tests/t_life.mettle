@@ -1,5 +1,4 @@
-// lives: a watcher is told how a watched actor ends, and a lost machine ends its watched actors.
-// with lanes, the news comes after the actor's last letters.
+// lives: a watcher hears how a watched actor ends, and a lost machine ends its watched actors.
 
 import "std/io";
 import "alph/actor/actor";

@@ -1,5 +1,4 @@
-// a socket or other file descriptor sends a message when it is ready (epoll on
-// linux). handlers never wait: they read and write what can be done at once.
+// a socket or other descriptor sends a message when it is ready (epoll on linux).
 
 import "std/thread";
 import "port/cpu";

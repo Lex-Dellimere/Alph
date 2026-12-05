@@ -1,5 +1,4 @@
-// the other harts of the chip for src/cores: core i runs on hart i, with a 4
-// kib stack from here.
+// the other harts of the chip for src/cores: core i runs on hart i, with a 4 kib stack from here.
 
 const HARTS: int32 = 4;
 const STACK: int32 = 4096;

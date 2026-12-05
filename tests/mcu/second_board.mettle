@@ -1,5 +1,4 @@
-// a second board on its own serial line, for tests/mcu/arm_test.mettle (mode two): place 9. it
-// answers one more than the first board, so the computer can tell which board did a job.
+// a second board on its own line at place 9, answering one more than the first, for arm_test.
 
 import "port/board";
 import "alph/actor/actor";

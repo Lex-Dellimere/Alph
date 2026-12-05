@@ -1,5 +1,4 @@
 // a board that shares three kinds of work with the computer on its serial line.
-// build with --release --target riscv32-none --board qemu-virt --emit-flat arm.bin -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

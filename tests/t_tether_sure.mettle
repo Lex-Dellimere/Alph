@@ -1,5 +1,4 @@
-// a sure tether on its own: the test speaks the line by
-// hand and checks numbers, acks, resends and restarts.
+// a sure tether on its own: the test speaks the line by hand and checks numbers, acks and resends.
 
 import "std/io";
 import "port/sys";

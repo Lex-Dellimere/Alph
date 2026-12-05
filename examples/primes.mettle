@@ -1,5 +1,4 @@
 // counts primes in chunks, one chunk per job, on every core of this machine.
-// mettle --build -s --release examples/primes.mettle -I ports/host -o primes
 
 import "std/io";
 import "alph/actor/actor";

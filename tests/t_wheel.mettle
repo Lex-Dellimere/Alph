@@ -1,5 +1,4 @@
-// the timer wheel: arrival order, cancel, full arrays and
-// mailboxes, spokes, and the cost of a set and a cancel.
+// the timer wheel: arrival order, cancel, full arrays and mailboxes, spokes, and each call's cost.
 
 import "std/io";
 import "alph/actor/actor";

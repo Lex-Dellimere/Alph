@@ -1,5 +1,4 @@
-// supervisors: each strategy starts again what it should in order, a supervisor gives up past its
-// limit, stops its children in reverse order and ends one that ignores the stop after a deadline.
+// supervisors: each strategy's restarts and order, the limit, reverse stops and a stop deadline.
 
 import "std/io";
 import "port/clock";

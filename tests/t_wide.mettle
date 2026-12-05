@@ -1,5 +1,4 @@
-// a batch on a machine with two wide helpers: more than
-// sixteen pieces out at once, each answered rightly.
+// a batch on a machine with two wide helpers: more than sixteen pieces out at once, each answered.
 
 import "std/io";
 import "std/thread";

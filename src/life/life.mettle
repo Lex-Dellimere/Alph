@@ -1,5 +1,4 @@
-// lives: what happens when an actor ends. a handler returning non-zero ends it with that return as
-// the reason.
+// lives: what happens when an actor ends, with the non-zero return of its handler as the reason.
 
 import "port/port";
 import "alph/actor/actor";

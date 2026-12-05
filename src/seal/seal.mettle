@@ -1,5 +1,4 @@
-// a link only holders of one key can read or speak on: each datagram is
-// encrypted and signed with xchacha20-poly1305.
+// a link that only holders of one key can read or speak on: xchacha20-poly1305 on each datagram.
 
 import "cryptex/cryptex";
 import "port/port";

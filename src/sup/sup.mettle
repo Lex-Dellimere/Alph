@@ -1,5 +1,4 @@
-// supervisors: children started in order, started again by a strategy when they end, stopped in
-// the reverse order.
+// supervisors: children started in order, started again by a strategy, stopped in reverse order.
 
 import "port/port";
 import "port/clock";

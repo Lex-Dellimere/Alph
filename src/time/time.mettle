@@ -1,5 +1,4 @@
-// timers: a message sent later, kept in the caller's array. every call scans all
-// slots, so use src/time/wheel for thousands.
+// timers: a message sent later, kept in the caller's array. each call scans every slot.
 
 import "port/port";
 import "port/alarm";

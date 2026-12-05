@@ -1,5 +1,4 @@
 // counts the primes below two million, with the chunks shared by two machines.
-// mettle --build --release examples/far.mettle -I ports/host -o far
 
 import "std/io";
 import "std/thread";

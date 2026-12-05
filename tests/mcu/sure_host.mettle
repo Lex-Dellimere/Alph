@@ -1,5 +1,4 @@
-// the linux end of tests/mcu/sure_board.mettle, on a sure line that loses and damages frames.
-// lossy has the board call in. first leaves after 150 answers with questions out, as a crash would.
+// the linux end of sure_board, on a sure line that loses and damages frames.
 
 import "std/io";
 import "port/sys";

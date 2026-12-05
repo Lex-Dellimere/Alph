@@ -1,5 +1,4 @@
-// groups: a number a program chooses for a set of pids, so one send reaches each of them, kept in
-// the caller's array.
+// groups: sets of pids under numbers a program picks, in the caller's array, sent to with one call.
 
 import "port/port";
 import "alph/actor/actor";

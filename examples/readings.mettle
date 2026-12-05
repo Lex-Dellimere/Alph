@@ -1,5 +1,4 @@
 // checks 40,000 joint readings of 32 bytes each, on every core and on other machines.
-// mettle --build -s --release examples/readings.mettle -I ports/host -o readings
 
 import "std/io";
 import "alph/actor/actor";

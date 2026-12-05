@@ -1,5 +1,4 @@
-// a timer, a clock and a lamp on a bare board with no os: the lamp prints the count and stops.
-// build with --release --target riscv32-none --board qemu-virt --emit-flat blink.bin -I ports/mcu
+// a timer, a clock and a lamp on a bare board: the lamp prints the count and stops.
 
 import "port/board";
 import "alph/actor/actor";

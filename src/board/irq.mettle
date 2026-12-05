@@ -1,5 +1,4 @@
-// interrupts as messages: each interrupt from a source sends its actor one
-// message, the source in arg and the count so far in ref.
+// interrupts as messages to a source's actor, the source in arg and the count so far in ref.
 
 import "port/port";
 import "port/line";

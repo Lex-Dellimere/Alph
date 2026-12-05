@@ -1,5 +1,4 @@
 // one board asks the board at the other end of its serial line for fifty numbers.
-// build with --release --target riscv32-none --board qemu-virt --emit-flat asker.bin -I ports/mcu
 
 import "port/board";
 import "alph/actor/actor";

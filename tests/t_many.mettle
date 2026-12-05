@@ -1,5 +1,4 @@
-// twelve machines that all know each other and share six kinds find a worker for each kind on each
-// other machine, then do a batch from one of them and batches from all of them at once.
+// twelve machines sharing six kinds find a worker for each kind, then run batches from all at once.
 
 import "std/io";
 import "std/thread";

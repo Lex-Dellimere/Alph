@@ -1,5 +1,4 @@
-// a record's memory is a file that outlives the program (in /dev/shm it is lost
-// at restart). its clock is the cpu's cycle count.
+// a record in a file that outlives the program (in /dev/shm until a restart), timed in cycles.
 
 import "port/port";
 import "port/sys";

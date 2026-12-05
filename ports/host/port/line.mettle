@@ -1,5 +1,4 @@
-// a line of bytes to one other machine over a two-way descriptor, such as a
-// serial port or a tcp connection.
+// a line of bytes to one other machine over a two-way descriptor, such as a serial port.
 
 import "std/thread";
 import "port/cpu";

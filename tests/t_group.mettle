@@ -1,5 +1,4 @@
-// groups: a send reaches each member once across cores, a member that ended leaves at the next
-// send, leave and leave_all take members out, and a full table refuses a join.
+// groups: sends reach each member once, ended members leave, leave and leave_all, a full table.
 
 import "std/io";
 import "alph/actor/actor";

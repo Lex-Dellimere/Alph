@@ -1,5 +1,4 @@
 // a computer with a board on its serial line, sharing counting, arm reads and arm moves.
-// mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_host
 
 import "std/io";
 import "std/thread";

@@ -1,5 +1,4 @@
 // the smallest alph program: one actor that adds up what it is sent.
-// mettle --build -s --release examples/count.mettle -I ports/host -o count
 
 import "std/io";
 import "alph/actor/actor";

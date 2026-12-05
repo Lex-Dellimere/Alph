@@ -1,5 +1,4 @@
-// a slow and a quick machine doing the same work:
-// the asker picks the quick one once both are timed.
+// a slow and a quick machine doing one kind of work: once both are timed, the quick one is asked.
 
 import "std/io";
 import "std/thread";

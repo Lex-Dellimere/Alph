@@ -1,5 +1,4 @@
 // runs a list of shell commands on two machines, each on a core here or on the other machine.
-// mettle --build -s --release examples/run.mettle -I ports/host -o run
 
 import "std/io";
 import "std/thread";

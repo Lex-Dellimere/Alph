@@ -1,5 +1,4 @@
-// the tether on its own: the test speaks the line format
-// by hand, then checks what arrives and what leaves.
+// the tether on its own: the test speaks the line format by hand and checks what comes and goes.
 
 import "std/io";
 import "std/thread";

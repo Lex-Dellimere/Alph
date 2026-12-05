@@ -1,5 +1,4 @@
-// names: a number a program chooses for a pid it wants found, kept in the
-// caller's array.
+// names: a number a program chooses for a pid it wants found, kept in the caller's array.
 
 import "port/port";
 import "alph/actor/actor";

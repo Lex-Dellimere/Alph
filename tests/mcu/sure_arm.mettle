@@ -1,5 +1,4 @@
-// a machine that shares work with tests/mcu/sure_arm_board.mettle over a line that loses about a
-// frame in four and damages one in seven: every piece must be answered, none given up as lost.
+// a machine sharing work with sure_arm_board over a line that loses a frame in four: none lost.
 
 import "std/io";
 import "port/sys";

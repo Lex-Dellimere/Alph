@@ -1,5 +1,4 @@
 // the computer end of a board's serial line: asks the board for 200 numbers, then stops it.
-// mettle --build -s --release examples/mcu/tether_host.mettle -I ports/host -o tether_host
 
 import "std/io";
 import "std/thread";

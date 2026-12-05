@@ -4,8 +4,7 @@ This page lists the structs, constants and functions of alph, with the comment f
 
 ## alph/machine/machine
 
-a machine: the layers put together with sizes that suit most programs (16 cores, 64 actors a
-core, 32 other machines).
+a machine: the layers in one call, sized for 16 cores, 64 actors a core and 32 other machines.
 
 other machines one machine joins, at most. AlphMachine's arrays by machine are 32, asked 256,
 seats 53 (16 cores, the gpu and 4 boards more), far_times 288 and watches 576.
@@ -539,8 +538,7 @@ returned.
 
 ## alph/batch/batch
 
-a batch: one kind of work in many pieces handed to the places. an actor owns it and passes it
-every message.
+a batch: one kind of work in pieces for the places, owned by an actor that passes it its mail.
 
 ### `AlphBatchSlot`
 
@@ -650,8 +648,7 @@ is over at once.
 
 ## alph/board/board
 
-a board: a node, its line to the machine at the other end, and an actor for each kind of work,
-set up in one call.
+a board: a node, its line to the machine at the other end, and an actor for each kind of work.
 
 ### `AlphBoard`
 
@@ -733,8 +730,7 @@ stops the board, so run returns.
 
 ## alph/board/once
 
-a kind of work a board does at most once, such as moving an arm, apart from alph/board/board so a
-board with no such kind pays nothing.
+work a board does at most once, apart from alph/board/board so a board without it pays nothing.
 
 ### `AlphBoardOnce`
 
@@ -768,8 +764,7 @@ for the kind the same way (AlphMachine_once). returns what AlphBoard_share retur
 
 ## alph/board/asks
 
-a board asks the other machine for work done at most once, such as moving an arm: the asker's
-side of alph/place/once.
+a board asks the other machine for work done at most once: the asker's side of alph/place/once.
 
 ### `AlphBoardAsks`
 
@@ -851,8 +846,7 @@ and the next ask says hello again. returns how many jobs that was.
 
 ## alph/board/irq
 
-interrupts as messages: each interrupt from a source sends its actor one
-message, the source in arg and the count so far in ref.
+interrupts as messages to a source's actor, the source in arg and the count so far in ref.
 
 ### `AlphIrq`
 
@@ -1463,8 +1457,7 @@ stops every core, so run returns. any actor or thread may call it.
 
 ## alph/cores/lanes
 
-lanes between cores for src/cores on linux: one ring per core pair, written by the sender's
-thread and read by the receiver's.
+lanes between cores on linux: a ring for each pair, written by the sender, read by the receiver.
 
 ### `AlphLetter`
 
@@ -1555,8 +1548,7 @@ to to - 1. to, unless 0, hears tag with count when all are done. returns the run
 
 ## alph/time/time
 
-timers: a message sent later, kept in the caller's array. every call scans all
-slots, so use src/time/wheel for thousands.
+timers: a message sent later, kept in the caller's array. each call scans every slot.
 
 ### `AlphTimer`
 
@@ -1651,8 +1643,7 @@ no timer's message is sent after this returns. waiting timers are dropped.
 
 ## alph/time/wheel
 
-a timer wheel for programs with thousands of timers: as AlphTime, but setting
-and cancelling take constant time.
+a timer wheel for thousands of timers: as AlphTime, with sets and cancels in constant time.
 
 ### `AlphWheelTimer`
 
@@ -2159,8 +2150,7 @@ the handler of every place.
 
 ## alph/place/words
 
-the messages between a machine that hands out work and a worker on another
-machine.
+the messages between a machine that hands out work and a worker on another machine.
 
 to a worker on another machine: arg is the job's in.
 
@@ -2234,8 +2224,7 @@ export const ALPH_WORK_ONCE_LONG: Word = -29;
 
 ## alph/place/once
 
-what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done
-twice.
+what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done twice.
 
 first sight: do it, then call done or undo.
 
@@ -2387,8 +2376,7 @@ forgets a job that had no room, so a copy sent again may run.
 
 ## alph/life/life
 
-lives: what happens when an actor ends. a handler returning non-zero ends it with that return as
-the reason.
+lives: what happens when an actor ends, with the non-zero return of its handler as the reason.
 
 to a watcher: from is the actor, arg the reason, ref the watch.
 
@@ -2543,8 +2531,7 @@ here for its watchers are over. first and count are its places, as a link's ALPH
 
 ## alph/sup/sup
 
-supervisors: children started in order, started again by a strategy when they end, stopped in
-the reverse order.
+supervisors: children started in order, started again by a strategy, stopped in reverse order.
 
 strategies: start again only the child that ended, every child, or it and those after it.
 
@@ -2962,8 +2949,7 @@ reads the records one after another, up to most. returns how many there are.
 
 ## alph/record/file
 
-a record's memory is a file that outlives the program (in /dev/shm it is lost
-at restart). its clock is the cpu's cycle count.
+a record in a file that outlives the program (in /dev/shm until a restart), timed in cycles.
 
 ### `alph_record_file`
 
@@ -3005,8 +2991,7 @@ actor as place:slot.turn, tag, arg, ref and sender. records with clocks merge in
 
 ## alph/name/name
 
-names: a number a program chooses for a pid it wants found, kept in the
-caller's array.
+names: a number a program chooses for a pid it wants found, kept in the caller's array.
 
 ### `AlphName`
 
@@ -3075,8 +3060,7 @@ then refused as for any gone actor.
 
 ## alph/group/group
 
-groups: a number a program chooses for a set of pids, so one send reaches each of them, kept in
-the caller's array.
+groups: sets of pids under numbers a program picks, in the caller's array, sent to with one call.
 
 ### `AlphMember`
 
@@ -3264,8 +3248,7 @@ the pid of the door on the machine whose places start at first.
 
 ## alph/link/link
 
-links: other machines as places. messages to a machine are numbered and sent
-again until it has them, so they arrive once and in order.
+links: other machines as places. each message is sent until it arrives, once and in order.
 
 to the watcher: arg is the first place of a machine that is reachable.
 
@@ -3829,8 +3812,7 @@ gives the port up. call it only after stop, with the cores stopped too.
 
 ## alph/seal/seal
 
-a link only holders of one key can read or speak on: each datagram is
-encrypted and signed with xchacha20-poly1305.
+a link that only holders of one key can read or speak on: xchacha20-poly1305 on each datagram.
 
 ### `AlphSeal`
 
@@ -3981,8 +3963,7 @@ a public key for a secret key, both 32 bytes. ALPH_GONE when it fails.
 
 ## alph/poll/poll
 
-a socket or other file descriptor sends a message when it is ready (epoll on
-linux). handlers never wait: they read and write what can be done at once.
+a socket or other descriptor sends a message when it is ready (epoll on linux).
 
 ready bits: ALPH_READ (or the other side closed), ALPH_WRITE, ALPH_ERROR (the
 descriptor failed).
@@ -4125,8 +4106,7 @@ no message is sent after this returns, and asking after it is refused.
 
 ## alph/file/file
 
-file io for actors: helper threads make the calls that can block, and each
-answer comes back as a message.
+file io for actors: helper threads make the calls that can block, and each answer is a message.
 
 ### `AlphFileAsk`
 
@@ -4431,8 +4411,7 @@ closes a descriptor.
 
 ## port/proc (host port)
 
-other programs: start one with its own words, environment, folder and pipes, and get a
-descriptor that is ready for reading when it has ended.
+other programs: start one with its words, environment, folder and pipes, and hear when it ends.
 
 ```mettle
 export const ALPH_RUNNING: int64 = -1;  // the program has not ended yet
@@ -4684,8 +4663,7 @@ closes the socket.
 
 ## port/line (host port)
 
-a line of bytes to one other machine over a two-way descriptor, such as a
-serial port or a tcp connection.
+a line of bytes to one other machine over a two-way descriptor, such as a serial port.
 
 ### `alph_line_open`
 
@@ -4756,8 +4734,7 @@ drops the rest.
 
 ## port/serial (host port)
 
-a serial device as a line of bytes, set to 8 data bits, no parity, 1 stop
-bit, raw. give the descriptor to alph_line_open.
+a serial device set raw at 8 data bits, no parity and 1 stop bit, for alph_line_open.
 
 ### `alph_serial_open`
 
@@ -4770,8 +4747,7 @@ negative number when it cannot be opened or set.
 
 ## alph/tether/tether
 
-a tether: a node tied to one other machine by a line of bytes, such as a
-board's serial port.
+a tether: a node tied to one other machine by a line of bytes, such as a board's serial port.
 
 ### `AlphKept`
 
@@ -4928,8 +4904,7 @@ first + 1 and so on. call between the link's init and start. linux only, at most
 
 ## port/board (mcu port)
 
-what a board needs before alph runs on it. each other board has its own in
-its port folder.
+what a board needs before alph runs on it. each other board has its own in its port folder.
 
 ### `alph_board_start`
 

@@ -1,5 +1,4 @@
-// poll: an echo server and 20 clients over TCP, with closed peers, bad descriptors, full ears and
-// the descriptors of an actor that failed.
+// poll: an echo server and 20 tcp clients, closed peers, bad descriptors, full ears, failed actors.
 
 import "std/io";
 import "port/net";

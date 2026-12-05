@@ -1,5 +1,4 @@
-// the computer's side of a board's serial line, run on the compiler's model of a pico 2.
-// usage: script N and check N for the tether example, arm and armcheck for examples/mcu/arm.mettle.
+// the computer's side of a board's line on the compiler's pico 2 model, driven by check.sh.
 
 import "std/io";
 import "port/sys";

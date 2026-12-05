@@ -1,5 +1,4 @@
-// file io for actors: helper threads make the calls that can block, and each
-// answer comes back as a message.
+// file io for actors: helper threads make the calls that can block, and each answer is a message.
 
 import "std/thread";
 import "port/cpu";

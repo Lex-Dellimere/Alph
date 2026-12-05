@@ -1,5 +1,4 @@
-// host programs run through the proc port: exit status, signals, missing programs, many at once,
-// words, pipes, folders, environments, groups and descriptors kept from them.
+// programs through the proc port: status, signals, missing programs, pipes, folders, environments.
 
 import "std/io";
 import "port/net";

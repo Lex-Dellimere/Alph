@@ -1,5 +1,4 @@
-// a tether: a node tied to one other machine by a line of bytes, such as a
-// board's serial port.
+// a tether: a node tied to one other machine by a line of bytes, such as a board's serial port.
 
 import "port/port";
 import "port/line";

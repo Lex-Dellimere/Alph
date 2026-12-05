@@ -1,5 +1,4 @@
-// spreads: every index is done once by some core, the runners are numbered from 0, the actor named
-// hears of the end once, and two spreads run at once, one started from inside an actor.
+// spreads: every index done once, runners numbered from 0, one end message, two spreads at once.
 
 import "std/io";
 import "alph/actor/actor";

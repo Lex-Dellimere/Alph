@@ -1,5 +1,4 @@
 // counts primes below a million on four cores, the chunks handed to whichever core is free.
-// mettle --build --release examples/spread.mettle -I ports/host -o spread
 
 import "std/io";
 import "alph/actor/actor";

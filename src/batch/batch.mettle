@@ -1,5 +1,4 @@
-// a batch: one kind of work in many pieces handed to the places. an actor owns it and passes it
-// every message.
+// a batch: one kind of work in pieces for the places, owned by an actor that passes it its mail.
 
 import "port/port";
 import "alph/actor/actor";

@@ -1,5 +1,4 @@
-// the messages between a machine that hands out work and a worker on another
-// machine.
+// the messages between a machine that hands out work and a worker on another machine.
 
 import "port/port";
 

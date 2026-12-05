@@ -1,5 +1,4 @@
-// a guard brings a thread back when a handler crashes: the crash ends the
-// handler, not the process.
+// a guard brings a thread back when a handler crashes: the crash ends the handler alone.
 
 extern fn mettle_crash_set_live_recovery(point: int64, wait: int64, jump: int64) with none;
 extern fn mettle_crash_set_quiet_recovery(on: int32) with none;

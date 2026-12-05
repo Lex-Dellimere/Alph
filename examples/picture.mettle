@@ -1,5 +1,4 @@
 // draws a picture one row per job, by however many machines run it.
-// mettle --build -s --release examples/picture.mettle -I ports/host -o picture
 
 import "std/io";
 import "std/gpu";

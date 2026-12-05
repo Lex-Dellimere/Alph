@@ -1,5 +1,4 @@
-// a serial device as a line of bytes, set to 8 data bits, no parity, 1 stop
-// bit, raw. give the descriptor to alph_line_open.
+// a serial device set raw at 8 data bits, no parity and 1 stop bit, for alph_line_open.
 
 import "port/sys";
 

@@ -1,5 +1,4 @@
-// a timer wheel for programs with thousands of timers: as AlphTime, but setting
-// and cancelling take constant time.
+// a timer wheel for thousands of timers: as AlphTime, with sets and cancels in constant time.
 
 import "port/port";
 import "port/alarm";

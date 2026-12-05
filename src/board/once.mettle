@@ -1,5 +1,4 @@
-// a kind of work a board does at most once, such as moving an arm, apart from alph/board/board so a
-// board with no such kind pays nothing.
+// work a board does at most once, apart from alph/board/board so a board without it pays nothing.
 
 import "port/port";
 import "alph/actor/actor";

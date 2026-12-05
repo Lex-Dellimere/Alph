@@ -1,5 +1,4 @@
-// linux system calls on 64-bit arm. open, fork and epoll_wait are openat, clone
-// and epoll_pwait here.
+// linux system calls on 64-bit arm: open, fork and epoll_wait are openat, clone and epoll_pwait.
 
 export const ALPH_NR_READ: int64 = 63;
 export const ALPH_NR_RT_SIGPROCMASK: int64 = 135;

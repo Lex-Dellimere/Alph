@@ -1,5 +1,4 @@
-// a board: a node, its line to the machine at the other end, and an actor for each kind of work,
-// set up in one call.
+// a board: a node, its line to the machine at the other end, and an actor for each kind of work.
 
 import "port/port";
 import "alph/actor/actor";

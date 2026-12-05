@@ -1,5 +1,4 @@
 // a camera's frames smoothed on a boss's cores, on a helper's cores and on the helper's gpu.
-// mettle --build -s --release examples/frames.mettle -I ports/host -o frames
 
 import "std/io";
 import "std/gpu";

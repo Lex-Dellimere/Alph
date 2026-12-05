@@ -1,5 +1,4 @@
-// hellos and answers carried by hand between two sealed links: keys from a hello wait for a
-// datagram under them, a hello played again costs no x25519 work, and older keys still open.
+// hellos carried by hand between two sealed links: keys wait for a datagram, replays cost nothing.
 
 import "std/io";
 import "port/wire";

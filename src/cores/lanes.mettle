@@ -1,5 +1,4 @@
-// lanes between cores for src/cores on linux: one ring per core pair, written by the sender's
-// thread and read by the receiver's.
+// lanes between cores on linux: a ring for each pair, written by the sender, read by the receiver.
 
 import "port/port";
 import "alph/actor/actor";

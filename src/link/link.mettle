@@ -1,5 +1,4 @@
-// links: other machines as places. messages to a machine are numbered and sent
-// again until it has them, so they arrive once and in order.
+// links: other machines as places. each message is sent until it arrives, once and in order.
 
 import "std/thread";
 import "port/cpu";

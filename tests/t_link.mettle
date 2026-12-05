@@ -1,5 +1,4 @@
-// links between two machines in one process over udp:
-// requests, lost machines, resends and bad mail.
+// links between two machines in one process over udp: requests, lost machines, resends, bad mail.
 
 import "std/io";
 import "std/thread";

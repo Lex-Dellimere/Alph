@@ -1,5 +1,4 @@
 // two boards of one device working as one, each asking the other for the work it cannot do.
-// two_a.mettle and two_b.mettle build as the other boards do, to two_a.bin and two_b.bin
 
 import "port/port";
 import "port/board";

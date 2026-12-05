@@ -1,5 +1,4 @@
-// what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done
-// twice.
+// what a worker remembers so that a job sent as ALPH_WORK_ONCE is never done twice.
 
 import "port/port";
 

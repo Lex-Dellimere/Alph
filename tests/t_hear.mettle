@@ -1,5 +1,4 @@
-// a node waiting on its own descriptors: echo over tcp,
-// wakeups from threads, and a core that sleeps at once.
+// a node that waits on its own descriptors: tcp echo, wakeups from threads, a core asleep at once.
 
 import "std/io";
 import "std/thread";

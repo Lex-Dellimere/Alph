@@ -1,5 +1,4 @@
-// other programs: start one with its own words, environment, folder and pipes, and get a
-// descriptor that is ready for reading when it has ended.
+// other programs: start one with its words, environment, folder and pipes, and hear when it ends.
 
 import "port/sys";
 

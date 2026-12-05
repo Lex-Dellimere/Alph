@@ -1,5 +1,4 @@
-// a board asks the other machine for work done at most once, such as moving an arm: the asker's
-// side of alph/place/once.
+// a board asks the other machine for work done at most once: the asker's side of alph/place/once.
 
 import "port/port";
 import "port/board";

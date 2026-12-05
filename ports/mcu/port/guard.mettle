@@ -1,5 +1,4 @@
-// no guard on a microcontroller: a crash is the board's trap, and the program's
-// own mettle_trap decides what happens.
+// no guard on a microcontroller: a crash is the board's trap, taken by the program's mettle_trap.
 
 export struct AlphGuard {
   unused: int32;
