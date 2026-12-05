@@ -1658,8 +1658,6 @@ fn alph_link_beacons(l: AlphLink*) {
   }
 }
 
-// a machine said where it is: a peer not up yet moves there, and one not known
-// is reported once, or added.
 // places first to first + count - 1 belong neither to this machine nor to a peer other than but.
 fn alph_link_fits(l: AlphLink*, first: Word, count: Word, but: AlphPeer*) -> bool {
   if (count < 1 || count > MOST_PLACES || first < 0) {
@@ -1679,6 +1677,8 @@ fn alph_link_fits(l: AlphLink*, first: Word, count: Word, but: AlphPeer*) -> boo
   return true;
 }
 
+// a machine said where it is: a peer not up yet moves there, and one not known
+// is reported once, or added.
 fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: int64) {
   if (l->known != 0 && !l->known(l->sealer, first)) {
     return;
@@ -1900,8 +1900,6 @@ export fn AlphLink_beacon__ptr(l: AlphLink*, port: int64, ip: uint32) -> Word {
   return ALPH_OK;
 }
 
-// makes the cores one machine among several. its places start at first. peers
-// holds room peers. call it before the first spawn.
 // mail with tag carries bytes, its arg a parcel or long buffer: plain mail with it from a peer is
 // refused. ALPH_FULL past 16 tags.
 export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word {
@@ -1913,6 +1911,8 @@ export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word {
   return ALPH_OK;
 }
 
+// makes the cores one machine among several. its places start at first. peers
+// holds room peers. call it before the first spawn.
 export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*,
                              room: Word) {
   l->cores = cores;

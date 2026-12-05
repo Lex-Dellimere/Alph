@@ -3010,8 +3010,6 @@ export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word
 
 Call it as `l->carries(tag)`, or `l.carries(tag)` on a value.
 
-makes the cores one machine among several. its places start at first. peers
-holds room peers. call it before the first spawn.
 mail with tag carries bytes, its arg a parcel or long buffer: plain mail with it from a peer is
 refused. ALPH_FULL past 16 tags.
 
@@ -3023,6 +3021,9 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
 ```
 
 Call it as `l->init(cores, first, peers, room)`, or `l.init(cores, first, peers, room)` on a value.
+
+makes the cores one machine among several. its places start at first. peers
+holds room peers. call it before the first spawn.
 
 ### `AlphLink_peer__ptr`
 
