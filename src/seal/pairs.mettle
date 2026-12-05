@@ -313,9 +313,8 @@ fn alph_pairs_wall() -> Word {
   return (Word)alph_wall_ns();
 }
 
-// a hello from x: answers it and keeps the keys as next, used once a datagram opens under them, so
-// a hello played again from a record changes nothing. false when it is not from x, or is no later
-// than the last one heard, which costs no x25519 work. called on the link's thread.
+// a hello from x: answers it and keeps the keys as next until a datagram opens under them. false
+// when not from x or no later than the last one heard, at no x25519 cost. on the link's thread.
 fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*) -> bool {
   var s: AlphKK;
   var e_i: CrX25519Public;
