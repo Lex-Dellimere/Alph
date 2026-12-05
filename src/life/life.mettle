@@ -35,6 +35,37 @@ export struct AlphLife {
   keeps: AlphKeep*;
   keep_room: Word;
   refs: Word;
+  owed: Word;  // watches whose watcher is still to be told
+  // by a hash of pid, the watches and keeps that name it: an actor named by none ends at once
+  marks: int32[64];
+}
+
+fn alph_life_hash(pid: Word) -> Word {
+  return (Word)((pid ^ (pid >> 24) ^ (pid >> 48)) & 63);
+}
+
+// counts a watch's two actors in marks, or out with by -1. called inside the gate.
+fn alph_life_mark(l: AlphLife*, w: AlphWatch*, by: int32) {
+  var from: Word = alph_life_hash(w->watcher);
+  var to: Word = alph_life_hash(w->target);
+  l->marks[from] = l->marks[from] + by;
+  l->marks[to] = l->marks[to] + by;
+}
+
+// ends a watch. called inside the gate.
+fn alph_life_drop(l: AlphLife*, w: AlphWatch*) {
+  if (w->owed != 0) {
+    l->owed = l->owed - 1;
+  }
+  alph_life_mark(l, w, -1);
+  w->ref = 0;
+}
+
+// the watcher is to be told that the target ended. called inside the gate.
+fn alph_life_owe(l: AlphLife*, w: AlphWatch*, reason: Word) {
+  w->owed = 1;
+  w->reason = reason;
+  l->owed = l->owed + 1;
 }
 
 // tells a watcher. false when its mailbox is full.
@@ -47,11 +78,13 @@ fn alph_life_tell(l: AlphLife*, w: AlphWatch*) -> bool {
 // or is watched. nothing calls it when a mailbox empties, so a program that fills them calls it.
 export fn AlphLife_settle__ptr(l: AlphLife*) {
   var was: int32 = l->gate.enter();
-  for i in 0..l->watch_room {
+  var i: Word = 0;
+  while (l->owed != 0 && i < l->watch_room) {
     var w: AlphWatch* = &l->watches[i];
     if (w->ref != 0 && w->owed != 0 && alph_life_tell(l, w)) {
-      w->ref = 0;
+      alph_life_drop(l, w);
     }
+    i = i + 1;
   }
   l->gate.leave(was);
 }
@@ -61,6 +94,16 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
   var kept: Word = 0;
   var reset: fn(rawptr) -> void = 0;
   var was: int32 = l->gate.enter();
+  var h: Word = alph_life_hash(a->pid);
+  if (l->marks[h] == 0) {
+    n->bury(a);
+    var owed: bool = l->owed != 0;
+    l->gate.leave(was);
+    if (owed) {
+      l->settle();
+    }
+    return 0;
+  }
   for i in 0..l->keep_room {
     var k: AlphKeep* = &l->keeps[i];
     if (k->pid == a->pid) {
@@ -71,6 +114,7 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
         kept = 1;
       } else {
         k->pid = 0;
+        l->marks[h] = l->marks[h] - 1;
       }
       break;
     }
@@ -85,10 +129,9 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
         continue;
       }
       if (w->watcher == a->pid) {
-        w->ref = 0;
+        alph_life_drop(l, w);
       } else if (w->target == a->pid && w->owed == 0) {
-        w->owed = 1;
-        w->reason = reason;
+        alph_life_owe(l, w, reason);
       }
     }
   }
@@ -112,6 +155,10 @@ export fn AlphLife_init__ptr(l: AlphLife*, cores: AlphCores*, watches: AlphWatch
   l->keeps = keeps;
   l->keep_room = keep_room;
   l->refs = 0;
+  l->owed = 0;
+  for i in 0..64 {
+    l->marks[i] = 0;
+  }
   for i in 0..watch_room {
     watches[i].ref = 0;
   }
@@ -145,6 +192,7 @@ export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word
         w->reason = 0;
         w->far = 0;
         w->ref = l->refs;
+        alph_life_mark(l, w, 1);
         out = w->ref;
         break;
       }
@@ -172,6 +220,7 @@ export fn AlphLife_watch_as__ptr(l: AlphLife*, watcher: Word, target: Word, ref:
         w->reason = 0;
         w->far = 1;
         w->ref = ref;
+        alph_life_mark(l, w, 1);
         out = ALPH_OK;
         break;
       }
@@ -187,8 +236,7 @@ export fn AlphLife_ended_far__ptr(l: AlphLife*, target: Word, ref: Word, reason:
   for i in 0..l->watch_room {
     var w: AlphWatch* = &l->watches[i];
     if (w->ref == ref && w->target == target && w->far == 0 && w->owed == 0) {
-      w->owed = 1;
-      w->reason = reason;
+      alph_life_owe(l, w, reason);
     }
   }
   l->gate.leave(was);
@@ -204,7 +252,7 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
   var was: int32 = l->gate.enter();
   for i in 0..l->watch_room {
     if (l->watches[i].ref == ref && l->watches[i].owed == 0 && l->watches[i].far == 0) {
-      l->watches[i].ref = 0;
+      alph_life_drop(l, &l->watches[i]);
       out = ALPH_OK;
       break;
     }
@@ -236,6 +284,8 @@ export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
     if (mine != 0) {
       if (mine->pid != pid) {
         mine->restarts = 0;
+        var h: Word = alph_life_hash(pid);
+        l->marks[h] = l->marks[h] + 1;
       }
       mine->pid = pid;
       mine->reset = reset;
@@ -259,10 +309,9 @@ export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word) {
       continue;
     }
     if (w->far != 0 && from >= first && from < first + count) {
-      w->ref = 0;
+      alph_life_drop(l, w);
     } else if (w->owed == 0 && place >= first && place < first + count) {
-      w->owed = 1;
-      w->reason = ALPH_LOST;
+      alph_life_owe(l, w, ALPH_LOST);
     }
   }
   l->gate.leave(was);

@@ -1975,6 +1975,9 @@ export struct AlphLife {
   keeps: AlphKeep*;
   keep_room: Word;
   refs: Word;
+  owed: Word;  // watches whose watcher is still to be told
+  // by a hash of pid, the watches and keeps that name it: an actor named by none ends at once
+  marks: int32[64];
 }
 ```
 
