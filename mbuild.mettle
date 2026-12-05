@@ -4,7 +4,7 @@
 import "mbuild/api";
 
 fn project() {
-  mb_package("alph", "0.5.1");
+  mb_package("alph", "0.6.0");
   mb_import_root("src");
   mb_targets("linux");
   mb_flags("-I,ports/host");  // the x86-64 Linux port
