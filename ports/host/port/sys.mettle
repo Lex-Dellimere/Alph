@@ -95,3 +95,37 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
     ret
   }
 }
+
+// a spin-wait hint: the core slows the loop and gives its twin thread room.
+@naked export fn alph_sys_relax() {
+  asm {
+    pause
+    ret
+  }
+}
+
+// clone3 with the size bytes at args. the new process runs child(arg) on the stack args names, and
+// child must not return. here comes the pid or -errno.
+@naked export fn alph_sys_clone_into(
+  args: int64*,
+  size: int64,
+  child: fn(rawptr) -> void,
+  arg: rawptr
+) -> int64 {
+  asm {
+    mov r8, rdx
+    mov r9, rcx
+    mov eax, 435
+    syscall
+    test rax, rax
+    jne parent
+    and rsp, -16
+    mov rdi, r9
+    call r8
+    mov edi, 127
+    mov eax, 231
+    syscall
+  parent:
+    ret
+  }
+}
