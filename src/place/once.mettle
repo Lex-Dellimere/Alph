@@ -15,68 +15,85 @@ export const ALPH_ONCE_OLD: Word = 3;
 export const ALPH_ONCE_STRANGER: Word = 4;
 const RUN_BITS: Word = 12;
 
-// eight askers, four jobs each. a ref is a run in the high bits and a number in
-// the low twelve. the way must deliver no message twice.
+// one asker: the floor of its run and its last four jobs.
+export struct AlphOnceRow {
+  asker: Word;  // 0 while the row is free
+  floor: Word;
+  last: Word;
+  ref: Word[4];
+  out: Word[4];
+  busy: Word[4];
+}
+
+// what one worker remembers. a ref is a run in the high bits and a number in the
+// low twelve. the way must deliver no message twice.
 export struct AlphOnce {
-  asker: Word[8];
-  floor: Word[8];
-  last: Word[8];
-  ref: Word[32];
-  out: Word[32];
-  busy: Word[32];
+  rows: AlphOnceRow*;
+  room: Word;
   clock: Word;
 }
 
 // no asker is known after this.
-export fn AlphOnce_init__ptr(o: AlphOnce*) {
+export fn AlphOnce_forget__ptr(o: AlphOnce*) {
   o->clock = 0;
-  for i in 0..8 {
-    o->asker[i] = 0;
+  for i in 0..o->room {
+    o->rows[i].asker = 0;
   }
 }
 
-@noinline fn alph_once_row(o: AlphOnce*, from: Word) -> Word {
-  for i in 0..8 {
-    if (o->asker[i] == from) {
+// rows holds room askers at once.
+export fn AlphOnce_init__ptr(o: AlphOnce*, rows: AlphOnceRow*, room: Word) {
+  o->rows = rows;
+  o->room = room;
+  AlphOnce_forget__ptr(o);
+}
+
+@noinline fn alph_once_row(o: AlphOnce*, from: Word) -> AlphOnceRow* {
+  for i in 0..o->room {
+    var r: AlphOnceRow* = &o->rows[i];
+    if (r->asker == from) {
       o->clock = o->clock + 1;
-      o->last[i] = o->clock;
-      return (Word)i;
+      r->last = o->clock;
+      return r;
     }
   }
-  return -1;
+  return 0;
 }
 
-// a fresh run of refs starts at h and that asker's jobs are forgotten. false
-// when no row is free: say hello again.
+fn alph_once_working(r: AlphOnceRow*) -> bool {
+  for j in 0..4 {
+    if (r->ref[j] != 0 && r->busy[j] != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// a fresh run of refs starts at h and that asker's jobs are forgotten. with every row taken it
+// takes the row of the idle asker heard from longest ago. false when none is idle: say hello again.
 export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool {
-  var row: Word = alph_once_row(o, from);
-  if (row < 0) {
-    for i in 0..8 {
-      var working: bool = false;
-      for j in 0..4 {
-        if (o->asker[i] != 0 && o->ref[(Word)i * 4 + (Word)j] != 0 &&
-            o->busy[(Word)i * 4 + (Word)j] != 0) {
-          working = true;
-        }
-      }
-      if (o->asker[i] == 0) {
-        row = (Word)i;
+  var row: AlphOnceRow* = alph_once_row(o, from);
+  if (row == 0) {
+    for i in 0..o->room {
+      var r: AlphOnceRow* = &o->rows[i];
+      if (r->asker == 0) {
+        row = r;
         break;
       }
-      if (!working && (row < 0 || o->last[i] < o->last[row])) {
-        row = (Word)i;
+      if (!alph_once_working(r) && (row == 0 || r->last < row->last)) {
+        row = r;
       }
     }
-    if (row < 0) {
+    if (row == 0) {
       return false;
     }
-    o->asker[row] = from;
+    row->asker = from;
     o->clock = o->clock + 1;
-    o->last[row] = o->clock;
+    row->last = o->clock;
   }
-  o->floor[row] = h;
+  row->floor = h;
   for i in 0..4 {
-    o->ref[row * 4 + (Word)i] = 0;
+    row->ref[i] = 0;
   }
   return true;
 }
@@ -84,20 +101,19 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool {
 // what to do with a job: one of the ALPH_ONCE values. for ALPH_ONCE_DONE *out is
 // what the job gave when it was done.
 export fn AlphOnce_seen__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word*) -> Word {
-  var row: Word = alph_once_row(o, from);
-  if (row < 0 || (Word)(ref >> RUN_BITS) != (Word)(o->floor[row] >> RUN_BITS)) {
+  var row: AlphOnceRow* = alph_once_row(o, from);
+  if (row == 0 || (Word)(ref >> RUN_BITS) != (Word)(row->floor >> RUN_BITS)) {
     return ALPH_ONCE_STRANGER;
   }
-  if (ref <= o->floor[row]) {
+  if (ref <= row->floor) {
     return ALPH_ONCE_OLD;
   }
   for i in 0..4 {
-    var at: Word = row * 4 + (Word)i;
-    if (o->ref[at] == ref) {
-      if (o->busy[at] != 0) {
+    if (row->ref[i] == ref) {
+      if (row->busy[i] != 0) {
         return ALPH_ONCE_BUSY;
       }
-      *out = o->out[at];
+      *out = row->out[i];
       return ALPH_ONCE_DONE;
     }
   }
@@ -107,46 +123,45 @@ export fn AlphOnce_seen__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word*) ->
 // call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the
 // floor up.
 export fn AlphOnce_begin__ptr(o: AlphOnce*, from: Word, ref: Word) {
-  var row: Word = alph_once_row(o, from);
-  if (row < 0) {
+  var row: AlphOnceRow* = alph_once_row(o, from);
+  if (row == 0) {
     return;
   }
-  var at: Word = row * 4;
+  var at: Word = 0;
   for i in 0..4 {
-    var here: Word = row * 4 + (Word)i;
-    if (o->ref[here] == 0) {
-      at = here;
+    if (row->ref[i] == 0) {
+      at = (Word)i;
       break;
     }
-    if (o->ref[here] < o->ref[at]) {
-      at = here;
+    if (row->ref[i] < row->ref[at]) {
+      at = (Word)i;
     }
   }
-  if (o->ref[at] != 0) {
-    o->floor[row] = o->ref[at];
+  if (row->ref[at] != 0) {
+    row->floor = row->ref[at];
   }
-  o->ref[at] = ref;
-  o->busy[at] = 1;
-  o->out[at] = 0;
+  row->ref[at] = ref;
+  row->busy[at] = 1;
+  row->out[at] = 0;
 }
 
 // records what the job gave.
 export fn AlphOnce_done__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word) {
-  var row: Word = alph_once_row(o, from);
+  var row: AlphOnceRow* = alph_once_row(o, from);
   for i in 0..4 {
-    if (row >= 0 && o->ref[row * 4 + (Word)i] == ref) {
-      o->out[row * 4 + (Word)i] = out;
-      o->busy[row * 4 + (Word)i] = 0;
+    if (row != 0 && row->ref[i] == ref) {
+      row->out[i] = out;
+      row->busy[i] = 0;
     }
   }
 }
 
 // forgets a job that had no room, so a copy sent again may run.
 export fn AlphOnce_undo__ptr(o: AlphOnce*, from: Word, ref: Word) {
-  var row: Word = alph_once_row(o, from);
+  var row: AlphOnceRow* = alph_once_row(o, from);
   for i in 0..4 {
-    if (row >= 0 && o->ref[row * 4 + (Word)i] == ref) {
-      o->ref[row * 4 + (Word)i] = 0;
+    if (row != 0 && row->ref[i] == ref) {
+      row->ref[i] = 0;
     }
   }
 }

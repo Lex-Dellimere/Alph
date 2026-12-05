@@ -13,6 +13,7 @@ export struct AlphBoardOnce {
   board: AlphBoard*;
   run: fn(Word) -> Word;
   memory: AlphOnce;
+  rows: AlphOnceRow[8];  // eight machines that ask at once
 }
 
 fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -53,7 +54,7 @@ export fn AlphBoard_share_once__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> 
   }
   once->board = b;
   once->run = run;
-  once->memory.init();
+  once->memory.init(&once->rows[0], 8);
   var pid: Word = b->node.spawn(&alph_board_serve_once, (rawptr)once);
   if (pid == 0) {
     return ALPH_FULL;

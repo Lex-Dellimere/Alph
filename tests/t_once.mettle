@@ -29,6 +29,7 @@ var g_seats: AlphPlace[1];
 var g_kinds: AlphKind[1];
 var g_jobs: AlphJob[4];
 var g_memory: AlphOnce;
+var g_rows: AlphOnceRow[8];
 var g_far_place: Word = 0;
 var g_worker: Word = 0;
 
@@ -75,7 +76,7 @@ fn to_asker(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (g_reboot != 0) {
     g_reboot = 0;
-    g_memory.init();
+    g_memory.forget();
     g_reboots = g_reboots + 1;
   }
   var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: 0, ref: m->ref };
@@ -173,8 +174,9 @@ fn b_main(arg: cstring) -> uint32 {
 
 fn main() -> int32 {
   var o: AlphOnce;
+  var rows: AlphOnceRow[8];
   var out: Word = 0;
-  o.init();
+  o.init(&rows[0], 8);
   expect(o.seen(7, 4097, &out) == ALPH_ONCE_STRANGER,
          "an asker that never said hello is a stranger");
   o.hello(7, 4096);
@@ -218,7 +220,7 @@ fn main() -> int32 {
   g_a.join(0, &to_worker, 0);
   g_b.init(&g_b_actors[0], 2, &g_b_mail[0], 16);
   g_b.join(4, &to_asker, 0);
-  g_memory.init();
+  g_memory.init(&g_rows[0], 8);
   g_worker = g_b.spawn(&worker, 0);
   g_time.init(&g_a_core[0].node, &g_timers[0], 4);
   g_places.init(&g_seats[0], 1, &g_kinds[0], 1);

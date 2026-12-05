@@ -120,6 +120,7 @@ export struct AlphMachine {
   serving: AlphServing[8];
   taken: AlphTaken[32];
   done: AlphOnce[8];
+  done_rows: AlphOnceRow[320];  // 40 askers a kind: the other machines and their boards
   // the line to the first board on this machine's own lines, and to the second,
   // third and fourth.
   tether: AlphTether;
@@ -789,7 +790,7 @@ fn alph_machine_serves(m: AlphMachine*, kind: Word) -> Word {
     return ALPH_OK;
   }
   m->serving[kind].kind = kind;
-  m->done[kind].init();
+  m->done[kind].init(&m->done_rows[kind * 40], 40);
   var pid: Word = m->cores.spawn_on(0, &alph_machine_serve, (rawptr)&m->serving[kind]);
   if (pid == 0) {
     return ALPH_FULL;

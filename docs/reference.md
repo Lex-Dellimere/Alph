@@ -41,6 +41,7 @@ export struct AlphMachine {
   serving: AlphServing[8];
   taken: AlphTaken[32];
   done: AlphOnce[8];
+  done_rows: AlphOnceRow[320];  // 40 askers a kind: the other machines and their boards
   // the line to the first board on this machine's own lines, and to the second,
   // third and fourth.
   tether: AlphTether;
@@ -683,6 +684,7 @@ export struct AlphBoardOnce {
   board: AlphBoard*;
   run: fn(Word) -> Word;
   memory: AlphOnce;
+  rows: AlphOnceRow[8];  // eight machines that ask at once
 }
 ```
 
@@ -1928,32 +1930,53 @@ not of this asker's run: refuse with ALPH_LOST.
 export const ALPH_ONCE_STRANGER: Word = 4;
 ```
 
+### `AlphOnceRow`
+
+```mettle
+export struct AlphOnceRow {
+  asker: Word;  // 0 while the row is free
+  floor: Word;
+  last: Word;
+  ref: Word[4];
+  out: Word[4];
+  busy: Word[4];
+}
+```
+
+one asker: the floor of its run and its last four jobs.
+
 ### `AlphOnce`
 
 ```mettle
 export struct AlphOnce {
-  asker: Word[8];
-  floor: Word[8];
-  last: Word[8];
-  ref: Word[32];
-  out: Word[32];
-  busy: Word[32];
+  rows: AlphOnceRow*;
+  room: Word;
   clock: Word;
 }
 ```
 
-eight askers, four jobs each. a ref is a run in the high bits and a number in
-the low twelve. the way must deliver no message twice.
+what one worker remembers. a ref is a run in the high bits and a number in the
+low twelve. the way must deliver no message twice.
+
+### `AlphOnce_forget__ptr`
+
+```mettle
+export fn AlphOnce_forget__ptr(o: AlphOnce*)
+```
+
+Call it as `o->forget()`, or `o.forget()` on a value.
+
+no asker is known after this.
 
 ### `AlphOnce_init__ptr`
 
 ```mettle
-export fn AlphOnce_init__ptr(o: AlphOnce*)
+export fn AlphOnce_init__ptr(o: AlphOnce*, rows: AlphOnceRow*, room: Word)
 ```
 
-Call it as `o->init()`, or `o.init()` on a value.
+Call it as `o->init(rows, room)`, or `o.init(rows, room)` on a value.
 
-no asker is known after this.
+rows holds room askers at once.
 
 ### `AlphOnce_hello__ptr`
 
@@ -1963,8 +1986,8 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: Word, h: Word) -> bool
 
 Call it as `o->hello(from, h)`, or `o.hello(from, h)` on a value.
 
-a fresh run of refs starts at h and that asker's jobs are forgotten. false
-when no row is free: say hello again.
+a fresh run of refs starts at h and that asker's jobs are forgotten. with every row taken it
+takes the row of the idle asker heard from longest ago. false when none is idle: say hello again.
 
 ### `AlphOnce_seen__ptr`
 
