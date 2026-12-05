@@ -133,6 +133,9 @@ export struct AlphPlace {
   unsent: AlphJob*;   // done, but the asker's mailbox was full
   nudged: Word;
   open: AlphJob*;     // sent to another machine and not yet answered
+  // jobs done at most once that wait for room at their worker or its hello, oldest first.
+  parked: AlphJob*;
+  parked_last: AlphJob*;
   far_refs: Word;
   // a far place: by kind, the actor on its machine that does it, 0 for none.
   workers: Word[16];
@@ -436,6 +439,8 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
     x->unsent = 0;
     x->nudged = 0;
     x->open = 0;
+    x->parked = 0;
+    x->parked_last = 0;
     x->far_refs = 0;
     x->looking = 0;
     x->limit = 0;
@@ -929,8 +934,57 @@ fn alph_place_shut_far(p: AlphPlaces*, x: AlphPlace*, kind: Word) {
   p->gate.leave(was);
 }
 
+fn alph_place_park(x: AlphPlace*, job: AlphJob*) {
+  job->next = 0;
+  if (x->parked == 0) {
+    x->parked = job;
+  } else {
+    x->parked_last->next = job;
+  }
+  x->parked_last = job;
+}
+
+// sends the jobs parked here that now have a ref, oldest first. the others stay parked.
+fn alph_place_unpark(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
+  var job: AlphJob* = x->parked;
+  x->parked = 0;
+  x->parked_last = 0;
+  while (job != 0) {
+    var after: AlphJob* = job->next;
+    var out: Word = ALPH_GONE;
+    if (job->kind < 16 && x->workers[job->kind] != 0) {
+      job->far_to = x->workers[job->kind];
+      job->far_ref = alph_place_once_ref(a, x, job);
+      out = ALPH_FULL;
+      if (job->far_ref != 0) {
+        job->began = alph_place_ns();
+        job->far_seen = x->answers;
+        job->far_asked = job->began;
+        job->far_resent = 0;
+        out = alph_place_send_once(p, a, job);
+      }
+    }
+    if (out == ALPH_OK) {
+      job->next = x->open;
+      x->open = job;
+    } else if (out == ALPH_FULL) {
+      alph_place_park(x, job);
+    } else if (out == ALPH_BIG) {
+      alph_place_too_big(x, job);
+      alph_place_elsewhere(a, p, x, job);
+    } else {
+      if (job->kind < 16 && x->workers[job->kind] != 0) {
+        alph_place_shut_far(p, x, job->kind);
+      }
+      alph_place_elsewhere(a, p, x, job);
+    }
+    job = after;
+  }
+  alph_place_look_later(a, p, x);
+}
+
 fn alph_place_look_later(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
-  if (p->time != 0 && x->looking == 0 && x->open != 0 &&
+  if (p->time != 0 && x->looking == 0 && (x->open != 0 || x->parked != 0) &&
       p->time->after(LOOK_MS, a->pid, ALPH_LOOK, 0) > 0) {
     x->looking = 1;
   }
@@ -1105,6 +1159,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
           alph_place_lose(p, x, job);
           alph_place_lose_all(p, x, m->from);
           x->once_known[kind] = 0;
+          alph_place_unpark(a, p, x);
           alph_place_answer(a, x);
           return 0;
         }
@@ -1256,13 +1311,9 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
     job->far_resent = 0;
     var ask: AlphMsg = { tag: ALPH_WORK, from: a->pid, arg: job->in, ref: job->far_ref };
     var out: Word = ALPH_GONE;
-    if (job->far_to != 0 && k->once != 0) {
-      job->far_ref = alph_place_once_ref(a, x, job);
-      out = ALPH_FULL;
-      if (job->far_ref != 0) {
-        out = alph_place_send_once(p, a, job);
-      }
-    } else if (job->far_to != 0) {
+    // a job done at most once is parked, and sent at the end of this handler if there is room
+    var parked: bool = job->far_to != 0 && k->once != 0;
+    if (job->far_to != 0 && !parked) {
       if (job->count > 0 && p->link != 0) {
         var with: Word = ALPH_WORK_BYTES;
         if (job->count > ALPH_PARCEL_BYTES) {
@@ -1274,7 +1325,9 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         out = a->node->put(job->far_to, &ask);
       }
     }
-    if (out == ALPH_OK) {
+    if (parked) {
+      alph_place_park(x, job);
+    } else if (out == ALPH_OK) {
       job->next = x->open;
       x->open = job;
       alph_place_look_later(a, p, x);
@@ -1328,6 +1381,9 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
     }
     job->next = x->unsent;
     x->unsent = job;
+  }
+  if (x->parked != 0) {
+    alph_place_unpark(a, p, x);
   }
   alph_place_answer(a, x);
   return 0;

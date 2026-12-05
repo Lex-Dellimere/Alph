@@ -349,7 +349,7 @@ g_board.share_once(MOVE, &move, &g_moves);  // g_moves is an AlphBoardOnce
 - the same worker is sent a job again, and it answers from memory without doing it again.
 - when the worker is lost or restarted, the job comes back with `job->status == ALPH_LOST`: it may or may not have been done. a batch counts these in `b->lost` and does not hand them out again.
 - a restarted board must not reuse a job number. its port gives a fresh one with `alph_board_fresh`.
-- such a job carries a word and gives a word back. at most four are out to one worker.
+- such a job carries a word and gives a word back. at most four are out to one worker, and the rest wait in order at the place.
 - a board asks for such work with one `AlphBoardAsks` per kind, used by one actor. `tick(a)` sends again what has no answer: call it from a timer a few times a second, no more often than four times what a job takes. `took(a, m)` returns how many jobs the message ended, each as `ALPH_OK`, `ALPH_LOST` or the worker's refusal (not done).
 
 ### interrupts as messages

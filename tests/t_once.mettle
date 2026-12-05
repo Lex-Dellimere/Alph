@@ -42,6 +42,7 @@ var g_reboot: int32 = 0;  // the worker forgets everything at its next message
 var g_reboots: Word = 0;
 var g_strangers: Word = 0;
 var g_again: Word = 0;
+var g_unsent: Word = 0;
 var g_seed: uint32 = 12345;
 var g_failures: int32 = 0;
 
@@ -122,6 +123,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       g_lost = g_lost + 1;
     } else {
       g_state[id] = 0;  // not sent: asked for again below
+      g_unsent = g_unsent + 1;
     }
     job->kind = -1;
   }
@@ -270,13 +272,15 @@ fn main() -> int32 {
   expect(g_reboots > 0 && g_ended > 0,
          "the worker was restarted and the asker told it ended ({g_reboots} and {g_ended} times)");
   expect(g_again > 0, "jobs sent again were answered from memory ({g_again})");
+  expect(g_unsent < JOBS,
+         "a job with no room at its worker waits at the place, not bounced back ({g_unsent})");
   if (g_failures != 0) {
     return 1;
   }
   println("once ok: {JOBS} jobs over a way that loses a fifth, " +
           "{g_reboots} restarts of the worker and {g_ended} false ends: " +
           "{g_answered} done once and answered, {g_lost} told lost ({lost_done} of them done), " +
-          "{g_again} answered from memory, none done twice");
+          "{g_again} answered from memory, none done twice, {g_unsent} given back unsent");
   return 0;
 }
 

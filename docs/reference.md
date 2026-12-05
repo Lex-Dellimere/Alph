@@ -1478,6 +1478,9 @@ export struct AlphPlace {
   unsent: AlphJob*;   // done, but the asker's mailbox was full
   nudged: Word;
   open: AlphJob*;     // sent to another machine and not yet answered
+  // jobs done at most once that wait for room at their worker or its hello, oldest first.
+  parked: AlphJob*;
+  parked_last: AlphJob*;
   far_refs: Word;
   // a far place: by kind, the actor on its machine that does it, 0 for none.
   workers: Word[16];
