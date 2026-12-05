@@ -4,6 +4,7 @@ import "port/sys";
 
 const AF_INET: int64 = 2;
 const SOCK_DGRAM: int64 = 2;
+const SOCK_CLOEXEC: int64 = 524288;
 const SOL_SOCKET: int64 = 1;
 const SO_RCVTIMEO: int64 = 20;
 const SO_REUSEADDR: int64 = 2;
@@ -37,7 +38,7 @@ fn alph_wire_address(out: uint8*, ip: uint32, port: int64) {
 export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool {
   var address: uint8[16];
   var wait: int64[2];
-  w->fd = syscall(ALPH_NR_SOCKET, AF_INET, SOCK_DGRAM, 0);
+  w->fd = syscall(ALPH_NR_SOCKET, AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
   if (w->fd < 0) {
     return false;
   }
@@ -58,7 +59,7 @@ export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool 
 export fn AlphWire_open_shared__ptr(w: AlphWire*, port: int64) -> bool {
   var address: uint8[16];
   var one: int32 = 1;
-  w->fd = syscall(ALPH_NR_SOCKET, AF_INET, SOCK_DGRAM, 0);
+  w->fd = syscall(ALPH_NR_SOCKET, AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
   if (w->fd < 0) {
     return false;
   }

@@ -1,6 +1,7 @@
 // a relay passes mail between the link and a board on a serial line, both ways.
 
 import "std/thread";
+import "port/cpu";
 import "port/port";
 import "port/sys";
 import "port/alarm";
@@ -131,5 +132,5 @@ export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, co
   link->beyond_ctx = 0;
   t->open(&link->cores->cores[0].node, first, count);
   g_relay_count = g_relay_count + 1;
-  CreateThread(0, 0, &alph_relay_main, (cstring)r, 0, 0);
+  alph_thread(&alph_relay_main, (cstring)r);
 }

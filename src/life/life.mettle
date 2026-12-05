@@ -68,25 +68,29 @@ fn alph_life_owe(l: AlphLife*, w: AlphWatch*, reason: Word) {
   l->owed = l->owed + 1;
 }
 
-// tells a watcher. false when its mailbox is full.
-fn alph_life_tell(l: AlphLife*, w: AlphWatch*) -> bool {
+// tells a watcher through node via. false when its mailbox is full.
+fn alph_life_tell(w: AlphWatch*, via: AlphNode*) -> bool {
   var m: AlphMsg = { tag: ALPH_ENDED, from: w->target, arg: w->reason, ref: w->ref };
-  return l->cores->cores[0].node.put(w->watcher, &m) != ALPH_FULL;
+  return via->put(w->watcher, &m) != ALPH_FULL;
 }
 
-// tells every watcher owed word because its mailbox was full. alph calls it whenever something ends
-// or is watched. nothing calls it when a mailbox empties, so a program that fills them calls it.
-export fn AlphLife_settle__ptr(l: AlphLife*) {
+fn alph_life_settle_via(l: AlphLife*, via: AlphNode*) {
   var was: int32 = l->gate.enter();
   var i: Word = 0;
   while (l->owed != 0 && i < l->watch_room) {
     var w: AlphWatch* = &l->watches[i];
-    if (w->ref != 0 && w->owed != 0 && alph_life_tell(l, w)) {
+    if (w->ref != 0 && w->owed != 0 && alph_life_tell(w, via)) {
       alph_life_drop(l, w);
     }
     i = i + 1;
   }
   l->gate.leave(was);
+}
+
+// tells every watcher owed word because its mailbox was full. alph calls it whenever something ends
+// or is watched. nothing calls it when a mailbox empties, so a program that fills them calls it.
+export fn AlphLife_settle__ptr(l: AlphLife*) {
+  alph_life_settle_via(l, &l->cores->cores[0].node);
 }
 
 fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
@@ -100,7 +104,7 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
     var owed: bool = l->owed != 0;
     l->gate.leave(was);
     if (owed) {
-      l->settle();
+      alph_life_settle_via(l, n);
     }
     return 0;
   }
@@ -139,7 +143,8 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
   if (kept != 0) {
     reset(a->state);
   } else {
-    l->settle();
+    // through the ended actor's own node, so the news goes after its last letters in a lane
+    alph_life_settle_via(l, n);
   }
   return kept;
 }

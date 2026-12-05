@@ -1,4 +1,5 @@
-// poll: an echo server and 20 clients over TCP, with closed peers, bad descriptors and full ears.
+// poll: an echo server and 20 clients over TCP, with closed peers, bad descriptors, full ears and
+// the descriptors of an actor that failed.
 
 import "std/io";
 import "port/net";
@@ -168,6 +169,13 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   return ALPH_END;
 }
 
+// fails on an index past its end when told to.
+fn fragile(a: AlphActor*, m: AlphMsg*) -> Word {
+  var few: Word[2];
+  few[m->arg] = 1;
+  return few[0];
+}
+
 fn main() -> int32 {
   var listening: int64 = -1;
   g_port = 9000 + syscall(ALPH_NR_GETPID) % 900;
@@ -237,19 +245,32 @@ fn main() -> int32 {
   expect(broke, "writing to a connection the other side closed is refused, and the process lives");
   alph_close(lost);
 
-  var pipes: int64[2];
+  // a handler that fails has the descriptors it was to be told about closed.
+  var pair: int32[2];
+  syscall(ALPH_NR_PIPE2, (int64)&pair[0], 0);
+  var weak: Word = g_cores.spawn_on(0, &fragile, 0);
+  expect(g_poll.want((int64)pair[0], ALPH_READ, weak, READY) == ALPH_OK, "a pipe is asked about");
+  g_cores.send(weak, GO, 5);
+  g_core[0].node.turn();
+  expect(syscall(ALPH_NR_FCNTL, (int64)pair[0], 1, 0) == -9,
+         "the actor it was for failed, and the pipe was closed with it");
+  alph_close((int64)pair[1]);
+
   var extra: int64[94];
   var taken: Word = 0;
   for i in 0..47 {
-    syscall(ALPH_NR_PIPE2, (int64)&pipes[0], 0);
-    extra[i * 2] = pipes[0];
-    extra[i * 2 + 1] = pipes[1];
-    if (g_poll.want(pipes[0], ALPH_READ, 1, READY) == ALPH_OK) {
+    syscall(ALPH_NR_PIPE2, (int64)&pair[0], 0);
+    extra[i * 2] = (int64)pair[0];
+    extra[i * 2 + 1] = (int64)pair[1];
+    if (g_poll.want(extra[i * 2], ALPH_READ, 1, READY) == ALPH_OK) {
       taken = taken + 1;
     }
   }
   expect(taken == 47, "the ears fill up ({taken} more)");
-  syscall(ALPH_NR_PIPE2, (int64)&pipes[0], 0);
+  var pipes: int64[2];
+  syscall(ALPH_NR_PIPE2, (int64)&pair[0], 0);
+  pipes[0] = (int64)pair[0];
+  pipes[1] = (int64)pair[1];
   expect(g_poll.want(pipes[0], ALPH_READ, 1, READY) == ALPH_FULL, "one more is refused");
   g_poll.forget(extra[0]);
   expect(g_poll.want(pipes[0], ALPH_READ, 1, READY) == ALPH_OK, "until one is forgotten");

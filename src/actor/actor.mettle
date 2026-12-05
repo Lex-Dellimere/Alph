@@ -35,6 +35,13 @@ export struct AlphActor {
   count: Word;
 }
 
+// a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
+// the actor, the reason and of, before on_end's hook decides whether the actor goes on.
+export struct AlphClear {
+  clear: fn(AlphNode*, AlphActor*, Word, rawptr) -> void;
+  of: rawptr;
+}
+
 // a node: the actors of one place.
 export struct AlphNode {
   gate: AlphGate;
@@ -53,14 +60,22 @@ export struct AlphNode {
   world: rawptr;
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
   life: rawptr;
-  clear: fn(AlphNode*, AlphActor*) -> void;
-  clearer: rawptr;
+  clears: AlphClear[2];
+  heaps: rawptr;  // the heaps of its slots, when src/heap gave them
   guard: AlphGuard;
   running: AlphActor*;
   // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
+}
+
+fn alph_cleared(n: AlphNode*, a: AlphActor*, why: Word) {
+  for i in 0..2 {
+    if (n->clears[i].clear != 0) {
+      n->clears[i].clear(n, a, why, n->clears[i].of);
+    }
+  }
 }
 
 // puts a slot at the back of the free list, so its pids are reused last.
@@ -92,8 +107,9 @@ export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor*, slots: Word, mail
   n->world = 0;
   n->ended = 0;
   n->life = 0;
-  n->clear = 0;
-  n->clearer = 0;
+  n->clears[0].clear = 0;
+  n->clears[1].clear = 0;
+  n->heaps = 0;
   n->held = 0;
   if (ALPH_ON_RUN != 0) {
     n->seen = 0;
@@ -130,12 +146,31 @@ export fn AlphNode_on_end__ptr(n: AlphNode*, ended: fn(AlphNode*, AlphActor*, Wo
   n->life = life;
 }
 
-// calls clear on the actor's thread when its handler fails or ends it, before on_end's hook decides
-// whether it goes on: a layer that holds something for each actor gives it back there.
-export fn AlphNode_on_clear__ptr(n: AlphNode*, clear: fn(AlphNode*, AlphActor*) -> void,
-                                 clearer: rawptr) {
-  n->clear = clear;
-  n->clearer = clearer;
+// adds a hook for actors that fail or end: a layer that holds something for each actor gives it
+// back there. a node takes two. false when it has both.
+export fn AlphNode_on_clear__ptr(
+  n: AlphNode*,
+  clear: fn(AlphNode*, AlphActor*, Word, rawptr) -> void,
+  of: rawptr
+) -> bool {
+  for i in 0..2 {
+    if (n->clears[i].clear == 0) {
+      n->clears[i].of = of;
+      n->clears[i].clear = clear;
+      return true;
+    }
+  }
+  return false;
+}
+
+// takes a hook away, once nothing it holds is used.
+export fn AlphNode_off_clear__ptr(n: AlphNode*, of: rawptr) {
+  for i in 0..2 {
+    if (n->clears[i].of == of) {
+      n->clears[i].clear = 0;
+      n->clears[i].of = 0;
+    }
+  }
 }
 
 // calls seen with each message right before its handler runs, on the node's own thread. seen must
@@ -422,8 +457,8 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
       end = ALPH_CRASHED;
     }
     n->guard.disarm();
-    if (end != 0 && home->clear != 0) {
-      home->clear(home, a);
+    if (end != 0) {
+      alph_cleared(home, a, end);
     }
     if (end != 0 && home->ended != 0 && home->ended(home, a, end) != 0) {
       end = 0;
@@ -553,8 +588,8 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
         end = ALPH_CRASHED;
       }
       n->guard.disarm();
-      if (end != 0 && n->clear != 0) {
-        n->clear(n, a);
+      if (end != 0) {
+        alph_cleared(n, a, end);
       }
       if (end != 0 && n->ended != 0 && n->ended(n, a, end) != 0) {
         end = 0;

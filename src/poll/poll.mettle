@@ -2,6 +2,7 @@
 // linux). handlers never wait: they read and write what can be done at once.
 
 import "std/thread";
+import "port/cpu";
 import "port/port";
 import "port/sys";
 import "alph/actor/actor";
@@ -24,6 +25,8 @@ const EPOLLONESHOT: uint32 = 1073741824;
 const EPOLLET: uint32 = 2147483648;
 const ROUSER: uint32 = 4294967295;  // the slot that stands for the rouser
 const EFD_NONBLOCK: int64 = 2048;
+const EFD_CLOEXEC: int64 = 524288;
+const EPOLL_CLOEXEC: int64 = 524288;
 const EEXIST: int64 = -17;
 const ENOENT: int64 = -2;
 
@@ -84,11 +87,30 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
   }
   e->owed = 0;
   if (out == ALPH_GONE) {
-    // its actor ended without forgetting it.
+    // its actor ended without forgetting it: the descriptor was that actor's.
     syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0);
+    syscall(ALPH_NR_CLOSE, e->fd);
     alph_poll_free(p, e);
   }
   return true;
+}
+
+// an actor of the poll's node failed: the descriptors it was to be told about are closed.
+fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
+  var p: AlphPoll* = (AlphPoll*)of;
+  if (why == ALPH_END || p->stopping != 0) {
+    return;
+  }
+  var was: int32 = p->gate.enter();
+  for i in 0..p->born {
+    var e: AlphEar* = &p->ears[i];
+    if (e->fd >= 0 && e->to == a->pid) {
+      syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0);
+      syscall(ALPH_NR_CLOSE, e->fd);
+      alph_poll_free(p, e);
+    }
+  }
+  p->gate.leave(was);
 }
 
 // called inside the gate.
@@ -259,12 +281,13 @@ export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   p->rouser = -1;
   p->got = 0;
   p->look = 0;
-  p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, 0);
+  p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, EPOLL_CLOEXEC);
   if (p->epoll < 0) {
     p->epoll = -1;
     return ALPH_GONE;
   }
-  p->thread = CreateThread(0, 0, &alph_poll_main, (cstring)p, 0, 0);
+  p->thread = alph_thread(&alph_poll_main, (cstring)p);
+  node->on_clear(&alph_poll_cleared, (rawptr)p);
   return ALPH_OK;
 }
 
@@ -286,8 +309,8 @@ export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   p->own = 1;
   p->got = 0;
   p->look = 0;
-  p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, 0);
-  p->rouser = syscall(ALPH_NR_EVENTFD2, 0, EFD_NONBLOCK);
+  p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, EPOLL_CLOEXEC);
+  p->rouser = syscall(ALPH_NR_EVENTFD2, 0, EFD_NONBLOCK | EFD_CLOEXEC);
   if (p->epoll < 0 || p->rouser < 0) {
     p->epoll = -1;
     return ALPH_GONE;
@@ -303,11 +326,12 @@ export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   node->gate.napper = (rawptr)p;
   node->gate.rouse = &alph_poll_rouse;
   node->gate.nap = &alph_poll_nap;
+  node->on_clear(&alph_poll_cleared, (rawptr)p);
   return ALPH_OK;
 }
 
-// asks for one message when fd is ready for reading, writing or both (what), with fd in arg and the
-// ready bits in ref. ALPH_FULL when every ear is in use, ALPH_GONE when the kernel refuses fd.
+// asks for one message when fd is ready for reading, writing or both (what): fd in arg, the ready
+// bits in ref. ALPH_FULL: no ear is free. ALPH_GONE: the kernel refuses fd. fd is then to's.
 export fn AlphPoll_want__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word) -> Word {
   return alph_poll_ask(p, fd, what, to, tag, EPOLLONESHOT);
 }
@@ -404,6 +428,7 @@ export fn AlphPoll_stop__ptr(p: AlphPoll*) {
     return;
   }
   p->stopping = 1;
+  p->node->off_clear((rawptr)p);
   if (p->own == 0) {
     thread_join_infinite(p->thread);
     thread_close(p->thread);

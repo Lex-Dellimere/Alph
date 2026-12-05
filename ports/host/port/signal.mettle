@@ -10,8 +10,8 @@ const SIG_BLOCK: int64 = 0;
 const SFD_NONBLOCK: int64 = 2048;
 const SFD_CLOEXEC: int64 = 524288;
 
-// mask has bit n for signal n. call it before the cores run, since their
-// threads inherit the block. returns the descriptor or -errno.
+// mask has bit n for signal n. threads started after it, and alph's own at any time, leave
+// these signals to the descriptor. returns the descriptor or -errno.
 export fn alph_signal_fd(mask: int64) -> int64 {
   var set: int64 = mask >> 1;
   var done: int64 = syscall(ALPH_NR_RT_SIGPROCMASK, SIG_BLOCK, (int64)&set, 0, 8);

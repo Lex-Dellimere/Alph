@@ -2,6 +2,7 @@
 // serial port or a tcp connection.
 
 import "std/thread";
+import "port/cpu";
 import "port/sys";
 import "port/port";
 
@@ -108,7 +109,7 @@ export fn alph_line_start(take: fn(rawptr, int32) -> void, ctx: rawptr) {
   l->take = take;
   if (l->started == 0) {
     l->started = 1;
-    CreateThread(0, 0, &alph_line_main, (cstring)l, 0, 0);
+    alph_thread(&alph_line_main, (cstring)l);
   }
 }
 

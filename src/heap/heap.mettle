@@ -38,7 +38,7 @@ export struct AlphHeaps {
 // slot.
 fn alph_heap_of(a: AlphActor*) -> AlphHeap* {
   var index: Word = (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  return &((AlphHeap*)a->node->clearer)[index];
+  return &((AlphHeap*)a->node->heaps)[index];
 }
 
 fn alph_heap_empty(heap: AlphHeap*) {
@@ -53,7 +53,7 @@ fn alph_heap_empty(heap: AlphHeap*) {
 }
 
 // gives an actor's pages back. on the actor's thread, as its handler fails or ends it.
-fn alph_heaps_clear(n: AlphNode*, a: AlphActor*) {
+fn alph_heaps_clear(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
   var heap: AlphHeap* = alph_heap_of(a);
   if (heap->first != NONE) {
     var h: AlphHeaps* = heap->pool;
@@ -100,8 +100,8 @@ export fn AlphHeaps_init__ptr(h: AlphHeaps*, heaps: AlphHeap*, room: Word, memor
   }
 }
 
-// gives each actor slot of n a heap of its own. false when too few heaps are left. call it before
-// n runs.
+// gives each actor slot of n a heap of its own. false when too few heaps are left or n has both its
+// clear hooks taken. call it before n runs.
 export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool {
   if (h->used + n->slots > h->room) {
     return false;
@@ -111,8 +111,11 @@ export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool {
     mine[i].pool = h;
     alph_heap_empty(&mine[i]);
   }
+  if (!n->on_clear(&alph_heaps_clear, (rawptr)mine)) {
+    return false;
+  }
   h->used = h->used + n->slots;
-  n->on_clear(&alph_heaps_clear, (rawptr)mine);
+  n->heaps = (rawptr)mine;
   return true;
 }
 

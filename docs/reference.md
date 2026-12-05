@@ -796,6 +796,18 @@ export struct AlphActor {
 
 an actor: a state, a handler and a mailbox.
 
+### `AlphClear`
+
+```mettle
+export struct AlphClear {
+  clear: fn(AlphNode*, AlphActor*, Word, rawptr) -> void;
+  of: rawptr;
+}
+```
+
+a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
+the actor, the reason and of, before on_end's hook decides whether the actor goes on.
+
 ### `AlphNode`
 
 ```mettle
@@ -816,8 +828,8 @@ export struct AlphNode {
   world: rawptr;
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
   life: rawptr;
-  clear: fn(AlphNode*, AlphActor*) -> void;
-  clearer: rawptr;
+  clears: AlphClear[2];
+  heaps: rawptr;  // the heaps of its slots, when src/heap gave them
   guard: AlphGuard;
   running: AlphActor*;
   // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
@@ -867,14 +879,27 @@ is gone. if ended returns non-zero the actor is not ended: it keeps its pid and 
 ### `AlphNode_on_clear__ptr`
 
 ```mettle
-export fn AlphNode_on_clear__ptr(n: AlphNode*, clear: fn(AlphNode*, AlphActor*) -> void,
-                                 clearer: rawptr)
+export fn AlphNode_on_clear__ptr(
+  n: AlphNode*,
+  clear: fn(AlphNode*, AlphActor*, Word, rawptr) -> void,
+  of: rawptr
+) -> bool
 ```
 
-Call it as `n->on_clear(clear, clearer)`, or `n.on_clear(clear, clearer)` on a value.
+Call it as `n->on_clear(clear, of)`, or `n.on_clear(clear, of)` on a value.
 
-calls clear on the actor's thread when its handler fails or ends it, before on_end's hook decides
-whether it goes on: a layer that holds something for each actor gives it back there.
+adds a hook for actors that fail or end: a layer that holds something for each actor gives it
+back there. a node takes two. false when it has both.
+
+### `AlphNode_off_clear__ptr`
+
+```mettle
+export fn AlphNode_off_clear__ptr(n: AlphNode*, of: rawptr)
+```
+
+Call it as `n->off_clear(of)`, or `n.off_clear(of)` on a value.
+
+takes a hook away, once nothing it holds is used.
 
 ### `AlphNode_on_run__ptr`
 
@@ -2258,8 +2283,8 @@ export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool
 
 Call it as `h->add(n)`, or `h.add(n)` on a value.
 
-gives each actor slot of n a heap of its own. false when too few heaps are left. call it before
-n runs.
+gives each actor slot of n a heap of its own. false when too few heaps are left or n has both its
+clear hooks taken. call it before n runs.
 
 ### `AlphHeaps_alloc__ptr`
 
@@ -3411,8 +3436,8 @@ export fn AlphPoll_want__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag:
 
 Call it as `p->want(fd, what, to, tag)`, or `p.want(fd, what, to, tag)` on a value.
 
-asks for one message when fd is ready for reading, writing or both (what), with fd in arg and the
-ready bits in ref. ALPH_FULL when every ear is in use, ALPH_GONE when the kernel refuses fd.
+asks for one message when fd is ready for reading, writing or both (what): fd in arg, the ready
+bits in ref. ALPH_FULL: no ear is free. ALPH_GONE: the kernel refuses fd. fd is then to's.
 
 ### `AlphPoll_hear__ptr`
 
@@ -3551,8 +3576,8 @@ export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: ui
 
 Call it as `f->read(a, fd, bytes, count, at, tag)`, or `f.read(a, fd, bytes, count, at, tag)` on a value.
 
-a read the page cache can serve, with no other ask on fd queued, is done on the asking core and
-answered at once.
+a read the page cache can serve whole, with no other ask on fd queued, is done on the asking
+core and answered at once.
 
 ### `AlphFiles_write__ptr`
 
@@ -3618,6 +3643,12 @@ the connection failed or is not there
 export const ALPH_BROKEN: int64 = -2;
 ```
 
+this program has no descriptors or memory left: accept again once one is closed
+
+```mettle
+export const ALPH_NO_ROOM: int64 = -3;
+```
+
 ### `alph_tcp_listen`
 
 ```mettle
@@ -3650,7 +3681,8 @@ the port a socket is on, or ALPH_BROKEN.
 export fn alph_tcp_accept(listener: int64) -> int64
 ```
 
-returns the next waiting connection, ALPH_LATER when none is, or ALPH_BROKEN.
+returns the next waiting connection, ALPH_LATER when none is, ALPH_NO_ROOM, or ALPH_BROKEN.
+a connection reset before it was taken is passed over.
 
 ### `alph_tcp_connect`
 
@@ -3687,6 +3719,15 @@ export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64
 writes as much as fits. returns how many bytes were taken, which may be
 fewer than count, ALPH_LATER when none can be taken yet, or ALPH_BROKEN.
 
+### `alph_quiet_pipes`
+
+```mettle
+export fn alph_quiet_pipes()
+```
+
+a write to a pipe whose reader has gone then fails with ALPH_BROKEN, where it would end the
+process. programs started by port/proc get the signal back.
+
 ### `alph_close`
 
 ```mettle
@@ -3697,13 +3738,43 @@ closes a descriptor.
 
 ## port/proc (host port)
 
-other programs: start one and get a descriptor that is ready for reading when
-it has ended.
+other programs: start one with its own words, environment, folder and pipes, and get a
+descriptor that is ready for reading when it has ended.
 
 ```mettle
 export const ALPH_RUNNING: int64 = -1;  // the program has not ended yet
 export const ALPH_NO_PROGRAM: int64 = -2;  // the program could not be started
 ```
+
+a result of ALPH_KILLED + n: signal n ended the program
+
+```mettle
+export const ALPH_KILLED: int64 = 256;
+```
+
+```mettle
+export const ALPH_PROC_SAME: int64 = -1;  // the program shares this one's descriptor
+export const ALPH_PROC_PIPE: int64 = -2;  // a pipe, whose other end is in ends after the start
+export const ALPH_PROC_NULL: int64 = -3;  // /dev/null
+```
+
+### `AlphProc`
+
+```mettle
+export struct AlphProc {
+  argv: cstring*;  // ends in 0. a first word without a slash is looked for along PATH
+  envp: cstring*;  // ends in 0, or 0 for what alph_proc_env was given
+  dir: cstring;    // where it starts, or 0 for here
+  io: int64[3];    // its 0, 1 and 2: a descriptor or ALPH_PROC_SAME, ALPH_PROC_PIPE, ALPH_PROC_NULL
+  group: bool;     // a process group of its own, which alph_proc_kill stops whole
+  pid: int64;
+  ended: int64;
+  ends: int64[3];  // nonblocking: write the first, read the others
+}
+```
+
+a program to start. after alph_proc_run, ends holds this program's end of each pipe (-1 for
+the rest), and ended a descriptor ready for reading once the program has ended.
 
 ### `alph_proc_env`
 
@@ -3713,6 +3784,41 @@ export fn alph_proc_env(envp: cstring*)
 
 the environment programs are started with: what main was given, as
 argv + argc + 1. without it they get only a PATH.
+
+### `AlphProc_init__ptr`
+
+```mettle
+export fn AlphProc_init__ptr(p: AlphProc*, argv: cstring*)
+```
+
+Call it as `p->init(argv)`, or `p.init(argv)` on a value.
+
+a program with this one's descriptors, environment and folder.
+
+### `alph_proc_run`
+
+```mettle
+export fn alph_proc_run(p: AlphProc*) -> int64
+```
+
+starts p. returns 0, or ALPH_NO_PROGRAM when a pipe, the process or the program could not be
+had, which also covers a program not found and a folder that is not there.
+
+### `alph_proc_kill`
+
+```mettle
+export fn alph_proc_kill(p: AlphProc*, signal: int64) -> int64
+```
+
+sends a signal to the program, or to its whole group when it has one. returns 0 or -errno.
+
+### `alph_proc_close`
+
+```mettle
+export fn alph_proc_close(p: AlphProc*)
+```
+
+closes the descriptors alph_proc_run gave, ended and the pipe ends.
 
 ### `alph_proc_start`
 
@@ -3729,7 +3835,7 @@ program has ended, or ALPH_NO_PROGRAM. the caller closes it after reading the re
 export fn alph_proc_result(fd: int64) -> int64
 ```
 
-the exit status (0 to 255), or 128 plus the signal. ALPH_RUNNING while it
+the exit status (0 to 255), or ALPH_KILLED plus the signal. ALPH_RUNNING while it
 runs. call it once per program: after it the system forgets the program.
 
 ### `alph_proc_wait`
@@ -3757,8 +3863,8 @@ export const ALPH_SIGTERM: Word = 15;
 export fn alph_signal_fd(mask: int64) -> int64
 ```
 
-mask has bit n for signal n. call it before the cores run, since their
-threads inherit the block. returns the descriptor or -errno.
+mask has bit n for signal n. threads started after it, and alph's own at any time, leave
+these signals to the descriptor. returns the descriptor or -errno.
 
 ### `alph_signal_next`
 

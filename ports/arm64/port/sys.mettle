@@ -43,7 +43,14 @@ export const ALPH_NR_EVENTFD2: int64 = 19;
 export const ALPH_NR_EPOLL_CREATE1: int64 = 20;
 export const ALPH_NR_PIPE2: int64 = 59;
 export const ALPH_NR_PIDFD_OPEN: int64 = 434;
+export const ALPH_NR_RT_SIGACTION: int64 = 134;
+export const ALPH_NR_DUP3: int64 = 24;
+export const ALPH_NR_CHDIR: int64 = 49;
+export const ALPH_NR_SETPGID: int64 = 154;
+export const ALPH_NR_PIDFD_SEND_SIGNAL: int64 = 424;
+export const ALPH_NR_CLONE3: int64 = 435;
 
+const O_CLOEXEC: int64 = 524288;
 const NR_OPENAT: int64 = 56;
 const NR_CLONE: int64 = 220;
 const NR_UNLINKAT: int64 = 35;
@@ -60,9 +67,9 @@ export struct AlphEpollEvent {
   turn: uint32;
 }
 
-// returns the descriptor or -errno.
+// returns the descriptor, closed in programs this one starts, or -errno.
 export fn alph_sys_open(path: cstring, flags: int64, mode: int64) -> int64 {
-  return syscall(NR_OPENAT, AT_FDCWD, (int64)path, flags, mode);
+  return syscall(NR_OPENAT, AT_FDCWD, (int64)path, flags | O_CLOEXEC, mode);
 }
 
 // returns 0 in the copy, its pid in the caller, or -errno.

@@ -1,8 +1,10 @@
 // lives: a watcher is told how a watched actor ends, and a lost machine ends its watched actors.
+// with lanes, the news comes after the actor's last letters.
 
 import "std/io";
 import "alph/actor/actor";
 import "alph/cores/cores";
+import "alph/cores/lanes";
 import "alph/life/life";
 
 const NOTE: Word = 1;
@@ -91,6 +93,66 @@ fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
     a->cores()->stop();
   }
   return 0;
+}
+
+const RESULT: Word = 5;
+const ROUNDS: Word = 200;
+
+var g_laned: AlphCores;
+var g_laned_core: AlphCore[3];
+var g_laned_actors: AlphActor[24];
+var g_laned_mail: AlphMsg[192];
+var g_lanes: AlphLane[9];
+var g_letters: AlphLetter[576];
+var g_laned_life: AlphLife;
+var g_laned_watches: AlphWatch[8];
+var g_laned_keeps: AlphKeep[2];
+var g_result: bool = false;
+var g_early: Word = 0;
+var g_rounds: Word = 0;
+
+// sends its one letter through the lane to the watcher, then ends.
+fn last_word(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->send((Word)(int64)a->state, RESULT, 0);
+  return ALPH_END;
+}
+
+fn round(a: AlphActor*) {
+  g_result = false;
+  var w: Word = g_laned.spawn_on(1, &last_word, (rawptr)(int64)a->pid);
+  g_laned_life.watch(a->pid, w);
+  a->send(w, NOTE, 0);
+}
+
+fn waits(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == RESULT) {
+    g_result = true;
+  } else if (m->tag == ALPH_ENDED) {
+    if (!g_result) {
+      g_early = g_early + 1;
+    }
+    g_rounds = g_rounds + 1;
+    if (g_rounds == ROUNDS) {
+      a->cores()->stop();
+      return 0;
+    }
+    round(a);
+  } else {
+    round(a);
+  }
+  return 0;
+}
+
+fn in_lanes() {
+  g_laned.init(&g_laned_core[0], 3, &g_laned_actors[0], 8, &g_laned_mail[0], 8);
+  g_laned.lanes(&g_lanes[0], &g_letters[0], 64);
+  g_laned_life.init(&g_laned, &g_laned_watches[0], 8, &g_laned_keeps[0], 2);
+  var w: Word = g_laned.spawn_on(2, &waits, 0);
+  g_laned.send(w, NOTE, 0);
+  g_laned.run();
+  expect(g_rounds == ROUNDS && g_early == 0,
+         "through lanes an actor's end is told after its last letter " +
+         "({g_early} of {g_rounds} early)");
 }
 
 fn main() -> int32 {
@@ -230,6 +292,7 @@ fn main() -> int32 {
   expect(p.ended == crashes + 1 && p.from == remote && p.reason == ALPH_LOST,
          "a lost machine ends the actors watched on it");
 
+  in_lanes();
   if (g_failures != 0) {
     return 1;
   }

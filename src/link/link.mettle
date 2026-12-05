@@ -2,6 +2,7 @@
 // again until it has them, so they arrive once and in order.
 
 import "std/thread";
+import "port/cpu";
 import "port/port";
 import "port/sys";
 import "port/clock";
@@ -2103,7 +2104,7 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
     g->unsent_at = &l->unsent_at;
     g->send = &alph_link_pass;
   }
-  l->thread = CreateThread(0, 0, &alph_link_main, (cstring)l, 0, 0);
+  l->thread = alph_thread(&alph_link_main, (cstring)l);
   return ALPH_OK;
 }
 

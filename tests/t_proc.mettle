@@ -1,4 +1,5 @@
-// host programs run through the proc port: exit status, signals, missing programs, many at once.
+// host programs run through the proc port: exit status, signals, missing programs, many at once,
+// words, pipes, folders, environments, groups and descriptors kept from them.
 
 import "std/io";
 import "port/net";
@@ -66,6 +67,158 @@ fn runner(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// reads what a program wrote to a pipe once it has ended, up to room - 1 bytes, ending it with 0.
+fn drain(fd: int64, into: uint8*, room: int64) -> int64 {
+  var got: int64 = 0;
+  while (got < room - 1) {
+    var n: int64 = alph_read(fd, into + got, room - 1 - got);
+    if (n <= 0) {
+      break;
+    }
+    got = got + n;
+  }
+  into[got] = 0;
+  return got;
+}
+
+fn same(bytes: uint8*, text: cstring) -> bool {
+  var i: int64 = 0;
+  while (text[i] != 0) {
+    if (bytes[i] != (uint8)text[i]) {
+      return false;
+    }
+    i = i + 1;
+  }
+  return bytes[i] == 0;
+}
+
+// a program started with its own words, its own descriptors and a folder, waited for here.
+fn direct() {
+  var out: uint8[256];
+  var words: cstring[8];
+  var p: AlphProc;
+  words[0] = "echo";
+  words[1] = "two words";
+  words[2] = "three";
+  words[3] = 0;
+  p.init(&words[0]);
+  p.io[1] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0, "echo starts, found along PATH");
+  expect(alph_proc_wait(p.ended) == 0, "and ends well");
+  drain(p.ends[1], &out[0], 256);
+  expect(same(&out[0], "two words three\n"),
+         "its words reach it as they are, and its output here");
+  alph_proc_close(&p);
+
+  words[0] = "cat";
+  words[1] = 0;
+  p.init(&words[0]);
+  p.io[0] = ALPH_PROC_PIPE;
+  p.io[1] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0, "cat starts");
+  expect(alph_write(p.ends[0], (uint8*)"abc".chars, 3) == 3, "what is written reaches its input");
+  alph_close(p.ends[0]);
+  p.ends[0] = -1;
+  expect(alph_proc_wait(p.ended) == 0, "cat ends when its input closes");
+  drain(p.ends[1], &out[0], 256);
+  expect(same(&out[0], "abc"), "and gives back what it was given");
+  alph_proc_close(&p);
+
+  words[0] = "pwd";
+  p.init(&words[0]);
+  p.dir = "/tmp";
+  p.io[1] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0, "pwd runs in a folder given");
+  drain(p.ends[1], &out[0], 256);
+  expect(same(&out[0], "/tmp\n"), "and starts there");
+  alph_proc_close(&p);
+
+  var env: cstring[2];
+  env[0] = "ALPH_X=7";
+  env[1] = 0;
+  words[0] = "/bin/sh";
+  words[1] = "-c";
+  words[2] = "test \"$ALPH_X\" = 7 && test -z \"$HOME\"";
+  words[3] = 0;
+  p.init(&words[0]);
+  p.envp = &env[0];
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0,
+         "a program given an environment has that one alone");
+  alph_proc_close(&p);
+
+  words[0] = "no-such-program-anywhere";
+  words[1] = 0;
+  p.init(&words[0]);
+  expect(alph_proc_run(&p) == ALPH_NO_PROGRAM, "a program not found is not started");
+  words[0] = "true";
+  p.init(&words[0]);
+  p.dir = "/no/such/folder";
+  expect(alph_proc_run(&p) == ALPH_NO_PROGRAM, "nor one sent to a folder not there");
+
+  words[0] = "cat";
+  p.init(&words[0]);
+  p.io[0] = ALPH_PROC_NULL;
+  p.io[1] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0, "cat reads /dev/null and ends");
+  expect(drain(p.ends[1], &out[0], 256) == 0, "with nothing to say");
+  alph_proc_close(&p);
+
+  // this program's socket and poll stay its own: the child holds only 0, 1 and 2.
+  var listener: int64 = alph_tcp_listen_on(2130706433, 0, 4);  // 127.0.0.1
+  words[0] = "/bin/sh";
+  words[1] = "-c";
+  words[2] = "ls /proc/$$/fd | tr '\\n' ' '";
+  words[3] = 0;
+  p.init(&words[0]);
+  p.io[1] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0, "ls runs");
+  drain(p.ends[1], &out[0], 256);
+  expect(same(&out[0], "0 1 2 "), "a program holds none of this one's descriptors");
+  alph_proc_close(&p);
+  alph_close(listener);
+
+  words[0] = "/bin/sh";
+  words[1] = "-c";
+  words[2] = "exit 137";
+  words[3] = 0;
+  p.init(&words[0]);
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 137,
+         "an exit status of 137 is not taken for a kill");
+  alph_proc_close(&p);
+
+  // a group ends whole: the shell and the sleep it left running.
+  words[2] = "sleep 30 & sleep 30";
+  p.init(&words[0]);
+  p.group = true;
+  expect(alph_proc_run(&p) == 0, "a program in a group of its own starts");
+  var rest: int64[2];
+  rest[0] = 0;
+  rest[1] = 50000000;
+  syscall(ALPH_NR_NANOSLEEP, (int64)&rest[0], 0);
+  expect(alph_proc_kill(&p, 15) == 0, "its group is sent a signal");
+  expect(alph_proc_wait(p.ended) == ALPH_KILLED + 15, "the shell ends by it");
+  var left: Word = 1;
+  for i in 0..100 {
+    if (syscall(ALPH_NR_KILL, 0 - p.pid, 0) < 0) {
+      left = 0;
+      break;
+    }
+    syscall(ALPH_NR_NANOSLEEP, (int64)&rest[0], 0);
+  }
+  expect(left == 0, "and so does the sleep it left behind");
+  alph_proc_close(&p);
+
+  // a write to a program that has ended fails, where it would have ended this one.
+  words[0] = "true";
+  words[1] = 0;
+  p.init(&words[0]);
+  p.io[0] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0, "true runs");
+  expect(alph_write(p.ends[0], (uint8*)"late".chars, 4) == ALPH_BROKEN,
+         "a write to its closed input is ALPH_BROKEN");
+  alph_proc_close(&p);
+}
+
 fn main(argc: int32, argv: cstring*) -> int32 {
   var r: Runner;
   alph_proc_env(argv + argc + 1);
@@ -87,8 +240,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   expect(r.results[0] == 0, "a program that ends well gives 0 ({r.results[0]})");
   expect(r.results[1] == 3, "its exit status is its result ({r.results[1]})");
   expect(r.results[2] == 7, "also when it took a while ({r.results[2]})");
-  expect(r.results[3] == 128 + 9,
-         "one ended by a signal gives 128 plus the signal ({r.results[3]})");
+  expect(r.results[3] == ALPH_KILLED + 9,
+         "one ended by a signal gives ALPH_KILLED plus the signal ({r.results[3]})");
   expect(r.results[4] == 127, "a program that is not there gives 127 ({r.results[4]})");
   expect(r.results[5] == 0, "programs are given the environment this one has ({r.results[5]})");
   expect(r.early == 0, "no message came before its program had ended ({r.early})");
@@ -130,9 +283,11 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   expect(right == MANY, "twenty programs at once each give their own result ({right})");
 
   g_poll.stop();
+  direct();
   if (g_failures != 0) {
     return 1;
   }
-  println("proc ok: 26 programs run, each result its own");
+  println("proc ok: 35 programs run, each result its own, with words, pipes, folders, " +
+          "environments and groups");
   return 0;
 }

@@ -2,6 +2,7 @@
 // answer comes back as a message.
 
 import "std/thread";
+import "port/cpu";
 import "port/port";
 import "port/sys";
 import "alph/actor/actor";
@@ -140,15 +141,18 @@ fn alph_files_helper(arg: cstring) -> uint32 {
     var to: Word = q->to;
     var tag: Word = q->tag;
     var ref: Word = q->ref;
-    // done before the answer goes, so a read the answer leads to may be done on its core
+    var fd: int64 = q->fd;
     alph_files_enter(f);
-    if (q->fd >= 0) {
-      f->busy[q->fd & 63] = f->busy[q->fd & 63] - 1;
-    }
     q->next = f->free;
     f->free = i;
     alph_files_leave(f);
     alph_files_answer(f, to, tag, result, ref);
+    // lowered once the answer has gone, so no read on the asking core answers ahead of it
+    if (fd >= 0) {
+      alph_files_enter(f);
+      f->busy[fd & 63] = f->busy[fd & 63] - 1;
+      alph_files_leave(f);
+    }
   }
   return 0;
 }
@@ -181,7 +185,7 @@ export fn AlphFiles_init__ptr(f: AlphFiles*, cores: AlphCores*, asks: AlphFileAs
     f->helper[i].first = -1;
     f->helper[i].last = -1;
     f->helper[i].posted = 0;
-    f->helper[i].thread = CreateThread(0, 0, &alph_files_helper, (cstring)&f->helper[i], 0, 0);
+    f->helper[i].thread = alph_thread(&alph_files_helper, (cstring)&f->helper[i]);
   }
 }
 
@@ -278,8 +282,8 @@ export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Wor
   return alph_files_post(f, q);
 }
 
-// a read the page cache can serve, with no other ask on fd queued, is done on the asking core and
-// answered at once.
+// a read the page cache can serve whole, with no other ask on fd queued, is done on the asking
+// core and answered at once.
 export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
                               at: Word, tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
@@ -300,7 +304,7 @@ export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: ui
   if (clear) {
     got = syscall(ALPH_NR_PREADV2, fd, (int64)&piece[0], 1, (int64)at, 0, RWF_NOWAIT);
   }
-  if (got > 0) {
+  if (got == (int64)count && got > 0) {
     var m: AlphMsg = { tag: tag, from: 0, arg: (Word)got, ref: q->ref };
     if (a->node->put(a->pid, &m) == ALPH_OK) {
       var ref: Word = q->ref;
