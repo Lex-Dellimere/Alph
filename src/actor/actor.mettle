@@ -12,6 +12,8 @@ export const ALPH_GONE: Word = -2;
 export const ALPH_END: Word = 1;
 export const ALPH_CRASHED: Word = -9;
 export const ALPH_LOST: Word = -8;
+// the reason a supervisor gives an actor it ends from outside (AlphNode_end).
+export const ALPH_STOPPED: Word = -12;
 
 // a message: four words.
 export struct AlphMsg {
@@ -33,6 +35,7 @@ export struct AlphActor {
   mail: AlphMsg*;
   head: Word;
   count: Word;
+  doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
 }
 
 // a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
@@ -230,6 +233,7 @@ fn alph_spawn(n: AlphNode*, handle: fn(AlphActor*, AlphMsg*) -> Word, state: raw
     a->head = 0;
     a->count = 0;
     a->queued = 0;
+    a->doom = 0;
     a->alive = alive;
     n->live = n->live + 1;
     pid = a->pid;
@@ -360,6 +364,29 @@ export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word)
   return a->node->put(m->from, &r);
 }
 
+// ends actor pid at its next turn with reason why, not 0: its mail is dropped and its watchers are
+// told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
+export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word {
+  var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  if (ALPH_ENDS == 0 || why == 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+    return ALPH_GONE;
+  }
+  var a: AlphActor* = &n->actors[i];
+  var out: Word = ALPH_GONE;
+  var was: int32 = n->gate.enter();
+  if (a->alive != 0 && a->pid == pid) {
+    a->doom = why;
+    if (a->queued == 0) {
+      a->queued = 1;
+      alph_enqueue(n, a);
+      n->gate.wake();
+    }
+    out = ALPH_OK;
+  }
+  n->gate.leave(was);
+  return out;
+}
+
 // makes run return once the handler in progress is done. before run, the next
 // run returns at once.
 export fn AlphNode_stop__ptr(n: AlphNode*) {
@@ -434,7 +461,7 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
   var end: Word = 0;
   while (end == 0 && ran < ALPH_GATHER && n->stopped == 0) {
     was = home->gate.enter();
-    if (a->count == 0) {
+    if (a->count == 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
       home->gate.leave(was);
       break;
     }
@@ -471,7 +498,7 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
     a->pid = alph_next_pid(a->pid);
     alph_release(home, a);
     home->live = home->live - 1;
-  } else if (a->count > 0) {
+  } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
     a->queued = 1;
     alph_enqueue(home, a);
     home->gate.wake();
@@ -500,6 +527,31 @@ fn alph_unrun(n: AlphNode*, a: AlphActor*, batch: AlphMsg*, done: Word, take: Wo
   }
   n->gate.leave(was);
   return room;
+}
+
+// ends an actor that AlphNode_end named: its mail is dropped, and the layers and on_end's hook hear
+// of it as of any end. called inside the gate, which it leaves and enters again.
+fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
+  var why: Word = a->doom;
+  a->doom = 0;
+  a->count = 0;
+  a->head = 0;
+  n->running = a;
+  n->gate.leave(was);
+  alph_cleared(n, a, why);
+  var going: bool = n->ended == 0 || n->ended(n, a, why) == 0;
+  was = n->gate.enter();
+  if (going) {
+    a->alive = 0;
+    a->pid = alph_next_pid(a->pid);
+    alph_release(n, a);
+    n->live = n->live - 1;
+  } else if (a->count > 0) {
+    alph_enqueue(n, a);
+  } else {
+    a->queued = 0;
+  }
+  return was;
 }
 
 fn alph_run(n: AlphNode*, wait: Word) -> Word {
@@ -544,6 +596,10 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     n->first = a->next;
     if (n->first == 0) {
       n->last = 0;
+    }
+    if (ALPH_ENDS != 0 && a->doom != 0) {
+      was = alph_doom(n, a, was);
+      continue;
     }
     // up to ALPH_DRAIN of its messages are taken at once and run in one turn
     var take: Word = a->count;
@@ -604,7 +660,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       a->pid = alph_next_pid(a->pid);
       alph_release(n, a);
       n->live = n->live - 1;
-    } else if (a->count > 0) {
+    } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
       alph_enqueue(n, a);
     } else {
       a->queued = 0;

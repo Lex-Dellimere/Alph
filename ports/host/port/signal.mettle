@@ -2,6 +2,7 @@
 
 import "port/sys";
 
+// the signals a program is most often told to end or reload with.
 export const ALPH_SIGHUP: Word = 1;
 export const ALPH_SIGINT: Word = 2;
 export const ALPH_SIGTERM: Word = 15;

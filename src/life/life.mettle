@@ -111,7 +111,7 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
   for i in 0..l->keep_room {
     var k: AlphKeep* = &l->keeps[i];
     if (k->pid == a->pid) {
-      if (reason != ALPH_END && k->left > 0) {
+      if (reason != ALPH_END && reason != ALPH_STOPPED && k->left > 0) {
         k->left = k->left - 1;
         k->restarts = k->restarts + 1;
         reset = k->reset;
@@ -266,8 +266,8 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
   return out;
 }
 
-// keeps actor pid: when its handler fails, reset runs on its state and it goes on with its pid and
-// mail, up to times times, then ends as usual. ALPH_FULL: no keep free. ALPH_GONE: pid not alive.
+// keeps pid: on a failure reset runs on its state and it goes on with its pid and mail, at most
+// times times. an end with ALPH_STOPPED is not kept. ALPH_FULL: no keep free. ALPH_GONE: not alive.
 export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
                              times: Word) -> Word {
   var out: Word = ALPH_FULL;

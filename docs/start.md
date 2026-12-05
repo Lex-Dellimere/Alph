@@ -195,6 +195,25 @@ g_life.keep(kept, &mortal_reset, 2);
 - the reason is what the handler returned: `ALPH_END`, a failure value, `ALPH_CRASHED`, or `ALPH_LOST` when its machine was lost.
 - `keep(pid, reset, times)` restarts an actor that fails or crashes: alph calls `reset(state)` and the actor goes on with its pid and its mail. after `times` restarts it ends and its watchers are told. an actor that returns `ALPH_END` is not restarted.
 - if a watcher's mailbox is full the news waits. call `g_life.settle()` now and then in a program that fills them.
+- `g_cores.end(pid, why)` ends an actor from outside at its next turn: its mail is dropped and its watchers are told `why`. a handler that is running is never cut short, so one that never returns cannot be ended. a kept actor ended with `ALPH_STOPPED` is not restarted.
+
+## supervisors
+
+`AlphSup` starts a list of children in order, starts them again when they end, and stops them last first. it watches them through an `AlphLife`, which needs a free watch for each child:
+
+```mettle
+g_sup.init(&g_cores, &g_life, &g_time, &g_children[0], 3, ALPH_ONE_FOR_ALL);
+g_sup.limit(3, 5000);
+var sup: Word = g_sup.start(0);
+```
+
+- a child is an `AlphChild`: `handle`, `state`, `fresh` (called on `state` before each start, or 0), `core` (-1 for the core with fewest actors) and `restart`. it is sent `ALPH_BEGIN` with its place in the list when it starts.
+- `ALPH_PERMANENT` children start again however they end, `ALPH_TRANSIENT` ones only after a failure (anything but `ALPH_END`), `ALPH_TEMPORARY` ones never.
+- `ALPH_ONE_FOR_ONE` starts again only the child that ended. `ALPH_ONE_FOR_ALL` stops the others and starts them all. `ALPH_REST_FOR_ONE` stops the children after it and starts it and them.
+- more than `most` starts again within `period_ms` (3 in 5 seconds by default) and the supervisor stops its children and ends with `ALPH_GAVE_UP`, which its own supervisor sees as a failure. a supervisor is a child like any other: give `alph_sup_run` as the handle and its `AlphSup` as the state.
+- children are stopped one at a time, the last first, with `ALPH_QUIT`, to which a child returns `ALPH_END`. with a time given, one that has not ended `stop_ms` later (5000 by default) is ended with `ALPH_STOPPED`, except a child that is a supervisor, which gets as long as it needs. send the supervisor `ALPH_QUIT` to stop it and its children. a supervisor ended from outside leaves its children running until it starts again, when it stops them first.
+
+see [tests/t_sup.mettle](../tests/t_sup.mettle).
 
 ## actor memory
 

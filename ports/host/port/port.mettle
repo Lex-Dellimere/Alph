@@ -15,6 +15,8 @@ export const ALPH_DRAIN: Word = 8;
 export const ALPH_ON_RUN: Word = 1;
 // an idle core may run another core's free actors: see AlphCores spawn_free
 export const ALPH_LEND: Word = 1;
+// an actor can be ended from outside its handlers: see AlphNode_end
+export const ALPH_ENDS: Word = 1;
 
 const FUTEX_WAIT: int64 = 128;  // private
 const FUTEX_WAKE: int64 = 129;

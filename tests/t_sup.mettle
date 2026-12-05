@@ -1,0 +1,360 @@
+// supervisors: each strategy starts again what it should in order, a supervisor gives up past its
+// limit, stops its children in reverse order and ends one that ignores the stop after a deadline.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/life/life";
+import "alph/time/time";
+import "alph/sup/sup";
+
+// to a child: end with arg as the reason, or crash dividing by arg
+const FAIL: Word = 1;
+const CRASH: Word = 2;
+const PING: Word = 3;
+
+struct Kid {
+  index: Word;
+  begins: Word;
+  pings: Word;
+  stubborn: bool;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[2];
+var g_actors: AlphActor[32];
+var g_mail: AlphMsg[512];
+var g_life: AlphLife;
+var g_watches: AlphWatch[32];
+var g_keeps: AlphKeep[2];
+var g_time: AlphTime;
+var g_timers: AlphTimer[8];
+var g_log: Word[64];
+var g_logged: Word = 0;
+var g_ends: Word = 0;
+var g_end_from: Word = 0;
+var g_end_reason: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: cstring) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn note(code: Word) {
+  if (g_logged < 64) {
+    g_log[g_logged] = code;
+  }
+  g_logged = g_logged + 1;
+}
+
+fn kid(a: AlphActor*, m: AlphMsg*) -> Word {
+  var k: Kid* = (Kid*)a->state;
+  if (m->tag == ALPH_BEGIN) {
+    k->begins = k->begins + 1;
+    note(100 + k->index);
+  } else if (m->tag == ALPH_QUIT) {
+    note(200 + k->index);
+    if (!k->stubborn) {
+      return ALPH_END;
+    }
+  } else if (m->tag == FAIL) {
+    return m->arg;
+  } else if (m->tag == CRASH) {
+    return (Word)(10 / m->arg);
+  } else if (m->tag == PING) {
+    k->pings = k->pings + 1;
+  }
+  return 0;
+}
+
+fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == ALPH_ENDED) {
+    g_ends = g_ends + 1;
+    g_end_from = m->from;
+    g_end_reason = m->arg;
+  }
+  return 0;
+}
+
+// runs both cores from this thread until cond's word reaches want, for at most two seconds.
+fn until(at: Word*, want: Word) -> bool {
+  var began: int64 = alph_ns();
+  while (*at < want) {
+    g_core[0].node.turn();
+    g_core[1].node.turn();
+    if (alph_ns() - began > 2000000000) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn settle() {
+  for i in 0..200 {
+    g_core[0].node.turn();
+    g_core[1].node.turn();
+  }
+}
+
+fn log_is(from: Word, want: Word*, count: Word) -> bool {
+  if (g_logged != from + count) {
+    return false;
+  }
+  for i in 0..count {
+    if (g_log[from + (Word)i] != want[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn kids(children: AlphChild*, k: Kid*, count: Word) {
+  for i in 0..count {
+    k[i].index = (Word)i;
+    k[i].begins = 0;
+    k[i].pings = 0;
+    k[i].stubborn = false;
+    children[i].handle = &kid;
+    children[i].state = (rawptr)&k[i];
+    children[i].fresh = 0;
+    children[i].core = 1;
+    children[i].restart = ALPH_PERMANENT;
+  }
+}
+
+fn ended_from_outside(watcher: Word) {
+  var k: Kid;
+  k.index = 9;
+  k.pings = 0;
+  var x: Word = g_cores.spawn_on(1, &kid, (rawptr)&k);
+  expect(g_life.watch(watcher, x) > 0, "the probe watches an actor");
+  for i in 0..3 {
+    g_cores.send(x, PING, 0);
+  }
+  var ends: Word = g_ends;
+  expect(g_cores.end(x, 77) == ALPH_OK, "an actor can be ended from outside");
+  expect(until(&g_ends, ends + 1), "its watcher hears of it");
+  expect(g_end_from == x && g_end_reason == 77, "with the reason it was given ({g_end_reason})");
+  expect(k.pings == 0, "the mail it had was dropped, not run ({k.pings} ran)");
+  expect(!g_cores.alive(x), "it is gone");
+  expect(g_cores.end(x, 77) == ALPH_GONE, "ending it again finds nothing");
+  var y: Word = g_cores.spawn_on(1, &kid, (rawptr)&k);
+  expect(g_cores.end(y, 0) == ALPH_GONE, "a reason of 0 ends nothing");
+  g_cores.end(y, ALPH_END);
+  settle();
+}
+
+fn one_for_one() {
+  var children: AlphChild[3];
+  var k: Kid[3];
+  var s: AlphSup;
+  kids(&children[0], &k[0], 3);
+  children[1].restart = ALPH_TRANSIENT;
+  children[2].restart = ALPH_TEMPORARY;
+  s.init(&g_cores, &g_life, 0, &children[0], 3, ALPH_ONE_FOR_ONE);
+  var from: Word = g_logged;
+  expect(s.start(0) != 0, "a supervisor starts");
+  expect(until(&g_logged, from + 3), "its children begin");
+  var started: Word[3] = [100, 101, 102];
+  expect(log_is(from, &started[0], 3), "in order");
+  var first: Word[3];
+  for i in 0..3 {
+    first[i] = children[i].pid;
+  }
+  g_cores.send(first[0], FAIL, 5);
+  expect(until(&k[0].begins, 2), "a permanent child that fails begins again");
+  expect(children[0].pid != first[0] && children[1].pid == first[1] && children[2].pid == first[2],
+         "as a new actor, and the others are left alone");
+  g_cores.send(first[1], FAIL, ALPH_END);
+  g_cores.send(first[2], FAIL, 5);
+  settle();
+  expect(children[1].pid == 0 && k[1].begins == 1, "a transient child that ends well stays ended");
+  expect(children[2].pid == 0 && k[2].begins == 1, "a temporary child that fails stays ended");
+  g_cores.send(children[0].pid, CRASH, 0);
+  expect(until(&k[0].begins, 3), "a child that crashes begins again");
+  expect(s.restarts == 2, "two starts again are counted ({s.restarts})");
+  g_cores.send(children[0].pid, FAIL, ALPH_END);
+  expect(until(&k[0].begins, 4), "a permanent child begins again even after a good end");
+  g_cores.end(children[0].pid, ALPH_STOPPED);
+  settle();
+  g_cores.end(children[0].pid, ALPH_STOPPED);
+  g_cores.end(s.self, ALPH_STOPPED);
+  settle();
+}
+
+fn one_for_all() {
+  var children: AlphChild[3];
+  var k: Kid[3];
+  var s: AlphSup;
+  kids(&children[0], &k[0], 3);
+  s.init(&g_cores, &g_life, 0, &children[0], 3, ALPH_ONE_FOR_ALL);
+  s.start(0);
+  expect(until(&k[2].begins, 1), "one for all: the children begin");
+  var from: Word = g_logged;
+  g_cores.send(children[1].pid, FAIL, 5);
+  expect(until(&g_logged, from + 5), "one for all: the others are stopped and all begin again");
+  var want: Word[5] = [202, 200, 100, 101, 102];
+  expect(log_is(from, &want[0], 5), "the last first when stopping, the first first when starting");
+  g_cores.send(s.self, ALPH_QUIT, 0);
+  settle();
+}
+
+fn rest_for_one() {
+  var children: AlphChild[4];
+  var k: Kid[4];
+  var s: AlphSup;
+  kids(&children[0], &k[0], 4);
+  s.init(&g_cores, &g_life, 0, &children[0], 4, ALPH_REST_FOR_ONE);
+  s.start(0);
+  expect(until(&k[3].begins, 1), "rest for one: the children begin");
+  var keep: Word = children[0].pid;
+  var from: Word = g_logged;
+  g_cores.send(children[1].pid, FAIL, 5);
+  expect(until(&g_logged, from + 5), "rest for one: those after it are stopped, then all begin");
+  var want: Word[5] = [203, 202, 101, 102, 103];
+  expect(log_is(from, &want[0], 5), "only the failed child and those after it, in order");
+  expect(children[0].pid == keep && k[0].begins == 1, "the child before it is left alone");
+  g_cores.send(s.self, ALPH_QUIT, 0);
+  settle();
+}
+
+fn gives_up(watcher: Word) {
+  var children: AlphChild[2];
+  var k: Kid[2];
+  var s: AlphSup;
+  kids(&children[0], &k[0], 2);
+  s.init(&g_cores, &g_life, 0, &children[0], 2, ALPH_ONE_FOR_ONE);
+  s.limit(2, 60000);
+  var sup: Word = s.start(0);
+  expect(g_life.watch(watcher, sup) > 0, "the probe watches the supervisor");
+  expect(until(&k[1].begins, 1), "past the limit: the children begin");
+  g_cores.send(children[0].pid, FAIL, 5);
+  expect(until(&k[0].begins, 2), "a first failure is taken");
+  g_cores.send(children[0].pid, FAIL, 5);
+  expect(until(&k[0].begins, 3), "a second");
+  var ends: Word = g_ends;
+  var from: Word = g_logged;
+  g_cores.send(children[0].pid, FAIL, 5);
+  expect(until(&g_ends, ends + 1), "a third within the period ends the supervisor");
+  expect(g_end_from == sup && g_end_reason == ALPH_GAVE_UP, "with ALPH_GAVE_UP ({g_end_reason})");
+  var want: Word[1] = [201];
+  expect(log_is(from, &want[0], 1), "after it stopped the child left");
+  expect(children[0].pid == 0 && children[1].pid == 0 && !g_cores.alive(sup), "none is left");
+}
+
+fn stops_in_order(watcher: Word) {
+  var children: AlphChild[3];
+  var k: Kid[3];
+  var s: AlphSup;
+  kids(&children[0], &k[0], 3);
+  k[1].stubborn = true;
+  s.init(&g_cores, &g_life, &g_time, &children[0], 3, ALPH_ONE_FOR_ONE);
+  s.stop_ms = 30;
+  var sup: Word = s.start(0);
+  g_life.watch(watcher, sup);
+  expect(until(&k[2].begins, 1), "stopping: the children begin");
+  var stubborn: Word = children[1].pid;
+  var ends: Word = g_ends;
+  var from: Word = g_logged;
+  var began: int64 = alph_ns();
+  g_cores.send(sup, ALPH_QUIT, 0);
+  expect(until(&g_ends, ends + 1), "a supervisor told to quit ends");
+  var took: int64 = (alph_ns() - began) / 1000000;
+  expect(g_end_from == sup && g_end_reason == ALPH_END, "with ALPH_END ({g_end_reason})");
+  var want: Word[3] = [202, 201, 200];
+  expect(log_is(from, &want[0], 3), "its children were told to quit last first");
+  expect(took >= 30 && !g_cores.alive(stubborn),
+         "one that ignored it was ended after the deadline ({took} ms)");
+}
+
+fn nested() {
+  var inner_kids: AlphChild[1];
+  var k: Kid[1];
+  var inner: AlphSup;
+  kids(&inner_kids[0], &k[0], 1);
+  inner.init(&g_cores, &g_life, 0, &inner_kids[0], 1, ALPH_ONE_FOR_ONE);
+  inner.limit(0, 1000);
+  var outer_kids: AlphChild[1];
+  outer_kids[0].handle = &alph_sup_run;
+  outer_kids[0].state = (rawptr)&inner;
+  outer_kids[0].fresh = 0;
+  outer_kids[0].core = 0;
+  outer_kids[0].restart = ALPH_PERMANENT;
+  var outer: AlphSup;
+  outer.init(&g_cores, &g_life, 0, &outer_kids[0], 1, ALPH_ONE_FOR_ONE);
+  outer.start(0);
+  expect(until(&k[0].begins, 1), "nested: the inner supervisor's child begins");
+  var first: Word = outer_kids[0].pid;
+  g_cores.send(inner_kids[0].pid, FAIL, 5);
+  expect(until(&k[0].begins, 2), "an inner supervisor that gives up is started again by the outer");
+  expect(outer_kids[0].pid != first && outer_kids[0].starts == 2 && outer.restarts == 1,
+         "as a new actor");
+  var left: Word = inner_kids[0].pid;
+  g_cores.end(outer_kids[0].pid, 77);
+  expect(until(&k[0].begins, 3), "an inner supervisor ended by force is started again");
+  expect(!g_cores.alive(left) && inner_kids[0].pid != left,
+         "after the child it left running was stopped");
+  g_cores.send(inner_kids[0].pid, FAIL, 5);
+  expect(until(&k[0].begins, 4), "and it hears of its new child's end");
+  g_cores.send(outer.self, ALPH_QUIT, 0);
+  settle();
+  expect(!g_cores.alive(outer.self) && inner_kids[0].pid == 0, "quitting the outer ends them all");
+}
+
+fn waits_for_inner(watcher: Word) {
+  var inner_kids: AlphChild[1];
+  var k: Kid[1];
+  kids(&inner_kids[0], &k[0], 1);
+  k[0].stubborn = true;
+  var inner: AlphSup;
+  inner.init(&g_cores, &g_life, &g_time, &inner_kids[0], 1, ALPH_ONE_FOR_ONE);
+  inner.stop_ms = 60;
+  var outer_kids: AlphChild[1];
+  outer_kids[0].handle = &alph_sup_run;
+  outer_kids[0].state = (rawptr)&inner;
+  outer_kids[0].fresh = 0;
+  outer_kids[0].core = 0;
+  outer_kids[0].restart = ALPH_PERMANENT;
+  var outer: AlphSup;
+  outer.init(&g_cores, &g_life, &g_time, &outer_kids[0], 1, ALPH_ONE_FOR_ONE);
+  outer.stop_ms = 20;
+  var sup: Word = outer.start(0);
+  g_life.watch(watcher, sup);
+  expect(until(&k[0].begins, 1), "waiting: the inner supervisor's child begins");
+  var stubborn: Word = inner_kids[0].pid;
+  var ends: Word = g_ends;
+  var began: int64 = alph_ns();
+  g_cores.send(sup, ALPH_QUIT, 0);
+  expect(until(&g_ends, ends + 1), "an outer supervisor told to quit ends");
+  var took: int64 = (alph_ns() - began) / 1000000;
+  expect(g_end_from == sup && g_end_reason == ALPH_END, "with ALPH_END ({g_end_reason})");
+  expect(took >= 60 && !g_cores.alive(stubborn) && inner_kids[0].pid == 0,
+         "after the inner one ended its stubborn child, past the outer's deadline ({took} ms)");
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], 2, &g_actors[0], 16, &g_mail[0], 16);
+  g_life.init(&g_cores, &g_watches[0], 32, &g_keeps[0], 2);
+  g_time.init(&g_core[0].node, &g_timers[0], 8);
+  var watcher: Word = g_cores.spawn_on(0, &probe, (rawptr)0);
+  ended_from_outside(watcher);
+  one_for_one();
+  one_for_all();
+  rest_for_one();
+  gives_up(watcher);
+  stops_in_order(watcher);
+  nested();
+  waits_for_inner(watcher);
+  g_time.stop();
+  if (g_failures != 0) {
+    println("{g_failures} failed");
+    return 1;
+  }
+  println("sup ok: actors ended from outside, three strategies, a limit, an ordered stop with " +
+          "a deadline, and supervisors inside another");
+  return 0;
+}

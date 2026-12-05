@@ -62,6 +62,7 @@ export struct AlphPair {
   missed: Word;
 }
 
+// a link sealed with a key per machine: this machine's keys and a pair for each peer.
 export struct AlphSealPairs {
   link: AlphLink*;
   s_sk: CrX25519Secret;

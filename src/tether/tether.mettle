@@ -23,6 +23,7 @@ const MSG: Word = 2;
 const OWE_ACK: Word = 1;
 const OWE_CHASE: Word = 2;  // shifted down, it is the kind CHASE
 
+// a message kept on a sure line until the other side acks it.
 export struct AlphKept {
   to: Word;
   m: AlphMsg;

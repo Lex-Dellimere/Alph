@@ -149,6 +149,8 @@ export struct AlphMachine {
 }
 ```
 
+one machine of a cluster: its cores, places, link, door and the work it shares.
+
 ### `AlphMachine_init__ptr`
 
 ```mettle
@@ -766,6 +768,12 @@ export const ALPH_CRASHED: Word = -9;
 export const ALPH_LOST: Word = -8;
 ```
 
+the reason a supervisor gives an actor it ends from outside (AlphNode_end).
+
+```mettle
+export const ALPH_STOPPED: Word = -12;
+```
+
 ### `AlphMsg`
 
 ```mettle
@@ -793,6 +801,7 @@ export struct AlphActor {
   mail: AlphMsg*;
   head: Word;
   count: Word;
+  doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
 }
 ```
 
@@ -1022,6 +1031,17 @@ Call it as `a->reply(m, tag, arg)`, or `a.reply(m, tag, arg)` on a value.
 
 answers m: the same ref goes back to its sender.
 
+### `AlphNode_end__ptr`
+
+```mettle
+export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word
+```
+
+Call it as `n->end(pid, why)`, or `n.end(pid, why)` on a value.
+
+ends actor pid at its next turn with reason why, not 0: its mail is dropped and its watchers are
+told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
+
 ### `AlphNode_stop__ptr`
 
 ```mettle
@@ -1191,6 +1211,16 @@ export fn AlphCores_alive__ptr(c: AlphCores*, pid: Word) -> bool
 Call it as `c->alive(pid)`, or `c.alive(pid)` on a value.
 
 whether a pid names a live actor on one of these cores.
+
+### `AlphCores_end__ptr`
+
+```mettle
+export fn AlphCores_end__ptr(c: AlphCores*, pid: Word, why: Word) -> Word
+```
+
+Call it as `c->end(pid, why)`, or `c.end(pid, why)` on a value.
+
+ends actor pid at its next turn with reason why, as AlphNode_end does, on whichever core it is.
 
 ### `AlphCores_send__ptr`
 
@@ -2230,8 +2260,8 @@ export fn AlphLife_keep__ptr(l: AlphLife*, pid: Word, reset: fn(rawptr) -> void,
 
 Call it as `l->keep(pid, reset, times)`, or `l.keep(pid, reset, times)` on a value.
 
-keeps actor pid: when its handler fails, reset runs on its state and it goes on with its pid and
-mail, up to times times, then ends as usual. ALPH_FULL: no keep free. ALPH_GONE: pid not alive.
+keeps pid: on a failure reset runs on its state and it goes on with its pid and mail, at most
+times times. an end with ALPH_STOPPED is not kept. ALPH_FULL: no keep free. ALPH_GONE: not alive.
 
 ### `AlphLife_lost__ptr`
 
@@ -3342,6 +3372,8 @@ export struct AlphSealPairs {
 }
 ```
 
+a link sealed with a key per machine: this machine's keys and a pair for each peer.
+
 ### `AlphSealPairs_init__ptr`
 
 ```mettle
@@ -3542,6 +3574,8 @@ export struct AlphFileAsk {
 }
 ```
 
+one call on its way to a helper, and the answer it is to bring.
+
 ### `AlphFileHelper`
 
 ```mettle
@@ -3574,6 +3608,8 @@ export struct AlphFiles {
   helper: AlphFileHelper[16];
 }
 ```
+
+files for actors: calls handed to helper threads, each answered by a message.
 
 ### `AlphFiles_init__ptr`
 
@@ -3616,6 +3652,8 @@ export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Wor
 
 Call it as `f->close(a, fd, tag)`, or `f.close(a, fd, tag)` on a value.
 
+closes fd once the calls on it before this one are done.
+
 ### `AlphFiles_read__ptr`
 
 ```mettle
@@ -3636,6 +3674,8 @@ export fn AlphFiles_write__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: u
 ```
 
 Call it as `f->write(a, fd, bytes, count, at, tag)`, or `f.write(a, fd, bytes, count, at, tag)` on a value.
+
+answers how many bytes were written at `at`.
 
 ### `AlphFiles_sync__ptr`
 
@@ -3675,6 +3715,8 @@ export fn AlphFiles_remove__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, tag
 ```
 
 Call it as `f->remove(a, path, tag)`, or `f.remove(a, path, tag)` on a value.
+
+removes the file at path.
 
 ## port/net (host port)
 
@@ -3900,6 +3942,8 @@ thread that only runs the program, never in a handler that others wait behind.
 
 a signal as a descriptor, so that with src/poll a signal is a message.
 
+the signals a program is most often told to end or reload with.
+
 ```mettle
 export const ALPH_SIGHUP: Word = 1;
 export const ALPH_SIGINT: Word = 2;
@@ -4120,6 +4164,8 @@ export struct AlphKept {
   m: AlphMsg;
 }
 ```
+
+a message kept on a sure line until the other side acks it.
 
 ### `AlphTether`
 

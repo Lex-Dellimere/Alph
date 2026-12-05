@@ -98,6 +98,7 @@ struct AlphFound {
   port: int64;
 }
 
+// one machine of a cluster: its cores, places, link, door and the work it shares.
 export struct AlphMachine {
   cores: AlphCores;
   link: AlphLink;

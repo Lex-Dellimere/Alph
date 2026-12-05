@@ -32,6 +32,7 @@ extern fn mettle_atomic_compare_exchange_i32(
 ) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
+// one call on its way to a helper, and the answer it is to bring.
 export struct AlphFileAsk {
   op: Word;
   fd: int64;
@@ -56,6 +57,7 @@ export struct AlphFileHelper {
   posted: int32;
 }
 
+// files for actors: calls handed to helper threads, each answered by a message.
 export struct AlphFiles {
   cores: AlphCores*;
   asks: AlphFileAsk*;
@@ -273,6 +275,7 @@ export fn AlphFiles_open__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, flags
   return alph_files_post(f, q);
 }
 
+// closes fd once the calls on it before this one are done.
 export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, CLOSE, tag);
   if (q == 0) {
@@ -318,6 +321,7 @@ export fn AlphFiles_read__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: ui
   return alph_files_post(f, q);
 }
 
+// answers how many bytes were written at `at`.
 export fn AlphFiles_write__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, bytes: uint8*, count: Word,
                                at: Word, tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, WRITE, tag);
@@ -363,6 +367,7 @@ export fn AlphFiles_rename__ptr(f: AlphFiles*, a: AlphActor*, from: cstring, to:
   return alph_files_post(f, q);
 }
 
+// removes the file at path.
 export fn AlphFiles_remove__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, tag: Word) -> Word {
   var q: AlphFileAsk* = alph_files_ask(f, a, REMOVE, tag);
   if (q == 0) {
