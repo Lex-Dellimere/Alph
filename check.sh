@@ -357,6 +357,11 @@ build_board() {
       "$METTLE" --release tests/mcu/irq_board.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/irq_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
       ;;
+    heap)
+      log="$OUT/heap.log"
+      "$METTLE" --release tests/mcu/heap_board.mettle --target riscv32-none --board qemu-virt \
+        --emit-flat "$OUT/heap_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
+      ;;
     once)
       # the asking board also as a Pico 2 image, for the board's own source of fresh numbers: built, not run.
       log="$OUT/once.log"
@@ -417,7 +422,7 @@ fi
 board_steps=()
 if [ "$boards" -eq 1 ]; then
   board_steps=(pico2 arm64)
-  [ "$qemu" -eq 1 ] && board_steps+=(blink tether relay arm harts pair two once clock sure irq)
+  [ "$qemu" -eq 1 ] && board_steps+=(blink tether relay arm harts pair two once clock sure irq heap)
   rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt"
 fi
 
@@ -836,6 +841,26 @@ step_irq() {
   fi
 }
 
+# a bare board's actor takes blocks from its own pages, and all of them come back at its end.
+step_heap() {
+  local log="$OUT/heap.log" code size
+  if ! built heap; then
+    echo "FAIL  mcu/heap build (see $log)"
+    fails=$((fails + 1))
+    return
+  fi
+  timeout 20 qemu-system-riscv32 -M virt -bios none -display none -monitor none -serial null \
+    -device loader,file="$OUT/heap_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+  code=$?
+  if [ "$code" -eq 0 ]; then
+    size=$(stat -c %s "$OUT/heap_board.bin")
+    echo "ok    mcu/heap [$size bytes: an actor's pages come back at its end]"
+  else
+    echo "FAIL  mcu/heap: board exit $code (see $log)"
+    fails=$((fails + 1))
+  fi
+}
+
 # a sure line that loses about a quarter of the frames each way and damages some: 300 requests and replies arrive once each and in order.
 # then the machine on the line leaves mid questions and returns as a new run, and then a machine shares work with a board over such a line.
 step_sure() {
@@ -913,12 +938,12 @@ if [ "$boards" -eq 1 ]; then
   together=(pico2 arm64)
   alone=()
   if [ "$qemu" -eq 1 ]; then
-    together+=(blink tether relay arm device lines harts pair two once sure)
+    together+=(blink tether relay arm device lines harts pair two once sure heap)
     alone=(clock irq)
   fi
   pool board_step "${together[@]}"
   JOBS=1 pool board_step "${alone[@]}"
-  for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq arm64; do
+  for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq heap arm64; do
     [ -f "$OUT/$step.out" ] || continue
     cat "$OUT/$step.out"
     fails=$((fails + $(grep -c '^FAIL' "$OUT/$step.out")))

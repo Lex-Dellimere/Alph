@@ -1,0 +1,38 @@
+// a board's actor takes blocks from its own pages and gives them all back when it ends: exit 0.
+
+import "port/board";
+import "alph/actor/actor";
+import "alph/heap/heap";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[2];
+var g_mail: AlphMsg[8];
+var g_heaps: AlphHeaps;
+var g_heap: AlphHeap[2];
+var g_memory: uint8[2048];
+var g_ok: Word = 0;
+
+fn user(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: uint8* = (uint8*)g_heaps.alloc(a, 40);
+  var q: uint8* = (uint8*)g_heaps.alloc(a, 200);
+  if (p != 0 && q != 0 && g_heaps.held(a) == 512 && g_heaps.left == g_heaps.pages - 2) {
+    p[0] = 7;
+    q[199] = 9;
+    g_ok = 1;
+  }
+  return ALPH_END;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_heaps.init(&g_heap[0], 2, &g_memory[0], 2048, 256);
+  g_heaps.add(&g_node);
+  var pid: Word = g_node.spawn(&user, 0);
+  g_node.send(pid, 1, 0);
+  g_node.turn();
+  if (g_ok == 1 && g_heaps.left == g_heaps.pages) {
+    mettle_board_exit(0);
+  }
+  mettle_board_exit(1);
+  return 0;
+}

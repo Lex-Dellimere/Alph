@@ -345,10 +345,13 @@ fn alph_next_pid(pid: Word) -> Word {
   return pid + step;
 }
 
-// whether a free actor is among the first few waiting. called inside the gate,
-// or outside it only to guess.
-fn alph_roams(a: AlphActor*) -> bool {
-  var at: AlphActor* = a;
+// whether home has a free actor among the first few waiting, behind another, so lending it keeps
+// both cores busy. outside home's gate this is a guess.
+export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool {
+  var at: AlphActor* = home->first;
+  if (at == 0 || at->next == 0) {
+    return false;
+  }
   for i in 0..4 {
     if (at == 0) {
       return false;
@@ -359,13 +362,6 @@ fn alph_roams(a: AlphActor*) -> bool {
     at = at->next;
   }
   return false;
-}
-
-// whether home has a free actor waiting behind another, so lending it keeps
-// both cores busy. outside home's gate this is a guess.
-export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool {
-  var a: AlphActor* = home->first;
-  return a != 0 && a->next != 0 && alph_roams(a);
 }
 
 // runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free actor waiting on

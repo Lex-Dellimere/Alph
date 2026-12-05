@@ -388,7 +388,7 @@ fn main() -> int32 {
   g_slow_stuck = 0;
 
   // of 40 notes for a machine that does not answer, A puts cwnd on the wire and holds the rest.
-  // the silence halves cwnd, once, and each ack after lets more go.
+  // the silence halves cwnd, once, and each ack after it sends more.
   waited = 0;
   while (g_a_peers[0].acked != g_a_peers[0].sent && waited < 2000) {
     Sleep(1);

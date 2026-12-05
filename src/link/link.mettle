@@ -788,8 +788,8 @@ fn alph_link_tell(l: AlphLink*, p: AlphPeer*) {
   }
 }
 
-// puts on the wire what cwnd lets past the last acked: what went before goes again, the rest
-// for the first time. called inside the peer's gate.
+// puts on the wire up to cwnd past the last acked: what went before goes again, the rest for
+// the first time. called inside the peer's gate.
 fn alph_link_pump(l: AlphLink*, p: AlphPeer*) {
   if ((int32)(p->acked - p->wired) > 0) {
     p->wired = p->acked;
@@ -817,7 +817,7 @@ fn alph_link_pump(l: AlphLink*, p: AlphPeer*) {
   p->wired = last;
 }
 
-// sends again what a peer has not said it has, as much as cwnd lets. called inside its gate.
+// sends again what a peer has not said it has, up to cwnd. called inside its gate.
 fn alph_link_again(l: AlphLink*, p: AlphPeer*) {
   p->wired = p->acked;
   alph_link_pump(l, p);
