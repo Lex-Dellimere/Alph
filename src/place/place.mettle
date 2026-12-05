@@ -303,7 +303,8 @@ export fn AlphPlaces_bring__ptr(p: AlphPlaces*, kind: Word, bring: fn(AlphJob*) 
 }
 
 // calls fit with the job, the place's way and ctx when a place is picked, on the asking thread. it
-// may change what the job carries and its size. call it after kind.
+// may change what the job carries and its size. a job of such a kind that cannot run where it went
+// comes back ALPH_GONE, for its asker to cut for the places left. call it after kind.
 export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word, rawptr) -> void,
                               ctx: rawptr) {
   p->kinds[kind].fit = fit;
@@ -829,10 +830,20 @@ fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   p->gate.leave(was);
 }
 
+// the next place for a job that could not run where it was, or 0 for a job its asker sizes: it
+// goes back as ALPH_GONE to be cut for the places left.
+fn alph_place_onward(p: AlphPlaces*, job: AlphJob*) -> AlphPlace* {
+  if (p->kinds[job->kind].fit != 0) {
+    job->status = ALPH_GONE;
+    return 0;
+  }
+  return alph_place_pick(p, job, false);
+}
+
 fn alph_place_elsewhere(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   alph_place_forget(p, x, job);
   job->way = x->way;
-  var next: AlphPlace* = alph_place_pick(p, job, false);
+  var next: AlphPlace* = alph_place_onward(p, job);
   if (next != 0) {
     var out: Word = alph_place_pass(a, p, next, job);
     if (out == ALPH_OK) {
@@ -1378,7 +1389,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       }
     } else {
       job->status = ALPH_GONE;
-      var next: AlphPlace* = alph_place_pick(p, job, false);
+      var next: AlphPlace* = alph_place_onward(p, job);
       if (next != 0) {
         var out: Word = alph_place_pass(a, p, next, job);
         if (out == ALPH_OK) {

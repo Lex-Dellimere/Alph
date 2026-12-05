@@ -1631,7 +1631,8 @@ export fn AlphPlaces_fit__ptr(p: AlphPlaces*, kind: Word, fit: fn(AlphJob*, Word
 Call it as `p->fit(kind, fit, ctx)`, or `p.fit(kind, fit, ctx)` on a value.
 
 calls fit with the job, the place's way and ctx when a place is picked, on the asking thread. it
-may change what the job carries and its size. call it after kind.
+may change what the job carries and its size. a job of such a kind that cannot run where it went
+comes back ALPH_GONE, for its asker to cut for the places left. call it after kind.
 
 ### `AlphPlaces_far_at__ptr`
 

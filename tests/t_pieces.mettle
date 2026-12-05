@@ -121,6 +121,16 @@ fn no_gpu(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> W
   return 1;
 }
 
+// a gpu way for SLOW that does single pieces and fails on a run of them.
+fn runs_fail(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> Word {
+  g_gpu_asked = g_gpu_asked + 1;
+  if (count > 1) {
+    return 1;
+  }
+  outs[0] = (Word)(0 - first - 3);
+  return 0;
+}
+
 fn took_slow(piece: Word, out: Word, ctx: rawptr) {
   g_answers = g_answers + 1;
   if (out != (Word)(0 - piece - 3)) {
@@ -323,6 +333,18 @@ fn main() -> int32 {
          "every piece ({seen()} of 5000, {g_wrong} wrong)");
   expect(g_gpu_asked > 0 && g_gpu_asked <= 2 && g_g.rows_by[ALPH_GPU] == 0,
          "and the GPU is asked no more ({g_gpu_asked} times)");
+  // a run made long for a GPU that is not there goes back to be cut for the cores.
+  g_g.piece(SLOW, &slow);
+  g_g.piece_gpu(SLOW, &runs_fail, &g_gpu_outs[0], 4096);
+  g_answers = 0;
+  g_wrong = 0;
+  g_gpu_asked = 0;
+  undone = g_g.pieces(SLOW, 128, &took_slow, 0);
+  expect(undone == 0 && g_answers == 128 && g_wrong == 0,
+         "slow pieces are all answered rightly ({g_answers}, {g_wrong} wrong)");
+  expect(g_gpu_asked > 0 && g_g.rows_by[ALPH_CPU] <= g_g.worked.by_way[ALPH_CPU] * g_g.run,
+         "and a run the GPU failed is cut for the cores ({g_g.rows_by[ALPH_CPU]} pieces in " +
+         "{g_g.worked.by_way[ALPH_CPU]} jobs of {g_g.run})");
   g_g.shut();
 
   for i in 0..2 {
