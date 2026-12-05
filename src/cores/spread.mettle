@@ -1,0 +1,110 @@
+// a range of indices spread over the cores: each core takes its next chunk with one atomic add.
+
+import "port/port";
+import "port/cpu";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
+extern fn mettle_atomic_dec_i32(target: int32*) -> int32 with none = "mettle_atomic_dec_i32";
+
+const GO: Word = -36;
+const TELL: Word = -37;
+// chunks a core does in one turn before its other actors run
+const TURN: Word = 64;
+const MOST: Word = 2000000000;  // the most indices: chunks are counted in 32 bits
+
+// one spread. every core writes taken and left, so they sit apart from the rest.
+export struct AlphSpread {
+  before: int64[ALPH_APART];
+  taken: int32;  // chunks handed out
+  left: int32;   // runners not yet done
+  apart: int64[ALPH_APART];
+  count: Word;
+  chunk: Word;
+  chunks: Word;
+  work: fn(rawptr, Word, Word, Word) -> void;
+  ctx: rawptr;
+  to: Word;
+  tag: Word;
+  after: int64[ALPH_APART];
+}
+
+fn alph_spread_done(a: AlphActor*, s: AlphSpread*) -> Word {
+  if (s->to == 0 || a->send(s->to, s->tag, s->count) != ALPH_FULL) {
+    return ALPH_END;
+  }
+  a->send(a->pid, TELL, 0);
+  return 0;
+}
+
+fn alph_spread_run(a: AlphActor*, m: AlphMsg*) -> Word {
+  var s: AlphSpread* = (AlphSpread*)a->state;
+  if (m->tag == TELL) {
+    return alph_spread_done(a, s);
+  }
+  for t in 0..TURN {
+    var k: Word = (Word)mettle_atomic_inc_i32(&s->taken) - 1;
+    if (k >= s->chunks) {
+      if (mettle_atomic_dec_i32(&s->left) == 0) {
+        return alph_spread_done(a, s);
+      }
+      return ALPH_END;
+    }
+    var from: Word = (Word)(k * s->chunk);
+    var to: Word = from + s->chunk;
+    if (to > s->count) {
+      to = s->count;
+    }
+    s->work(s->ctx, from, to, m->arg);
+  }
+  a->send(a->pid, GO, m->arg);
+  return 0;
+}
+
+// spreads indices 0 to count - 1 over the cores in chunks: work(ctx, from, to, runner) does from
+// to to - 1. to, unless 0, hears tag with count when all are done. returns the runners started.
+export fn AlphCores_spread__ptr(
+  c: AlphCores*,
+  s: AlphSpread*,
+  count: Word,
+  chunk: Word,
+  work: fn(rawptr, Word, Word, Word) -> void,
+  ctx: rawptr,
+  to: Word,
+  tag: Word
+) -> Word {
+  if (chunk < 1) {
+    chunk = 1;
+  }
+  if (count < 0 || count > MOST) {
+    return 0;
+  }
+  s->taken = 0;
+  s->left = (int32)c->count;
+  s->count = count;
+  s->chunk = chunk;
+  s->chunks = (Word)((count + chunk - 1) / chunk);
+  s->work = work;
+  s->ctx = ctx;
+  s->to = to;
+  s->tag = tag;
+  var started: Word = 0;
+  var last: bool = false;
+  for i in 0..c->count {
+    var pid: Word = c->cores[i].node.spawn(&alph_spread_run, (rawptr)s);
+    if (pid != 0 && c->send(pid, GO, started) == ALPH_OK) {
+      started = started + 1;
+    } else {
+      if (pid != 0) {
+        c->end(pid, ALPH_STOPPED);
+      }
+      last = mettle_atomic_dec_i32(&s->left) == 0;
+    }
+  }
+  // the runners that started all ended before the last refusal: no runner tells to
+  if (last && started > 0 && to != 0) {
+    c->send(to, tag, count);
+  }
+  return started;
+}

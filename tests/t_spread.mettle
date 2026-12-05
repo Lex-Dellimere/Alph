@@ -1,0 +1,141 @@
+// spreads: every index is done once by some core, the runners are numbered from 0, the actor named
+// hears of the end once, and two spreads run at once, one started from inside an actor.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/cores/spread";
+
+const CORES: Word = 4;
+const N: Word = 100003;
+const DONE: Word = 1;
+const DONE_B: Word = 2;
+const START: Word = 3;
+
+struct Tally {
+  hits: int32[100003];
+  runs: Word[4];
+  bad_runner: Word;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[4];
+var g_actors: AlphActor[32];
+var g_mail: AlphMsg[512];
+var g_a: Tally;
+var g_b: Tally;
+var g_sa: AlphSpread;
+var g_sb: AlphSpread;
+var g_dones: Word = 0;
+var g_done_args: Word[4];
+var g_failures: int32 = 0;
+var g_waiting: Word = 0;
+var g_started_b: Word = 0;
+
+fn expect(ok: bool, what: cstring) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn mark(ctx: rawptr, from: Word, to: Word, runner: Word) {
+  var t: Tally* = (Tally*)ctx;
+  if (runner < 0 || runner >= CORES) {
+    t->bad_runner = t->bad_runner + 1;
+    return;
+  }
+  t->runs[runner] = t->runs[runner] + 1;
+  for i in from..to {
+    t->hits[i] = t->hits[i] + 1;
+  }
+}
+
+fn watcher(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == START) {
+    g_started_b = a->cores()->spread(&g_sb, N, 1, &mark, (rawptr)&g_b, a->pid, DONE_B);
+    return 0;
+  }
+  if (g_dones < 4) {
+    g_done_args[g_dones] = m->arg;
+  }
+  g_dones = g_dones + 1;
+  if (g_dones == g_waiting) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn clear(t: Tally*) {
+  for i in 0..N {
+    t->hits[i] = 0;
+  }
+  for i in 0..CORES {
+    t->runs[i] = 0;
+  }
+  t->bad_runner = 0;
+}
+
+fn each_once(t: Tally*, count: Word) -> bool {
+  for i in 0..count {
+    if (t->hits[i] != 1) {
+      return false;
+    }
+  }
+  for i in count..N {
+    if (t->hits[i] != 0) {
+      return false;
+    }
+  }
+  return t->bad_runner == 0;
+}
+
+fn chunks_run(t: Tally*) -> Word {
+  var n: Word = 0;
+  for i in 0..CORES {
+    n = n + t->runs[i];
+  }
+  return n;
+}
+
+// one spread of count in chunks of chunk, run to its end.
+fn one(watch: Word, count: Word, chunk: Word, what: cstring) {
+  clear(&g_a);
+  g_dones = 0;
+  g_waiting = 1;
+  var started: Word = g_cores.spread(&g_sa, count, chunk, &mark, (rawptr)&g_a, watch, DONE);
+  expect(started == CORES, what);
+  g_cores.run();
+  expect(g_dones == 1 && g_done_args[0] == count, "the watcher hears of the end once, with count");
+  expect(each_once(&g_a, count), "every index is done once");
+  expect(chunks_run(&g_a) == (count + chunk - 1) / chunk, "in the chunks asked for");
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 8, &g_mail[0], 16);
+  var watch: Word = g_cores.spawn_on(0, &watcher, (rawptr)0);
+  one(watch, N, 7, "a spread starts a runner on each core");
+  one(watch, N, 1, "chunks of one");
+  one(watch, 5, 100, "a chunk larger than the range");
+  one(watch, 0, 3, "an empty range");
+  expect(g_cores.spread(&g_sa, -1, 1, &mark, (rawptr)&g_a, watch, DONE) == 0,
+         "a negative count starts nothing");
+
+  clear(&g_a);
+  clear(&g_b);
+  g_dones = 0;
+  g_waiting = 2;
+  g_cores.spread(&g_sa, N, 3, &mark, (rawptr)&g_a, watch, DONE);
+  g_cores.send(watch, START, 0);
+  g_cores.run();
+  expect(g_started_b == CORES, "a spread starts from inside an actor");
+  expect(g_dones == 2, "two spreads at once both end");
+  expect(each_once(&g_a, N) && each_once(&g_b, N), "and each does every index once");
+  if (g_failures != 0) {
+    println("{g_failures} failed");
+    return 1;
+  }
+  println("spread ok: {N} indices once each on {CORES} cores, in chunks of 7, 1 and more than " +
+          "the range, an empty range, and two spreads at once");
+  return 0;
+}

@@ -710,6 +710,89 @@ Call it as `b->share_once(kind, run, once)`, or `b.share_once(kind, run, once)` 
 as AlphBoard_share, with each job done at most once: `once` is its memory. the machines must ask
 for the kind the same way (AlphMachine_once). returns what AlphBoard_share returns.
 
+## alph/board/asks
+
+a board asks the other machine for work done at most once, such as moving an arm: the asker's
+side of alph/place/once.
+
+### `AlphBoardAsks`
+
+```mettle
+export struct AlphBoardAsks {
+  board: AlphBoard*;
+  kind: Word;
+  // 0 the worker must be said hello to, 1 hello sent, 2 it answered
+  known: Word;
+  run: Word;
+  hello: Word;
+  last: Word;
+  ref: Word[4];     // jobs out: the ref of each, 0 for none
+  in: Word[4];
+  resent: Word[4];
+  told: Word;       // what took last had to tell: how many jobs ended
+  told_ref: Word[4];
+  told_status: Word[4];
+  told_out: Word[4];
+}
+```
+
+one kind asked for at most once of the other end's AlphBoard_share_once or AlphMachine_once.
+the actor gives took every message it gets and calls tick a few times a second.
+
+### `AlphBoardAsks_init__ptr`
+
+```mettle
+export fn AlphBoardAsks_init__ptr(s: AlphBoardAsks*, b: AlphBoard*, kind: Word)
+```
+
+Call it as `s->init(b, kind)`, or `s.init(b, kind)` on a value.
+
+sets up one kind (0 to 7) to ask of the machine at the other end of b's line.
+
+### `AlphBoardAsks_ask__ptr`
+
+```mettle
+export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> Word
+```
+
+Call it as `s->ask(a, in)`, or `s.ask(a, in)` on a value.
+
+asks for one job with `in`, always from the same actor. returns the job's ref, which took ends,
+or ALPH_FULL while the worker is unknown or four jobs are out: ask again after the next tick.
+
+### `AlphBoardAsks_took__ptr`
+
+```mettle
+export fn AlphBoardAsks_took__ptr(s: AlphBoardAsks*, a: AlphActor*, m: AlphMsg*) -> Word
+```
+
+Call it as `s->took(a, m)`, or `s.took(a, m)` on a value.
+
+returns how many jobs the message ended, 0 for most. s->told_ref, told_status and told_out say
+which. status is ALPH_OK with out, ALPH_FULL or ALPH_GONE (never taken), or ALPH_LOST.
+
+### `AlphBoardAsks_tick__ptr`
+
+```mettle
+export fn AlphBoardAsks_tick__ptr(s: AlphBoardAsks*, a: AlphActor*)
+```
+
+Call it as `s->tick(a)`, or `s.tick(a)` on a value.
+
+call it a few times a second, no more often than four job times: it resends every job with the
+same ref, which the worker answers from memory if done, and repeats an unanswered hello.
+
+### `AlphBoardAsks_lost__ptr`
+
+```mettle
+export fn AlphBoardAsks_lost__ptr(s: AlphBoardAsks*) -> Word
+```
+
+Call it as `s->lost()`, or `s.lost()` on a value.
+
+the program's word that the worker is gone: every job out ends as ALPH_LOST, told as took tells,
+and the next ask says hello again. returns how many jobs that was.
+
 ## alph/board/irq
 
 interrupts as messages: each interrupt from a source sends its actor one
@@ -1323,6 +1406,51 @@ Call it as `c->lanes(lanes, mail, room)`, or `c.lanes(lanes, mail, room)` on a v
 
 turns on lock-free lanes before run: lanes holds count * count lanes, mail count * count * room
 letters, a lane holds room minus 1. mail for a gone actor drops, for a full mailbox waits.
+
+## alph/cores/spread
+
+a range of indices spread over the cores: each core takes its next chunk with one atomic add.
+
+### `AlphSpread`
+
+```mettle
+export struct AlphSpread {
+  before: int64[ALPH_APART];
+  taken: int32;  // chunks handed out
+  left: int32;   // runners not yet done
+  apart: int64[ALPH_APART];
+  count: Word;
+  chunk: Word;
+  chunks: Word;
+  work: fn(rawptr, Word, Word, Word) -> void;
+  ctx: rawptr;
+  to: Word;
+  tag: Word;
+  after: int64[ALPH_APART];
+}
+```
+
+one spread. every core writes taken and left, so they sit apart from the rest.
+
+### `AlphCores_spread__ptr`
+
+```mettle
+export fn AlphCores_spread__ptr(
+  c: AlphCores*,
+  s: AlphSpread*,
+  count: Word,
+  chunk: Word,
+  work: fn(rawptr, Word, Word, Word) -> void,
+  ctx: rawptr,
+  to: Word,
+  tag: Word
+) -> Word
+```
+
+Call it as `c->spread(s, count, chunk, work, ctx, to, tag)`, or `c.spread(s, count, chunk, work, ctx, to, tag)` on a value.
+
+spreads indices 0 to count - 1 over the cores in chunks: work(ctx, from, to, runner) does from
+to to - 1. to, unless 0, hears tag with count when all are done. returns the runners started.
 
 ## alph/time/time
 
@@ -2278,6 +2406,142 @@ Call it as `l->lost(first, count)`, or `l.lost(first, count)` on a value.
 
 a machine was lost: every actor watched on its places ends with ALPH_LOST, and the watches kept
 here for its watchers are over. first and count are its places, as a link's ALPH_DOWN gives them.
+
+## alph/sup/sup
+
+supervisors: children started in order, started again by a strategy when they end, stopped in
+the reverse order.
+
+strategies: start again only the child that ended, every child, or it and those after it.
+
+```mettle
+export const ALPH_ONE_FOR_ONE: Word = 0;
+export const ALPH_ONE_FOR_ALL: Word = 1;
+export const ALPH_REST_FOR_ONE: Word = 2;
+```
+
+a child is started again whatever its end, only after a failure (any reason but ALPH_END), or
+never.
+
+```mettle
+export const ALPH_PERMANENT: Word = 0;
+export const ALPH_TRANSIENT: Word = 1;
+export const ALPH_TEMPORARY: Word = 2;
+```
+
+to a child that starts, with its place in the list in arg. a supervisor that gets it starts its
+own children, so a supervisor can be another's child.
+
+```mettle
+export const ALPH_BEGIN: Word = -31;
+```
+
+to a child or a supervisor: end now. a child returns ALPH_END for it, and a supervisor stops its
+children in the reverse order first.
+
+```mettle
+export const ALPH_QUIT: Word = -32;
+```
+
+the reason a supervisor ends with when its children ended more often than it may start them.
+
+```mettle
+export const ALPH_GAVE_UP: Word = -33;
+```
+
+### `AlphChild`
+
+```mettle
+export struct AlphChild {
+  handle: fn(AlphActor*, AlphMsg*) -> Word;
+  state: rawptr;
+  fresh: fn(rawptr) -> void;  // sets state up before each start, or 0
+  core: Word;     // the core it starts on, -1 for the one with fewest actors
+  restart: Word;  // ALPH_PERMANENT, ALPH_TRANSIENT or ALPH_TEMPORARY
+  pid: Word;      // 0 while it is not running
+  watch: Word;
+  over: Word;     // 1 once it ended for good
+  starts: Word;
+}
+```
+
+one child: what it runs, where, and when it is started again.
+
+### `AlphSup`
+
+```mettle
+export struct AlphSup {
+  cores: AlphCores*;
+  life: AlphLife*;
+  time: AlphTime*;  // ends a child that has not ended stop_ms after ALPH_QUIT, or 0 to wait
+  children: AlphChild*;
+  count: Word;
+  strategy: Word;
+  most: Word;       // at most 16
+  period_ms: Word;
+  stop_ms: Word;    // a child that is a supervisor is waited for
+  self: Word;
+  phase: Word;
+  low: Word;        // the first child stopping and starting again
+  at: Word;         // the child being stopped, -1 for none
+  turn: Word;       // which stop a late timer is for
+  reason: Word;     // what the supervisor ends with once its children are stopped
+  stamps: Word[16]; // when the last starts again were, in ms
+  stamped: Word;
+  restarts: Word;
+}
+```
+
+a supervisor's state. most and period_ms bound the starts again: more than most within
+period_ms ends it with ALPH_GAVE_UP, after its children are stopped.
+
+### `AlphSup_init__ptr`
+
+```mettle
+export fn AlphSup_init__ptr(
+  s: AlphSup*,
+  cores: AlphCores*,
+  life: AlphLife*,
+  time: AlphTime*,
+  children: AlphChild*,
+  count: Word,
+  strategy: Word
+)
+```
+
+Call it as `s->init(cores, life, time, children, count, strategy)`, or `s.init(cores, life, time, children, count, strategy)` on a value.
+
+children holds count children with handle, state, fresh, core and restart set. life watches
+them: it needs a free watch for each. time may be 0.
+
+### `AlphSup_limit__ptr`
+
+```mettle
+export fn AlphSup_limit__ptr(s: AlphSup*, most: Word, period_ms: Word)
+```
+
+Call it as `s->limit(most, period_ms)`, or `s.limit(most, period_ms)` on a value.
+
+at most most starts again within period_ms, most from 0 to 16. the default is 3 in 5 seconds.
+
+### `AlphSup_start__ptr`
+
+```mettle
+export fn AlphSup_start__ptr(s: AlphSup*, core: Word) -> Word
+```
+
+Call it as `s->start(core)`, or `s.start(core)` on a value.
+
+spawns the supervisor on a core and starts its children. returns its pid, or 0 when the core is
+full.
+
+### `alph_sup_run`
+
+```mettle
+export fn alph_sup_run(a: AlphActor*, m: AlphMsg*) -> Word
+```
+
+the supervisor's handler: spawn it with an AlphSup as state, or start it with AlphSup_start.
 
 ## alph/heap/heap
 

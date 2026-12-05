@@ -23,16 +23,19 @@ MODULES=(
   src/batch/batch.mettle
   src/board/board.mettle
   src/board/once.mettle
+  src/board/asks.mettle
   src/board/irq.mettle
   src/actor/actor.mettle
   src/cores/cores.mettle
   src/cores/lanes.mettle
+  src/cores/spread.mettle
   src/time/time.mettle
   src/time/wheel.mettle
   src/place/place.mettle
   src/place/words.mettle
   src/place/once.mettle
   src/life/life.mettle
+  src/sup/sup.mettle
   src/heap/heap.mettle
   src/record/record.mettle
   src/record/file.mettle
