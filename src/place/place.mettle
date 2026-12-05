@@ -1,6 +1,7 @@
 // places: a job goes where it will finish first.
 
 import "port/port";
+import "port/guard";
 import "port/sys";
 import "port/clock";
 import "alph/actor/actor";
@@ -197,6 +198,7 @@ export struct AlphPlaces {
   time: AlphTime*;
   link: AlphLink*;
   late: Word;
+  crashed: Word;  // jobs whose way crashed: each is answered ALPH_CRASHED
 }
 
 fn alph_place_ns() -> Word {
@@ -249,6 +251,7 @@ export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace*, room: Word, k
   p->time = 0;
   p->link = 0;
   p->late = 0;
+  p->crashed = 0;
   for i in 0..count {
     kinds[i].off[0] = 1;
     kinds[i].off[1] = 1;
@@ -899,6 +902,21 @@ fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   p->gate.leave(was);
 }
 
+// runs a way under a guard of its own, so a crash in it fails its job and not the place. returns
+// what the way returned, with *crashed set when it crashed.
+fn alph_place_way(n: AlphNode*, way: fn(AlphJob*) -> Word, job: AlphJob*, crashed: bool*) -> Word {
+  var outer: AlphGuard = n->guard;
+  var failed: Word = 0;
+  *crashed = true;
+  n->guard.arm();
+  if (n->guard.save() == 0) {
+    failed = way(job);
+    *crashed = false;
+  }
+  n->guard = outer;
+  return failed;
+}
+
 // the next place for a job that could not run where it was, or 0 for a grown job: it goes back as
 // ALPH_GONE to be cut for the places left.
 fn alph_place_onward(p: AlphPlaces*, job: AlphJob*) -> AlphPlace* {
@@ -1069,7 +1087,7 @@ fn alph_place_unpark(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
       alph_place_elsewhere(a, p, x, job);
     } else {
       if (job->kind < 16 && x->workers[job->kind] != 0) {
-        alph_place_shut_far(p, x, job->kind, true);
+        alph_place_shut_far(p, x, job->kind, false);
       }
       alph_place_elsewhere(a, p, x, job);
     }
@@ -1249,6 +1267,12 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         }
         job->next = x->unsent;
         x->unsent = job;
+      } else if (m->arg == ALPH_CRASHED) {
+        // the job's own fault, there as it would be here: answered as it is, not tried again
+        alph_place_forget(p, x, job);
+        job->status = ALPH_CRASHED;
+        job->next = x->unsent;
+        x->unsent = job;
       } else {
         // full makes the way look twice as slow, so work stops going there for
         // a while.
@@ -1366,6 +1390,14 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       }
       var since: Word = job->began;
       var lost: bool = false;
+      var place: Word = (Word)(job->far_to >> ALPH_PLACE_SHIFT);
+      if (job->far_ref >= ONCE && p->link != 0 && p->link->down(place)) {
+        // its machine went down, maybe with no watch to say so: done or not, no one can say
+        x->once_known[job->kind] = 0;
+        alph_place_lose(p, x, job);
+        job = after;
+        continue;
+      }
       if (job->far_ref >= ONCE) {
         // never given up on: the worker answers from memory if it did the job.
         var wait: Word = (Word)(t.last[0] * 4);
@@ -1462,7 +1494,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       alph_place_too_big(x, job);
       alph_place_elsewhere(a, p, x, job);
     } else {
-      alph_place_shut_far(p, x, job->kind, true);
+      // a machine down or a worker gone, not a refusal: the next round asks for it at once
+      alph_place_shut_far(p, x, job->kind, false);
       alph_place_elsewhere(a, p, x, job);
     }
   }
@@ -1473,12 +1506,25 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
     job->ref = m->ref;
     var began: Word = alph_place_ns();
     var failed: Word = 0;
+    var crashed: bool = false;
     if (x->way == ALPH_CPU) {
-      failed = k->cpu(job);
+      failed = alph_place_way(a->node, k->cpu, job, &crashed);
     } else {
-      failed = k->gpu(job);
+      failed = alph_place_way(a->node, k->gpu, job, &crashed);
     }
     var ns: Word = alph_place_ns() - began + job->moved;
+    if (crashed) {
+      // the job's own fault: its kind keeps the way, and the job goes nowhere else
+      alph_place_ran(p, x, job, ns, 0);
+      job->status = ALPH_CRASHED;
+      job->way = x->way;
+      job->ns = ns;
+      p->crashed = p->crashed + 1;
+      job->next = x->unsent;
+      x->unsent = job;
+      alph_place_answer(a, x);
+      return 0;
+    }
     alph_place_ran(p, x, job, ns, failed);
     job->status = ALPH_OK;
     job->way = x->way;

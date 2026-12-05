@@ -13,6 +13,8 @@ export const ALPH_ONCE_BUSY: Word = 2;
 export const ALPH_ONCE_OLD: Word = 3;
 // not of this asker's run: refuse with ALPH_LOST.
 export const ALPH_ONCE_STRANGER: Word = 4;
+// begun and ended with no result, maybe done in part: refuse with what *out says.
+export const ALPH_ONCE_SPOILT: Word = 5;
 const RUN_BITS: Word = 12;
 
 // one asker: the floor of its run and its last four jobs.
@@ -22,7 +24,7 @@ export struct AlphOnceRow {
   last: Word;
   ref: Word[4];
   out: Word[4];
-  busy: Word[4];
+  busy: Word[4];  // 1 while it runs, 2 once spoilt
 }
 
 // what one worker remembers. a ref is a run in the high bits and a number in the
@@ -110,10 +112,13 @@ export fn AlphOnce_seen__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word*) ->
   }
   for i in 0..4 {
     if (row->ref[i] == ref) {
-      if (row->busy[i] != 0) {
+      if (row->busy[i] == 1) {
         return ALPH_ONCE_BUSY;
       }
       *out = row->out[i];
+      if (row->busy[i] == 2) {
+        return ALPH_ONCE_SPOILT;
+      }
       return ALPH_ONCE_DONE;
     }
   }
@@ -152,6 +157,18 @@ export fn AlphOnce_done__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word) {
     if (row != 0 && row->ref[i] == ref) {
       row->out[i] = out;
       row->busy[i] = 0;
+    }
+  }
+}
+
+// records a job that ended with no result for reason why, such as ALPH_CRASHED or ALPH_LOST: a
+// copy sent again is refused with it.
+export fn AlphOnce_spoil__ptr(o: AlphOnce*, from: Word, ref: Word, why: Word) {
+  var row: AlphOnceRow* = alph_once_row(o, from);
+  for i in 0..4 {
+    if (row != 0 && row->ref[i] == ref) {
+      row->out[i] = why;
+      row->busy[i] = 2;
     }
   }
 }

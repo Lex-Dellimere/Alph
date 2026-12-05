@@ -1669,8 +1669,10 @@ fn alph_link_fits(l: AlphLink*, first: Word, count: Word, but: AlphPeer*) -> boo
   }
   for i in 0..l->count {
     var p: AlphPeer* = &l->peers[i];
-    if (p != but && ((first < p->first + p->count && p->first < end) ||
-                     (first < p->more_first + p->more_count && p->more_first < end))) {
+    if (p != but && first < p->first + p->count && p->first < end) {
+      return false;
+    }
+    if (first < p->more_first + p->more_count && p->more_first < end) {
       return false;
     }
   }
@@ -2228,6 +2230,12 @@ export fn AlphLink_count_of__ptr(l: AlphLink*, first: Word) -> Word {
     return 0;
   }
   return p->count;
+}
+
+// whether place is on a known machine that is down now.
+export fn AlphLink_down__ptr(l: AlphLink*, place: Word) -> bool {
+  var p: AlphPeer* = alph_link_peer(l, place);
+  return p != 0 && p->alive == 0;
 }
 
 // whether a place on another machine is reachable.

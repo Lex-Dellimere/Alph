@@ -1,5 +1,5 @@
-// batches and the machine on one machine: answers, a
-// second batch, other mail and kinds no place runs.
+// batches and the machine on one machine: answers, a second batch, other mail, kinds no place
+// runs, a piece whose way crashes and two batches owned by one actor.
 
 import "std/io";
 import "alph/actor/actor";
@@ -11,6 +11,8 @@ const NOTE: Word = 2;
 const DOUBLE: Word = 0;
 // a kind with no handler, so no place can run it.
 const NOWHERE: Word = 1;
+// doubles, and crashes on 12.
+const CRASHY: Word = 2;
 const PIECES: Word = 1000;
 
 var g_m: AlphMachine;
@@ -31,6 +33,17 @@ fn double_it(job: AlphJob*) -> Word {
   return 0;
 }
 
+fn crashy(job: AlphJob*) -> Word {
+  var few: Word[2];
+  var at: Word = 0;
+  if (job->in == 12) {
+    at = job->in;
+  }
+  few[at] = 1;
+  job->out = job->in * 2;
+  return few[0] - 1;
+}
+
 struct Tally {
   seen: uint8[1000];
   twice: Word;
@@ -49,7 +62,7 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
     t->twice = t->twice + 1;
   }
   t->seen[piece] = 1;
-  if (job->status == ALPH_GONE) {
+  if (job->status == ALPH_GONE || job->status == ALPH_CRASHED) {
     t->gone = t->gone + 1;
   } else if (job->out != (piece + 5) * 2) {
     t->wrong = t->wrong + 1;
@@ -96,6 +109,41 @@ fn clear(t: Tally*) {
   t->notes = 0;
 }
 
+var g_first: AlphBatch;
+var g_second: AlphBatch;
+var g_firsts: Tally;
+var g_seconds: Tally;
+
+// one actor with two batches, each told only of its own word to itself.
+fn both(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == GO) {
+    g_first.begin(a, DOUBLE, 300, &fill, &took, (rawptr)&g_firsts);
+    g_second.begin(a, DOUBLE, 300, &fill, &took, (rawptr)&g_seconds);
+    return 0;
+  }
+  if (g_first.took(a, m) || g_second.took(a, m)) {
+    if (g_first.over() && g_second.over()) {
+      a->cores()->stop();
+    }
+  }
+  return 0;
+}
+
+fn two_batches() {
+  clear(&g_firsts);
+  clear(&g_seconds);
+  g_first.init(&g_m.places);
+  g_second.init(&g_m.places);
+  g_m.cores.send(g_m.cores.spawn_on(0, &both, 0), GO, 0);
+  g_m.cores.run();
+  var got: Word = 0;
+  for i in 0..300 {
+    got = got + (Word)g_firsts.seen[i] + (Word)g_seconds.seen[i];
+  }
+  expect(g_first.over() && g_second.over() && got == 600,
+         "two batches of one actor both end, each with its own answers ({got} of 600)");
+}
+
 fn main() -> int32 {
   var t: Tally;
   var s: Boss;
@@ -103,6 +151,7 @@ fn main() -> int32 {
   g_m.init(3, 0, false);
   g_m.kind(DOUBLE, &double_it, 0);
   g_m.kind(NOWHERE, 0, 0);
+  g_m.kind(CRASHY, &crashy, 0);
   g_batch.init(&g_m.places);
   var pid: Word = g_m.cores.spawn_on(0, &boss, (rawptr)&s);
 
@@ -189,6 +238,17 @@ fn main() -> int32 {
   undone = g_m.work(DOUBLE, 40, &fill, &took, (rawptr)&t);
   expect(undone == 0 && t.wrong == 0 && t.twice == 0,
          "and work can be called again ({t.wrong} wrong)");
+
+  // a way that crashes fails its piece alone: the place lives, the kind keeps its way.
+  clear(&t);
+  undone = g_m.work(CRASHY, 30, &fill, &took, (rawptr)&t);
+  expect(undone == 1 && g_m.worked.crashed == 1 && t.gone == 1 && t.wrong == 0 && t.twice == 0,
+         "of 30 pieces the one whose way crashed comes back ALPH_CRASHED ({undone} undone)");
+  clear(&t);
+  undone = g_m.work(CRASHY, 5, &fill, &took, (rawptr)&t);
+  expect(undone == 0 && g_m.worked.by_way[ALPH_CPU] == 5,
+         "and the next batch of the kind runs on the same places ({undone} undone)");
+  two_batches();
 
   g_m.shut();
   if (g_failures != 0) {

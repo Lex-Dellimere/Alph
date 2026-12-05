@@ -88,8 +88,9 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
   e->owed = 0;
   if (out == ALPH_GONE) {
     // its actor ended without forgetting it: the descriptor was that actor's.
-    syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0);
-    syscall(ALPH_NR_CLOSE, e->fd);
+    if (syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0) == 0) {
+      syscall(ALPH_NR_CLOSE, e->fd);
+    }
     alph_poll_free(p, e);
   }
   return true;
@@ -105,8 +106,10 @@ fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
   for i in 0..p->born {
     var e: AlphEar* = &p->ears[i];
     if (e->fd >= 0 && e->to == a->pid) {
-      syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0);
-      syscall(ALPH_NR_CLOSE, e->fd);
+      // closed only while still asked about here: one the actor closed may be another's by now
+      if (syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0) == 0) {
+        syscall(ALPH_NR_CLOSE, e->fd);
+      }
       alph_poll_free(p, e);
     }
   }

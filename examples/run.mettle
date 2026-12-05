@@ -230,7 +230,8 @@ fn run_boss(helper_ip: uint32) -> int32 {
       right = right + 1;
     }
   }
-  println("{COMMANDS} commands run, {right} with the status they should have: {g_boss.here} here, {g_boss.there} on the other machine");
+  println("{COMMANDS} commands run, {right} with the status they should have: " +
+          "{g_boss.here} here, {g_boss.there} on the other machine");
   if (right != COMMANDS) {
     return 1;
   }
