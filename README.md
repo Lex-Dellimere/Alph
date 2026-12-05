@@ -59,10 +59,8 @@ fn main() -> int32 {
 
 ## docs
 
-- [docs/start.md](docs/start.md): guide to the layers
-- [docs/reference.md](docs/reference.md): API reference for the layers
-- [docs/guide.md](docs/guide.md): guide to the `alph_node_` runtime
-- [docs/api.md](docs/api.md): API reference for the `alph_node_` runtime
+- [docs/start.md](docs/start.md): guide
+- [docs/reference.md](docs/reference.md): API reference
 - [docs/hardware.md](docs/hardware.md): bringing alph up on a Pico 2
 
 ## license

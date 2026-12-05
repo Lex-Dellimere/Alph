@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# check.sh: checks that docs/api.md matches the doc comments in src/, then builds every tests/t_*.mettle and examples/*.mettle in each mode and runs it.
+# check.sh: checks that docs/reference.md matches the doc comments in the source, then builds every tests/t_*.mettle and examples/*.mettle in each mode and runs it.
 # a program passes when it exits 0. every test runs in debug and in release.
 #
 #   ./check.sh                  all tests and examples, then the board steps
-#   ./check.sh --quick          the tests and examples of the layers after the first runtime, in release, then the board steps
+#   ./check.sh --quick          every test and example in release only, then the board steps
 #   ./check.sh --changed        only what the changes since the last pass can touch
-#   ./check.sh tests/t_atomic   one program (or several)
+#   ./check.sh tests/t_actor    one program (or several)
 #   JOBS=4 ./check.sh           at most 4 builds or runs at once (default: one per CPU)
 #   METTLE=/path/to/mettle ./check.sh
 #
@@ -20,18 +20,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT" || exit 2
 METTLE="${METTLE:-$ROOT/../Mettle/bin/mettle}"
 OUT="build/check"
+# the pico2 board and its chip library come from the hal package.
+HAL="${HAL:-$ROOT/../hal}"
+PICO2=(--target riscv32-none --board "$HAL/src/board/pico2.mettle" -I "$OUT/inc" -I ports/pico2 -I ports/mcu)
 MODES=("-s" "-s --release")
 MCU_LIMIT=5120  # bytes: the whole RISC-V image, board startup included
 JOBS="${JOBS:-$(nproc)}"
-# tests of the first runtime that assert millisecond deadlines miss them on a busy machine, so they get three tries and the output says when one needed more than the first.
-# they run alone, one at a time, after the parallel part.
-TIMED="t_bound t_fair t_shed t_shed_edge t_timer_handoff t_storm"
-# other tests that fail when the machine is loaded run alone too. add a test here if it fails only in a full run.
+# tests that fail when the machine is loaded run alone, one at a time, after the parallel part. add a test here if it fails only in a full run.
 # t_places is here: beside examples/frames the gpu is sometimes tried once in 300 small jobs, rather than twice.
 LOADED="t_places"
 # tests that crash on purpose by writing through null, which the compiler proves and refuses without --allow-faults.
-FAULTS=" t_exit_names t_heal t_heaps t_lend t_life t_manage t_nested t_node t_outq_send t_record t_recover t_supervisor "
-ALONE="$TIMED $LOADED"
+FAULTS=" t_heaps t_lend t_life t_record "
+ALONE="$LOADED"
 # programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the same lock never run at once.
 # each lock is named after the lowest port of its range.
 # board steps take their own ranges, apart from each other, so they run at once:
@@ -47,9 +47,6 @@ PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   t_far:10000 t_seal:11000
   t_find:2000 t_pairs:6000 t_far_gpu:7200 t_rekey:4000
   far:7401 talk:7411 run:7441 share:7451 picture:7471 frames:7481 record:record"
-# --quick: the layers after the first runtime only, for use between small edits.
-QUICK_TESTS="t_actor t_cores t_time t_wheel t_places t_life t_link t_seal t_door t_far t_parcel t_poll t_proc t_tether t_batch t_machine t_three t_own t_cross t_back t_once t_serial t_tether_sure t_wide t_long t_big t_bundle t_pieces t_clock t_record t_hear t_signal t_file t_find t_pairs t_rekey t_far_gpu t_lend t_heaps t_fallback t_many"
-QUICK_EXAMPLES="count primes readings reach spread render far run share picture frames tiles talk record"
 mkdir -p "$OUT"
 
 # any exit, Ctrl-C included, stops every process this script started and what those started: a test left running holds a CPU and its ports.
@@ -177,9 +174,7 @@ elif [ "${1:-}" = "--quick" ]; then
   shift
   boards=1
   MODES=("-s --release")
-  tests=()
-  for name in $QUICK_TESTS; do tests+=("tests/$name.mettle"); done
-  for name in $QUICK_EXAMPLES; do tests+=("examples/$name.mettle"); done
+  tests=(tests/t_*.mettle examples/*.mettle)
 elif [ $# -gt 0 ]; then
   tests=()
   for name in "$@"; do tests+=("${name%.mettle}.mettle"); done
@@ -195,17 +190,10 @@ command -v qemu-system-riscv32 > /dev/null 2>&1 && qemu=1
 fails=0
 if [ "$full" -ge 1 ]; then
   if tools/apidoc.sh --check > "$OUT/apidoc.log" 2>&1; then
-    echo "ok    docs/api.md matches src/"
-  else
-    echo "FAIL  docs/api.md (see $OUT/apidoc.log)"
-    sed 's/^/      /' "$OUT/apidoc.log"
-    fails=$((fails + 1))
-  fi
-  if tools/apidoc.sh --new --check > "$OUT/apidoc_new.log" 2>&1; then
     echo "ok    docs/reference.md matches the source"
   else
-    echo "FAIL  docs/reference.md (see $OUT/apidoc_new.log)"
-    sed 's/^/      /' "$OUT/apidoc_new.log"
+    echo "FAIL  docs/reference.md (see $OUT/apidoc.log)"
+    sed 's/^/      /' "$OUT/apidoc.log"
     fails=$((fails + 1))
   fi
 fi
@@ -235,44 +223,50 @@ build_program() {
 
 # a program in one mode, given as "<src>|<mode>"; it runs only if it built.
 run_program() {
-  local src="${1%%|*}" mode="${1#*|}" name tag exe log result tries try code lock entry
+  local src="${1%%|*}" mode="${1#*|}" name tag exe log result code lock entry
   name="$(basename "$src" .mettle)"
   tag="${mode//[- ]/}"
   exe="$OUT/$name.$tag"
   log="$OUT/$name.$tag.log"
   result="$OUT/$name.$tag.result"
   [ -s "$result" ] && return
-  tries=1
-  case " $TIMED " in *" $name "*) tries=3 ;; esac
   lock=()
   for entry in $PORTS; do
     [ "${entry%%:*}" = "$name" ] && lock=(flock "$OUT/ports.${entry#*:}.lock")
   done
-  try=1
-  while true; do
-    "${lock[@]}" timeout 60 "$exe" >> "$log" 2>&1
-    code=$?
-    if [ "$code" -eq 0 ]; then
-      if [ "$try" -eq 1 ]; then
-        echo "ok    $name [$mode]" > "$result"
-      else
-        echo "ok    $name [$mode] (try $try: it asserts deadlines and the machine was busy)" > "$result"
-      fi
-      break
-    fi
-    if [ "$try" -ge "$tries" ]; then
-      {
-        echo "FAIL  $name [$mode] exit $code (see $log)"
-        tail -n 8 "$log" | sed 's/^/      /'
-      } > "$result"
-      break
-    fi
-    try=$((try + 1))
-  done
+  "${lock[@]}" timeout 60 "$exe" >> "$log" 2>&1
+  code=$?
+  if [ "$code" -eq 0 ]; then
+    echo "ok    $name [$mode]" > "$result"
+  else
+    {
+      echo "FAIL  $name [$mode] exit $code (see $log)"
+      tail -n 8 "$log" | sed 's/^/      /'
+    } > "$result"
+  fi
 }
 
 # the board images and the Linux programs on their lines are built here with the rest, and each board step runs what was built.
 # a step's builds stay together in one job; its exit status goes to $OUT/<step>.built.
+pico2_inc() {
+  [ -f "$HAL/src/board/pico2.mettle" ] || { echo "no hal package at $HAL (set HAL)" >> "$log"; return 1; }
+  mkdir -p "$OUT/inc" && ln -sfn "$(cd "$HAL/src" && pwd)" "$OUT/inc/hal"
+}
+
+# rvsim as mbuild finds it, copied to $OUT/rvsim.
+find_rvsim() {
+  local sim src
+  for sim in "${MBUILD_RVSIM:-}" "$(command -v rvsim)" "${MBUILD_HOME:-$HOME/.mbuild}/tools/rvsim"; do
+    if [ -n "$sim" ] && [ -x "$sim" ]; then
+      [ "$sim" -ef "$OUT/rvsim" ] || cp "$sim" "$OUT/rvsim"
+      return 0
+    fi
+  done
+  src="$(dirname "$METTLE")/../tools/riscv-sim/rvsim.c"
+  [ -f "$src" ] && command -v gcc > /dev/null && gcc -std=c99 -O2 -o "$OUT/rvsim" "$src" -lm && return 0
+  [ -x "$OUT/rvsim" ]
+}
+
 build_board() {
   local step="$1" bin host log status=0
   case "$step" in
@@ -296,22 +290,21 @@ build_board() {
       "$METTLE" --build -s --release examples/mcu/relay_host.mettle -I ports/host -o "$host" > "$log" 2>&1 || status=1
       ;;
     pico2)
-      # the four images, then the chip's model when a C compiler is here.
+      # the images, then the chip's model when rvsim is here.
       # status 2: the images built but there is no model to run them on.
       log="$OUT/pico2.log"
       : > "$log"
+      pico2_inc
       for name in blink tether asker arm two_a; do
-        if ! "$METTLE" --release "examples/mcu/$name.mettle" --target riscv32-none --board pico2 \
-            --emit-flat "$OUT/pico2_$name.bin" -I ports/pico2 -I ports/mcu >> "$log" 2>&1; then
+        if ! "$METTLE" --release "examples/mcu/$name.mettle" "${PICO2[@]}" \
+            --emit-flat "$OUT/pico2_$name.bin" >> "$log" 2>&1; then
           echo "$name" >> "$OUT/pico2.unbuilt"
           status=1
         fi
       done
       # what speaks to the tether image on the model, and checks its answers.
       "$METTLE" --build -s --release tests/mcu/model_line.mettle -I ports/host -o "$OUT/model_line" >> "$log" 2>&1 || status=1
-      sim="$(dirname "$METTLE")/../tools/riscv-sim/rvsim.c"
-      if [ "$status" -eq 0 ] && ! { [ -f "$sim" ] && command -v gcc > /dev/null 2>&1 &&
-         gcc -std=c99 -O2 -o "$OUT/rvsim" "$sim" -lm >> "$log" 2>&1; }; then
+      if [ "$status" -eq 0 ] && ! find_rvsim >> "$log" 2>&1; then
         status=2
       fi
       ;;
@@ -370,8 +363,9 @@ build_board() {
         --emit-flat "$OUT/once_asker.bin" -I ports/mcu > "$log" 2>&1 &&
       "$METTLE" --release tests/mcu/once_worker.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/once_worker.bin" -I ports/mcu >> "$log" 2>&1 &&
-      "$METTLE" --release tests/mcu/once_asker.mettle --target riscv32-none --board pico2 \
-        --emit-flat "$OUT/pico2_once_asker.bin" -I ports/pico2 -I ports/mcu >> "$log" 2>&1 || status=1
+      pico2_inc &&
+      "$METTLE" --release tests/mcu/once_asker.mettle "${PICO2[@]}" \
+        --emit-flat "$OUT/pico2_once_asker.bin" >> "$log" 2>&1 || status=1
       ;;
     clock)
       log="$OUT/clock.log"
@@ -387,17 +381,10 @@ build_board() {
         --emit-flat "$OUT/two_b.bin" -I ports/mcu >> "$log" 2>&1 || status=1
       ;;
     arm64)
-      # every test and example of the layers after the first runtime as an object for 64-bit ARM Linux; linking needs an ARM machine.
-      for src in tests/t_actor tests/t_cores tests/t_cross tests/t_time tests/t_wheel tests/t_places \
-          tests/t_life tests/t_link tests/t_seal tests/t_door tests/t_far tests/t_parcel tests/t_poll \
-          tests/t_proc tests/t_tether tests/t_batch tests/t_machine tests/t_three tests/t_own \
-          tests/t_serial tests/t_back tests/t_once tests/t_wide tests/t_long tests/t_big tests/t_bundle \
-          tests/t_pieces tests/t_clock tests/t_record tests/t_hear tests/t_signal tests/t_file tests/t_find \
-          tests/t_pairs tests/t_rekey tests/t_far_gpu tests/t_lend tests/t_heaps tests/t_fallback \
-          tests/t_many examples/heap examples/record examples/readings examples/reach examples/tiles examples/render \
-          examples/share examples/picture examples/frames examples/primes examples/run examples/count \
-          examples/spread examples/far examples/talk \
-          examples/mcu/arm_host examples/mcu/tether_host examples/mcu/relay_host tests/mcu/arm_test; do
+      # every test and example as an object for 64-bit ARM Linux; linking needs an ARM machine.
+      for src in tests/t_*.mettle examples/*.mettle examples/mcu/arm_host.mettle examples/mcu/tether_host.mettle \
+          examples/mcu/relay_host.mettle tests/mcu/arm_test.mettle; do
+        src="${src%.mettle}"
         name=$(basename "$src")
         faults=""
         [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"

@@ -7,17 +7,26 @@ fn project() {
   mb_package("alph", "0.5.1");
   mb_import_root("src");
   mb_targets("linux");
-  mb_bin("counter", "examples/counter.mettle");
-  mb_bin("request", "examples/request.mettle");
-  mb_bin("supervised", "examples/supervised.mettle");
-  mb_bin("medic", "examples/medic.mettle");
-  mb_bin("echo", "examples/echo.mettle");
-  mb_bin("jobs", "examples/jobs.mettle");
-  mb_bin("cluster", "examples/cluster.mettle");
+  mb_flags("-I,ports/host");  // the x86-64 Linux port
+  mb_bin("primes", "examples/primes.mettle");
+  mb_bin("count", "examples/count.mettle");
+  mb_bin("share", "examples/share.mettle");
+  mb_bin("spread", "examples/spread.mettle");
+  mb_bin("far", "examples/far.mettle");
+  mb_bin("run", "examples/run.mettle");
+  mb_bin("talk", "examples/talk.mettle");
+  mb_bin("readings", "examples/readings.mettle");
+  mb_bin("record", "examples/record.mettle");
+  mb_bin("heap", "examples/heap.mettle");
+  mb_bin("picture", "examples/picture.mettle");
+  mb_bin("render", "examples/render.mettle");
+  mb_bin("tiles", "examples/tiles.mettle");
+  mb_bin("frames", "examples/frames.mettle");
+  mb_bin("reach", "examples/reach.mettle");
   mb_profile("release");
   mb_set("stack-trace", "true");
 }
 
 fn deps() {
-  mb_dep_path("cryptex", "../cryptex");  // serves opt-in alph/seal, alph/net/noise, alph/net/dist
+  mb_dep_path("cryptex", "../cryptex");  // for alph/seal
 }

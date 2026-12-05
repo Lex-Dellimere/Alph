@@ -1,6 +1,6 @@
 # alph reference
 
-This page lists the structs, constants and functions of the newer layers, with the comment from the source above each. It is built by `tools/apidoc.sh --new` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers. A function named `Type_name__ptr` is a method: the line under its signature shows how to call it.
+This page lists the structs, constants and functions of alph, with the comment from the source above each. It is built by `tools/apidoc.sh` from the source files, so do not edit it by hand. [docs/start.md](start.md) shows how to use the layers. A function named `Type_name__ptr` is a method: the line under its signature shows how to call it.
 
 ## alph/machine/machine
 
