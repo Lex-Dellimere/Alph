@@ -1,0 +1,176 @@
+// hellos and answers carried by hand between two sealed links: a hello played again is refused
+// before any x25519 work, and datagrams under the keys before a new handshake still open.
+
+import "std/io";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+import "alph/seal/pairs";
+import "port/sys";
+
+const HELLO_BYTES: int64 = 80;
+const ANSWER_BYTES: int64 = 72;
+const PLAYS: Word = 50;
+
+var g_c: AlphCores;
+var g_c_core: AlphCore[1];
+var g_c_actors: AlphActor[2];
+var g_c_mail: AlphMsg[8];
+var g_c_link: AlphLink;
+var g_c_peers: AlphPeer[1];
+var g_c_pair: AlphPair[1];
+var g_c_pairs: AlphSealPairs;
+
+var g_d: AlphCores;
+var g_d_core: AlphCore[1];
+var g_d_actors: AlphActor[2];
+var g_d_mail: AlphMsg[8];
+var g_d_link: AlphLink;
+var g_d_peers: AlphPeer[1];
+var g_d_pair: AlphPair[1];
+var g_d_pairs: AlphSealPairs;
+
+var g_tap: AlphWire;
+var g_tap_port: int64 = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn now() -> Word {
+  var ts: int64[2];
+  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
+  return (Word)(ts[0] * 1000000000 + ts[1]);
+}
+
+// the next datagram either link sent, 0 bytes when none comes within the tap's wait.
+fn heard(bytes: uint8*) -> int64 {
+  var ip: uint32 = 0;
+  var port: int64 = 0;
+  var got: int64 = g_tap.recv(bytes, 1200, &ip, &port);
+  if (got < 0) {
+    return 0;
+  }
+  return got;
+}
+
+// l opens bytes as its own thread would, as if they came from the tap.
+fn open(l: AlphLink*, bytes: uint8*, count: int64) -> int64 {
+  var out: uint8[1200];
+  var place: uint32 = 0;
+  var born: Word = 0;
+  var which: Word = 0;
+  l->from_ip = alph_ip4(127, 0, 0, 1);
+  l->from_port = g_tap_port;
+  return l->open(l->sealer, &out[0], bytes, count, &place, &born, &which);
+}
+
+fn seal(l: AlphLink*, to: Word, out: uint8*) -> int64 {
+  var plain: uint8[32];
+  for i in 0..32 {
+    plain[i] = (uint8)(i + 1);
+  }
+  return l->seal(l->sealer, to, out, &plain[0], 32);
+}
+
+fn main() -> int32 {
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  g_tap_port = 4000 + syscall(ALPH_NR_GETPID) % 1000;
+  var secret_c: uint8[32];
+  var secret_d: uint8[32];
+  var public_c: uint8[32];
+  var public_d: uint8[32];
+  for i in 0..32 {
+    secret_c[i] = (uint8)(i * 7 + 1);
+    secret_d[i] = (uint8)(i * 11 + 3);
+  }
+  alph_seal_public(&secret_c[0], &public_c[0]);
+  alph_seal_public(&secret_d[0], &public_d[0]);
+  expect(g_tap.open(g_tap_port, 100), "the tap listens");
+
+  g_c.init(&g_c_core[0], 1, &g_c_actors[0], 2, &g_c_mail[0], 8);
+  g_c_link.init(&g_c, 0, &g_c_peers[0], 1);
+  g_c_link.peer(2, 2, here, g_tap_port);
+  g_c_link.born = 1000;
+  expect(g_c_link.wire.open(0, 10), "C's wire opens");
+  g_c_pairs.init(&g_c_link, &secret_c[0], &g_c_pair[0], 1);
+  g_c_pairs.add(2, &public_d[0]);
+
+  g_d.init(&g_d_core[0], 1, &g_d_actors[0], 2, &g_d_mail[0], 8);
+  g_d_link.init(&g_d, 2, &g_d_peers[0], 1);
+  g_d_link.peer(0, 2, here, g_tap_port);
+  g_d_link.born = 2000;
+  expect(g_d_link.wire.open(0, 10), "D's wire opens");
+  g_d_pairs.init(&g_d_link, &secret_d[0], &g_d_pair[0], 1);
+  g_d_pairs.add(0, &public_c[0]);
+
+  var hello1: uint8[1200];
+  var hello2: uint8[1200];
+  var answer: uint8[1200];
+  var sealed: uint8[1200];
+  var old: uint8[1200];
+
+  expect(seal(&g_c_link, 2, &sealed[0]) == 0, "C seals nothing before it holds keys");
+  var n1: int64 = heard(&hello1[0]);
+  expect(n1 == HELLO_BYTES, "and sends a hello ({n1} bytes)");
+  expect(open(&g_d_link, &hello1[0], n1) == -1, "D keeps the hello");
+  var n: int64 = heard(&answer[0]);
+  expect(n == ANSWER_BYTES, "and answers it ({n} bytes)");
+  open(&g_c_link, &answer[0], n);
+  expect(g_c_pair[0].ready == 1 && g_d_pair[0].ready == 1, "both hold keys");
+  n = seal(&g_d_link, 0, &sealed[0]);
+  expect(open(&g_c_link, &sealed[0], n) == 32, "a datagram under them opens");
+
+  // C takes its keys for lost and asks again. D answers and keeps its keys until C uses the new.
+  g_c_pair[0].ready = 0;
+  seal(&g_c_link, 2, &sealed[0]);
+  var n2: int64 = heard(&hello2[0]);
+  expect(n2 == HELLO_BYTES, "C sends a second hello ({n2} bytes)");
+  var began: Word = now();
+  open(&g_d_link, &hello2[0], n2);
+  var one: Word = now() - began;
+  n = heard(&answer[0]);
+  expect(n == ANSWER_BYTES && g_d_pair[0].next == 1, "D answers it and keeps the new keys aside");
+  open(&g_c_link, &answer[0], n);
+  expect(g_c_pair[0].ready == 1, "C holds the new keys");
+  var n_old: int64 = seal(&g_d_link, 0, &old[0]);
+  expect(open(&g_c_link, &old[0], n_old) == 32,
+         "a datagram D sealed before it heard of them still opens at C");
+
+  n = seal(&g_c_link, 2, &sealed[0]);
+  expect(open(&g_d_link, &sealed[0], n) == 32 && g_d_pair[0].next == 0,
+         "D takes the new keys at C's first datagram under them");
+  n = seal(&g_d_link, 0, &sealed[0]);
+  expect(open(&g_c_link, &sealed[0], n) == 32 && g_c_pair[0].last == 0,
+         "and once one of D's opens under them, C lets the old keys go");
+  expect(open(&g_c_link, &old[0], n_old) == 0, "after which the old keys open nothing");
+
+  var refused: Word = g_d_pairs.refused;
+  began = now();
+  for i in 0..PLAYS {
+    open(&g_d_link, &hello1[0], n1);
+    open(&g_d_link, &hello2[0], n2);
+  }
+  var plays: Word = now() - began;
+  expect(g_d_pairs.refused - refused == 2 * PLAYS,
+         "hellos played again are refused ({g_d_pairs.refused - refused})");
+  expect(heard(&answer[0]) == 0, "and not answered");
+  expect(plays < one, "{2 * PLAYS} of them take less time than one answer ({plays / 1000} us " +
+         "against {one / 1000} us)");
+
+  g_c_link.wire.close();
+  g_d_link.wire.close();
+  g_tap.close();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("rekey ok: a datagram sealed under the keys before a handshake opened, and " +
+          "{2 * PLAYS} hellos played again were refused in {plays / 1000} us, one answer took " +
+          "{one / 1000} us");
+  return 0;
+}

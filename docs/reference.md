@@ -2925,6 +2925,9 @@ export struct AlphPair {
   next: Word;
   next_send: CrKey32;
   next_recv: CrKey32;
+  // what recv was before the last handshake, tried until a datagram opens under recv.
+  last: Word;
+  last_recv: CrKey32;
   asking: Word;
   asked: Word;
   ck: uint8[32];

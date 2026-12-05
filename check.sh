@@ -37,15 +37,15 @@ ALONE="$TIMED $LOADED"
 # ports worked out from the pid overlap: t_door 8000 to 9999 and t_poll 9000 to 9899; t_link 12000 to 31999 with t_parcel 13000 to 16999,
 # t_machine 14000 to 17999, t_three 15000 to 20999, t_own 21000 to 26999, t_wide 26000 to 31999, t_long 13000 to 16999, t_big 22000 to 25999,
 # t_bundle 28000 to 30999, t_pieces 24000 to 27999 and t_clock 19000 to 24999; t_far 10000 to 10999, t_seal 11000 to 11899, t_find 2000 to 3999,
-# t_pairs 6000 to 7199 and t_far_gpu 7200 to 7399 overlap only their own other mode.
+# t_pairs 6000 to 7199, t_far_gpu 7200 to 7399 and t_rekey 4000 to 4999 overlap only their own other mode.
 # examples on fixed ports take the same one in debug and release; examples/record writes one file, so its two runs take one lock too.
 PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   t_three:12000 t_own:12000 t_back:12000 t_wide:12000 t_long:12000
   t_big:12000 t_bundle:12000 t_pieces:12000 t_clock:12000 t_far:10000 t_seal:11000
-  t_find:2000 t_pairs:6000 t_far_gpu:7200
+  t_find:2000 t_pairs:6000 t_far_gpu:7200 t_rekey:4000
   far:7401 talk:7411 run:7441 share:7451 picture:7471 frames:7481 record:record"
 # --quick: the layers after the first runtime only, for use between small edits.
-QUICK_TESTS="t_actor t_cores t_time t_wheel t_places t_life t_link t_seal t_door t_far t_parcel t_poll t_proc t_tether t_batch t_machine t_three t_own t_cross t_back t_once t_serial t_tether_sure t_wide t_long t_big t_bundle t_pieces t_clock t_record t_hear t_signal t_file t_find t_pairs t_far_gpu t_lend"
+QUICK_TESTS="t_actor t_cores t_time t_wheel t_places t_life t_link t_seal t_door t_far t_parcel t_poll t_proc t_tether t_batch t_machine t_three t_own t_cross t_back t_once t_serial t_tether_sure t_wide t_long t_big t_bundle t_pieces t_clock t_record t_hear t_signal t_file t_find t_pairs t_rekey t_far_gpu t_lend"
 QUICK_EXAMPLES="count primes readings reach spread render far run share picture frames tiles talk record"
 mkdir -p "$OUT"
 
@@ -384,7 +384,7 @@ build_board() {
           tests/t_proc tests/t_tether tests/t_batch tests/t_machine tests/t_three tests/t_own \
           tests/t_serial tests/t_back tests/t_once tests/t_wide tests/t_long tests/t_big tests/t_bundle \
           tests/t_pieces tests/t_clock tests/t_record tests/t_hear tests/t_signal tests/t_file tests/t_find \
-          tests/t_pairs tests/t_far_gpu tests/t_lend examples/record examples/readings examples/reach examples/tiles examples/render \
+          tests/t_pairs tests/t_rekey tests/t_far_gpu tests/t_lend examples/record examples/readings examples/reach examples/tiles examples/render \
           examples/share examples/picture examples/frames examples/primes examples/run examples/count \
           examples/spread examples/far examples/talk \
           examples/mcu/arm_host examples/mcu/tether_host examples/mcu/relay_host tests/mcu/arm_test; do
