@@ -2541,7 +2541,7 @@ export struct AlphPeer {
   newest: Word;
   got: uint32;
   owed: Word;
-  waiting_since: Word;
+  waiting_since: Word;  // in ns
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
   // the message last said to be missing: said once, then left to the sender's
@@ -2553,7 +2553,14 @@ export struct AlphPeer {
   // the message being refused because its actor has no room, and since when.
   stuck: uint32;
   stuck_at: Word;
-  again_ms: Word;
+  again_ns: Word;
+  // the round trip, smoothed, and its spread, in ns: 0 until one is timed. rto is what again_ns
+  // starts at. the message timed is numbered timed, 0 for none, and went out at timed_at.
+  rtt: Word;
+  rtt_var: Word;
+  rto: Word;
+  timed: uint32;
+  timed_at: Word;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
   window: AlphPacket[64];

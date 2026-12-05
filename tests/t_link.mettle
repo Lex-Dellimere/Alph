@@ -245,8 +245,10 @@ fn main() -> int32 {
   g_b_link.lose = 3;
   d.rounds = 0;
   d.want = 60;
+  var lossy: Word = now_ms();
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
   g_a.run();
+  lossy = now_ms() - lossy;
   expect(d.rounds == 60 && d.bad == 0,
          "with messages lost on the way every round still crosses ({d.rounds} " +
          "rounds, {d.bad} bad)");
@@ -437,8 +439,8 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("link ok: {ROUNDS} requests between two machines at {each_us} us each, {resent} lost " +
-          "messages sent again, {held} that found a mailbox full waited or were sent again, " +
-          "a lost machine noticed in {took} ms");
+  println("link ok: {ROUNDS} requests between two machines at {each_us} us each, 60 with " +
+          "messages lost in {lossy} ms ({resent} sent again), {held} that found a mailbox full " +
+          "waited or were sent again, a lost machine noticed in {took} ms");
   return 0;
 }
