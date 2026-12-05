@@ -60,7 +60,7 @@ fn main() -> int32 {
 - `pieces_into(kind, total, &outs[0])` puts each answer in `outs[piece]` and calls nothing for it. the entries of pieces not done may hold anything. a job then holds a quarter of a millisecond of work, where `pieces` stops at 64 pieces, and at most 127 when the machine has peers. `pieces_of_into` does the same for `pieces_of`.
 - `piece_gpu(kind, run, outs, room)` gives a kind a GPU way that does many pieces in one call. its jobs double in size, up to half of `room`, while each takes less than a millisecond. with long buffers on both machines, two jobs at a time for another machine grow the same way, so a GPU there gets long runs too. see [tests/t_far_gpu.mettle](../tests/t_far_gpu.mettle).
 - `kind(kind, cpu, gpu)` and `work(kind, total, fill, took, ctx)` are for jobs that carry data or have a GPU way. a kind is 0 to 7, and 0 stands for a way a kind does not have.
-- the sizes are fixed: 1 to 16 cores, 64 actors a core, 16 messages a mailbox, 8 kinds.
+- the sizes are fixed: 1 to 16 cores, 64 actors a core, 16 messages a mailbox, 8 kinds. `time` holds 128 timers and keeps 64 of them for the machine's own clocks.
 - `peer(first, count, ip, port)` adds another machine, up to 32 (`ALPH_PEERS`), and `start(port)` joins them. `share(kind)` shares a kind with them. `board(first, count)` adds a microcontroller.
 - `find(port, ip)` before `start` finds the other machines with no `peer` calls. each machine says where it is once a second on that UDP port, sent to `ip`: `alph_ip4(255, 255, 255, 255)` for the LAN or `alph_ip4(127, 255, 255, 255)` for one host. see [tests/t_find.mettle](../tests/t_find.mettle).
 - `now()` is one time in nanoseconds on all machines, and `apart()` is how far it may be off, or -1 before the first answer. after the first answer it never goes back: a correction back makes it run at half speed until it agrees. measure a span with two readings on one machine.
@@ -140,7 +140,8 @@ g_time.after(1, clock_pid, TICK, 0);  // the clock actor sets its own next timer
 ```
 
 - `after(ms, to, tag, arg)` never sends early and may send up to a tick late. it returns the timer's ref, or `ALPH_FULL`. the message comes from pid 0 with that ref in `m->ref`.
-- every timer operation looks at every slot, which suits tens of timers. for thousands use `AlphWheel` from `alph/time/wheel`, which has the same functions and a power of two count of spokes.
+- every timer operation looks at every slot, which suits tens of timers. for thousands use `AlphWheel` from `alph/time/wheel`, which has the same `after`, `cancel` and `stop` and a power of two count of spokes.
+- `keep(count)` holds count timers back from `after`, and only `after_kept` takes them. a machine keeps its own clocks running this way while the program uses the rest.
 
 ## sockets
 
@@ -376,6 +377,7 @@ g_board.share_once(MOVE, &move, &g_moves);  // g_moves is an AlphBoardOnce
 - the same worker is sent a job again, and it answers from memory without doing it again.
 - when the worker is lost or restarted, the job comes back with `job->status == ALPH_LOST`: it may or may not have been done. a batch counts these in `b->lost` and does not hand them out again.
 - a restarted board must not reuse a job number. its port gives a fresh one with `alph_board_fresh`.
+- a worker remembers 4 jobs for each of 8 askers. with more askers at once, one it forgot gets its next job back as `ALPH_LOST`.
 - such a job carries a word and gives a word back. at most four are out to one worker, and the rest wait in order at the place.
 - a board asks for such work with one `AlphBoardAsks` per kind, used by one actor. `tick(a)` sends again what has no answer: call it from a timer a few times a second, no more often than four times what a job takes. `took(a, m)` returns how many jobs the message ended, each as `ALPH_OK`, `ALPH_LOST` or the worker's refusal (not done).
 

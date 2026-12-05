@@ -1009,7 +1009,7 @@ fn alph_place_unpark(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
 
 fn alph_place_look_later(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
   if (p->time != 0 && x->looking == 0 && (x->open != 0 || x->parked != 0) &&
-      p->time->after(LOOK_MS, a->pid, ALPH_LOOK, 0) > 0) {
+      p->time->after_kept(LOOK_MS, a->pid, ALPH_LOOK, 0) > 0) {
     x->looking = 1;
   }
 }

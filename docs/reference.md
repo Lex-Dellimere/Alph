@@ -8,7 +8,7 @@ a machine: the layers put together with sizes that suit most programs (16 cores,
 core, 32 other machines).
 
 other machines one machine joins, at most. AlphMachine's arrays by machine are 32, asked 256,
-seats 53 (16 cores, the gpu and 4 boards more), far_times 288 and watches 320.
+seats 53 (16 cores, the gpu and 4 boards more), far_times 288 and watches 576.
 
 ```mettle
 export const ALPH_PEERS: Word = 32;
@@ -59,9 +59,9 @@ export struct AlphMachine {
   peers: AlphPeer[32];
   parcels: AlphParcel[128];
   name_slots: AlphName[32];
-  watches: AlphWatch[320];  // one for each other machine and kind, and 64 for the program
+  watches: AlphWatch[576];  // two for each other machine and kind, and 64 for the program
   keeps: AlphKeep[32];
-  timers: AlphTimer[32];
+  timers: AlphTimer[128];   // 64 kept for the machine's places and clocks, 64 for the program
   seats: AlphPlace[53];
   gives: Word[8];
   records: AlphRecord[16];  // by core: the last messages it ran (record)
@@ -1285,6 +1285,7 @@ export struct AlphTime {
   node: AlphNode*;
   slots: AlphTimer*;
   room: Word;
+  kept: Word;  // slots after leaves free, for after_kept
   refs: Word;
 }
 ```
@@ -1310,7 +1311,27 @@ export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: 
 Call it as `t->after(ms, to, tag, arg)`, or `t.after(ms, to, tag, arg)` on a value.
 
 sends tag and arg to an actor ms milliseconds after the call, up to a tick late, from pid 0 with
-the ref this returns (above 0). returns ALPH_FULL when every timer is in use.
+the ref this returns (above 0). returns ALPH_FULL when every timer but the kept ones is in use.
+
+### `AlphTime_after_kept__ptr`
+
+```mettle
+export fn AlphTime_after_kept__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word
+```
+
+Call it as `t->after_kept(ms, to, tag, arg)`, or `t.after_kept(ms, to, tag, arg)` on a value.
+
+as after, and may take the kept timers.
+
+### `AlphTime_keep__ptr`
+
+```mettle
+export fn AlphTime_keep__ptr(t: AlphTime*, count: Word)
+```
+
+Call it as `t->keep(count)`, or `t.keep(count)` on a value.
+
+holds count timers back from after, for after_kept.
 
 ### `AlphTime_cancel__ptr`
 
@@ -2806,12 +2827,12 @@ export struct AlphLink {
   from_ip: uint32;
   from_port: int64;
   // beacons: this machine's address said on a shared port once a second, and others' heard there.
-  // find is told of a machine heard of for the first time, else the link adds it itself.
+  // find is told of a new machine until it returns true. with no find the link adds it.
   beacon: AlphWire;
   beacon_port: int64;
   beacon_ip: uint32;
   beacon_at: Word;
-  find: fn(rawptr, Word, Word, uint32, int64) -> void;
+  find: fn(rawptr, Word, Word, uint32, int64) -> bool;
   finder: rawptr;
   told_of: Word[32];
   told_count: Word;

@@ -21,6 +21,7 @@ export struct AlphTime {
   node: AlphNode*;
   slots: AlphTimer*;
   room: Word;
+  kept: Word;  // slots after leaves free, for after_kept
   refs: Word;
 }
 
@@ -77,6 +78,7 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
   t->node = node;
   t->slots = timers;
   t->room = room;
+  t->kept = 0;
   t->refs = 0;
   for i in 0..room {
     timers[i].ref = 0;
@@ -84,35 +86,55 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
   t->alarm.start(&alph_time_ring, (rawptr)t);
 }
 
-// sends tag and arg to an actor ms milliseconds after the call, up to a tick late, from pid 0 with
-// the ref this returns (above 0). returns ALPH_FULL when every timer is in use.
-export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
+fn alph_time_add(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word, leave: Word) -> Word {
   var out: Word = ALPH_FULL;
   var was: int32 = t->gate.enter();
+  var x: AlphTimer* = 0;
+  var free: Word = 0;
   for i in 0..t->room {
-    var x: AlphTimer* = &t->slots[i];
-    if (x->ref == 0) {
-      t->refs = t->refs + 1;
-      if (t->refs <= 0) {
-        t->refs = 1;
+    if (t->slots[i].ref == 0) {
+      free = free + 1;
+      if (x == 0) {
+        x = &t->slots[i];
       }
-      x->at = alph_now() + alph_ms(ms);
-      if (ms > 0) {
-        x->at = x->at + 1;  // the running tick is partly gone: never early
-      }
-      x->to = to;
-      x->tag = tag;
-      x->arg = arg;
-      x->ref = t->refs;
-      if (alph_time_soonest(t) == x) {
-        t->alarm.set(x->at);
-      }
-      out = x->ref;
-      break;
     }
+  }
+  if (free > leave) {
+    t->refs = t->refs + 1;
+    if (t->refs <= 0) {
+      t->refs = 1;
+    }
+    x->at = alph_now() + alph_ms(ms);
+    if (ms > 0) {
+      x->at = x->at + 1;  // the running tick is partly gone: never early
+    }
+    x->to = to;
+    x->tag = tag;
+    x->arg = arg;
+    x->ref = t->refs;
+    if (alph_time_soonest(t) == x) {
+      t->alarm.set(x->at);
+    }
+    out = x->ref;
   }
   t->gate.leave(was);
   return out;
+}
+
+// sends tag and arg to an actor ms milliseconds after the call, up to a tick late, from pid 0 with
+// the ref this returns (above 0). returns ALPH_FULL when every timer but the kept ones is in use.
+export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
+  return alph_time_add(t, ms, to, tag, arg, t->kept);
+}
+
+// as after, and may take the kept timers.
+export fn AlphTime_after_kept__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
+  return alph_time_add(t, ms, to, tag, arg, 0);
+}
+
+// holds count timers back from after, for after_kept.
+export fn AlphTime_keep__ptr(t: AlphTime*, count: Word) {
+  t->kept = count;
 }
 
 // takes a timer back. ALPH_GONE when its message was already sent.

@@ -125,12 +125,17 @@ fn main() -> int32 {
 
   fresh(&l, 0);
   var first: Word = g_time.after(100000, log, DUE, 0);
-  for i in 1..1024 {
+  var second: Word = g_time.after(100000, log, DUE, 0);
+  for i in 2..1024 {
     g_time.after(100000, log, DUE, 0);
   }
   expect(g_time.after(1, log, DUE, 0) == ALPH_FULL, "a full timer array refuses");
   expect(g_time.cancel(first) == ALPH_OK, "the soonest of many can be cancelled");
   expect(g_time.after(100000, log, DUE, 0) > 0, "and its place used again");
+  g_time.keep(1);
+  expect(g_time.cancel(second) == ALPH_OK && g_time.after(100000, log, DUE, 0) == ALPH_FULL,
+         "after leaves a kept timer free");
+  expect(g_time.after_kept(100000, log, DUE, 0) > 0, "and after_kept takes it");
   g_time.stop();
   g_time.init(&g_node, &g_timers[0], 1024);
 

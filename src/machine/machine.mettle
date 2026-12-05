@@ -21,7 +21,7 @@ import "port/alarm";
 import "port/clock";
 
 // other machines one machine joins, at most. AlphMachine's arrays by machine are 32, asked 256,
-// seats 53 (16 cores, the gpu and 4 boards more), far_times 288 and watches 320.
+// seats 53 (16 cores, the gpu and 4 boards more), far_times 288 and watches 576.
 export const ALPH_PEERS: Word = 32;
 const ASKED: Word = 256;
 const SEATS: Word = 53;
@@ -138,9 +138,9 @@ export struct AlphMachine {
   peers: AlphPeer[32];
   parcels: AlphParcel[128];
   name_slots: AlphName[32];
-  watches: AlphWatch[320];  // one for each other machine and kind, and 64 for the program
+  watches: AlphWatch[576];  // two for each other machine and kind, and 64 for the program
   keeps: AlphKeep[32];
-  timers: AlphTimer[32];
+  timers: AlphTimer[128];   // 64 kept for the machine's places and clocks, 64 for the program
   seats: AlphPlace[53];
   gives: Word[8];
   records: AlphRecord[16];  // by core: the last messages it ran (record)
@@ -354,7 +354,7 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
         alph_machine_round(a, m, &m->boards[i]);
       }
       m->round_at = alph_now() + alph_ms(ROUND_MS);
-      if (m->time.after(ROUND_MS, a->pid, ALPH_ROUND, 0) > 0) {
+      if (m->time.after_kept(ROUND_MS, a->pid, ALPH_ROUND, 0) > 0) {
         return 0;
       }
     }
@@ -691,11 +691,12 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   m->link.init(&m->cores, first, &m->peers[0], ALPH_PEERS);
   m->link.parcels(&m->parcels[0], 128);
   m->names.init(&m->name_slots[0], 32);
-  m->life.init(&m->cores, &m->watches[0], 320, &m->keeps[0], 32);
+  m->life.init(&m->cores, &m->watches[0], 576, &m->keeps[0], 32);
   m->door.init(&m->cores, &m->link, &m->names, &m->life);
   m->steward = m->cores.spawn_on(0, &alph_machine_steward, (rawptr)m);
   m->door.tell(m->steward);
-  m->time.init(&m->core[0].node, &m->timers[0], 32);
+  m->time.init(&m->core[0].node, &m->timers[0], 128);
+  m->time.keep(64);
   m->timekeeper = m->cores.spawn_on(0, &alph_machine_timekeeper, (rawptr)m);
   m->time_off = 0;
   m->time_floor = LONG_AGO;
@@ -906,19 +907,23 @@ export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: Word) {
   m->told = pid;
 }
 
-// a machine the link heard of on its beacon port, passed to the steward.
-fn alph_machine_found(ctx: rawptr, first: Word, count: Word, ip: uint32, port: int64) {
+// a machine the link heard of on its beacon port, passed to the steward. false when the steward
+// has no room for it.
+fn alph_machine_found(ctx: rawptr, first: Word, count: Word, ip: uint32, port: int64) -> bool {
   var m: AlphMachine* = (AlphMachine*)ctx;
   if (m->found_count >= ALPH_PEERS) {
-    return;
+    return false;
   }
   var f: AlphFound* = &m->found[m->found_count];
   f->first = first;
   f->count = count;
   f->ip = ip;
   f->port = port;
-  m->cores.send(m->steward, FOUND, m->found_count);
+  if (m->cores.send(m->steward, FOUND, m->found_count) != ALPH_OK) {
+    return false;
+  }
   m->found_count = m->found_count + 1;
+  return true;
 }
 
 // finds the other machines with no peer calls: each says where it is once a second to ip on
@@ -1096,7 +1101,7 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
   if (m->time_rounds < 8) {
     wait = TIME_FIRST_MS;
   }
-  m->time.after(wait, a->pid, TIME_TICK, 0);
+  m->time.after_kept(wait, a->pid, TIME_TICK, 0);
   return 0;
 }
 
@@ -1503,7 +1508,8 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     m->rows_again_len[m->rows_again] = m->rows_len[slot];
     m->rows_again = m->rows_again + 1;
     if (m->rows_out == 0 && m->rows_nudged == 0) {
-      if (m->time.after(2, a->pid, ROWS_MORE, 0) > 0 || a->send(a->pid, ROWS_MORE, 0) == ALPH_OK) {
+      if (m->time.after_kept(2, a->pid, ROWS_MORE, 0) > 0 ||
+          a->send(a->pid, ROWS_MORE, 0) == ALPH_OK) {
         m->rows_nudged = 1;
       }
     }

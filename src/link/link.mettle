@@ -249,12 +249,12 @@ export struct AlphLink {
   from_ip: uint32;
   from_port: int64;
   // beacons: this machine's address said on a shared port once a second, and others' heard there.
-  // find is told of a machine heard of for the first time, else the link adds it itself.
+  // find is told of a new machine until it returns true. with no find the link adds it.
   beacon: AlphWire;
   beacon_port: int64;
   beacon_ip: uint32;
   beacon_at: Word;
-  find: fn(rawptr, Word, Word, uint32, int64) -> void;
+  find: fn(rawptr, Word, Word, uint32, int64) -> bool;
   finder: rawptr;
   told_of: Word[32];
   told_count: Word;
@@ -1622,10 +1622,9 @@ fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: 
     l->peer(first, count, ip, port);
     return;
   }
-  if (l->told_count < 32) {
+  if (l->told_count < 32 && l->find(l->finder, first, count, ip, port)) {
     l->told_of[l->told_count] = first;
     l->told_count = l->told_count + 1;
-    l->find(l->finder, first, count, ip, port);
   }
 }
 
