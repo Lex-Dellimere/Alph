@@ -38,6 +38,9 @@ var g_server: Word = 0;
 var g_notes: int32 = 0;
 var g_taken: Word = 0;
 var g_failures: int32 = 0;
+var g_busy_fd: int64 = -1;
+var g_busy_runs: Word = 0;
+var g_heard_at: Word = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -240,12 +243,46 @@ fn run(look: Word) {
   expect(g_taken == (Word)CONNS, "the server took each connection once ({g_taken})");
 }
 
+// sends itself a note after each one, so its node never runs out of mail. at its 1,000th it makes
+// its descriptor ready, and the word for that ends the run.
+fn busy(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == READY) {
+    g_heard_at = g_busy_runs;
+    a->cores()->stop();
+    return 0;
+  }
+  g_busy_runs = g_busy_runs + 1;
+  if (g_busy_runs == 1) {
+    g_poll.want(g_busy_fd, ALPH_READ, a->pid, READY);
+  } else if (g_busy_runs == 1000) {
+    var one: int64 = 1;
+    syscall(ALPH_NR_WRITE, g_busy_fd, (int64)&one, 8);
+  } else if (g_busy_runs == 1000000) {
+    a->cores()->stop();
+    return 0;
+  }
+  a->send(a->pid, NOTE, 0);
+  return 0;
+}
+
 fn main() -> int32 {
   run(-1);
   run(0);
+
+  g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 16);
+  expect(g_poll.init_own(&g_core[0].node, &g_ears[0], 64) == ALPH_OK, "the node's own poll starts");
+  g_busy_fd = syscall(ALPH_NR_EVENTFD2, 0, 2048);
+  g_cores.send(g_cores.spawn_on(0, &busy, 0), NOTE, 0);
+  g_cores.run();
+  g_poll.stop();
+  alph_close(g_busy_fd);
+  expect(g_heard_at >= 1000 && g_heard_at < 1100,
+         "a node busy with its own mail hears a ready descriptor within 100 messages " +
+         "(at message {g_heard_at}, made ready at 1000)");
   if (g_failures != 0) {
     return 1;
   }
-  println("hear ok: 1,600,000 bytes echoed twice by a node that waits on its own sockets");
+  println("hear ok: 1,600,000 bytes echoed twice by a node that waits on its own sockets, which " +
+          "it hears {g_heard_at - 1000} messages after one is ready while it is busy");
   return 0;
 }

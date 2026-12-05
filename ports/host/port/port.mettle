@@ -59,7 +59,7 @@ export struct AlphGate {
   most: int32;
   slept: int64;
   // a node that waits on descriptors (src/poll) sleeps there: nap(napper, 1) sleeps outside the
-  // gate, nap(napper, 0) only looks inside it. rouse ends a nap.
+  // gate, nap(napper, 0) tells inside it, nap(napper, 2) looks outside it. rouse ends a nap.
   nap: fn(rawptr, int32) -> void;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
@@ -178,6 +178,14 @@ export fn AlphGate_gather__ptr(g: AlphGate*) {
   }
   if (g->nap != 0) {
     g->nap(g->napper, 0);
+  }
+}
+
+// called by the node's thread outside the gate after a gather: a busy node looks for ready
+// descriptors here, so the system call holds up no sender.
+export fn AlphGate_peek__ptr(g: AlphGate*) {
+  if (g->nap != 0) {
+    g->nap(g->napper, 2);
   }
 }
 

@@ -3074,7 +3074,8 @@ export struct AlphPoll {
   owing_last: int32;
   own: Word;
   rouser: int64;
-  got: int64;  // events the node's sleep ended with, not yet told
+  got: int64;  // events the node's sleep or look ended with, not yet told
+  look: int32;  // a busy node's gather asks for a look outside the gate
   events: AlphEpollEvent[256];
 }
 ```

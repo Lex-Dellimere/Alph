@@ -57,7 +57,8 @@ export struct AlphPoll {
   owing_last: int32;
   own: Word;
   rouser: int64;
-  got: int64;  // events the node's sleep ended with, not yet told
+  got: int64;  // events the node's sleep or look ended with, not yet told
+  look: int32;  // a busy node's gather asks for a look outside the gate
   events: AlphEpollEvent[256];
 }
 
@@ -194,21 +195,28 @@ fn alph_poll_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the node's nap (see the port's gate). with sleep it waits in the kernel, outside the gate, for a
-// ready descriptor or a rouse. without, inside the gate, it tells the actors what is ready.
-fn alph_poll_nap(napper: rawptr, sleep: int32) {
+// the node's nap (see the port's gate). how 1 waits in the kernel for a ready descriptor or a
+// rouse, 0 tells the actors what is ready, inside the gate, and 2 looks without waiting.
+fn alph_poll_nap(napper: rawptr, how: int32) {
   var p: AlphPoll* = (AlphPoll*)napper;
   if (p->epoll < 0) {
     return;
   }
-  if (sleep != 0) {
+  if (how == 1) {
     p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, -1);
+    return;
+  }
+  if (how == 2) {
+    if (p->look != 0) {
+      p->look = 0;
+      p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 0);
+    }
     return;
   }
   // a node with nothing to run is about to sleep here, which tells it as well:
   // only a busy one has to look.
   if (p->got <= 0 && p->node->first != 0) {
-    p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 0);
+    p->look = 1;
   }
   var n: int64 = p->got;
   p->got = 0;
@@ -250,6 +258,7 @@ export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   p->own = 0;
   p->rouser = -1;
   p->got = 0;
+  p->look = 0;
   p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, 0);
   if (p->epoll < 0) {
     p->epoll = -1;
@@ -276,6 +285,7 @@ export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*,
   p->owing_last = -1;
   p->own = 1;
   p->got = 0;
+  p->look = 0;
   p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, 0);
   p->rouser = syscall(ALPH_NR_EVENTFD2, 0, EFD_NONBLOCK);
   if (p->epoll < 0 || p->rouser < 0) {

@@ -470,8 +470,10 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       was = n->gate.pass(was, n->first != 0 && since < ALPH_GATHER);
     }
     var a: AlphActor* = n->first;
+    var gathered: bool = false;
     if (ALPH_GATHER != 0 && (a == 0 || since >= ALPH_GATHER)) {
       n->gate.gather();
+      gathered = true;
       since = 0;
       a = n->first;
       offer = lends && n->lendable();
@@ -516,6 +518,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     if (offer) {
       offer = false;
       n->gate.offer();
+    }
+    if (ALPH_GATHER != 0 && gathered) {
+      n->gate.peek();
     }
     var end: Word = 0;
     var done: Word = 0;

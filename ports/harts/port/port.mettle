@@ -80,6 +80,9 @@ export fn AlphGate_wake__ptr(g: AlphGate*) {
 export fn AlphGate_gather__ptr(g: AlphGate*) {
 }
 
+export fn AlphGate_peek__ptr(g: AlphGate*) {
+}
+
 export fn AlphGate_done__ptr(g: AlphGate*) {
 }
 
