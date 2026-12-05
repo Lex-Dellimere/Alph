@@ -75,6 +75,7 @@ struct AlphTaken {
   ref: Word;
   busy: Word;
   once: Word;   // it must not be done twice: its end is remembered
+  owed: Word;   // its answer found no room on the way back, and its ALPH_DONE none here
   // the long buffer its bytes came in, kept while it runs, and one for what it
   // gives back. 0 for none.
   whole: AlphLong*;
@@ -86,6 +87,7 @@ struct AlphTaken {
 struct AlphServing {
   machine: AlphMachine*;
   kind: Word;
+  owed: Word;  // jobs of the kind with owed set
 }
 
 // one machine: its layers, what it shares, and the memory they work in.
@@ -131,6 +133,7 @@ export struct AlphMachine {
   round_at: Word;
   // the word to ask them could not be sent: send it with the next message.
   round_owed: Word;
+  round_on: Word;
   // refs for questions to boards: small, to fit the 32 bits a line carries.
   board_refs: Word;
   core: AlphCore[16];
@@ -216,7 +219,7 @@ export struct AlphMachine {
   time_sent: Word;
   time_rounds: Word;
   time_skew: Word;        // for tests: added to this machine's own clock
-  slots: AlphBatchSlot[128];
+  slots: AlphBatchSlot[512];
   slots_used: Word;
   // each other machine's and board's own times, eight kinds each.
   far_times: AlphTimes[288];
@@ -337,6 +340,34 @@ fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> boo
   return false;
 }
 
+// starts the steward's round, once: each half second it asks the boards and the other machines
+// again for what they did not answer.
+fn alph_machine_round_on(m: AlphMachine*) {
+  if (m->round_on == 0) {
+    var round: AlphMsg = { tag: ALPH_ROUND, from: m->steward, arg: 0, ref: 0 };
+    if (m->cores.cores[0].node.put(m->steward, &round) == ALPH_OK) {
+      m->round_on = 1;
+    }
+  }
+}
+
+// asks again for each worker a machine that is up should have and its place does not know, unless
+// that machine said it has none: an ask or an answer that found no room is not lost for good.
+fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
+  for i in 0..m->peer_count {
+    if (!m->link.reaches(m->peers[i].first)) {
+      continue;
+    }
+    for k in 0..8 {
+      var at: Word = i * 8 + (Word)k;
+      if (m->shared[k] != 0 && m->asked[at] != ALPH_GONE &&
+          m->places.far_worker(m->far_places[i], (Word)k) == 0) {
+        m->asked[at] = m->door.find(a, m->peers[i].first, ALPH_SHARED + (Word)k);
+      }
+    }
+  }
+}
+
 // asks the door of a machine that has just come up for the worker of every
 // shared kind, and gives each to its place. asks the boards the same on a timer.
 fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
@@ -354,6 +385,7 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
       for i in 0..m->board_count {
         alph_machine_round(a, m, &m->boards[i]);
       }
+      alph_machine_sweep(a, m);
       m->round_at = alph_now() + alph_ms(ROUND_MS);
       if (m->time.after_kept(ROUND_MS, a->pid, ALPH_ROUND, 0) > 0) {
         return 0;
@@ -400,13 +432,17 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
       a->node->put(a->pid, msg);
       return 0;
     }
-  } else if (msg->tag == ALPH_HERE && msg->arg != 0) {
+  } else if (msg->tag == ALPH_HERE) {
     for i in 0..m->peer_count {
       for k in 0..8 {
         if (m->shared[k] != 0 && m->asked[i * 8 + k] == msg->ref) {
-          m->asked[i * 8 + k] = 0;
-          m->places.far_at(m->far_places[i], (Word)k, msg->arg);
-          m->door.watch(m->far_places[i], msg->arg);
+          // ALPH_GONE: that machine has no worker of the kind, so the round does not ask again.
+          m->asked[i * 8 + k] = ALPH_GONE;
+          if (msg->arg != 0) {
+            m->asked[i * 8 + k] = 0;
+            m->places.far_at(m->far_places[i], (Word)k, msg->arg);
+            m->door.watch(m->far_places[i], msg->arg);
+          }
         }
       }
     }
@@ -417,9 +453,28 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
   return 0;
 }
 
+// puts ALPH_DONE back for each owed answer of the kind, while there is room.
+fn alph_machine_serve_owed(a: AlphActor*, s: AlphServing*) {
+  var m: AlphMachine* = s->machine;
+  for i in 0..TAKEN {
+    var t: AlphTaken* = &m->taken[i];
+    if (t->owed != 0 && t->job.kind == s->kind) {
+      var done: AlphMsg = { tag: ALPH_DONE, from: a->pid, arg: (Word)(int64)&t->job, ref: 0 };
+      if (a->node->put(a->pid, &done) != ALPH_OK) {
+        return;
+      }
+      t->owed = 0;
+      s->owed = s->owed - 1;
+    }
+  }
+}
+
 fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   var s: AlphServing* = (AlphServing*)a->state;
   var m: AlphMachine* = s->machine;
+  if (s->owed > 0) {
+    alph_machine_serve_owed(a, s);
+  }
   if (msg->tag == ALPH_DONE) {
     var t: AlphTaken* = (AlphTaken*)msg->arg;
     var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: t->job.out, ref: t->ref };
@@ -460,8 +515,14 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     } else {
       sent = a->node->put(t->from, &answer);
     }
-    if (sent == ALPH_FULL && a->node->put(a->pid, msg) == ALPH_OK) {
-      return 0;  // the way back is full: the answer is tried again
+    if (sent == ALPH_FULL) {
+      // the way back is full: the answer is tried again, put back now or, with no room here,
+      // before the next message is read.
+      if (a->node->put(a->pid, msg) != ALPH_OK) {
+        t->owed = 1;
+        s->owed = s->owed + 1;
+      }
+      return 0;
     }
     if (t->whole != 0) {
       m->link.free(t->whole);
@@ -677,6 +738,7 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   m->round_at = 0;
   m->lines = 0;
   m->round_owed = 0;
+  m->round_on = 0;
   m->board_refs = 0;
   m->far_place = 0;
   for k in 0..8 {
@@ -693,6 +755,7 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
     m->taken[i].whole = 0;
     m->taken[i].whole_back = 0;
     m->taken[i].busy = 0;
+    m->taken[i].owed = 0;
   }
   m->cores.init(&m->core[0], n, &m->actors[0], SLOTS, &m->mail[0], ROOM);
   m->link.init(&m->cores, first, &m->peers[0], ALPH_PEERS);
@@ -778,10 +841,7 @@ fn alph_machine_board(m: AlphMachine*, first: Word, count: Word) -> Word {
   m->places.limit(b->place, BOARD_JOBS);
   m->places.own(b->place, &m->far_times[(ALPH_PEERS + m->board_count) * 8], 8);
   m->board_count = m->board_count + 1;
-  if (m->board_count == 1) {
-    var round: AlphMsg = { tag: ALPH_ROUND, from: m->steward, arg: 0, ref: 0 };
-    m->cores.cores[0].node.put(m->steward, &round);
-  }
+  alph_machine_round_on(m);
   // a kind a board only sends is taken from it all the same.
   for k in 0..8 {
     if (m->shared[k] != 0) {
@@ -796,6 +856,7 @@ fn alph_machine_serves(m: AlphMachine*, kind: Word) -> Word {
     return ALPH_OK;
   }
   m->serving[kind].kind = kind;
+  m->serving[kind].owed = 0;
   m->done[kind].init(&m->done_rows[kind * 40], 40);
   var pid: Word = m->cores.spawn_on(0, &alph_machine_serve, (rawptr)&m->serving[kind]);
   if (pid == 0) {
@@ -891,8 +952,8 @@ export fn AlphMachine_batch__ptr(m: AlphMachine*, b: AlphBatch*) {
       room = room + m->seats[i].limit;
     }
   }
-  if (room > 128 - m->slots_used) {
-    room = 128 - m->slots_used;
+  if (room > 512 - m->slots_used) {
+    room = 512 - m->slots_used;
   }
   if (room > 16) {
     b->wide(&m->slots[m->slots_used], room);
@@ -947,6 +1008,9 @@ export fn AlphMachine_start__ptr(m: AlphMachine*, port: int64) -> Word {
   var out: Word = m->link.start(port);
   if (out == ALPH_OK && m->peer_count > 0) {
     m->cores.send(m->timekeeper, TIME_TICK, 0);
+  }
+  if (out == ALPH_OK) {
+    alph_machine_round_on(m);
   }
   return out;
 }

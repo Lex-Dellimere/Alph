@@ -354,6 +354,23 @@ export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker
   return out;
 }
 
+// the worker of a kind on the far place, 0 for none.
+export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) -> Word {
+  var out: Word = 0;
+  if (kind < 0 || kind >= 16) {
+    return out;
+  }
+  var was: int32 = p->gate.enter();
+  for i in 0..p->count {
+    var x: AlphPlace* = &p->places[i];
+    if (x->way == ALPH_FAR && x->pid == place) {
+      out = x->workers[kind];
+    }
+  }
+  p->gate.leave(was);
+  return out;
+}
+
 // gives a place at most `jobs` jobs at once, 0 for any number. for a small machine such as a board
 // that does jobs one after another, with no bytes. returns ALPH_GONE when there is no such place.
 export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word {

@@ -153,6 +153,16 @@ fn main() -> int32 {
          "the asker finds and keeps a worker for each of 6 kinds on each of 11 ({workers()})");
   expect(watching() == 2 * (MACHINES - 1) * KINDS,
          "and watches each, as each of the others watches its own ({watching()} of 132)");
+  // a worker forgotten is asked for again on the steward's next round, half a second on.
+  g_m[0].places.far_at(g_m[0].far_places[3], 2, 0);
+  waited = 0;
+  while (workers() < (MACHINES - 1) * KINDS && waited < 1500) {
+    g_m[0].core[0].node.turn();
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(workers() == (MACHINES - 1) * KINDS,
+         "a worker forgotten is found again ({workers()} of 66 after {waited} ms)");
 
   g_m[0].cores.send(g_bosses[0], GO, 0);
   g_m[0].run();

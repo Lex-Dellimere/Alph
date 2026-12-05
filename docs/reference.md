@@ -52,6 +52,7 @@ export struct AlphMachine {
   round_at: Word;
   // the word to ask them could not be sent: send it with the next message.
   round_owed: Word;
+  round_on: Word;
   // refs for questions to boards: small, to fit the 32 bits a line carries.
   board_refs: Word;
   core: AlphCore[16];
@@ -137,7 +138,7 @@ export struct AlphMachine {
   time_sent: Word;
   time_rounds: Word;
   time_skew: Word;        // for tests: added to this machine's own clock
-  slots: AlphBatchSlot[128];
+  slots: AlphBatchSlot[512];
   slots_used: Word;
   // each other machine's and board's own times, eight kinds each.
   far_times: AlphTimes[288];
@@ -1697,6 +1698,16 @@ Call it as `p->far_at(place, kind, worker)`, or `p.far_at(place, kind, worker)` 
 
 sets the actor that does a kind (below 16) for far place `place`, 0 to remove it. call after
 kind. have the place watch it so ALPH_ENDED ends its work. ALPH_GONE: bad place or kind.
+
+### `AlphPlaces_far_worker__ptr`
+
+```mettle
+export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) -> Word
+```
+
+Call it as `p->far_worker(place, kind)`, or `p.far_worker(place, kind)` on a value.
+
+the worker of a kind on the far place, 0 for none.
 
 ### `AlphPlaces_limit__ptr`
 

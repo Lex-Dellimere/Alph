@@ -63,6 +63,7 @@ fn main() -> int32 {
 - the sizes are fixed: 1 to 16 cores, 64 actors a core, 16 messages a mailbox, 8 kinds. `time` holds 128 timers and keeps 64 of them for the machine's own clocks.
 - `peer(first, count, ip, port)` adds another machine, up to 32 (`ALPH_PEERS`), and `start(port)` joins them. `share(kind)` shares a kind with them. `board(first, count)` adds a microcontroller.
 - a machine takes another's job only while one of its cores has room, and a board's always. a machine refused for room is sent half as many jobs and asked again after a rest that doubles with each refusal, as TCP backs off. it is sent two jobs at first and one more for each answer.
+- every half second a machine asks again for each worker it should know on another machine that is up, and an answer that finds no room on the way back waits to be sent again, so neither is lost to a full mailbox.
 - `find(port, ip)` before `start` finds the other machines with no `peer` calls. each machine says where it is once a second on that UDP port, sent to `ip`: `alph_ip4(255, 255, 255, 255)` for the LAN or `alph_ip4(127, 255, 255, 255)` for one host. see [tests/t_find.mettle](../tests/t_find.mettle).
 - `now()` is one time in nanoseconds on all machines, and `apart()` is how far it may be off, or -1 before the first answer. after the first answer it never goes back: a correction back makes it run at half speed until it agrees. measure a span with two readings on one machine.
 
@@ -75,7 +76,7 @@ if (g_batch.took(a, m) && g_batch.over()) {
 }
 ```
 
-- call `m.batch(&batch)` after the last `peer` and `board`. a batch made with `init(places)` has room for 16 pieces out, and `wide(slots, count)` gives it more.
+- call `m.batch(&batch)` after the last `peer` and `board`, or with `find` once the machines are found. a machine's batches share 512 slots, two for each core they can use and 16 more. a batch made with `init(places)` has room for 16 pieces out, and `wide(slots, count)` gives it more.
 - pass the batch every message the actor gets. `took(a, m)` is true when the message was the batch's.
 - a piece no place can run comes back with `job->status == ALPH_GONE`. a piece that could not be placed, or whose machine was lost, is handed out again.
 
