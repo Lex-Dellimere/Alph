@@ -212,7 +212,7 @@ g_heaps.free(a, p);
 - `limit(a, bytes)` caps the pages the actor holds until it ends. `held(a)` is the bytes of pages it holds.
 - only the actor's own handler calls `alloc`, `free`, `limit` and `held`.
 - a kept actor starts again with no pages.
-- `m.memory(&memory[0], bytes, page)` sets this up for every core of a machine, and a handler calls `g_m.heaps.alloc(a, size)`.
+- `m.memory(&memory[0], bytes, page)` sets this up for every core of a machine, and a handler calls `g_m.heaps.alloc(a, size)`. see [examples/heap.mettle](../examples/heap.mettle).
 
 ## message records
 
