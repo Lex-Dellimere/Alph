@@ -9,6 +9,9 @@ const CLD_EXITED: int32 = 1;
 const CLONE_VM: int64 = 256;
 const CLONE_PIDFD: int64 = 4096;
 const CLONE_VFORK: int64 = 16384;
+// the kernel puts back the plain handling of every handled signal in the child (linux 5.5)
+const CLONE_CLEAR_SIGHAND: int64 = 4294967296;
+const EINVAL: int64 = -22;
 const SIGKILL: int64 = 9;
 const SIGSTOP: int64 = 19;
 // the child's stack, on the stack of the thread that starts it: that thread waits until the exec
@@ -142,7 +145,11 @@ struct AlphSpawn {
   give: int64*;
   env: cstring*;
   error: int64;  // -errno, written by the child when it could not run the program
+  cleared: bool;  // the kernel put back the handling of the signals this program handles
 }
+
+// 0 once the kernel refused CLONE_CLEAR_SIGHAND
+var g_clear: int32 = 1;
 
 // the new process, which never returns: it puts back the signals' plain handling, sets its
 // descriptors, group and folder, then runs the program, or notes why it could not and exits.
@@ -154,8 +161,11 @@ fn alph_proc_child(arg: rawptr) {
     plain[i] = 0;
   }
   // a handler of this program must never run here, in memory this program is still using
+  if (s->cleared) {
+    syscall(ALPH_NR_RT_SIGACTION, SIGPIPE, (int64)&plain[0], 0, 8);
+  }
   var sig: int64 = 1;
-  while (sig <= 64) {
+  while (!s->cleared && sig <= 64) {
     if (sig != SIGKILL && sig != SIGSTOP &&
         syscall(ALPH_NR_RT_SIGACTION, sig, 0, (int64)&had[0], 8) == 0 &&
         (had[0] > 1 || sig == SIGPIPE)) {
@@ -247,7 +257,7 @@ export fn alph_proc_run(p: AlphProc*) -> int64 {
   // the child shares this memory and runs on the array stack while this thread waits for its
   // exec, so nothing is copied. signals are held off until the child puts back their handling.
   var stack: uint8[32768];
-  var spawn: AlphSpawn = { p: p, give: &give[0], env: env, error: 0 };
+  var spawn: AlphSpawn = { p: p, give: &give[0], env: env, error: 0, cleared: g_clear != 0 };
   var all: int64 = -1;
   var held: int64 = 0;
   syscall(ALPH_NR_RT_SIGPROCMASK, SIG_SETMASK, (int64)&all, (int64)&held, 8);
@@ -258,11 +268,20 @@ export fn alph_proc_run(p: AlphProc*) -> int64 {
   }
   var base: int64 = ((int64)&stack[0] + 15) & -16;
   args[0] = CLONE_VM | CLONE_VFORK | CLONE_PIDFD;
+  if (spawn.cleared) {
+    args[0] = args[0] | CLONE_CLEAR_SIGHAND;
+  }
   args[1] = (int64)&ended;
   args[4] = SIGCHLD;
   args[5] = base;
   args[6] = STACK - 16;
   var pid: int64 = alph_sys_clone_into(&args[0], 64, &alph_proc_child, (rawptr)&spawn);
+  if (pid == EINVAL && spawn.cleared) {
+    g_clear = 0;
+    spawn.cleared = false;
+    args[0] = CLONE_VM | CLONE_VFORK | CLONE_PIDFD;
+    pid = alph_sys_clone_into(&args[0], 64, &alph_proc_child, (rawptr)&spawn);
+  }
   syscall(ALPH_NR_RT_SIGPROCMASK, SIG_SETMASK, (int64)&held, 0, 8);
   for i in 0..3 {
     if (made[i] >= 0) {

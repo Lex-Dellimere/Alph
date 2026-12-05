@@ -3,6 +3,7 @@
 import "std/io";
 import "port/net";
 import "port/proc";
+import "port/sys";
 import "alph/actor/actor";
 import "alph/poll/poll";
 
@@ -89,6 +90,31 @@ fn same(bytes: uint8*, text: cstring) -> bool {
     i = i + 1;
   }
   return bytes[i] == 0;
+}
+
+// the number in hex after the first tab in bytes, or -1.
+fn hex(bytes: uint8*) -> int64 {
+  var i: int64 = 0;
+  while (bytes[i] != 0 && bytes[i] != 9) {
+    i = i + 1;
+  }
+  if (bytes[i] == 0) {
+    return -1;
+  }
+  i = i + 1;
+  var n: int64 = 0;
+  while (true) {
+    var b: int64 = (int64)bytes[i];
+    if (b >= 48 && b <= 57) {
+      n = n * 16 + b - 48;
+    } else if (b >= 97 && b <= 102) {
+      n = n * 16 + b - 87;
+    } else {
+      break;
+    }
+    i = i + 1;
+  }
+  return n;
 }
 
 // a program started with its own words, its own descriptors and a folder, waited for here.
@@ -221,6 +247,31 @@ fn direct() {
     "a write to its closed input is ALPH_BROKEN"
   );
   alph_proc_close(&p);
+
+  // SIGPIPE (bit 12) and SIGUSR2 (bit 11) are ignored here while grep starts
+  var ignore: int64[4];
+  var had_pipe: int64[4];
+  var had_usr2: int64[4];
+  for i in 0..4 {
+    ignore[i] = 0;
+  }
+  ignore[0] = 1;
+  syscall(ALPH_NR_RT_SIGACTION, 13, (int64)&ignore[0], (int64)&had_pipe[0], 8);
+  syscall(ALPH_NR_RT_SIGACTION, 12, (int64)&ignore[0], (int64)&had_usr2[0], 8);
+  words[0] = "grep";
+  words[1] = "SigIgn";
+  words[2] = "/proc/self/status";
+  words[3] = 0;
+  p.init(&words[0]);
+  p.io[1] = ALPH_PROC_PIPE;
+  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0, "grep reads its signal state");
+  drain(p.ends[1], &out[0], 256);
+  var ignored: int64 = hex(&out[0]);
+  expect(ignored >= 0 && (ignored & 4096) == 0, "a program has SIGPIPE's plain handling back");
+  expect(ignored >= 0 && (ignored & 2048) != 0, "and a signal ignored here stays ignored there");
+  alph_proc_close(&p);
+  syscall(ALPH_NR_RT_SIGACTION, 13, (int64)&had_pipe[0], 0, 8);
+  syscall(ALPH_NR_RT_SIGACTION, 12, (int64)&had_usr2[0], 0, 8);
 }
 
 fn main(argc: int32, argv: cstring*) -> int32 {
