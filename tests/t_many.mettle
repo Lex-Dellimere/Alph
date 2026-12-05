@@ -1,5 +1,5 @@
-// twelve machines that all know each other and share six kinds: each finds a worker for every kind
-// on each of the others, and a batch from one of them is done by all.
+// twelve machines that all know each other and share six kinds find a worker for each kind on each
+// other machine, then do a batch from one of them and batches from all of them at once.
 
 import "std/io";
 import "std/thread";
@@ -16,7 +16,11 @@ const KINDS: Word = 6;
 
 var g_m: AlphMachine[12];
 var g_lone: AlphMachine;
-var g_batch: AlphBatch;
+var g_batch: AlphBatch[12];
+var g_bosses: Word[12];
+var g_done: Word[12];
+var g_pieces: Word = PIECES;
+var g_all: Word = 0;  // set while every machine runs a batch
 var g_wrong: Word = 0;
 var g_failures: int32 = 0;
 
@@ -47,10 +51,14 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
+  var i: Word = (Word)(int64)a->state;
   if (m->tag == GO) {
-    g_batch.begin(a, SQUARE, PIECES, &fill, &took, 0);
-  } else if (g_batch.took(a, m) && g_batch.over()) {
-    a->cores()->stop();
+    g_batch[i].begin(a, SQUARE, g_pieces, &fill, &took, 0);
+  } else if (g_batch[i].took(a, m) && g_batch[i].over()) {
+    g_done[i] = 1;
+    if (g_all == 0) {
+      a->cores()->stop();
+    }
   }
   return 0;
 }
@@ -119,8 +127,10 @@ fn main() -> int32 {
       }
     }
   }
-  g_m[0].batch(&g_batch);
-  var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
+  for i in 0..MACHINES {
+    g_m[i].batch(&g_batch[i]);
+    g_bosses[i] = g_m[i].cores.spawn_on(0, &boss, (rawptr)(int64)i);
+  }
   for i in 0..MACHINES {
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
@@ -144,7 +154,7 @@ fn main() -> int32 {
   expect(watching() == 2 * (MACHINES - 1) * KINDS,
          "and watches each, as each of the others watches its own ({watching()} of 132)");
 
-  g_m[0].cores.send(pid, GO, 0);
+  g_m[0].cores.send(g_bosses[0], GO, 0);
   g_m[0].run();
   var idle: Word = 0;
   var served: Word = 0;
@@ -154,8 +164,33 @@ fn main() -> int32 {
       idle = idle + 1;
     }
   }
-  expect(g_batch.over() && g_wrong == 0, "every piece is answered rightly ({g_wrong} wrong)");
+  expect(g_batch[0].over() && g_wrong == 0, "every piece is answered rightly ({g_wrong} wrong)");
   expect(idle == 0, "each of the 11 helpers did some of it ({idle} did none)");
+
+  // every machine runs a batch at once, so each helps eleven others while it asks them.
+  g_all = 1;
+  g_pieces = 100;
+  helpers[0] = CreateThread(0, 0, &helper_main, (cstring)&g_m[0], 0, 0);
+  for i in 0..MACHINES {
+    g_done[i] = 0;
+    g_m[i].cores.send(g_bosses[i], GO, 0);
+  }
+  var over: Word = 0;
+  waited = 0;
+  while (over < MACHINES && waited < 10000) {
+    Sleep(1);
+    waited = waited + 1;
+    over = 0;
+    for i in 0..MACHINES {
+      over = over + g_done[i];
+    }
+  }
+  expect(over == MACHINES && g_wrong == 0,
+         "twelve batches at once are all answered rightly ({over} over, {g_wrong} wrong, " +
+         "{waited} ms)");
+  g_m[0].stop();
+  thread_join_infinite(helpers[0]);
+  thread_close(helpers[0]);
 
   for i in 1..MACHINES {
     g_m[i].stop();
@@ -169,6 +204,6 @@ fn main() -> int32 {
     return 1;
   }
   println("many ok: 66 workers found and kept, {PIECES} pieces over 12 machines, {served} done " +
-          "by the 11 helpers");
+          "by the 11 helpers, then 12 batches at once in {waited} ms");
   return 0;
 }
