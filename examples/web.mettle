@@ -1,0 +1,269 @@
+// an HTTP/1.1 server on two cores, each with a poll of its own, asked by clients in this program.
+
+import "std/io";
+import "port/net";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/poll/poll";
+
+const CORES: Word = 2;
+const PORT: int64 = 7413;
+const CLIENTS: Word = 8;
+const ASKS: Word = 300;
+const READY: Word = 1;
+const START: Word = 2;
+const DONE: Word = 3;
+const ROOM: int64 = 1024;
+
+struct Text {
+  bytes: uint8[128];
+  count: int64;
+}
+
+struct Conn {
+  fd: int64;
+  have: int64;
+  bytes: uint8[1024];
+}
+
+struct Client {
+  fd: int64;
+  asked: Word;
+  sent: int64;
+  have: int64;
+  missing: Word;
+  wrong: Word;
+  bytes: uint8[128];
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[2];
+var g_actors: AlphActor[48];
+var g_mail: AlphMsg[768];
+var g_polls: AlphPoll[2];
+var g_ears: AlphEar[128];
+var g_conns: Conn[8];
+var g_clients: Client[8];
+var g_accepted: Word = 0;
+var g_done: Word = 0;
+var g_boss: Word = 0;
+var g_ok: Text;
+var g_not_found: Text;
+var g_get: Text;
+var g_get_missing: Text;
+
+fn text(t: Text*, s: cstring) {
+  t->count = 0;
+  while (s[t->count] != 0) {
+    t->bytes[t->count] = (uint8)s[t->count];
+    t->count = t->count + 1;
+  }
+}
+
+fn same(bytes: uint8*, t: Text*, count: int64) -> bool {
+  if (count > t->count) {
+    return false;
+  }
+  for i in 0..count {
+    if (bytes[i] != t->bytes[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// the length of the first request in c, 0 while it has not all come.
+fn request(c: Conn*) -> int64 {
+  for i in 3..c->have {
+    if (c->bytes[i - 3] == 13 && c->bytes[i - 2] == 10 && c->bytes[i - 1] == 13 &&
+        c->bytes[i] == 10) {
+      return i + 1;
+    }
+  }
+  return 0;
+}
+
+fn answer(c: Conn*) -> bool {
+  var t: Text* = &g_not_found;
+  if (c->have >= 6 && same(&c->bytes[0], &g_get, 6)) {
+    t = &g_ok;
+  }
+  return alph_write(c->fd, &t->bytes[0], t->count) == t->count;
+}
+
+fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Conn* = (Conn*)a->state;
+  var poll: AlphPoll* = &g_polls[a->node->place];
+  if (m->tag == START && poll->hear(c->fd, ALPH_READ, a->pid, READY) != ALPH_OK) {
+    alph_close(c->fd);
+    return ALPH_END;
+  }
+  while (true) {
+    var room: int64 = ROOM - c->have;
+    var got: int64 = alph_read(c->fd, &c->bytes[c->have], room);
+    if (got == ALPH_LATER) {
+      return 0;
+    }
+    if (got > 0) {
+      c->have = c->have + got;
+    }
+    var size: int64 = request(c);
+    while (got > 0 && size > 0) {
+      if (!answer(c)) {
+        got = 0;
+      }
+      for i in size..c->have {
+        c->bytes[i - size] = c->bytes[i];
+      }
+      c->have = c->have - size;
+      size = request(c);
+    }
+    if (got <= 0 || c->have == ROOM) {
+      poll->forget(c->fd);
+      alph_close(c->fd);
+      return ALPH_END;
+    }
+    if (got < room) {
+      return 0;
+    }
+  }
+  return 0;
+}
+
+fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
+  var listening: int64* = (int64*)a->state;
+  if (m->tag == START) {
+    g_polls[0].hear(*listening, ALPH_READ, a->pid, READY);
+  }
+  while (g_accepted < CLIENTS) {
+    var fd: int64 = alph_tcp_accept(*listening);
+    if (fd < 0) {
+      return 0;
+    }
+    var c: Conn* = &g_conns[g_accepted];
+    c->fd = fd;
+    c->have = 0;
+    var pid: Word = a->cores()->spawn_on((Word)(g_accepted % CORES), &conn, (rawptr)c);
+    g_accepted = g_accepted + 1;
+    if (pid == 0 || a->send(pid, START, 0) != ALPH_OK) {
+      alph_close(fd);
+    }
+  }
+  g_polls[0].forget(*listening);
+  alph_close(*listening);
+  return ALPH_END;
+}
+
+// every tenth request asks for a page that is not there.
+fn client(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Client* = (Client*)a->state;
+  var poll: AlphPoll* = &g_polls[a->node->place];
+  if (m->tag == START) {
+    c->fd = alph_tcp_connect(alph_ip4(127, 0, 0, 1), PORT);
+    if (c->fd < 0 || poll->want(c->fd, ALPH_WRITE, a->pid, READY) != ALPH_OK) {
+      a->send(g_boss, DONE, 0);
+      return ALPH_END;
+    }
+    return 0;
+  }
+  while (c->asked < ASKS && (Word)(m->ref & ALPH_ERROR) == 0) {
+    var ask: Text* = &g_get;
+    var want: Text* = &g_ok;
+    if (c->asked % 10 == 9) {
+      ask = &g_get_missing;
+      want = &g_not_found;
+    }
+    if (c->sent < ask->count) {
+      var put: int64 = alph_write(c->fd, &ask->bytes[c->sent], ask->count - c->sent);
+      if (put == ALPH_LATER) {
+        poll->want(c->fd, ALPH_WRITE, a->pid, READY);
+        return 0;
+      }
+      if (put < 0) {
+        break;
+      }
+      c->sent = c->sent + put;
+      continue;
+    }
+    var got: int64 = alph_read(c->fd, &c->bytes[c->have], want->count - c->have);
+    if (got == ALPH_LATER) {
+      poll->want(c->fd, ALPH_READ, a->pid, READY);
+      return 0;
+    }
+    if (got <= 0) {
+      break;
+    }
+    c->have = c->have + got;
+    if (c->have == want->count) {
+      if (!same(&c->bytes[0], want, want->count)) {
+        c->wrong = c->wrong + 1;
+      } else if (want == &g_not_found) {
+        c->missing = c->missing + 1;
+      }
+      c->asked = c->asked + 1;
+      c->sent = 0;
+      c->have = 0;
+    }
+  }
+  poll->forget(c->fd);
+  alph_close(c->fd);
+  a->send(g_boss, DONE, 0);
+  return ALPH_END;
+}
+
+fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_done = g_done + 1;
+  if (g_done == CLIENTS) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn main() -> int32 {
+  text(&g_ok, "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nhello\n");
+  text(&g_not_found, "HTTP/1.1 404 Not Found\r\nContent-Length: 10\r\n\r\nnot found\n");
+  text(&g_get, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+  text(&g_get_missing, "GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n");
+  var listening: int64 = alph_tcp_listen(PORT);
+  if (listening < 0) {
+    println("port {PORT} is taken");
+    return 1;
+  }
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 24, &g_mail[0], 16);
+  for i in 0..CORES {
+    if (g_polls[i].init_own(&g_core[i].node, &g_ears[i * 64], 64) != ALPH_OK) {
+      println("no poll");
+      return 1;
+    }
+  }
+  g_boss = g_cores.spawn_on(0, &boss, (rawptr)0);
+  g_cores.send(g_cores.spawn_on(0, &acceptor, (rawptr)&listening), START, 0);
+  for i in 0..CLIENTS {
+    var c: Client* = &g_clients[i];
+    c->asked = 0;
+    c->sent = 0;
+    c->have = 0;
+    c->missing = 0;
+    c->wrong = 0;
+    g_cores.send(g_cores.spawn_on((Word)(i % CORES), &client, (rawptr)c), START, 0);
+  }
+  g_cores.run();
+  for i in 0..CORES {
+    g_polls[i].stop();
+  }
+  var asked: Word = 0;
+  var missing: Word = 0;
+  var wrong: Word = 0;
+  for i in 0..CLIENTS {
+    asked = asked + g_clients[i].asked;
+    missing = missing + g_clients[i].missing;
+    wrong = wrong + g_clients[i].wrong;
+  }
+  println("{asked} requests over {CLIENTS} connections answered by {CORES} cores, " +
+          "{missing} of them 404, {wrong} wrong");
+  if (asked != CLIENTS * ASKS || wrong != 0) {
+    return 1;
+  }
+  return 0;
+}
