@@ -3,6 +3,7 @@
 
 import "port/port";
 import "port/sys";
+import "port/clock";
 
 const O_RDWR: int64 = 2;
 const O_CREAT: int64 = 64;
@@ -43,9 +44,7 @@ export fn alph_record_stamp() -> Word {
 }
 
 fn alph_record_ns() -> int64 {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  return ts[0] * 1000000000 + ts[1];
+  return alph_ns();
 }
 
 // clock steps in a millisecond, measured over a two millisecond sleep.

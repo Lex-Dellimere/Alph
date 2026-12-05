@@ -1,6 +1,7 @@
 // a 64-bit linux process: any thread may send, one thread runs the actors.
 
 import "port/sys";
+import "port/clock";
 
 export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
@@ -140,9 +141,7 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
     return was;
   }
   if (hold) {
-    var ts: int64[2];
-    syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-    if ((Word)(ts[0] * 1000000000 + ts[1]) - *g->unsent_at < 50000) {
+    if ((Word)alph_ns() - *g->unsent_at < 50000) {
       return was;
     }
   }
@@ -214,14 +213,11 @@ export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
 var g_stamps_per_us: int64 = 0;
 
 fn alph_gate_rate() {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  var began: int64 = ts[0] * 1000000000 + ts[1];
+  var began: int64 = alph_ns();
   var first: int64 = alph_sys_stamp();
   var now: int64 = began;
   while (now - began < 200000) {
-    syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-    now = ts[0] * 1000000000 + ts[1];
+    now = alph_ns();
   }
   var rate: int64 = (alph_sys_stamp() - first) * 1000 / (now - began);
   if (rate < 1) {
@@ -267,9 +263,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   }
   g->state = ASLEEP;
   alph_unlock(g);
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  var began: int64 = ts[0] * 1000000000 + ts[1];
+  var began: int64 = alph_ns();
   if (g->nap != 0) {
     g->nap(g->napper, 1);
     // a descriptor may have ended the nap, with no wake to say so.
@@ -281,8 +275,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   } else {
     syscall(ALPH_NR_FUTEX, (int64)&g->wakes, FUTEX_WAIT, (int64)seen, 0);
   }
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  var slept: int64 = ts[0] * 1000000000 + ts[1] - began;
+  var slept: int64 = alph_ns() - began;
   g->slept = g->slept + slept;
   if (slept < SOON_NS) {
     if (g->spins < g->most) {

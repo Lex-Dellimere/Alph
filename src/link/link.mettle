@@ -4,6 +4,7 @@
 import "std/thread";
 import "port/port";
 import "port/sys";
+import "port/clock";
 import "port/alarm";
 import "port/wire";
 import "alph/actor/actor";
@@ -234,9 +235,7 @@ export struct AlphLink {
 }
 
 fn alph_link_ns() -> Word {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  return (Word)(ts[0] * 1000000000 + ts[1]);
+  return (Word)alph_ns();
 }
 
 fn alph_link_out(l: AlphLink*, p: AlphPeer*, bytes: uint8*, count: int64) {
@@ -1607,7 +1606,6 @@ export fn AlphLink_watch__ptr(l: AlphLink*, pid: Word) {
 // listens on a port and starts telling the peers this machine is alive. add the
 // peers first. returns ALPH_GONE when the port cannot be had.
 export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
-  var ts: int64[2];
   if (l->port != port) {
     if (l->port != 0) {
       l->wire.close();
@@ -1619,8 +1617,7 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
   }
   // the life is the time in milliseconds, never 0, so a later run has a later
   // life.
-  syscall(ALPH_NR_CLOCK_GETTIME, 0, (int64)&ts[0]);
-  l->born = (Word)(ts[0] * 1000 + ts[1] / 1000000);
+  l->born = (Word)(alph_wall_ns() / 1000000);
   if ((Word)(l->born & 4294967295) == 0) {
     l->born = l->born + 1;
   }

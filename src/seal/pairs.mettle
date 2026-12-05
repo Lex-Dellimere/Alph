@@ -3,6 +3,7 @@
 import "cryptex/cryptex";
 import "port/port";
 import "port/sys";
+import "port/clock";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/link/link";
@@ -87,9 +88,7 @@ fn alph_pairs_leave(p: AlphSealPairs*) {
 }
 
 fn alph_pairs_now() -> Word {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  return (Word)(ts[0] * 1000000000 + ts[1]);
+  return (Word)alph_ns();
 }
 
 fn alph_pairs_put(out: uint8*, value: int64, bytes: int64) {
@@ -310,9 +309,7 @@ fn alph_pairs_ask(p: AlphSealPairs*, x: AlphPair*, to: Word, asked: Word) {
 }
 
 fn alph_pairs_wall() -> Word {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 0, (int64)&ts[0]);
-  return (Word)(ts[0] * 1000000000 + ts[1]);
+  return (Word)alph_wall_ns();
 }
 
 // a hello from x: answers it and keeps the keys as next. false when it is not from x, or is no

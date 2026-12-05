@@ -17,6 +17,7 @@ import "alph/tether/relay";
 import "alph/record/record";
 import "alph/record/file";
 import "port/alarm";
+import "port/clock";
 
 const SLOTS: Word = 32;
 const TAKEN: Word = 32;   // jobs taken for other machines at once: 2 a core
@@ -953,9 +954,7 @@ export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8*, bytes: Word) 
 }
 
 fn alph_machine_clock(m: AlphMachine*) -> Word {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  return (Word)(ts[0] * 1000000000 + ts[1]) + m->time_skew;
+  return (Word)alph_ns() + m->time_skew;
 }
 
 // the time at clock reading c: the clock plus the offset, or the time when the offset last moved

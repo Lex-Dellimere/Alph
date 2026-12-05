@@ -2,6 +2,7 @@
 
 import "port/port";
 import "port/sys";
+import "port/clock";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/life/life";
@@ -186,9 +187,7 @@ export struct AlphPlaces {
 }
 
 fn alph_place_ns() -> Word {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  return (Word)(ts[0] * 1000000000 + ts[1]);
+  return (Word)alph_ns();
 }
 
 fn alph_place_away(job: AlphJob*, way: Word) -> Word {
@@ -859,9 +858,7 @@ fn alph_place_lose_all(p: AlphPlaces*, x: AlphPlace*, worker: Word) {
 // a run is named by the time in eighths of a second, so that no run is used
 // twice.
 fn alph_place_greet(a: AlphActor*, x: AlphPlace*, kind: Word) {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 0, (int64)&ts[0]);
-  var run: Word = (Word)((ts[0] * 8 + ts[1] / 125000000) & 262143);
+  var run: Word = (Word)((alph_wall_ns() / 125000000) & 262143);
   if (run == x->once_run[kind]) {
     return;
   }
