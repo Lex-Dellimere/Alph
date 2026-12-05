@@ -706,10 +706,23 @@ fn alph_place_ask(p: AlphPlaces*, a: AlphActor*, job: AlphJob*, soon: bool) -> W
     return job->status;
   }
   if (p->kinds[job->kind].fit != 0) {
-    var size: Word = job->size;
+    var size: Word = alph_place_size(job->size);
     p->kinds[job->kind].fit(job, x->way, p->kinds[job->kind].fit_ctx);
-    // a job fit made bigger is timed at its changed size
-    job->at = job->at - alph_place_size(size) + alph_place_size(job->size);
+    var resized: Word = alph_place_size(job->size);
+    if (resized != size) {
+      // a job fit made bigger is timed at its changed size, and its place charged for it
+      job->at = job->at - size + resized;
+      var was: int32 = p->gate.enter();
+      var t: AlphAt;
+      alph_place_at(&p->kinds[job->kind], x, job->kind, job->at, &t);
+      var est: Word = t.est[0];
+      if (est == 0) {
+        est = alph_place_guess(t.row, resized);
+      }
+      x->backlog = x->backlog - job->owed + est;
+      job->owed = est;
+      p->gate.leave(was);
+    }
   }
   var pid: Word = 0;
   var tag: Word = 0;
