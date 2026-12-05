@@ -55,6 +55,8 @@ const DOWN_MS: Word = 500;
 // a beat is 24 bytes at least, and 32 with what its sender holds.
 const BEAT_BYTES: int64 = 24;
 const HELD_BYTES: int64 = 32;
+const PLACES_BYTES: int64 = 40;
+const MOST_PLACES: Word = 1024;
 const MAIL_BYTES: int64 = 80;
 // messages to one machine that may be waiting for its word.
 const WINDOW: uint32 = 64;
@@ -134,6 +136,8 @@ struct AlphBeat {
   to_life: uint32;
   ack: uint32;
   held: uint64;
+  places: uint32;  // how many places the sender has, which only its beats say for sure
+  spare: uint32;
 }
 
 // a message taken for an actor whose mailbox was full. bytes: 1 when arg is a parcel, 2 a long.
@@ -166,6 +170,7 @@ export struct AlphPeer {
   // ever heard began, so nothing recorded can be replayed.
   heard: Word;
   newest: Word;
+  recent: uint64;  // bit n: the datagram counted heard - n was taken, so one out of order still is
   got: uint32;
   owed: Word;
   owed_at: Word;  // when the oldest message owed an ack came, in ns
@@ -247,6 +252,9 @@ export struct AlphLink {
   // 0 for any. a beacon from a machine with none is not heard.
   known: fn(rawptr, Word) -> bool;
   // where the datagram being opened came from.
+  // tags whose mail carries bytes: plain mail from a peer with one of them is refused
+  carries: Word[16];
+  carried: Word;
   from_ip: uint32;
   from_port: int64;
   // beacons: this machine's address said on a shared port once a second, and others' heard there.
@@ -578,6 +586,8 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   p->again_ns = p->rto;
   p->timed = 0;
   p->refused = 0;
+  p->stuck = 0;
+  p->stuck_at = 0;
   p->cwnd = FIRST_WIRE;
   p->ssthresh = (Word)WINDOW;
   p->grown = 0;
@@ -771,12 +781,14 @@ fn alph_link_say_as(l: AlphLink*, p: AlphPeer*, kind: uint32) {
   k.from_life = l->life;
   k.to_life = p->life;
   k.held = alph_link_held(p);
+  k.places = (uint32)l->cores->count;
+  k.spare = 0;
   // sent inside the gate, as every datagram to a peer is: on a sealed link they
   // must reach the wire in the order sealed.
   var was: int32 = p->gate.enter();
   k.ack = p->got;
   p->owed = 0;
-  alph_link_out(l, p, (uint8*)&k, HELD_BYTES);
+  alph_link_out(l, p, (uint8*)&k, PLACES_BYTES);
   p->gate.leave(was);
 }
 
@@ -1026,8 +1038,8 @@ fn alph_link_grow(p: AlphPeer*, count: Word) {
   }
 }
 
-// each datagram of a run is taken once, and no run before the latest one heard,
-// so recorded datagrams cannot be replayed. k is its first message.
+// each datagram of a run is taken once, out of order within 64, and no run before the latest one
+// heard, so recorded datagrams cannot be replayed. k is its first message.
 fn alph_link_new(l: AlphLink*, k: AlphPacket*, got: int64, born: Word, count: Word) -> bool {
   if (got < BEAT_BYTES || k->magic != MAGIC) {
     return false;
@@ -1036,12 +1048,47 @@ fn alph_link_new(l: AlphLink*, k: AlphPacket*, got: int64, born: Word, count: Wo
   if (p == 0 || p->first != (Word)(int64)k->from_place) {
     return false;
   }
-  if (p->heard != 0 && (born < p->newest || (born == p->newest && count <= p->heard))) {
-    l->refused = l->refused + 1;
+  if (p->heard == 0 || born > p->newest) {
+    p->newest = born;
+    p->heard = count;
+    p->recent = 1;
+    return true;
+  }
+  if (born == p->newest && count > p->heard) {
+    var ahead: Word = count - p->heard;
+    if (ahead < 64) {
+      p->recent = (p->recent << (uint64)ahead) | 1;
+    } else {
+      p->recent = 1;
+    }
+    p->heard = count;
+    return true;
+  }
+  var behind: Word = p->heard - count;
+  if (born == p->newest && behind < 64 && (p->recent & ((uint64)1 << (uint64)behind)) == 0) {
+    p->recent = p->recent | ((uint64)1 << (uint64)behind);
+    return true;
+  }
+  l->refused = l->refused + 1;
+  return false;
+}
+
+// mail from p names a sender on p's own places, or behind it, or none, and plain mail does not use
+// a tag whose mail carries bytes, so no peer speaks for another or makes a word read as memory.
+fn alph_link_sound(l: AlphLink*, p: AlphPeer*, k: AlphPacket*) -> bool {
+  var from: Word = (Word)(int64)k->src_place;
+  var none: bool = k->src_place == 0 && k->src_gen == 0 && k->src_index == 0;
+  if (!none && (from < p->first || from >= p->first + p->count) &&
+      (from < p->more_first || from >= p->more_first + p->more_count)) {
     return false;
   }
-  p->newest = born;
-  p->heard = count;
+  if (k->kind == MAIL) {
+    for i in 0..l->carried {
+      if (l->carries[i] == (Word)k->tag) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 
@@ -1149,6 +1196,12 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   }
   p->seen = alph_now();
   p->alive = 1;
+  if (got >= PLACES_BYTES && (k->kind == BEAT || k->kind == WAIT || k->kind == MISSED)) {
+    var places: Word = (Word)((AlphBeat*)k)->places;
+    if (places != p->count && alph_link_fits(l, p->first, places, p)) {
+      p->count = places;
+    }
+  }
   alph_link_tell(l, p);
   var roomy: bool = false;
   var was: int32 = p->gate.enter();
@@ -1363,7 +1416,11 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   // taken unless the actor has no room: then it waits here, or with no room here it is left to be
   // sent again with what is behind it. one that cannot be delivered at all is taken and dropped.
   var full: bool = false;
-  if (!bytes_dropped && alph_pid_fits(k->to_place, k->to_gen, k->to_index) &&
+  var sound: bool = alph_link_sound(l, p, k);
+  if (!sound) {
+    l->refused = l->refused + 1;
+  }
+  if (sound && !bytes_dropped && alph_pid_fits(k->to_place, k->to_gen, k->to_index) &&
       alph_pid_fits(k->src_place, k->src_gen, k->src_index)) {
     var m: AlphMsg = { tag: (Word)k->tag, from: alph_pid_of(k->src_place, k->src_gen, k->src_index),
       arg: (Word)k->arg, ref: (Word)k->ref };
@@ -1589,7 +1646,10 @@ fn alph_link_beacons(l: AlphLink*) {
     said[3] = (uint32)l->port;
     l->beacon.send(l->beacon_ip, l->beacon_port, (uint8*)&said[0], 16);
   }
-  while (l->beacon.recv_now((uint8*)&said[0], 16, &ip, &port) == 16) {
+  // at most 32 a pass, so a flood of beacons cannot hold the link's thread
+  var read: Word = 0;
+  while (read < 32 && l->beacon.recv_now((uint8*)&said[0], 16, &ip, &port) == 16) {
+    read = read + 1;
     var first: Word = (Word)said[1];
     if (said[0] != (uint32)BEACON_MAGIC || first == l->cores->first) {
       continue;
@@ -1600,6 +1660,25 @@ fn alph_link_beacons(l: AlphLink*) {
 
 // a machine said where it is: a peer not up yet moves there, and one not known
 // is reported once, or added.
+// places first to first + count - 1 belong neither to this machine nor to a peer other than but.
+fn alph_link_fits(l: AlphLink*, first: Word, count: Word, but: AlphPeer*) -> bool {
+  if (count < 1 || count > MOST_PLACES || first < 0) {
+    return false;
+  }
+  var end: Word = first + count;
+  if (first < l->cores->first + l->cores->count && l->cores->first < end) {
+    return false;
+  }
+  for i in 0..l->count {
+    var p: AlphPeer* = &l->peers[i];
+    if (p != but && ((first < p->first + p->count && p->first < end) ||
+                     (first < p->more_first + p->more_count && p->more_first < end))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: int64) {
   if (l->known != 0 && !l->known(l->sealer, first)) {
     return;
@@ -1618,6 +1697,10 @@ fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: 
     if (l->told_of[i] == first) {
       return;
     }
+  }
+  // a beacon is not sealed: its count is a guess the machine's own beats correct
+  if (!alph_link_fits(l, first, count, 0)) {
+    return;
   }
   if (l->find == 0) {
     l->peer(first, count, ip, port);
@@ -1819,6 +1902,17 @@ export fn AlphLink_beacon__ptr(l: AlphLink*, port: int64, ip: uint32) -> Word {
 
 // makes the cores one machine among several. its places start at first. peers
 // holds room peers. call it before the first spawn.
+// mail with tag carries bytes, its arg a parcel or long buffer: plain mail with it from a peer is
+// refused. ALPH_FULL past 16 tags.
+export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word {
+  if (l->carried == 16) {
+    return ALPH_FULL;
+  }
+  l->carries[l->carried] = tag;
+  l->carried = l->carried + 1;
+  return ALPH_OK;
+}
+
 export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer*,
                              room: Word) {
   l->cores = cores;
@@ -1832,6 +1926,7 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
   l->thread = 0;
   l->stopping = 0;
   l->port = 0;
+  l->carried = 0;
   l->resent = 0;
   l->lose = 0;
   l->lost = 0;
@@ -1894,6 +1989,7 @@ export fn AlphLink_peer__ptr(l: AlphLink*, first: Word, count: Word, ip: uint32,
   p->gate.init();
   p->heard = 0;
   p->newest = 0;
+  p->recent = 0;
   for i in 0..64 {
     p->held[i] = 0;
     p->ends[i] = 0;
@@ -1989,13 +2085,14 @@ export fn AlphLink_long__ptr(l: AlphLink*) -> AlphLong* {
   return alph_link_long(l, (Word)(l->long_room / 2));
 }
 
-// sends a long buffer to a far actor, which gets its own in arg (0 if none fits). the link owns the
-// buffer after ALPH_OK. a later short message may arrive first. ALPH_GONE: unreachable.
+// sends a long buffer to a far actor, which gets its own in arg (0 if none fits). the link owns it
+// after ALPH_OK, and a later short message may pass it. ALPH_GONE: unreachable, or count past room.
 export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word, ref: Word,
                                   buffer: AlphLong*) -> Word {
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var p: AlphPeer* = alph_link_peer(l, place);
-  if (p == 0 || place < p->first || place >= p->first + p->count) {
+  if (p == 0 || place < p->first || place >= p->first + p->count || buffer->count < 0 ||
+      buffer->count > buffer->room) {
     return ALPH_GONE;
   }
   buffer->to = to;

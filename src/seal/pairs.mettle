@@ -19,6 +19,9 @@ const RETRY_NS: Word = 250000000;
 // other keys. another hello is sent, well before the link gives the machine up.
 const MISSES: Word = 4;
 const QUIET_NS: Word = 200000000;
+// after a hello that did not open, the next from that machine waits this long: forged ones cost
+// x25519 work, which a flood must not take from the link's thread.
+const SPOILT_NS: Word = 20000000;
 const NAME: string = "Noise_KK_25519_ChaChaPoly_SHA256";
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
@@ -46,6 +49,7 @@ export struct AlphPair {
   last: Word;
   last_recv: CrKey32;
   had: Word;  // recv holds keys agreed before
+  spoilt: Word;  // when a hello from it last failed to open
   asking: Word;
   asked: Word;
   ck: uint8[32];
@@ -325,7 +329,9 @@ fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*
   var send: CrKey32;
   var recv: CrKey32;
   var when: Word = (Word)alph_pairs_get(&hello[4], 8);
-  if (when <= x->stamp || !alph_kk_start(&s, &x->public, &p->s_pk)) {
+  var now: Word = alph_pairs_now();
+  if (when <= x->stamp || (x->spoilt != 0 && now - x->spoilt < SPOILT_NS) ||
+      !alph_kk_start(&s, &x->public, &p->s_pk)) {
     return false;
   }
   for i in 0..32 {
@@ -335,6 +341,7 @@ fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*
       !alph_kk_mix_key(&s, &x->ss.b[0]) ||
       !alph_kk_decrypt(&s, &stamp[0], &hello[HEAD + 32], 8 + TAG) ||
       (Word)alph_pairs_get(&stamp[0], 8) != when) {
+    x->spoilt = now;
     return false;
   }
   if (cr_x25519_keypair(&e_pk, &e_sk) != CR_OK) {
@@ -633,6 +640,7 @@ export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*)
   x->next = 0;
   x->last = 0;
   x->had = 0;
+  x->spoilt = 0;
   x->asking = 0;
   x->stamp = 0;
   x->heard = 0;

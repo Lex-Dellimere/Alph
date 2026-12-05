@@ -235,6 +235,14 @@ fn main() -> int32 {
   expect(d.rounds == ROUNDS, "every round crossed and came back ({d.rounds})");
   expect(d.bad == 0, "each reply came from the ponger with its request's ref ({d.bad} did not)");
   expect(g_a_link.reaches(3), "B is reachable");
+  // B's own beats say how many places it has, whatever A took it to have.
+  g_a_peers[0].count = 1;
+  var beats: Word = 0;
+  while (g_a_peers[0].count != 2 && beats < 2000) {
+    thread_sleep_ms(1);
+    beats = beats + 1;
+  }
+  expect(g_a_peers[0].count == 2, "B's beats give back its two places ({g_a_peers[0].count})");
   var first_life: uint32 = g_a_peers[0].life;
 
   d.want = 0;

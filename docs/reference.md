@@ -2808,6 +2808,7 @@ export struct AlphPeer {
   // ever heard began, so nothing recorded can be replayed.
   heard: Word;
   newest: Word;
+  recent: uint64;  // bit n: the datagram counted heard - n was taken, so one out of order still is
   got: uint32;
   owed: Word;
   owed_at: Word;  // when the oldest message owed an ack came, in ns
@@ -2894,6 +2895,9 @@ export struct AlphLink {
   // 0 for any. a beacon from a machine with none is not heard.
   known: fn(rawptr, Word) -> bool;
   // where the datagram being opened came from.
+  // tags whose mail carries bytes: plain mail from a peer with one of them is refused
+  carries: Word[16];
+  carried: Word;
   from_ip: uint32;
   from_port: int64;
   // beacons: this machine's address said on a shared port once a second, and others' heard there.
@@ -2998,6 +3002,19 @@ Call it as `l->beacon(port, ip)`, or `l.beacon(port, ip)` on a value.
 announces this machine once a second to ip (255.255.255.255 for the lan, 127.255.255.255 for this
 machine) on port, and learns others' there. call it before start. ALPH_GONE if the port is taken.
 
+### `AlphLink_carries__ptr`
+
+```mettle
+export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word
+```
+
+Call it as `l->carries(tag)`, or `l.carries(tag)` on a value.
+
+makes the cores one machine among several. its places start at first. peers
+holds room peers. call it before the first spawn.
+mail with tag carries bytes, its arg a parcel or long buffer: plain mail with it from a peer is
+refused. ALPH_FULL past 16 tags.
+
 ### `AlphLink_init__ptr`
 
 ```mettle
@@ -3006,9 +3023,6 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
 ```
 
 Call it as `l->init(cores, first, peers, room)`, or `l.init(cores, first, peers, room)` on a value.
-
-makes the cores one machine among several. its places start at first. peers
-holds room peers. call it before the first spawn.
 
 ### `AlphLink_peer__ptr`
 
@@ -3077,8 +3091,8 @@ export fn AlphLink_send_long__ptr(l: AlphLink*, from: Word, to: Word, tag: Word,
 
 Call it as `l->send_long(from, to, tag, ref, buffer)`, or `l.send_long(from, to, tag, ref, buffer)` on a value.
 
-sends a long buffer to a far actor, which gets its own in arg (0 if none fits). the link owns the
-buffer after ALPH_OK. a later short message may arrive first. ALPH_GONE: unreachable.
+sends a long buffer to a far actor, which gets its own in arg (0 if none fits). the link owns it
+after ALPH_OK, and a later short message may pass it. ALPH_GONE: unreachable, or count past room.
 
 ### `AlphLink_send_much__ptr`
 
@@ -3264,6 +3278,7 @@ export struct AlphPair {
   last: Word;
   last_recv: CrKey32;
   had: Word;  // recv holds keys agreed before
+  spoilt: Word;  // when a hello from it last failed to open
   asking: Word;
   asked: Word;
   ck: uint8[32];

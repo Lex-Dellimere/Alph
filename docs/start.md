@@ -397,15 +397,17 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 
 ## limits
 
+- a link with no seal takes datagrams from anyone who can reach its port.
 - with `AlphSeal`, a machine that holds the key can speak as any machine. `AlphSealPairs` agrees new keys only when the two sides' keys differ, never on a timer.
+- on a sealed link a machine restarted with its clock set back is not heard until its clock passes the start of its last run.
 - a job for another machine carries at most 1,024 bytes and gives back at most 1,016 unless the machines have long buffers.
 - a job of a kind done at most once gives a word back, and to a board it carries a word. when its worker is lost the program is told `ALPH_LOST`.
 - sockets, files and lanes are Linux only.
 - a board keeps no record of its last messages.
 - a microcontroller joins through a serial line to one machine. a lost byte is sent again only when both ends make the line sure.
 - a board's jobs are one word in and one word out, one at a time.
-- a machine has room for 128 pieces out over all its batches and takes 32 jobs for others at once.
-- beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a machine finds at most 32 others.
+- a machine has room for 512 pieces out over all its batches and takes 32 jobs for others at once.
+- beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a beacon whose places overlap this machine's or a known machine's is ignored, and a machine's own beats set how many places it has. a machine finds at most 32 others.
 - a watch cannot be dropped across machines.
 - restart limits are counted in all, not over time, and there are no groups that restart together.
 - an actor's block is at most a page less 16 bytes. a block it frees is kept for its own next block of that size, and its pages go back only when it ends.

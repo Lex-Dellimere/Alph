@@ -767,6 +767,12 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   }
   m->cores.init(&m->core[0], n, &m->actors[0], SLOTS, &m->mail[0], ROOM);
   m->link.init(&m->cores, first, &m->peers[0], ALPH_PEERS);
+  m->link.carries(ALPH_WORK_BYTES);
+  m->link.carries(ALPH_WORKED_BYTES);
+  m->link.carries(ALPH_WORK_LONG);
+  m->link.carries(ALPH_WORKED_LONG);
+  m->link.carries(ALPH_WORK_ONCE_BYTES);
+  m->link.carries(ALPH_WORK_ONCE_LONG);
   m->link.parcels(&m->parcels[0], 128);
   m->names.init(&m->name_slots[0], 32);
   m->life.init(&m->cores, &m->watches[0], 576, &m->keeps[0], 32);
@@ -1860,8 +1866,6 @@ export fn AlphMachine_stop__ptr(m: AlphMachine*) {
 // returned.
 export fn AlphMachine_shut__ptr(m: AlphMachine*) {
   m->time.stop();
-  if (m->link.port != 0) {
-    m->link.stop();
-    m->link.close();
-  }
+  m->link.stop();
+  m->link.close();
 }
