@@ -172,13 +172,15 @@ fn alph_cores_lend(ctx: rawptr, run: bool) -> bool {
   return false;
 }
 
-// a core with free actors waiting wakes the cores that sleep.
+// a core with free actors waiting wakes the next idle core. one that borrows an actor and finds
+// more waiting offers again, so cores wake one by one while there is work for them.
 fn alph_cores_offer(ctx: rawptr) {
   var core: AlphCore* = (AlphCore*)ctx;
   var c: AlphCores* = (AlphCores*)core->node.world;
-  for i in 0..c->count {
-    if (&c->cores[i] != core) {
-      c->cores[i].node.gate.poke();
+  var me: Word = core->node.place - c->first;
+  for k in 1..c->count {
+    if (c->cores[(me + (Word)k) % c->count].node.gate.poke()) {
+      return;
     }
   }
 }

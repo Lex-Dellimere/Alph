@@ -384,6 +384,9 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
   if (a == 0) {
     return false;
   }
+  if (home->lendable()) {
+    home->gate.offer();
+  }
   var ran: Word = 0;
   var end: Word = 0;
   while (end == 0 && ran < ALPH_GATHER && n->stopped == 0) {

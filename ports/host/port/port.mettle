@@ -125,15 +125,16 @@ export fn AlphGate_offer__ptr(g: AlphGate*) {
   }
 }
 
-// wakes a node that sleeps or looks. one awake looks again before it sleeps.
-// called outside any gate.
-export fn AlphGate_poke__ptr(g: AlphGate*) {
+// wakes a node that sleeps or looks, and says whether it did. one awake looks again before it
+// sleeps. called outside any gate.
+export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
   if (g->state == AWAKE) {
-    return;
+    return false;
   }
   g->enter();
   g->wake();
   g->leave(0);
+  return true;
 }
 
 // sends held-back mail to other machines, several to a datagram, at once when hold is false,
