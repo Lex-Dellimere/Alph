@@ -216,6 +216,25 @@ var sup: Word = g_sup.start(0);
 
 see [tests/t_sup.mettle](../tests/t_sup.mettle).
 
+## groups
+
+`AlphGroups` keeps sets of pids under numbers the program picks, so one call sends to each pid in a set. the program hands it an array of `AlphMember`, one for each pid in each group:
+
+```mettle
+import "alph/group/group";
+
+g_groups.init(&g_members[0], 8);
+g_groups.join(NEWS, pid);
+var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
+```
+
+- `join(group, pid)` returns `ALPH_FULL` when every member slot is in use. a pid joins a group once however often it asks.
+- `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there, and one with a full mailbox misses that message.
+- `leave(group, pid)` and `leave_all(pid)` take a pid out. `members(group, pids, room)` copies up to `room` pids and returns how many the group has.
+- a member on another machine leaves when the link loses that machine. one whose actor there ended stays until it leaves, since the link takes the send without asking the actor.
+
+see [tests/t_group.mettle](../tests/t_group.mettle).
+
 ## actor memory
 
 `AlphHeaps` gives each actor blocks from pages of its own and takes all the pages back when the actor ends, fails or crashes. the program hands it the memory and one `AlphHeap` for each actor slot, then adds each node before it runs. it works on a board too.

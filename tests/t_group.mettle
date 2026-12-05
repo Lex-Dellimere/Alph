@@ -1,0 +1,135 @@
+// groups: a send reaches each member once across cores, a member that ended leaves at the next
+// send, leave and leave_all take members out, and a full table refuses a join.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/group/group";
+
+const CORES: Word = 4;
+const EARS: Word = 6;
+const FIRST: Word = 1;
+const SECOND: Word = 2;
+const OTHER: Word = 3;
+const START: Word = 1;
+const NEWS: Word = 2;
+const ACK: Word = 3;
+const DIE: Word = 4;
+
+struct Ear {
+  got: Word;
+  bad: Word;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[4];
+var g_actors: AlphActor[32];
+var g_mail: AlphMsg[512];
+var g_groups: AlphGroups;
+var g_members: AlphMember[8];
+var g_ears: Ear[6];
+var g_pids: Word[6];
+var g_driver: Word = 0;
+var g_sent: Word[2];
+var g_acks: Word = 0;
+var g_waiting: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: cstring) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn ear(a: AlphActor*, m: AlphMsg*) -> Word {
+  var e: Ear* = (Ear*)a->state;
+  if (m->tag == NEWS) {
+    e->got = e->got + 1;
+    if (m->from != g_driver) {
+      e->bad = e->bad + 1;
+    }
+  }
+  a->send(g_driver, ACK, 0);
+  if (m->tag == DIE) {
+    return ALPH_END;
+  }
+  return 0;
+}
+
+fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == START) {
+    g_acks = 0;
+    g_sent[0] = g_groups.send(a, FIRST, NEWS, 0);
+    g_sent[1] = g_groups.send(a, SECOND, NEWS, 0);
+    g_waiting = g_sent[0] + g_sent[1];
+  } else {
+    g_acks = g_acks + 1;
+  }
+  if (g_acks == g_waiting) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn count_of(group: Word) -> Word {
+  var pids: Word[1];
+  return g_groups.members(group, &pids[0], 0);
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 8, &g_mail[0], 16);
+  g_groups.init(&g_members[0], 8);
+  g_driver = g_cores.spawn_on(0, &driver, (rawptr)0);
+  for i in 0..EARS {
+    g_ears[i].got = 0;
+    g_ears[i].bad = 0;
+    g_pids[i] = g_cores.spawn_on((Word)(i % CORES), &ear, (rawptr)&g_ears[i]);
+  }
+  for i in 0..4 {
+    expect(g_groups.join(FIRST, g_pids[i]) == ALPH_OK, "a pid joins");
+    expect(g_groups.join(SECOND, g_pids[i + 2]) == ALPH_OK, "a pid joins a second group");
+  }
+  expect(g_groups.join(FIRST, g_pids[0]) == ALPH_OK && count_of(FIRST) == 4,
+         "a second join adds nothing");
+  expect(g_groups.join(OTHER, g_pids[0]) == ALPH_FULL, "a full table refuses a join");
+  expect(g_groups.join(OTHER, 0) == ALPH_GONE, "pid 0 cannot join");
+  var some: Word[2];
+  expect(g_groups.members(SECOND, &some[0], 2) == 4 && some[0] == g_pids[2] && some[1] == g_pids[3],
+         "members copies as many as there is room for");
+
+  g_cores.send(g_driver, START, 0);
+  g_cores.run();
+  expect(g_sent[0] == 4 && g_sent[1] == 4, "each member takes the send");
+
+  g_waiting = 1;
+  g_acks = 0;
+  g_cores.send(g_pids[2], DIE, 0);
+  g_cores.run();
+  g_groups.leave(FIRST, g_pids[3]);
+  expect(count_of(FIRST) == 3 && count_of(SECOND) == 4,
+         "an ended actor stays until a send finds it gone");
+
+  g_cores.send(g_driver, START, 0);
+  g_cores.run();
+  expect(g_sent[0] == 2 && g_sent[1] == 3, "the ended member and the one that left miss the send");
+  expect(count_of(FIRST) == 2 && count_of(SECOND) == 3, "the ended member is out of both groups");
+  for i in 0..EARS {
+    var want: Word = 2;
+    if (i == 3) {
+      want = 3;
+    }
+    expect(g_ears[i].got == want && g_ears[i].bad == 0, "each member got each send once");
+  }
+
+  g_groups.leave_all(g_pids[4]);
+  expect(count_of(FIRST) == 2 && count_of(SECOND) == 2, "leave_all takes a pid out of its groups");
+  expect(g_groups.join(OTHER, g_pids[0]) == ALPH_OK && count_of(OTHER) == 1,
+         "a slot left is used again");
+  if (g_failures != 0) {
+    println("{g_failures} failed");
+    return 1;
+  }
+  println("groups ok: sends across {CORES} cores reach each member once, and ended members leave");
+  return 0;
+}

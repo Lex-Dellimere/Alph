@@ -2933,6 +2933,99 @@ Call it as `n->forget(name)`, or `n.forget(name)` on a value.
 takes a name away. it is not taken away when its actor ends: sends to it are
 then refused as for any gone actor.
 
+## alph/group/group
+
+groups: a number a program chooses for a set of pids, so one send reaches each of them, kept in
+the caller's array.
+
+### `AlphMember`
+
+```mettle
+export struct AlphMember {
+  group: Word;
+  pid: Word;  // 0 while the slot is free
+}
+```
+
+one pid in one group.
+
+### `AlphGroups`
+
+```mettle
+export struct AlphGroups {
+  gate: AlphGate;
+  slots: AlphMember*;
+  room: Word;
+}
+```
+
+the groups of one machine.
+
+### `AlphGroups_init__ptr`
+
+```mettle
+export fn AlphGroups_init__ptr(g: AlphGroups*, slots: AlphMember*, room: Word)
+```
+
+Call it as `g->init(slots, room)`, or `g.init(slots, room)` on a value.
+
+slots holds room members, counted over all groups.
+
+### `AlphGroups_join__ptr`
+
+```mettle
+export fn AlphGroups_join__ptr(g: AlphGroups*, group: Word, pid: Word) -> Word
+```
+
+Call it as `g->join(group, pid)`, or `g.join(group, pid)` on a value.
+
+puts pid in group, once however often it joins. ALPH_FULL when every slot is in use, ALPH_GONE
+for pid 0.
+
+### `AlphGroups_leave__ptr`
+
+```mettle
+export fn AlphGroups_leave__ptr(g: AlphGroups*, group: Word, pid: Word)
+```
+
+Call it as `g->leave(group, pid)`, or `g.leave(group, pid)` on a value.
+
+takes pid out of group.
+
+### `AlphGroups_leave_all__ptr`
+
+```mettle
+export fn AlphGroups_leave_all__ptr(g: AlphGroups*, pid: Word)
+```
+
+Call it as `g->leave_all(pid)`, or `g.leave_all(pid)` on a value.
+
+takes pid out of every group.
+
+### `AlphGroups_members__ptr`
+
+```mettle
+export fn AlphGroups_members__ptr(g: AlphGroups*, group: Word, pids: Word*, room: Word) -> Word
+```
+
+Call it as `g->members(group, pids, room)`, or `g.members(group, pids, room)` on a value.
+
+how many pids are in group, the first room of them copied to pids. an actor that ended stays
+until a send finds it gone.
+
+### `AlphGroups_send__ptr`
+
+```mettle
+export fn AlphGroups_send__ptr(g: AlphGroups*, a: AlphActor*, group: Word, tag: Word,
+                               arg: Word) -> Word
+```
+
+Call it as `g->send(a, group, tag, arg)`, or `g.send(a, group, tag, arg)` on a value.
+
+sends from a to each member of group and returns how many took it. a member found gone leaves
+the group, one with a full mailbox misses this message, and one on another machine is sent to
+as any pid there. members that join or leave during the send may or may not get it.
+
 ## alph/door/door
 
 the door: a machine's first actor, at a pid every machine can compute.
