@@ -70,7 +70,9 @@ const AGAIN_LEAST_NS: Word = 2000000;
 const AGAIN_MOST_NS: Word = 1000000000;
 // how long the link's thread waits in the kernel for a datagram, at most.
 const WIRE_MS: Word = 10;
-const ACK_EVERY: Word = 16;
+// messages taken before an ack goes at once: half the window, so the sender goes on with the
+// other half while it travels. fewer are acked when no datagram waits to be read.
+const ACK_EVERY: Word = 32;
 // an ack waits this long at most for an answer to carry it: less than the least wait to resend.
 const ACK_DELAY_NS: Word = 1000000;
 // messages held here for actors whose mailbox was full.
