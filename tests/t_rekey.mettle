@@ -122,11 +122,15 @@ fn main() -> int32 {
   var n: int64 = heard(&answer[0]);
   expect(n == ANSWER_BYTES, "and answers it ({n} bytes)");
   open(&g_c_link, &answer[0], n);
-  expect(g_c_pair[0].ready == 1 && g_d_pair[0].ready == 0 && g_d_pair[0].next == 1,
-         "C holds keys, and D keeps them aside until a datagram of C's opens under them");
+  expect(
+    g_c_pair[0].ready == 1 && g_d_pair[0].ready == 0 && g_d_pair[0].next == 1,
+    "C holds keys, and D keeps them aside until a datagram of C's opens under them"
+  );
   n = seal(&g_c_link, 2, &sealed[0]);
-  expect(open(&g_d_link, &sealed[0], n) == 32 && g_d_pair[0].ready == 1,
-         "C's first datagram opens at D, which then holds the keys");
+  expect(
+    open(&g_d_link, &sealed[0], n) == 32 && g_d_pair[0].ready == 1,
+    "C's first datagram opens at D, which then holds the keys"
+  );
   expect(g_c_pair[0].last == 0 && g_d_pair[0].last == 0, "and neither has older keys to try");
   n = seal(&g_d_link, 0, &sealed[0]);
   expect(open(&g_c_link, &sealed[0], n) == 32, "a datagram of D's under them opens");
@@ -144,15 +148,21 @@ fn main() -> int32 {
   open(&g_c_link, &answer[0], n);
   expect(g_c_pair[0].ready == 1, "C holds the new keys");
   var n_old: int64 = seal(&g_d_link, 0, &old[0]);
-  expect(open(&g_c_link, &old[0], n_old) == 32,
-         "a datagram D sealed before it heard of them still opens at C");
+  expect(
+    open(&g_c_link, &old[0], n_old) == 32,
+    "a datagram D sealed before it heard of them still opens at C"
+  );
 
   n = seal(&g_c_link, 2, &sealed[0]);
-  expect(open(&g_d_link, &sealed[0], n) == 32 && g_d_pair[0].next == 0,
-         "D takes the new keys at C's first datagram under them");
+  expect(
+    open(&g_d_link, &sealed[0], n) == 32 && g_d_pair[0].next == 0,
+    "D takes the new keys at C's first datagram under them"
+  );
   n = seal(&g_d_link, 0, &sealed[0]);
-  expect(open(&g_c_link, &sealed[0], n) == 32 && g_c_pair[0].last == 0,
-         "and once one of D's opens under them, C lets the old keys go");
+  expect(
+    open(&g_c_link, &sealed[0], n) == 32 && g_c_pair[0].last == 0,
+    "and once one of D's opens under them, C lets the old keys go"
+  );
   expect(open(&g_c_link, &old[0], n_old) == 0, "after which the old keys open nothing");
 
   var refused: Word = g_d_pairs.refused;
@@ -162,8 +172,10 @@ fn main() -> int32 {
     open(&g_d_link, &hello2[0], n2);
   }
   var plays: Word = now() - began;
-  expect(g_d_pairs.refused - refused == 2 * PLAYS,
-         "hellos played again are refused ({g_d_pairs.refused - refused})");
+  expect(
+    g_d_pairs.refused - refused == 2 * PLAYS,
+    "hellos played again are refused ({g_d_pairs.refused - refused})"
+  );
   expect(heard(&answer[0]) == 0, "and not answered");
   expect(plays < one, "{2 * PLAYS} of them take less time than one answer ({plays / 1000} us " +
          "against {one / 1000} us)");

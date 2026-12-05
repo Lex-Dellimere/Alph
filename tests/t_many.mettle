@@ -110,8 +110,10 @@ fn main() -> int32 {
       far = far + 1;
     }
   }
-  expect(taken == ALPH_PEERS && far == ALPH_PEERS,
-         "a machine takes 32 others, each with its own place ({taken} taken, {far} places)");
+  expect(
+    taken == ALPH_PEERS && far == ALPH_PEERS,
+    "a machine takes 32 others, each with its own place ({taken} taken, {far} places)"
+  );
   g_lone.shut();
   // machine i has places 2 * i and 2 * i + 1 and listens on port + i.
   for i in 0..MACHINES {
@@ -122,8 +124,10 @@ fn main() -> int32 {
     }
     for other in 0..MACHINES {
       if (other != i) {
-        expect(g_m[i].peer((Word)(other * 2), 2, here, port + (int64)other) == ALPH_OK,
-               "machine {i} adds machine {other}");
+        expect(
+          g_m[i].peer((Word)(other * 2), 2, here, port + (int64)other) == ALPH_OK,
+          "machine {i} adds machine {other}"
+        );
       }
     }
   }
@@ -149,10 +153,14 @@ fn main() -> int32 {
     g_m[0].core[0].node.turn();
     Sleep(1);
   }
-  expect(workers() == (MACHINES - 1) * KINDS,
-         "the asker finds and keeps a worker for each of 6 kinds on each of 11 ({workers()})");
-  expect(watching() == 2 * (MACHINES - 1) * KINDS,
-         "and watches each, as each of the others watches its own ({watching()} of 132)");
+  expect(
+    workers() == (MACHINES - 1) * KINDS,
+    "the asker finds and keeps a worker for each of 6 kinds on each of 11 ({workers()})"
+  );
+  expect(
+    watching() == 2 * (MACHINES - 1) * KINDS,
+    "and watches each, as each of the others watches its own ({watching()} of 132)"
+  );
   // a worker forgotten is asked for again on the steward's next round, half a second on.
   g_m[0].places.far_at(g_m[0].far_places[3], 2, 0);
   waited = 0;
@@ -161,14 +169,18 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(workers() == (MACHINES - 1) * KINDS,
-         "a worker forgotten is found again ({workers()} of 66 after {waited} ms)");
+  expect(
+    workers() == (MACHINES - 1) * KINDS,
+    "a worker forgotten is found again ({workers()} of 66 after {waited} ms)"
+  );
   for i in 0..20 {
     g_m[0].core[0].node.turn();
     Sleep(1);
   }
-  expect(watching() == 2 * (MACHINES - 1) * KINDS,
-         "and watched once, as it was ({watching()} of 132)");
+  expect(
+    watching() == 2 * (MACHINES - 1) * KINDS,
+    "and watched once, as it was ({watching()} of 132)"
+  );
 
   g_m[0].cores.send(g_bosses[0], GO, 0);
   g_m[0].run();

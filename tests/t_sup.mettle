@@ -167,8 +167,10 @@ fn one_for_one() {
   }
   g_cores.send(first[0], FAIL, 5);
   expect(until(&k[0].begins, 2), "a permanent child that fails begins again");
-  expect(children[0].pid != first[0] && children[1].pid == first[1] && children[2].pid == first[2],
-         "as a new actor, and the others are left alone");
+  expect(
+    children[0].pid != first[0] && children[1].pid == first[1] && children[2].pid == first[2],
+    "as a new actor, and the others are left alone"
+  );
   g_cores.send(first[1], FAIL, ALPH_END);
   g_cores.send(first[2], FAIL, 5);
   settle();
@@ -267,8 +269,10 @@ fn stops_in_order(watcher: Word) {
   expect(g_end_from == sup && g_end_reason == ALPH_END, "with ALPH_END ({g_end_reason})");
   var want: Word[3] = [202, 201, 200];
   expect(log_is(from, &want[0], 3), "its children were told to quit last first");
-  expect(took >= 30 && !g_cores.alive(stubborn),
-         "one that ignored it was ended after the deadline ({took} ms)");
+  expect(
+    took >= 30 && !g_cores.alive(stubborn),
+    "one that ignored it was ended after the deadline ({took} ms)"
+  );
 }
 
 fn nested() {
@@ -291,13 +295,17 @@ fn nested() {
   var first: Word = outer_kids[0].pid;
   g_cores.send(inner_kids[0].pid, FAIL, 5);
   expect(until(&k[0].begins, 2), "an inner supervisor that gives up is started again by the outer");
-  expect(outer_kids[0].pid != first && outer_kids[0].starts == 2 && outer.restarts == 1,
-         "as a new actor");
+  expect(
+    outer_kids[0].pid != first && outer_kids[0].starts == 2 && outer.restarts == 1,
+    "as a new actor"
+  );
   var left: Word = inner_kids[0].pid;
   g_cores.end(outer_kids[0].pid, 77);
   expect(until(&k[0].begins, 3), "an inner supervisor ended by force is started again");
-  expect(!g_cores.alive(left) && inner_kids[0].pid != left,
-         "after the child it left running was stopped");
+  expect(
+    !g_cores.alive(left) && inner_kids[0].pid != left,
+    "after the child it left running was stopped"
+  );
   g_cores.send(inner_kids[0].pid, FAIL, 5);
   expect(until(&k[0].begins, 4), "and it hears of its new child's end");
   g_cores.send(outer.self, ALPH_QUIT, 0);
@@ -332,8 +340,10 @@ fn waits_for_inner(watcher: Word) {
   expect(until(&g_ends, ends + 1), "an outer supervisor told to quit ends");
   var took: int64 = (alph_ns() - began) / 1000000;
   expect(g_end_from == sup && g_end_reason == ALPH_END, "with ALPH_END ({g_end_reason})");
-  expect(took >= 60 && !g_cores.alive(stubborn) && inner_kids[0].pid == 0,
-         "after the inner one ended its stubborn child, past the outer's deadline ({took} ms)");
+  expect(
+    took >= 60 && !g_cores.alive(stubborn) && inner_kids[0].pid == 0,
+    "after the inner one ended its stubborn child, past the outer's deadline ({took} ms)"
+  );
 }
 
 fn main() -> int32 {

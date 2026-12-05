@@ -134,8 +134,15 @@ fn alph_line_send(l: Line*) {
   while (sent < l->have) {
     // MSG_NOSIGNAL: a plain write to a closed connection would end the process
     // with sigpipe.
-    var put: int64 = syscall(ALPH_NR_SENDTO, l->fd, (int64)&l->out[sent], l->have - sent,
-                             MSG_NOSIGNAL | MSG_DONTWAIT, 0, 0);
+    var put: int64 = syscall(
+      ALPH_NR_SENDTO,
+      l->fd,
+      (int64)&l->out[sent],
+      l->have - sent,
+      MSG_NOSIGNAL | MSG_DONTWAIT,
+      0,
+      0
+    );
     if (put == ENOTSOCK) {
       put = syscall(ALPH_NR_WRITE, l->fd, (int64)&l->out[sent], l->have - sent);
     }

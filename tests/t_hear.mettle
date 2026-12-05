@@ -213,8 +213,10 @@ fn run(look: Word) {
   }
   expect(connected == CONNS, "eight connections are made ({connected})");
   var wrong: int64 = talk(&fds[0]);
-  expect(wrong == 0,
-         "every byte of 200,000 on each of eight connections comes back ({wrong} wrong)");
+  expect(
+    wrong == 0,
+    "every byte of 200,000 on each of eight connections comes back ({wrong} wrong)"
+  );
 
   // the node is asleep on its sockets now: a message from here wakes it.
   Sleep(20);
@@ -227,9 +229,10 @@ fn run(look: Word) {
     }
     Sleep(5);
   }
-  expect(g_notes == 5,
-         "a message from another thread reaches a node that sleeps on its sockets " +
-         "({g_notes} of 5)");
+  expect(
+    g_notes == 5,
+    "a message from another thread reaches a node that sleeps on its sockets " + "({g_notes} of 5)"
+  );
 
   for c in 0..CONNS {
     syscall(ALPH_NR_CLOSE, fds[c]);

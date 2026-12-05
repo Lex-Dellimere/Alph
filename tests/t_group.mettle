@@ -90,13 +90,17 @@ fn main() -> int32 {
     expect(g_groups.join(FIRST, g_pids[i]) == ALPH_OK, "a pid joins");
     expect(g_groups.join(SECOND, g_pids[i + 2]) == ALPH_OK, "a pid joins a second group");
   }
-  expect(g_groups.join(FIRST, g_pids[0]) == ALPH_OK && count_of(FIRST) == 4,
-         "a second join adds nothing");
+  expect(
+    g_groups.join(FIRST, g_pids[0]) == ALPH_OK && count_of(FIRST) == 4,
+    "a second join adds nothing"
+  );
   expect(g_groups.join(OTHER, g_pids[0]) == ALPH_FULL, "a full table refuses a join");
   expect(g_groups.join(OTHER, 0) == ALPH_GONE, "pid 0 cannot join");
   var some: Word[2];
-  expect(g_groups.members(SECOND, &some[0], 2) == 4 && some[0] == g_pids[2] && some[1] == g_pids[3],
-         "members copies as many as there is room for");
+  expect(
+    g_groups.members(SECOND, &some[0], 2) == 4 && some[0] == g_pids[2] && some[1] == g_pids[3],
+    "members copies as many as there is room for"
+  );
 
   g_cores.send(g_driver, START, 0);
   g_cores.run();
@@ -107,8 +111,10 @@ fn main() -> int32 {
   g_cores.send(g_pids[2], DIE, 0);
   g_cores.run();
   g_groups.leave(FIRST, g_pids[3]);
-  expect(count_of(FIRST) == 3 && count_of(SECOND) == 4,
-         "an ended actor stays until a send finds it gone");
+  expect(
+    count_of(FIRST) == 3 && count_of(SECOND) == 4,
+    "an ended actor stays until a send finds it gone"
+  );
 
   g_cores.send(g_driver, START, 0);
   g_cores.run();
@@ -124,8 +130,10 @@ fn main() -> int32 {
 
   g_groups.leave_all(g_pids[4]);
   expect(count_of(FIRST) == 2 && count_of(SECOND) == 2, "leave_all takes a pid out of its groups");
-  expect(g_groups.join(OTHER, g_pids[0]) == ALPH_OK && count_of(OTHER) == 1,
-         "a slot left is used again");
+  expect(
+    g_groups.join(OTHER, g_pids[0]) == ALPH_OK && count_of(OTHER) == 1,
+    "a slot left is used again"
+  );
   if (g_failures != 0) {
     println("{g_failures} failed");
     return 1;

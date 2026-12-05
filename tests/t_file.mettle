@@ -153,8 +153,10 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
     } else if (step == 13 && k % 2 == 0) {
       expect(m->arg == 64, "write {k / 2} wrote 64 bytes ({m->arg})");
     } else if (step == 13) {
-      expect(m->arg == 64 && same(&w->many[(k / 2) * 64], &w->out[(k / 2) * 64], 64),
-             "read {k / 2} after its write gets the bytes written ({m->arg})");
+      expect(
+        m->arg == 64 && same(&w->many[(k / 2) * 64], &w->out[(k / 2) * 64], 64),
+        "read {k / 2} after its write gets the bytes written ({m->arg})"
+      );
     } else {
       expect(m->arg == 64, "read {k} read 64 bytes ({m->arg})");
       if (k >= 0) {

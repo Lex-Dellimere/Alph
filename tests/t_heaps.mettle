@@ -200,8 +200,10 @@ fn main() -> int32 {
   g_cores.send(hog, END, 0);
   p.ended = 0;
   g_cores.run();
-  expect(u[2].got == all && g_heaps.left == all,
-         "one actor may take every page, and gives them back");
+  expect(
+    u[2].got == all && g_heaps.left == all,
+    "one actor may take every page, and gives them back"
+  );
 
   var kept: Word = g_cores.spawn_on(1, &user, (rawptr)&u[3]);
   expect(g_life.keep(kept, &user_reset, 2) == ALPH_OK, "an actor can be kept");
@@ -210,8 +212,10 @@ fn main() -> int32 {
   g_cores.send(kept, FILL, 100);
   g_cores.send(kept, STOP, 0);
   g_cores.run();
-  expect(u[3].resets == 1 && u[3].fills == 2 && u[3].bad == 0,
-         "a kept actor goes on after a crash and takes blocks again");
+  expect(
+    u[3].resets == 1 && u[3].fills == 2 && u[3].bad == 0,
+    "a kept actor goes on after a crash and takes blocks again"
+  );
   expect(u[3].held == 0, "and starts again with no pages");
   expect(g_heaps.left == all - 1 && u[3].after == PAGE, "it holds what it took since");
 

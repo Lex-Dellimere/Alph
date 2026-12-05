@@ -1007,8 +1007,15 @@ fn alph_place_send_once(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
     if (job->count > ALPH_PARCEL_BYTES) {
       with = ALPH_WORK_ONCE_LONG;
     }
-    return p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes,
-                              job->count);
+    return p->link->send_with(
+      a->pid,
+      job->far_to,
+      with,
+      job->far_ref,
+      job->in,
+      job->bytes,
+      job->count
+    );
   }
   var ask: AlphMsg = { tag: ALPH_WORK_ONCE, from: a->pid, arg: job->in, ref: job->far_ref };
   return a->node->put(job->far_to, &ask);
@@ -1489,8 +1496,15 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         if (job->count > ALPH_PARCEL_BYTES) {
           with = ALPH_WORK_LONG;
         }
-        out = p->link->send_with(a->pid, job->far_to, with, job->far_ref, job->in, job->bytes,
-                                 job->count);
+        out = p->link->send_with(
+          a->pid,
+          job->far_to,
+          with,
+          job->far_ref,
+          job->in,
+          job->bytes,
+          job->count
+        );
       } else {
         out = a->node->put(job->far_to, &ask);
       }

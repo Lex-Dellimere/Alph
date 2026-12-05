@@ -189,10 +189,14 @@ fn main() -> int32 {
   expect(g_b_link.start(port_b) == ALPH_OK, "B listens");
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS && d.bad == 0,
-         "with the same key, requests and replies cross ({d.rounds} rounds, {d.bad} bad)");
-  expect(g_a_link.refused == 0 && g_b_link.refused == 0,
-         "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})");
+  expect(
+    d.rounds == ROUNDS && d.bad == 0,
+    "with the same key, requests and replies cross ({d.rounds} rounds, {d.bad} bad)"
+  );
+  expect(
+    g_a_link.refused == 0 && g_b_link.refused == 0,
+    "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})"
+  );
 
   var bytes: uint8[1024];
   var want: Word = 1024;
@@ -201,8 +205,10 @@ fn main() -> int32 {
     want = want + (Word)bytes[i];
   }
   d.sum = 0;
-  expect(g_a_link.send_bytes(driver_pid, g_ponger, BYTES, 0, &bytes[0], 1024) == ALPH_OK,
-         "1,024 bytes are taken for a sealed link");
+  expect(
+    g_a_link.send_bytes(driver_pid, g_ponger, BYTES, 0, &bytes[0], 1024) == ALPH_OK,
+    "1,024 bytes are taken for a sealed link"
+  );
   g_a.run();
   expect(d.sum == want, "and arrive whole ({d.sum} for {want})");
 
@@ -252,8 +258,10 @@ fn main() -> int32 {
     thread_sleep_ms(0);
     waited = waited + 1;
   }
-  expect(g_a_peers[0].port != port_a + 3,
-         "a datagram played again from elsewhere does not move B ({g_a_peers[0].port - port_a})");
+  expect(
+    g_a_peers[0].port != port_a + 3,
+    "a datagram played again from elsewhere does not move B ({g_a_peers[0].port - port_a})"
+  );
   fourth.close();
   k.seq = k.seq + 1;
   k.tag = (int64)END;
@@ -273,8 +281,10 @@ fn main() -> int32 {
   third.send(here, port_a, &sealed[0], n);
   thread_sleep_ms(50);
   third.close();
-  expect(g_a_link.refused == 6,
-         "a beat from a run before the latest is refused ({g_a_link.refused})");
+  expect(
+    g_a_link.refused == 6,
+    "a beat from a run before the latest is refused ({g_a_link.refused})"
+  );
 
   g_b_link.stop();
   g_b.stop();

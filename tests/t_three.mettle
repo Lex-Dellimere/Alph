@@ -93,8 +93,10 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_m[0].seats[2].workers[SQUARE] != 0 && g_m[0].seats[3].workers[SQUARE] != 0,
-         "the first machine finds a worker on each of the others");
+  expect(
+    g_m[0].seats[2].workers[SQUARE] != 0 && g_m[0].seats[3].workers[SQUARE] != 0,
+    "the first machine finds a worker on each of the others"
+  );
 
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
@@ -102,16 +104,20 @@ fn main() -> int32 {
   var by2: Word = g_m[2].served;
   expect(g_batch.over() && g_wrong == 0, "every piece is answered rightly ({g_wrong} wrong)");
   expect(by1 > 0 && by2 > 0, "both other machines did some of it ({by1} and {by2})");
-  expect(by1 + by2 >= g_batch.by_way[ALPH_FAR],
-         "what they did covers what went out ({by1} + {by2} for {g_batch.by_way[ALPH_FAR]})");
+  expect(
+    by1 + by2 >= g_batch.by_way[ALPH_FAR],
+    "what they did covers what went out ({by1} + {by2} for {g_batch.by_way[ALPH_FAR]})"
+  );
   var here_first: Word = g_batch.by_way[ALPH_CPU];
 
   g_m[0].cores.send(pid, GO, 0);
   g_m[2].link.deaf = 1;
   g_m[2].link.stop();
   g_m[0].run();
-  expect(g_batch.over() && g_wrong == 0,
-         "with one helper lost every piece is still answered rightly ({g_wrong} wrong)");
+  expect(
+    g_batch.over() && g_wrong == 0,
+    "with one helper lost every piece is still answered rightly ({g_wrong} wrong)"
+  );
 
   g_m[1].stop();
   g_m[2].stop();

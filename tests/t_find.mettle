@@ -95,8 +95,10 @@ fn main() -> int32 {
   var by2: Word = g_m[2].served;
   expect(g_batch.over() && g_wrong == 0, "every piece is answered rightly ({g_wrong} wrong)");
   expect(by1 > 0 && by2 > 0, "both other machines did some of it ({by1} and {by2})");
-  expect(g_m[1].peer_count == 2 && g_m[2].peer_count == 2,
-         "each other machine finds two ({g_m[1].peer_count} and {g_m[2].peer_count})");
+  expect(
+    g_m[1].peer_count == 2 && g_m[2].peer_count == 2,
+    "each other machine finds two ({g_m[1].peer_count} and {g_m[2].peer_count})"
+  );
 
   g_m[1].stop();
   g_m[2].stop();

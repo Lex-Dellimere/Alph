@@ -177,32 +177,44 @@ fn main() -> int32 {
   var rows: AlphOnceRow[8];
   var out: Word = 0;
   o.init(&rows[0], 8);
-  expect(o.seen(7, 4097, &out) == ALPH_ONCE_STRANGER,
-         "an asker that never said hello is a stranger");
+  expect(
+    o.seen(7, 4097, &out) == ALPH_ONCE_STRANGER,
+    "an asker that never said hello is a stranger"
+  );
   o.hello(7, 4096);
   expect(o.seen(7, 4097, &out) == ALPH_ONCE_RUN, "a new job is to be done");
   o.begin(7, 4097);
   expect(o.seen(7, 4097, &out) == ALPH_ONCE_BUSY, "a job being done is not done again");
   o.done(7, 4097, 55);
-  expect(o.seen(7, 4097, &out) == ALPH_ONCE_DONE && out == 55,
-         "a job done is answered from memory ({out})");
+  expect(
+    o.seen(7, 4097, &out) == ALPH_ONCE_DONE && out == 55,
+    "a job done is answered from memory ({out})"
+  );
   expect(o.seen(7, 4096, &out) == ALPH_ONCE_OLD, "a ref at the floor is an old copy");
   expect(o.seen(7, 8193, &out) == ALPH_ONCE_STRANGER, "a job of another run is a stranger's");
   o.begin(7, 4098);
   o.undo(7, 4098);
-  expect(o.seen(7, 4098, &out) == ALPH_ONCE_RUN,
-         "a job not done after all may be done when sent again");
+  expect(
+    o.seen(7, 4098, &out) == ALPH_ONCE_RUN,
+    "a job not done after all may be done when sent again"
+  );
   for r in 4098..4102 {
     o.begin(7, (Word)r);
     o.done(7, (Word)r, (Word)r);
   }
-  expect(o.seen(7, 4097, &out) == ALPH_ONCE_OLD,
-         "the fifth job remembered pushes the first under the floor");
-  expect(o.seen(7, 4101, &out) == ALPH_ONCE_DONE && out == 4101,
-         "and the last four are still remembered");
+  expect(
+    o.seen(7, 4097, &out) == ALPH_ONCE_OLD,
+    "the fifth job remembered pushes the first under the floor"
+  );
+  expect(
+    o.seen(7, 4101, &out) == ALPH_ONCE_DONE && out == 4101,
+    "and the last four are still remembered"
+  );
   o.hello(7, 8192);
-  expect(o.seen(7, 4101, &out) == ALPH_ONCE_STRANGER,
-         "after a new hello the old run is a stranger's");
+  expect(
+    o.seen(7, 4101, &out) == ALPH_ONCE_STRANGER,
+    "after a new hello the old run is a stranger's"
+  );
   expect(o.seen(7, 8193, &out) == ALPH_ONCE_RUN, "and the new run starts with nothing remembered");
   for other in 8..15 {
     o.hello((Word)other, 4096);
@@ -211,10 +223,14 @@ fn main() -> int32 {
   o.begin(8, 4097);
   expect(o.hello(15, 4096), "a ninth is taken in");
   expect(o.seen(8, 4097, &out) == ALPH_ONCE_BUSY, "but not in place of one with a job being done");
-  expect(o.seen(9, 4097, &out) == ALPH_ONCE_STRANGER,
-         "it takes the place of the idle one heard from longest ago");
-  expect(o.seen(7, 8193, &out) == ALPH_ONCE_RUN && o.seen(15, 4097, &out) == ALPH_ONCE_RUN,
-         "and the others stay");
+  expect(
+    o.seen(9, 4097, &out) == ALPH_ONCE_STRANGER,
+    "it takes the place of the idle one heard from longest ago"
+  );
+  expect(
+    o.seen(7, 8193, &out) == ALPH_ONCE_RUN && o.seen(15, 4097, &out) == ALPH_ONCE_RUN,
+    "and the others stay"
+  );
 
   g_a.init(&g_a_core[0], 1, &g_a_actors[0], 4, &g_a_mail[0], 16);
   g_a.join(0, &to_worker, 0);
@@ -269,13 +285,19 @@ fn main() -> int32 {
   }
   expect(twice == 0, "no job is done twice ({twice} were)");
   expect(unsaid == 0, "every job is answered or told lost ({unsaid} were not)");
-  expect(not_done == 0 && g_wrong == 0,
-         "a job answered was done once, and rightly ({not_done} not done, {g_wrong} wrong)");
-  expect(g_reboots > 0 && g_ended > 0,
-         "the worker was restarted and the asker told it ended ({g_reboots} and {g_ended} times)");
+  expect(
+    not_done == 0 && g_wrong == 0,
+    "a job answered was done once, and rightly ({not_done} not done, {g_wrong} wrong)"
+  );
+  expect(
+    g_reboots > 0 && g_ended > 0,
+    "the worker was restarted and the asker told it ended ({g_reboots} and {g_ended} times)"
+  );
   expect(g_again > 0, "jobs sent again were answered from memory ({g_again})");
-  expect(g_unsent < JOBS,
-         "a job with no room at its worker waits at the place, not bounced back ({g_unsent})");
+  expect(
+    g_unsent < JOBS,
+    "a job with no room at its worker waits at the place, not bounced back ({g_unsent})"
+  );
   if (g_failures != 0) {
     return 1;
   }

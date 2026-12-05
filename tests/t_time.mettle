@@ -107,8 +107,10 @@ fn main() -> int32 {
   g_time.after(40, log, DUE, 40);
   expect(r50 > 0 && r10 > 0 && r50 != r10, "after returns a ref of its own");
   g_node.run();
-  expect(l.got == 5 && l.out_of_order == 0,
-         "five timers arrive soonest first ({l.out_of_order} out of order)");
+  expect(
+    l.got == 5 && l.out_of_order == 0,
+    "five timers arrive soonest first ({l.out_of_order} out of order)"
+  );
   expect(l.early == 0, "none arrives early ({l.early} did)");
   expect(l.refs[0] == r10 && l.refs[4] == r50, "each message carries its timer's ref");
   expect(g_time.cancel(r10) == ALPH_GONE, "a timer that was sent cannot be cancelled");
@@ -133,8 +135,10 @@ fn main() -> int32 {
   expect(g_time.cancel(first) == ALPH_OK, "the soonest of many can be cancelled");
   expect(g_time.after(100000, log, DUE, 0) > 0, "and its place used again");
   g_time.keep(1);
-  expect(g_time.cancel(second) == ALPH_OK && g_time.after(100000, log, DUE, 0) == ALPH_FULL,
-         "after leaves a kept timer free");
+  expect(
+    g_time.cancel(second) == ALPH_OK && g_time.after(100000, log, DUE, 0) == ALPH_FULL,
+    "after leaves a kept timer free"
+  );
   expect(g_time.after_kept(100000, log, DUE, 0) > 0, "and after_kept takes it");
   g_time.stop();
   g_time.init(&g_node, &g_timers[0], 1024);
@@ -147,8 +151,10 @@ fn main() -> int32 {
   while ((Word)(now_us() - l.start) < 5000) {
   }
   g_node.run();
-  expect(l.got == 1 && l.notes_before == 64,
-         "a timer waits for room in a full mailbox ({l.notes_before} notes came first)");
+  expect(
+    l.got == 1 && l.notes_before == 64,
+    "a timer waits for room in a full mailbox ({l.notes_before} notes came first)"
+  );
 
   // a short timer is never early, wherever in a tick it was set.
   var early_ones: Word = 0;

@@ -98,8 +98,15 @@ export fn AlphWire_recv__ptr(
 ) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
-  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 0, (int64)&address[0],
-                           (int64)&size);
+  var got: int64 = syscall(
+    ALPH_NR_RECVFROM,
+    w->fd,
+    (int64)bytes,
+    room,
+    0,
+    (int64)&address[0],
+    (int64)&size
+  );
   if (got <= 0) {
     return 0;
   }
@@ -119,8 +126,15 @@ export fn AlphWire_recv_now__ptr(
   var address: uint8[16];
   var size: int32 = 16;
   // 64: do not wait
-  var got: int64 = syscall(ALPH_NR_RECVFROM, w->fd, (int64)bytes, room, 64, (int64)&address[0],
-                           (int64)&size);
+  var got: int64 = syscall(
+    ALPH_NR_RECVFROM,
+    w->fd,
+    (int64)bytes,
+    room,
+    64,
+    (int64)&address[0],
+    (int64)&size
+  );
   if (got <= 0) {
     return 0;
   }

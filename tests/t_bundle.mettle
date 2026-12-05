@@ -135,8 +135,10 @@ fn main() -> int32 {
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
   g_b_link.peer(0, 2, here, port_a);
   g_sink = g_b.spawn_on(1, &sink, 0);
-  expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK,
-         "both machines listen");
+  expect(
+    g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK,
+    "both machines listen"
+  );
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
   var waited: int32 = 0;
   while (!g_a_link.reaches(2) && waited < 3000) {

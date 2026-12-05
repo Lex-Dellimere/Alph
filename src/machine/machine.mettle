@@ -523,8 +523,14 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
           t->whole_back = 0;  // the link owns it
         }
       } else {
-        sent = m->link.send_bytes(a->pid, t->from, ALPH_WORKED_BYTES, t->ref, back,
-                                  t->job.back_count + 8);
+        sent = m->link.send_bytes(
+          a->pid,
+          t->from,
+          ALPH_WORKED_BYTES,
+          t->ref,
+          back,
+          t->job.back_count + 8
+        );
       }
     } else {
       sent = a->node->put(t->from, &answer);

@@ -100,8 +100,10 @@ fn machine(m: AlphMachine*, first: Word, other: Word, port: int64) {
   m->peer(other, 3, alph_ip4(127, 0, 0, 1), port);
   m->kind(SQUARE, &square, 0);
   m->kind(LENGTH, &sum_bytes, 0);
-  expect(m->share(SQUARE) == ALPH_OK && m->share(LENGTH) == ALPH_OK,
-         "the machine shares its two kinds");
+  expect(
+    m->share(SQUARE) == ALPH_OK && m->share(LENGTH) == ALPH_OK,
+    "the machine shares its two kinds"
+  );
 }
 
 fn a_main(arg: cstring) -> uint32 {
@@ -165,23 +167,33 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_a.kinds[SQUARE].far != 0 && g_b.kinds[SQUARE].far != 0,
-         "each machine finds the other's worker for a shared kind");
+  expect(
+    g_a.kinds[SQUARE].far != 0 && g_b.kinds[SQUARE].far != 0,
+    "each machine finds the other's worker for a shared kind"
+  );
 
   both(SQUARE, pid_a, pid_b);
   var a_far: Word = g_sides[0].batch.by_way[ALPH_FAR];
   var b_far: Word = g_sides[1].batch.by_way[ALPH_FAR];
   expect(g_sides[0].batch.over() && g_sides[1].batch.over(), "both batches are answered in full");
-  expect(g_sides[0].wrong == 0 && g_sides[1].wrong == 0,
-         "every answer is right ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)");
-  expect(a_far + g_sides[0].batch.by_way[ALPH_CPU] == PIECES,
-         "each piece was done once, here or there");
+  expect(
+    g_sides[0].wrong == 0 && g_sides[1].wrong == 0,
+    "every answer is right ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)"
+  );
+  expect(
+    a_far + g_sides[0].batch.by_way[ALPH_CPU] == PIECES,
+    "each piece was done once, here or there"
+  );
 
   both(LENGTH, pid_a, pid_b);
-  expect(g_sides[0].batch.over() && g_sides[1].batch.over(),
-         "batches of jobs with bytes are answered in full");
-  expect(g_sides[0].wrong == 0 && g_sides[1].wrong == 0,
-         "and rightly ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)");
+  expect(
+    g_sides[0].batch.over() && g_sides[1].batch.over(),
+    "batches of jobs with bytes are answered in full"
+  );
+  expect(
+    g_sides[0].wrong == 0 && g_sides[1].wrong == 0,
+    "and rightly ({g_sides[0].wrong} and {g_sides[1].wrong} wrong)"
+  );
   // a machine keeps a parcel until the other says it has it, and
   // that word can come a moment after the answer: wait for it.
   var used: Word = 1;

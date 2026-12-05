@@ -106,8 +106,7 @@ fn direct() {
   expect(alph_proc_run(&p) == 0, "echo starts, found along PATH");
   expect(alph_proc_wait(p.ended) == 0, "and ends well");
   drain(p.ends[1], &out[0], 256);
-  expect(same(&out[0], "two words three\n"),
-         "its words reach it as they are, and its output here");
+  expect(same(&out[0], "two words three\n"), "its words reach it as they are, and its output here");
   alph_proc_close(&p);
 
   words[0] = "cat";
@@ -142,8 +141,10 @@ fn direct() {
   words[3] = 0;
   p.init(&words[0]);
   p.envp = &env[0];
-  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0,
-         "a program given an environment has that one alone");
+  expect(
+    alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0,
+    "a program given an environment has that one alone"
+  );
   alph_proc_close(&p);
 
   words[0] = "no-such-program-anywhere";
@@ -182,8 +183,10 @@ fn direct() {
   words[2] = "exit 137";
   words[3] = 0;
   p.init(&words[0]);
-  expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 137,
-         "an exit status of 137 is not taken for a kill");
+  expect(
+    alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 137,
+    "an exit status of 137 is not taken for a kill"
+  );
   alph_proc_close(&p);
 
   // a group ends whole: the shell and the sleep it left running.
@@ -214,8 +217,10 @@ fn direct() {
   p.init(&words[0]);
   p.io[0] = ALPH_PROC_PIPE;
   expect(alph_proc_run(&p) == 0 && alph_proc_wait(p.ended) == 0, "true runs");
-  expect(alph_write(p.ends[0], (uint8*)"late".chars, 4) == ALPH_BROKEN,
-         "a write to its closed input is ALPH_BROKEN");
+  expect(
+    alph_write(p.ends[0], (uint8*)"late".chars, 4) == ALPH_BROKEN,
+    "a write to its closed input is ALPH_BROKEN"
+  );
   alph_proc_close(&p);
 }
 
@@ -240,8 +245,10 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   expect(r.results[0] == 0, "a program that ends well gives 0 ({r.results[0]})");
   expect(r.results[1] == 3, "its exit status is its result ({r.results[1]})");
   expect(r.results[2] == 7, "also when it took a while ({r.results[2]})");
-  expect(r.results[3] == ALPH_KILLED + 9,
-         "one ended by a signal gives ALPH_KILLED plus the signal ({r.results[3]})");
+  expect(
+    r.results[3] == ALPH_KILLED + 9,
+    "one ended by a signal gives ALPH_KILLED plus the signal ({r.results[3]})"
+  );
   expect(r.results[4] == 127, "a program that is not there gives 127 ({r.results[4]})");
   expect(r.results[5] == 0, "programs are given the environment this one has ({r.results[5]})");
   expect(r.early == 0, "no message came before its program had ended ({r.early})");

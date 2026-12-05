@@ -273,11 +273,14 @@ fn main() -> int32 {
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
   g_a.run();
   lossy = now_ms() - lossy;
-  expect(d.rounds == 60 && d.bad == 0,
-         "with messages lost on the way every round still crosses ({d.rounds} " +
-         "rounds, {d.bad} bad)");
-  expect(g_a_link.resent > 0 && g_b_link.resent > 0,
-         "because they were sent again ({g_a_link.resent} and {g_b_link.resent} times)");
+  expect(
+    d.rounds == 60 && d.bad == 0,
+    "with messages lost on the way every round still crosses ({d.rounds} " + "rounds, {d.bad} bad)"
+  );
+  expect(
+    g_a_link.resent > 0 && g_b_link.resent > 0,
+    "because they were sent again ({g_a_link.resent} and {g_b_link.resent} times)"
+  );
   var resent: Word = g_a_link.resent + g_b_link.resent;
   g_a_link.lose = 0;
   g_b_link.lose = 0;
@@ -296,8 +299,10 @@ fn main() -> int32 {
   d.want = 100;
   g_a.run();
   expect(d.ups == ups + 1 && g_a_peers[0].life == b_run, "it is up again, the same run of it");
-  expect(d.rounds == 100 && d.bad == 0,
-         "and requests cross as before ({d.rounds} rounds, {d.bad} bad)");
+  expect(
+    d.rounds == 100 && d.bad == 0,
+    "and requests cross as before ({d.rounds} rounds, {d.bad} bad)"
+  );
 
   // forty messages at once for an actor with a mailbox of eight that reads slowly: none is dropped,
   // what does not fit waits at the link or is sent again, and cwnd is not cut for it.
@@ -319,8 +324,10 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(sent == 40 && g_slow_got == 40,
-         "forty messages for a mailbox of eight all arrive ({g_slow_got} of {sent} sent)");
+  expect(
+    sent == 40 && g_slow_got == 40,
+    "forty messages for a mailbox of eight all arrive ({g_slow_got} of {sent} sent)"
+  );
   expect(g_slow_bad == 0, "in the order they were sent ({g_slow_bad} out of order)");
   expect(g_b_link.waited + g_b_link.full > 0,
          "because the ones that found it full waited at the link or were sent again " +
@@ -389,10 +396,14 @@ fn main() -> int32 {
   d.want = 20;
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
   g_a.run();
-  expect(d.rounds == 20 && d.bad == 0,
-         "mail still crosses behind an actor that does not read ({d.rounds} of 20 rounds)");
-  expect(g_b_link.shed > 0,
-         "because what it would not take was dropped after half a second ({g_b_link.shed})");
+  expect(
+    d.rounds == 20 && d.bad == 0,
+    "mail still crosses behind an actor that does not read ({d.rounds} of 20 rounds)"
+  );
+  expect(
+    g_b_link.shed > 0,
+    "because what it would not take was dropped after half a second ({g_b_link.shed})"
+  );
   g_slow_stuck = 0;
 
   // of 40 notes for a machine that does not answer, A puts cwnd on the wire and holds the rest.
@@ -425,8 +436,10 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_tally_got == 40 && g_tally_bad == 0,
-         "all 40 arrive in order ({g_tally_got}, {g_tally_bad} out of order)");
+  expect(
+    g_tally_got == 40 && g_tally_bad == 0,
+    "all 40 arrive in order ({g_tally_got}, {g_tally_bad} out of order)"
+  );
   expect(g_a_peers[0].cwnd > 8, "and cwnd grows as they are acked ({g_a_peers[0].cwnd})");
 
   // one note in five is lost: B keeps those that come after a lost one, and A sends again only
@@ -451,8 +464,10 @@ fn main() -> int32 {
   g_a_link.lose = 0;
   var dropped: Word = (Word)(g_a_link.lost / 5 - lost / 5);
   again = g_a_link.resent - again;
-  expect(sent == 60 && g_tally_got == 60 && g_tally_bad == 0,
-         "all 60 arrive in order ({g_tally_got}, {g_tally_bad} out of order)");
+  expect(
+    sent == 60 && g_tally_got == 60 && g_tally_bad == 0,
+    "all 60 arrive in order ({g_tally_got}, {g_tally_bad} out of order)"
+  );
   // a timer that fires under load may send a few twice: go-back-N sends three times as many.
   expect(g_b_link.kept > kept && again <= dropped * 2,
          "B keeps what comes early, so A sends again {again} for {dropped} lost " +
@@ -482,8 +497,10 @@ fn main() -> int32 {
     waited = waited + 1;
   }
   again = g_a_link.resent - again;
-  expect(g_tally_got == 30 && g_tally_bad == 0 && again <= 12,
-         "six lost in a row are sent again about once each ({again}, {g_tally_got} arrived)");
+  expect(
+    g_tally_got == 30 && g_tally_bad == 0 && again <= 12,
+    "six lost in a row are sent again about once each ({again}, {g_tally_got} arrived)"
+  );
 
   // what a faulty machine might send, from a third socket claiming to be machine b.
   var notes: Word = 0;
@@ -546,8 +563,10 @@ fn main() -> int32 {
   third.close();
   expect(notes == 1, "of seven notes only the sound one arrives, once ({notes})");
   expect(g_a_peers[0].life == b_life, "mail from an earlier run of B does not bring that run back");
-  expect(d.ups == ups + 1 && d.downs == downs + 1,
-         "and the watcher is told nothing new ({d.ups} ups, {d.downs} downs)");
+  expect(
+    d.ups == ups + 1 && d.downs == downs + 1,
+    "and the watcher is told nothing new ({d.ups} ups, {d.downs} downs)"
+  );
 
   stop_b();
   g_a_link.stop();

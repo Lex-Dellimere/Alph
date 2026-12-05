@@ -121,8 +121,10 @@ fn main() -> int32 {
   d.downs = 0;
 
   // machine a is places 0 and 1, machine b is places 2 and 3.
-  expect(machine(&g_a, 0, 2, port_b) == alph_door_of(0),
-         "A's door is where any machine can work out");
+  expect(
+    machine(&g_a, 0, 2, port_b) == alph_door_of(0),
+    "A's door is where any machine can work out"
+  );
   var driver_pid: Word = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
   var me: AlphActor* = &g_a.actors[1];
   expect(me->pid == driver_pid, "the driver is A's second actor");
@@ -135,10 +137,14 @@ fn main() -> int32 {
   expect(g_b.names.set(SERVICE, service) == ALPH_OK, "B names its service");
   g_b.core[0].node.on_run(&count_door, 0);
 
-  expect(g_a.door.watch(driver_pid, first_one) == ALPH_GONE,
-         "an actor on a machine not yet heard cannot be watched");
-  expect(g_a.link.start(port_a) == ALPH_OK && g_b.link.start(port_b) == ALPH_OK,
-         "both machines listen");
+  expect(
+    g_a.door.watch(driver_pid, first_one) == ALPH_GONE,
+    "an actor on a machine not yet heard cannot be watched"
+  );
+  expect(
+    g_a.link.start(port_a) == ALPH_OK && g_b.link.start(port_b) == ALPH_OK,
+    "both machines listen"
+  );
   g_b_thread = CreateThread(0, 0, &b_main, 0, 0, 0);
   d.wait = ALPH_UP;
   g_a.cores.run();
@@ -180,8 +186,10 @@ fn main() -> int32 {
   g_counting = 0;
   g_a.link.deaf = 0;
   g_a.cores.run();
-  expect(d.ref == asked && d.arg == service,
-         "an answer that found the way full comes once there is room");
+  expect(
+    d.ref == asked && d.arg == service,
+    "an answer that found the way full comes once there is room"
+  );
   expect(runs <= 2, "and the door did not run while it waited ({runs} times)");
 
   d.wait = ALPH_ENDED;
@@ -190,24 +198,34 @@ fn main() -> int32 {
   var waited: Word = now_ms();
   while (g_b.watches[0].ref == 0 && (Word)(now_ms() - waited) < 2000) {
   }
-  expect(g_b.watches[0].ref == ref && g_b.watches[0].far == 1,
-         "B's door keeps the watch, under A's ref");
+  expect(
+    g_b.watches[0].ref == ref && g_b.watches[0].far == 1,
+    "B's door keeps the watch, under A's ref"
+  );
   g_b.cores.send(first_one, DIE, 7);
   g_a.cores.run();
-  expect(d.from == first_one && d.arg == 7 && d.ref == ref,
-         "its watcher is told it ended, and why");
+  expect(
+    d.from == first_one && d.arg == 7 && d.ref == ref,
+    "its watcher is told it ended, and why"
+  );
 
   ref = g_a.door.watch(driver_pid, first_one);
   g_a.cores.run();
-  expect(ref > 0 && d.from == first_one && d.arg == ALPH_GONE && d.ref == ref,
-         "watching one already gone on its machine is told as an end");
+  expect(
+    ref > 0 && d.from == first_one && d.arg == ALPH_GONE && d.ref == ref,
+    "watching one already gone on its machine is told as an end"
+  );
 
   // a door is a machine's first actor or nothing.
   var late: AlphDoor;
-  expect(late.init(&g_a.cores, &g_a.link, &g_a.names, &g_a.life) == ALPH_GONE,
-         "a door opened after other actors is refused");
-  expect(g_a.core[0].node.live == 2,
-         "and spawns nothing ({g_a.core[0].node.live} actors on A's first core)");
+  expect(
+    late.init(&g_a.cores, &g_a.link, &g_a.names, &g_a.life) == ALPH_GONE,
+    "a door opened after other actors is refused"
+  );
+  expect(
+    g_a.core[0].node.live == 2,
+    "and spawns nothing ({g_a.core[0].node.live} actors on A's first core)"
+  );
 
   ref = g_a.door.watch(driver_pid, second_one);
   var quiet: Word = now_ms();
@@ -218,20 +236,26 @@ fn main() -> int32 {
   g_b.link.close();
   g_a.cores.run();
   var took: Word = d.at - quiet;
-  expect(d.from == second_one && d.arg == ALPH_LOST && d.ref == ref,
-         "when its machine is lost a watched actor has ended");
+  expect(
+    d.from == second_one && d.arg == ALPH_LOST && d.ref == ref,
+    "when its machine is lost a watched actor has ended"
+  );
   expect(took < 1000, "within a second ({took} ms)");
   g_a.core[0].node.turn();
   expect(d.downs == 1, "and the door passes on that B is down");
-  expect(g_a.door.watch(driver_pid, service) == ALPH_GONE,
-         "an actor on a lost machine cannot be watched");
+  expect(
+    g_a.door.watch(driver_pid, service) == ALPH_GONE,
+    "an actor on a lost machine cannot be watched"
+  );
   expect(g_a.watches[0].ref == 0 && g_a.watches[1].ref == 0 && g_a.watches[2].ref == 0 &&
          g_a.watches[3].ref == 0,
          "no watch is left over on A");
 
 // b is not running, so its lives are worked by hand here.
-  expect(g_b.life.watch_as(alph_door_of(0), service, 99) == ALPH_OK,
-         "B keeps a watch for A's door");
+  expect(
+    g_b.life.watch_as(alph_door_of(0), service, 99) == ALPH_OK,
+    "B keeps a watch for A's door"
+  );
   g_b.life.lost(0, 2);
   expect(g_b.watches[0].ref == 0 && g_b.watches[1].ref == 0 && g_b.watches[2].ref == 0 &&
          g_b.watches[3].ref == 0,

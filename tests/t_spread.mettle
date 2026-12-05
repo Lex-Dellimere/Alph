@@ -118,8 +118,10 @@ fn main() -> int32 {
   one(watch, N, 1, "chunks of one");
   one(watch, 5, 100, "a chunk larger than the range");
   one(watch, 0, 3, "an empty range");
-  expect(g_cores.spread(&g_sa, -1, 1, &mark, (rawptr)&g_a, watch, DONE) == 0,
-         "a negative count starts nothing");
+  expect(
+    g_cores.spread(&g_sa, -1, 1, &mark, (rawptr)&g_a, watch, DONE) == 0,
+    "a negative count starts nothing"
+  );
 
   clear(&g_a);
   clear(&g_b);

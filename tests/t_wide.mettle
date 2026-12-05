@@ -103,8 +103,10 @@ fn main() -> int32 {
     Sleep(1);
     waited = waited + 1;
   }
-  expect(g_m[0].seats[1].workers[SQUARE] != 0 && g_m[0].seats[2].workers[SQUARE] != 0,
-         "the first machine finds a worker on each helper");
+  expect(
+    g_m[0].seats[1].workers[SQUARE] != 0 && g_m[0].seats[2].workers[SQUARE] != 0,
+    "the first machine finds a worker on each helper"
+  );
 
   var began: int64 = alph_ns();
   g_m[0].cores.send(pid, GO, 0);
@@ -116,8 +118,10 @@ fn main() -> int32 {
   }
   var by1: Word = g_m[1].served;
   var by2: Word = g_m[2].served;
-  expect(g_batch.over() && answered == PIECES && g_wrong == 0,
-         "every piece is answered once and rightly ({answered} of {PIECES}, {g_wrong} wrong)");
+  expect(
+    g_batch.over() && answered == PIECES && g_wrong == 0,
+    "every piece is answered once and rightly ({answered} of {PIECES}, {g_wrong} wrong)"
+  );
   expect(g_batch.room == 50,
          "the machine gives the batch two slots for each core at work and sixteen more " +
          "({g_batch.room})");
@@ -125,8 +129,10 @@ fn main() -> int32 {
   expect(g_deep[0] <= 2 && g_deep[1] <= 16 && g_deep[2] <= 16,
          "and no more than two wait for each core at work " +
          "({g_deep[0]} here, {g_deep[1]} and {g_deep[2]} at the helpers)");
-  expect(g_deep[1] > 8 && g_deep[2] > 8,
-         "a helper's eight cores all have work ({g_deep[1]} and {g_deep[2]})");
+  expect(
+    g_deep[1] > 8 && g_deep[2] > 8,
+    "a helper's eight cores all have work ({g_deep[1]} and {g_deep[2]})"
+  );
   expect(by1 > 100 && by2 > 100, "both helpers did a good part ({by1} and {by2})");
 
   g_m[1].stop();

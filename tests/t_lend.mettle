@@ -174,8 +174,10 @@ fn main() -> int32 {
   expect(gaps == 0, "in order, none lost or twice ({gaps} out of order)");
   expect(overlaps == 0, "and never on two cores at once ({overlaps} times)");
   expect(away * 4 > (Word)(WORKERS * STEPS), "idle cores run a good part of them ({away})");
-  expect(g_workers[3].last == CRASH_AT && !g_cores.alive(g_pids[3]),
-         "a free actor that crashes ends, wherever it ran ({g_workers[3].last})");
+  expect(
+    g_workers[3].last == CRASH_AT && !g_cores.alive(g_pids[3]),
+    "a free actor that crashes ends, wherever it ran ({g_workers[3].last})"
+  );
   g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
   g_finished = (int32)(WORKERS - WORKERS / 2 - 1);
   for i in 0..4 {
@@ -188,10 +190,14 @@ fn main() -> int32 {
   g_cores.send(g_cores.spawn_on(1, &late, 0), NEXT, 0);
   g_cores.run();
   var helped: Word = g_during[1] + g_during[2] + g_during[3];
-  expect(g_workers[0].last == STEPS && g_workers[3].last == STEPS,
-         "free actors spawned while the cores run get every message");
-  expect(helped >= 2,
-         "and two or more idle cores run them while their core is in a long handler ({helped})");
+  expect(
+    g_workers[0].last == STEPS && g_workers[3].last == STEPS,
+    "free actors spawned while the cores run get every message"
+  );
+  expect(
+    helped >= 2,
+    "and two or more idle cores run them while their core is in a long handler ({helped})"
+  );
   if (g_failures != 0) {
     return 1;
   }

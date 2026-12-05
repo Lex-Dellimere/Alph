@@ -161,8 +161,10 @@ fn main() -> int32 {
   expect(g_b_pairs.init(&g_b_link, &secret_b[0], &g_b_pair[0], 1) == ALPH_OK, "B's link is sealed");
   expect(g_b_pairs.add(0, &public_a[0]) == ALPH_OK, "B takes A's key");
 
-  expect(g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_GONE,
-         "a link is sealed once");
+  expect(
+    g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_GONE,
+    "a link is sealed once"
+  );
   expect(g_a_pairs.add(2, &public_b[0]) == ALPH_FULL, "a pair past the room is refused");
   g_a_pairs.public(&out[0]);
   expect(same(&out[0], &public_a[0]), "A gives its public key");
@@ -173,8 +175,10 @@ fn main() -> int32 {
   expect(g_b_link.start(port_b) == ALPH_OK, "B listens");
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS && d.bad == 0,
-         "requests and replies cross on a lossy link ({d.rounds} rounds, {d.bad} bad)");
+  expect(
+    d.rounds == ROUNDS && d.bad == 0,
+    "requests and replies cross on a lossy link ({d.rounds} rounds, {d.bad} bad)"
+  );
   expect(g_a_pair[0].ready == 1 && g_b_pair[0].ready == 1, "both sides hold keys");
   g_a_link.lose = 0;
   g_b_link.lose = 0;
@@ -187,13 +191,17 @@ fn main() -> int32 {
   var refused: Word = g_b_pairs.refused;
   expect(g_m_link.start(port_m) == ALPH_OK, "M listens");
   thread_sleep_ms(300);
-  expect(g_b_pairs.refused > refused,
-         "B refuses the impostor's hello ({g_b_pairs.refused} refused, {refused} before)");
+  expect(
+    g_b_pairs.refused > refused,
+    "B refuses the impostor's hello ({g_b_pairs.refused} refused, {refused} before)"
+  );
   d.want = d.want + MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS + MORE && d.bad == 0,
-         "A and B still talk with the impostor about ({d.rounds} rounds, {d.bad} bad)");
+  expect(
+    d.rounds == ROUNDS + MORE && d.bad == 0,
+    "A and B still talk with the impostor about ({d.rounds} rounds, {d.bad} bad)"
+  );
   g_m_link.stop();
   g_m_link.close();
 
@@ -204,8 +212,10 @@ fn main() -> int32 {
   d.want = d.want + MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS + 2 * MORE && d.bad == 0,
-         "keys that one side lost are agreed again ({d.rounds} rounds, {d.bad} bad)");
+  expect(
+    d.rounds == ROUNDS + 2 * MORE && d.bad == 0,
+    "keys that one side lost are agreed again ({d.rounds} rounds, {d.bad} bad)"
+  );
   expect(same(&g_a_pair[0].send.b[0], &g_b_pair[0].recv.b[0]) &&
          same(&g_a_pair[0].recv.b[0], &g_b_pair[0].send.b[0]),
          "both sides hold the same keys again");
@@ -226,8 +236,10 @@ fn main() -> int32 {
   g_b2_link.init(&g_b2, 2, &g_b2_peers[0], 1);
   g_b2_link.peer(0, 2, here, port_a);
   g_ponger = g_b2.spawn_on(1, &ponger, 0);
-  expect(g_b2_pairs.init(&g_b2_link, &secret_b[0], &g_b2_pair[0], 1) == ALPH_OK,
-         "B's second link is sealed");
+  expect(
+    g_b2_pairs.init(&g_b2_link, &secret_b[0], &g_b2_pair[0], 1) == ALPH_OK,
+    "B's second link is sealed"
+  );
   expect(g_b2_pairs.add(0, &public_a[0]) == ALPH_OK, "B's second run takes A's key");
   expect(g_b2_link.start(port_b) == ALPH_OK, "B's second run listens");
   var b2_thread: int64 = CreateThread(0, 0, &b2_main, 0, 0, 0);
@@ -240,8 +252,10 @@ fn main() -> int32 {
   d.want = d.want + MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
-  expect(d.rounds == ROUNDS + 3 * MORE && d.bad == 0,
-         "requests cross after the restart ({d.rounds} rounds, {d.bad} bad)");
+  expect(
+    d.rounds == ROUNDS + 3 * MORE && d.bad == 0,
+    "requests cross after the restart ({d.rounds} rounds, {d.bad} bad)"
+  );
   expect(g_b2_pair[0].ready == 1, "B's second run holds keys");
   expect(same(&g_a_pair[0].send.b[0], &g_b2_pair[0].recv.b[0]) &&
          same(&g_a_pair[0].recv.b[0], &g_b2_pair[0].send.b[0]), "both sides hold the same keys");

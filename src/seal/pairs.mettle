@@ -187,8 +187,17 @@ fn alph_kk_encrypt(s: AlphKK*, out: uint8*, plain: uint8*, len: int64) -> bool {
   var nonce: CrNonce12;
   var made: int64 = 0;
   alph_kk_nonce(s, &nonce);
-  var got: int32 = cr_chacha20poly1305_encrypt(out, len + TAG, &made, plain, len, &s->h[0], 32,
-                                               &nonce, &s->k);
+  var got: int32 = cr_chacha20poly1305_encrypt(
+    out,
+    len + TAG,
+    &made,
+    plain,
+    len,
+    &s->h[0],
+    32,
+    &nonce,
+    &s->k
+  );
   if (got != CR_OK) {
     return false;
   }
@@ -200,8 +209,17 @@ fn alph_kk_decrypt(s: AlphKK*, out: uint8*, sealed: uint8*, len: int64) -> bool 
   var nonce: CrNonce12;
   var made: int64 = 0;
   alph_kk_nonce(s, &nonce);
-  var got: int32 = cr_chacha20poly1305_decrypt(out, len - TAG + 1, &made, sealed, len, &s->h[0], 32,
-                                               &nonce, &s->k);
+  var got: int32 = cr_chacha20poly1305_decrypt(
+    out,
+    len - TAG + 1,
+    &made,
+    sealed,
+    len,
+    &s->h[0],
+    32,
+    &nonce,
+    &s->k
+  );
   if (got != CR_OK) {
     return false;
   }
@@ -510,8 +528,17 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
   for i in 0..24 {
     nonce.b[i] = out[i];
   }
-  var got: int32 = cr_aead_encrypt(&out[HEAD], count + TAG, &sealed, plain, count, &out[0], HEAD,
-                                   &nonce, &key);
+  var got: int32 = cr_aead_encrypt(
+    &out[HEAD],
+    count + TAG,
+    &sealed,
+    plain,
+    count,
+    &out[0],
+    HEAD,
+    &nonce,
+    &key
+  );
   if (got != CR_OK) {
     return 0;
   }

@@ -149,8 +149,10 @@ fn main() -> int32 {
       once_only = once_only + 1;
     }
   }
-  expect(g_batch.over() && g_steps_right == STEPS && g_batch.lost == 0,
-         "every step is answered rightly by the other machine ({g_steps_right} of {STEPS})");
+  expect(
+    g_batch.over() && g_steps_right == STEPS && g_batch.lost == 0,
+    "every step is answered rightly by the other machine ({g_steps_right} of {STEPS})"
+  );
   expect(once_only == STEPS, "and was done exactly once ({once_only} of {STEPS})");
   expect(g_wrong == 0, "every piece's bytes come back whole ({g_wrong} wrong)");
 

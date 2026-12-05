@@ -165,8 +165,7 @@ export fn AlphCores_spawn_free_on__ptr(
 fn alph_cores_lending(c: AlphCores*) {
   if (ALPH_LEND != 0 && c->count > 1 && !c->cores[0].node.gate.lends()) {
     for i in 0..c->count {
-      c->cores[i].node.gate.lend_by(&alph_cores_lend, &alph_cores_offer,
-                                    (rawptr)&c->cores[i]);
+      c->cores[i].node.gate.lend_by(&alph_cores_lend, &alph_cores_offer, (rawptr)&c->cores[i]);
     }
     for i in 0..c->count {
       var was: int32 = c->cores[i].node.gate.enter();

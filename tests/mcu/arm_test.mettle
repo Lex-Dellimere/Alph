@@ -105,8 +105,11 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       }
     } else if (g_batch.took(a, m) && g_batch.over()) {
       quit_board(a);
-      a->send((Word)(((BOARD + 1) << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1),
-              QUIT, 0);
+      a->send(
+        (Word)(((BOARD + 1) << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1),
+        QUIT,
+        0
+      );
       a->cores()->stop();
     }
     return 0;

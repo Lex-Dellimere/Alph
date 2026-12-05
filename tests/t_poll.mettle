@@ -182,8 +182,10 @@ fn main() -> int32 {
   g_cores.init(&g_core[0], 2, &g_actors[0], 32, &g_mail[0], 8);
   expect(g_poll.init(&g_core[0].node, &g_ears[0], 48) == ALPH_OK, "the poll starts");
 
-  expect(g_poll.want(-1, ALPH_READ, 1, READY) == ALPH_GONE,
-         "a descriptor the kernel does not know is refused");
+  expect(
+    g_poll.want(-1, ALPH_READ, 1, READY) == ALPH_GONE,
+    "a descriptor the kernel does not know is refused"
+  );
   expect(g_ears[0].fd == -1, "and takes no ear");
 
   // listening before any client is started, so none is turned away.
@@ -252,8 +254,10 @@ fn main() -> int32 {
   expect(g_poll.want((int64)pair[0], ALPH_READ, weak, READY) == ALPH_OK, "a pipe is asked about");
   g_cores.send(weak, GO, 5);
   g_core[0].node.turn();
-  expect(syscall(ALPH_NR_FCNTL, (int64)pair[0], 1, 0) == -9,
-         "the actor it was for failed, and the pipe was closed with it");
+  expect(
+    syscall(ALPH_NR_FCNTL, (int64)pair[0], 1, 0) == -9,
+    "the actor it was for failed, and the pipe was closed with it"
+  );
   alph_close((int64)pair[1]);
 
   var extra: int64[94];

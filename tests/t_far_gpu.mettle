@@ -128,11 +128,15 @@ fn main() -> int32 {
     var seen: Word = seen();
     var far: Word = g_m[0].rows_by[ALPH_FAR];
     var jobs: Word = g_m[0].worked.by_way[ALPH_FAR];
-    expect(undone == 0 && seen == TOTAL && g_twice == 0 && g_wrong == 0,
-           "every piece is answered once and rightly ({seen}, {g_twice} twice, {g_wrong} wrong)");
+    expect(
+      undone == 0 && seen == TOTAL && g_twice == 0 && g_wrong == 0,
+      "every piece is answered once and rightly ({seen}, {g_twice} twice, {g_wrong} wrong)"
+    );
     expect(g_most > 4096, "the helper's gpu gets runs of thousands ({g_most} at most)");
-    expect(g_on_gpu * 2 > (Word)TOTAL,
-           "and does most of the pieces ({g_on_gpu} in {g_calls} calls)");
+    expect(
+      g_on_gpu * 2 > (Word)TOTAL,
+      "and does most of the pieces ({g_on_gpu} in {g_calls} calls)"
+    );
     expect(jobs > 0 && far / jobs > 512, "a far job holds hundreds of pieces ({far} in {jobs})");
   }
 
@@ -165,8 +169,10 @@ fn main() -> int32 {
   expect(undone == 0 && seen() == 200000 && g_twice == 0 && g_wrong == 0,
          "with a helper that has no long buffers every piece is answered once and " +
          "rightly ({seen()}, {g_twice} twice, {g_wrong} wrong)");
-  expect(g_n[0].seats[1].workers[SQUARE] != 0 && short > 20000,
-         "and the helper still does short runs ({short} pieces)");
+  expect(
+    g_n[0].seats[1].workers[SQUARE] != 0 && short > 20000,
+    "and the helper still does short runs ({short} pieces)"
+  );
   g_n[1].stop();
   thread_join_infinite(helper);
   thread_close(helper);

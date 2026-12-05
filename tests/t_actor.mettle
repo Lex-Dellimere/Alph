@@ -173,8 +173,10 @@ fn main() -> int32 {
     g_one.run();
     expect(g_one.send(pid, NOTE, 0) == ALPH_GONE, "the pid before is gone");
   }
-  expect(bad_pids == 0,
-         "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)");
+  expect(
+    bad_pids == 0,
+    "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)"
+  );
   expect(wrapped == 1, "after its last generation the slot starts again at 1");
 
   var state: Pinger;
