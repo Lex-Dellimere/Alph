@@ -1532,6 +1532,7 @@ export struct AlphKind {
   low: Word[192];   // ns it takes when nothing gets in its way
   last: Word[192];  // the time before, 0 when there was none
   since: Word[192]; // ns of work done other ways since this one was timed
+  done: Word[32];   // ns of work timed at each size, any way: a place's own times mark it
 }
 ```
 
@@ -1544,7 +1545,7 @@ export struct AlphTimes {
   est: Word[32];
   low: Word[32];
   last: Word[32];
-  since: Word[32];
+  since: Word[32];  // the kind's done when this place was last timed
   warm: Word;
 }
 ```

@@ -106,6 +106,7 @@ export struct AlphKind {
   low: Word[192];   // ns it takes when nothing gets in its way
   last: Word[192];  // the time before, 0 when there was none
   since: Word[192]; // ns of work done other ways since this one was timed
+  done: Word[32];   // ns of work timed at each size, any way: a place's own times mark it
 }
 
 // a far place's own times for one kind of work, by size.
@@ -113,7 +114,7 @@ export struct AlphTimes {
   est: Word[32];
   low: Word[32];
   last: Word[32];
-  since: Word[32];
+  since: Word[32];  // the kind's done when this place was last timed
   warm: Word;
 }
 
@@ -124,6 +125,7 @@ struct AlphAt {
   since: Word*;
   warm: Word*;
   row: Word*;  // est for the smallest size, the others after it
+  done: Word*; // the kind's done for a place's own times, 0 for the kind's
 }
 
 // a place: an actor that runs jobs one way, and the work waiting at it.
@@ -292,6 +294,9 @@ export fn AlphPlaces_kind__ptr(p: AlphPlaces*, kind: Word, cpu: fn(AlphJob*) -> 
     k->last[i] = 0;
     k->since[i] = 0;
   }
+  for i in 0..32 {
+    k->done[i] = 0;
+  }
   for i in 0..p->count {
     var x: AlphPlace* = &p->places[i];
     if (x->own != 0 && kind < x->own_kinds) {
@@ -410,6 +415,11 @@ export fn AlphPlaces_own__ptr(p: AlphPlaces*, place: Word, times: AlphTimes*, ki
   var out: Word = ALPH_GONE;
   for i in 0..kinds {
     alph_place_clear(&times[i]);
+    for s in 0..32 {
+      if (i < p->kind_count) {
+        times[i].since[s] = p->kinds[i].done[s];
+      }
+    }
   }
   var was: int32 = p->gate.enter();
   for i in 0..p->count {
@@ -537,6 +547,7 @@ fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) 
     t->since = &o->since[size];
     t->warm = &o->warm;
     t->row = &o->est[0];
+    t->done = &k->done[size];
     return;
   }
   t->est = &k->est[at];
@@ -545,6 +556,22 @@ fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) 
   t->since = &k->since[at];
   t->warm = &k->warm[x->way];
   t->row = &k->est[at - size];
+  t->done = 0;
+}
+
+// ns of work done other ways since t's way was timed.
+fn alph_place_since(t: AlphAt*) -> Word {
+  if (t->done != 0) {
+    return *t->done - t->since[0];
+  }
+  return t->since[0];
+}
+
+fn alph_place_timed(t: AlphAt*) {
+  t->since[0] = 0;
+  if (t->done != 0) {
+    t->since[0] = *t->done;
+  }
 }
 
 // on the line through the two nearest timed sizes, the time of the only one
@@ -659,7 +686,7 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
       if (x->waiting > 0) {
         cost = TAKEN + x->waiting;
       }
-    } else if (x->waiting == 0 && t.since[0] >= (Word)(low * FRESH)) {
+    } else if (x->waiting == 0 && alph_place_since(&t) >= (Word)(low * FRESH)) {
       cost = -1;
     }
     if (best == 0 || cost < best_cost) {
@@ -818,14 +845,8 @@ fn alph_place_ran(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*, ns: Word, failed
     }
     // every other way and machine with its own times has gone that much longer
     // untimed.
-    t.since[0] = 0;
-    for i in 0..p->count {
-      var y: AlphPlace* = &p->places[i];
-      if (y != x && y->own != 0 && job->kind < y->own_kinds) {
-        var theirs: AlphTimes* = &y->own[job->kind];
-        theirs->since[(Word)(at % SIZES)] = theirs->since[(Word)(at % SIZES)] + ns;
-      }
-    }
+    k->done[(Word)(at % SIZES)] = k->done[(Word)(at % SIZES)] + ns;
+    alph_place_timed(&t);
     var home: Word = job->home;
     job->home = job->was_home;
     for other in 0..WAYS {
@@ -1267,7 +1288,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
           }
           t.est[0] = slow;
           t.low[0] = slow;
-          t.since[0] = 0;
+          alph_place_timed(&t);
         }
         p->gate.leave(was);
         alph_place_elsewhere(a, p, x, job);
@@ -1366,7 +1387,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         var was: int32 = p->gate.enter();
         t.est[0] = now - job->began;
         t.low[0] = now - job->began;
-        t.since[0] = 0;
+        alph_place_timed(&t);
         p->gate.leave(was);
         p->late = p->late + 1;
         alph_place_elsewhere(a, p, x, job);
