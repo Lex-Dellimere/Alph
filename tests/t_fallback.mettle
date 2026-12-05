@@ -1,0 +1,79 @@
+// a run made long for another machine that it refuses comes back and is cut for the cores.
+
+import "std/io";
+import "std/thread";
+import "alph/actor/actor";
+import "alph/machine/machine";
+import "port/sys";
+
+const SQUARE: Word = 0;
+const TOTAL: Word = 40000;
+
+var g_m: AlphMachine[2];
+var g_longs: uint8[69632];
+var g_outs: Word[40000];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn square(n: Word) -> Word {
+  return (Word)(n * n + 7);
+}
+
+fn helper_main(arg: cstring) -> uint32 {
+  g_m[1].run();
+  return 0;
+}
+
+fn main() -> int32 {
+  var port: int64 = 26000 + (syscall(ALPH_NR_GETPID) % 2000) * 2;
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  g_m[0].init(3, 0, false);
+  g_m[0].peer(16, 3, here, port + 1);
+  g_m[1].init(3, 16, false);
+  g_m[1].peer(0, 3, here, port);
+  // the asker's long buffers hold 511 answers, the helper's 127.
+  g_m[0].longs(&g_longs[0], 4096, 16);
+  g_m[1].longs(&g_longs[65536], 1024, 4);
+  for i in 0..2 {
+    g_m[i].piece(SQUARE, &square);
+    expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
+    expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
+  }
+  var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
+  var waited: int32 = 0;
+  while (g_m[0].seats[2].workers[SQUARE] == 0 && waited < 3000) {
+    g_m[0].core[0].node.turn();
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(g_m[0].seats[2].workers[SQUARE] != 0, "the asker finds the helper's worker");
+  var undone: Word = g_m[0].pieces_into(SQUARE, TOTAL, &g_outs[0]);
+  var right: Word = 0;
+  for i in 0..TOTAL {
+    if (g_outs[i] == (Word)(i * i + 7)) {
+      right = right + 1;
+    }
+  }
+  expect(undone == 0 && right == TOTAL, "every answer is right ({right} of {TOTAL})");
+  var cpu: Word = g_m[0].rows_by[ALPH_CPU];
+  var jobs: Word = g_m[0].worked.by_way[ALPH_CPU];
+  expect(cpu <= jobs * g_m[0].run,
+         "no job on the asker's cores holds more than a run ({cpu} pieces in {jobs} jobs " +
+         "of {g_m[0].run})");
+  g_m[1].stop();
+  thread_join_infinite(helper);
+  thread_close(helper);
+  g_m[1].shut();
+  g_m[0].shut();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("fallback ok: {TOTAL} pieces, {cpu} on the asker's cores in {jobs} jobs");
+  return 0;
+}
