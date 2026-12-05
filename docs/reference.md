@@ -8,7 +8,8 @@ a machine: the layers put together with sizes that suit most programs (16
 cores, 32 actors a core, 8 other machines).
 
 other machines one machine joins, at most. the arrays sized by it in AlphMachine are 32 each,
-asked 256 (8 kinds each), seats 53 (with 16 cores, the gpu and 4 boards), far_times 288.
+asked 256 (8 kinds each), seats 53 (with 16 cores, the gpu and 4 boards), far_times 288 and
+watches 320.
 
 ```mettle
 export const ALPH_PEERS: Word = 32;
@@ -59,7 +60,7 @@ export struct AlphMachine {
   peers: AlphPeer[32];
   parcels: AlphParcel[128];
   name_slots: AlphName[32];
-  watches: AlphWatch[64];
+  watches: AlphWatch[320];  // one for each other machine and kind, and 64 for the program
   keeps: AlphKeep[32];
   timers: AlphTimer[32];
   seats: AlphPlace[53];

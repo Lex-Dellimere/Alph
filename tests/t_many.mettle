@@ -1,4 +1,5 @@
-// a batch over twelve machines: one asks, eleven help, and each helper does some of it.
+// twelve machines that all know each other and share six kinds: each finds a worker for every kind
+// on each of the others, and a batch from one of them is done by all.
 
 import "std/io";
 import "std/thread";
@@ -11,6 +12,7 @@ const GO: Word = 1;
 const SQUARE: Word = 0;  // out is in times in, after two milliseconds of work
 const PIECES: Word = 400;
 const MACHINES: Word = 12;
+const KINDS: Word = 6;
 
 var g_m: AlphMachine[12];
 var g_batch: AlphBatch;
@@ -58,30 +60,46 @@ fn helper_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the asker's places for other machines that have a worker for the kind.
+// workers the asker knows of on other machines, one for each machine and kind.
 fn workers() -> Word {
   var found: Word = 0;
   for i in 0..g_m[0].places.count {
-    if (g_m[0].seats[i].way == ALPH_FAR && g_m[0].seats[i].workers[SQUARE] != 0) {
-      found = found + 1;
+    for k in 0..KINDS {
+      if (g_m[0].seats[i].way == ALPH_FAR && g_m[0].seats[i].workers[k] != 0) {
+        found = found + 1;
+      }
     }
   }
   return found;
 }
 
+// the watches the asker holds: its own on others' workers, and the others' on its own.
+fn watching() -> Word {
+  var held: Word = 0;
+  for i in 0..g_m[0].life.watch_room {
+    if (g_m[0].life.watches[i].ref != 0) {
+      held = held + 1;
+    }
+  }
+  return held;
+}
+
 fn main() -> int32 {
   var port: int64 = 30000 + (syscall(ALPH_NR_GETPID) % 200) * 12;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
-  // machine i has places 2 * i and 2 * i + 1 and listens on port + i. the helpers know the asker.
+  // machine i has places 2 * i and 2 * i + 1 and listens on port + i.
   for i in 0..MACHINES {
     g_m[i].init(2, (Word)(i * 2), false);
-    g_m[i].kind(SQUARE, &square, 0);
-    expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
-  }
-  for i in 1..MACHINES {
-    expect(g_m[0].peer((Word)(i * 2), 2, here, port + (int64)i) == ALPH_OK,
-           "the asker adds helper {i}");
-    g_m[i].peer(0, 2, here, port);
+    for k in 0..KINDS {
+      g_m[i].kind((Word)k, &square, 0);
+      g_m[i].share((Word)k);
+    }
+    for other in 0..MACHINES {
+      if (other != i) {
+        expect(g_m[i].peer((Word)(other * 2), 2, here, port + (int64)other) == ALPH_OK,
+               "machine {i} adds machine {other}");
+      }
+    }
   }
   g_m[0].batch(&g_batch);
   var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
@@ -93,12 +111,20 @@ fn main() -> int32 {
     helpers[i] = CreateThread(0, 0, &helper_main, (cstring)&g_m[i], 0, 0);
   }
   var waited: int32 = 0;
-  while (workers() < MACHINES - 1 && waited < 3000) {
+  while ((workers() < (MACHINES - 1) * KINDS || watching() < 2 * (MACHINES - 1) * KINDS) &&
+         waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
     waited = waited + 1;
   }
-  expect(workers() == MACHINES - 1, "the asker finds a worker on each of 11 ({workers()})");
+  for i in 0..100 {
+    g_m[0].core[0].node.turn();
+    Sleep(1);
+  }
+  expect(workers() == (MACHINES - 1) * KINDS,
+         "the asker finds and keeps a worker for each of 6 kinds on each of 11 ({workers()})");
+  expect(watching() == 2 * (MACHINES - 1) * KINDS,
+         "and watches each, as each of the others watches its own ({watching()} of 132)");
 
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
@@ -124,6 +150,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("many ok: {PIECES} pieces over 12 machines, {served} done by the 11 helpers");
+  println("many ok: 66 workers found and kept, {PIECES} pieces over 12 machines, {served} done " +
+          "by the 11 helpers");
   return 0;
 }
