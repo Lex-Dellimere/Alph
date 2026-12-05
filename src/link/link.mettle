@@ -17,6 +17,9 @@ extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with
 export const ALPH_UP: Word = -4;
 // to the watcher: arg is the first place of a machine that is lost.
 export const ALPH_DOWN: Word = -5;
+// to the actor set by on_room: arg is the first place of a machine that has room again for what
+// it refused because too much waited for its word.
+export const ALPH_ROOM: Word = -30;
 const MAGIC: uint32 = 1095520328;   // "ALPH"
 const BEAT: uint32 = 1;
 const MAIL: uint32 = 2;
@@ -158,6 +161,7 @@ export struct AlphPeer {
   // the message being refused because its actor has no room, and since when.
   stuck: uint32;
   stuck_at: Word;
+  refused: Word;  // a send found too much waiting: on_room's actor is told when there is room
   again_ns: Word;
   // the round trip, smoothed, and its spread, in ns: 0 until one is timed. rto is what again_ns
   // starts at. the message timed is numbered timed, 0 for none, and went out at timed_at.
@@ -190,6 +194,7 @@ export struct AlphLink {
   life: uint32;   // this run: the low half of born, never 0
   born: Word;     // when this run began, in milliseconds
   watcher: Word;
+  roomer: Word;
   thread: int64;
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
@@ -503,6 +508,7 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   p->hurry_wait = HURRY_NS;
   p->again_ns = p->rto;
   p->timed = 0;
+  p->refused = 0;
   for i in 0..64 {
     if (p->held[i] != 0) {
       l->release(p->held[i]);
@@ -586,6 +592,7 @@ fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint
     out = ALPH_GONE;
   } else if (p->sent - p->acked >= WINDOW) {
     out = ALPH_FULL;
+    p->refused = 1;
   }
   if (out != ALPH_OK) {
     p->gate.leave(was);
@@ -847,6 +854,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   p->seen = alph_now();
   p->alive = 1;
   alph_link_tell(l, p);
+  var roomy: bool = false;
   var was: int32 = p->gate.enter();
   if ((int32)(k->ack - p->acked) > 0 && (int32)(p->sent - k->ack) >= 0) {
     while (p->acked != k->ack) {
@@ -871,6 +879,10 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     p->hurry = 0;
     p->hurry_wait = HURRY_NS;
     alph_link_push(l, p);
+    if (p->refused != 0 && p->sent - p->acked < WINDOW) {
+      roomy = true;
+      p->refused = 0;
+    }
   }
   if (k->kind == MISSED && k->ack == p->acked && p->sent != p->acked) {
     // a message after the last one it has did not arrive: send all again at
@@ -890,6 +902,11 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     p->again_ns = SOON_NS;
   }
   p->gate.leave(was);
+  if (roomy && l->roomer != 0 && l->cores->send(l->roomer, ALPH_ROOM, p->first) == ALPH_FULL) {
+    was = p->gate.enter();
+    p->refused = 1;
+    p->gate.leave(was);
+  }
   if ((k->kind != MAIL && k->kind != PARCEL && k->kind != PART && k->kind != LONG &&
        k->kind != VOID) ||
       got < MAIL_BYTES) {
@@ -1453,6 +1470,7 @@ export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers
   l->life = 0;
   l->born = 0;
   l->watcher = 0;
+  l->roomer = 0;
   l->thread = 0;
   l->stopping = 0;
   l->port = 0;
@@ -1686,6 +1704,11 @@ export fn AlphLink_through__ptr(l: AlphLink*, peer: Word, first: Word, count: Wo
 // the actor told on ALPH_UP and ALPH_DOWN. set it before start.
 export fn AlphLink_watch__ptr(l: AlphLink*, pid: Word) {
   l->watcher = pid;
+}
+
+// the actor told ALPH_ROOM. set it before start.
+export fn AlphLink_on_room__ptr(l: AlphLink*, pid: Word) {
+  l->roomer = pid;
 }
 
 // listens on a port and starts telling the peers this machine is alive. add the

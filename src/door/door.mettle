@@ -19,11 +19,46 @@ export struct AlphDoor {
   life: AlphLife*;
   pid: Word;
   tell: Word;  // the actor told of machines coming and going, 0 for none
+  // answers the link refused because too much waited for the asker's machine, sent on ALPH_ROOM
+  owed_to: Word[8];
+  owed: AlphMsg[8];
+  owed_count: Word;
+}
+
+// keeps an answer for an asker on another machine whose way is full. false for a local asker, or
+// with no room left: then the door sends itself the question again.
+fn alph_door_owe(d: AlphDoor*, to: Word, m: AlphMsg*) -> bool {
+  var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
+  var first: Word = d->cores->first;
+  if ((place >= first && place < first + d->cores->count) || d->owed_count == 8) {
+    return false;
+  }
+  d->owed_to[d->owed_count] = to;
+  d->owed[d->owed_count] = *m;
+  d->owed_count = d->owed_count + 1;
+  return true;
+}
+
+// sends the answers kept for a full way, in order. those refused again stay.
+fn alph_door_settle(a: AlphActor*, d: AlphDoor*) {
+  var kept: Word = 0;
+  for i in 0..d->owed_count {
+    if (a->node->put(d->owed_to[i], &d->owed[i]) == ALPH_FULL) {
+      d->owed_to[kept] = d->owed_to[i];
+      d->owed[kept] = d->owed[i];
+      kept = kept + 1;
+    }
+  }
+  d->owed_count = kept;
 }
 
 fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
   var d: AlphDoor* = (AlphDoor*)a->state;
-  // when the way to that machine is full the door sends itself the request and answers later.
+  // an answer that finds the way to its machine full is kept, and tried again before whatever
+  // comes next: ALPH_ROOM from the link, or any other message.
+  if (d->owed_count > 0) {
+    alph_door_settle(a, d);
+  }
   if (m->tag == ALPH_WHERE) {
     // the answer is sent as from the actor found: a message's arg crosses a
     // board's line as 32 bits, but from always crosses whole.
@@ -31,14 +66,14 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
     if (here.arg != 0) {
       here.from = here.arg;
     }
-    if (a->node->put(m->from, &here) == ALPH_FULL) {
+    if (a->node->put(m->from, &here) == ALPH_FULL && !alph_door_owe(d, m->from, &here)) {
       a->node->put(a->pid, m);
     }
   } else if (m->tag == ALPH_WATCH) {
     var out: Word = d->life->watch_as(m->from, m->arg, m->ref);
     if (out != ALPH_OK) {
       var gone: AlphMsg = { tag: ALPH_ENDED, from: m->arg, arg: out, ref: m->ref };
-      if (a->node->put(m->from, &gone) == ALPH_FULL) {
+      if (a->node->put(m->from, &gone) == ALPH_FULL && !alph_door_owe(d, m->from, &gone)) {
         a->node->put(a->pid, m);
       }
     }
@@ -70,6 +105,7 @@ export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, n
   d->life = life;
   d->tell = 0;
   d->pid = 0;
+  d->owed_count = 0;
   if (cores->cores[0].node.live != 0) {
     return ALPH_GONE;
   }
@@ -78,6 +114,7 @@ export fn AlphDoor_init__ptr(d: AlphDoor*, cores: AlphCores*, link: AlphLink*, n
     return ALPH_GONE;
   }
   link->watch(d->pid);
+  link->on_room(d->pid);
   return d->pid;
 }
 

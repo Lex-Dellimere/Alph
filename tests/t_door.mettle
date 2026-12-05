@@ -15,6 +15,7 @@ const PONG: Word = 2;
 const DIE: Word = 3;
 // the name machine b gives its ponger.
 const SERVICE: Word = 42;
+const NOTE: Word = 4;
 
 // everything one machine needs.
 struct Machine {
@@ -36,6 +37,9 @@ var g_a: Machine;
 var g_b: Machine;
 var g_b_thread: int64 = 0;
 var g_failures: int32 = 0;
+// messages B's door ran while counting is on
+var g_counting: int32 = 0;
+var g_door_runs: Word = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -97,6 +101,12 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+fn count_door(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
+  if (g_counting != 0 && a->pid == alph_door_of(2)) {
+    g_door_runs = g_door_runs + 1;
+  }
+}
+
 fn b_main(arg: cstring) -> uint32 {
   g_b.cores.run();
   return 0;
@@ -123,6 +133,7 @@ fn main() -> int32 {
   var first_one: Word = g_b.cores.spawn_on(1, &ponger, 0);
   var second_one: Word = g_b.cores.spawn_on(0, &ponger, 0);
   expect(g_b.names.set(SERVICE, service) == ALPH_OK, "B names its service");
+  g_b.core[0].node.on_run(&count_door, 0);
 
   expect(g_a.door.watch(driver_pid, first_one) == ALPH_GONE,
          "an actor on a machine not yet heard cannot be watched");
@@ -147,6 +158,31 @@ fn main() -> int32 {
   asked = me->ask(found, PING, 41);
   g_a.cores.run();
   expect(d.ref == asked && d.arg == 42 && d.from == service, "the service found by name answers");
+
+  // A hears nothing for a moment while B sends it notes until its way to A is full, and then A
+  // asks B's door again. the door keeps its answer, without running, until the link has room.
+  var calm: Word = now_ms();
+  while (g_b.peers[0].acked != g_b.peers[0].sent && (Word)(now_ms() - calm) < 2000) {
+    Sleep(1);
+  }
+  g_a.link.deaf = 1;
+  var noted: Word = 0;
+  while (noted < 100 && g_b.cores.send(driver_pid, NOTE, noted) == ALPH_OK) {
+    noted = noted + 1;
+  }
+  expect(noted > 0 && noted <= 64, "notes fill the way from B to A ({noted})");
+  g_door_runs = 0;
+  g_counting = 1;
+  d.wait = ALPH_HERE;
+  asked = g_a.door.find(me, 3, SERVICE);
+  Sleep(30);
+  var runs: Word = g_door_runs;
+  g_counting = 0;
+  g_a.link.deaf = 0;
+  g_a.cores.run();
+  expect(d.ref == asked && d.arg == service,
+         "an answer that found the way full comes once there is room");
+  expect(runs <= 2, "and the door did not run while it waited ({runs} times)");
 
   d.wait = ALPH_ENDED;
   var ref: Word = g_a.door.watch(driver_pid, first_one);

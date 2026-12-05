@@ -2370,6 +2370,10 @@ export struct AlphDoor {
   life: AlphLife*;
   pid: Word;
   tell: Word;  // the actor told of machines coming and going, 0 for none
+  // answers the link refused because too much waited for the asker's machine, sent on ALPH_ROOM
+  owed_to: Word[8];
+  owed: AlphMsg[8];
+  owed_count: Word;
 }
 ```
 
@@ -2454,6 +2458,13 @@ to the watcher: arg is the first place of a machine that is lost.
 
 ```mettle
 export const ALPH_DOWN: Word = -5;
+```
+
+to the actor set by on_room: arg is the first place of a machine that has room again for what
+it refused because too much waited for its word.
+
+```mettle
+export const ALPH_ROOM: Word = -30;
 ```
 
 the most bytes one message can carry.
@@ -2553,6 +2564,7 @@ export struct AlphPeer {
   // the message being refused because its actor has no room, and since when.
   stuck: uint32;
   stuck_at: Word;
+  refused: Word;  // a send found too much waiting: on_room's actor is told when there is room
   again_ns: Word;
   // the round trip, smoothed, and its spread, in ns: 0 until one is timed. rto is what again_ns
   // starts at. the message timed is numbered timed, 0 for none, and went out at timed_at.
@@ -2590,6 +2602,7 @@ export struct AlphLink {
   life: uint32;   // this run: the low half of born, never 0
   born: Word;     // when this run began, in milliseconds
   watcher: Word;
+  roomer: Word;
   thread: int64;
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
@@ -2833,6 +2846,16 @@ export fn AlphLink_watch__ptr(l: AlphLink*, pid: Word)
 Call it as `l->watch(pid)`, or `l.watch(pid)` on a value.
 
 the actor told on ALPH_UP and ALPH_DOWN. set it before start.
+
+### `AlphLink_on_room__ptr`
+
+```mettle
+export fn AlphLink_on_room__ptr(l: AlphLink*, pid: Word)
+```
+
+Call it as `l->on_room(pid)`, or `l.on_room(pid)` on a value.
+
+the actor told ALPH_ROOM. set it before start.
 
 ### `AlphLink_start__ptr`
 
