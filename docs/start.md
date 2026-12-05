@@ -230,7 +230,7 @@ var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
 ```
 
 - `join(group, pid)` returns `ALPH_FULL` when every member slot is in use. a pid joins a group once however often it asks.
-- `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there, and one with a full mailbox misses that message.
+- `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there. one with a full mailbox misses that message, as does one on a machine that has yet to ack 64 messages from this one, so a group with many members on one other machine needs a receiver there that passes the message on.
 - `leave(group, pid)` and `leave_all(pid)` take a pid out. `members(group, pids, room)` copies up to `room` pids and returns how many the group has.
 - a member on another machine leaves when the link loses that machine. one whose actor there ended stays until it leaves, since the link takes the send without asking the actor.
 
