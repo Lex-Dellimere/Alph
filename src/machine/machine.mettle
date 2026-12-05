@@ -36,6 +36,14 @@ const ROUND_MS: Word = 500;
 const QUIET: Word = 4;
 // jobs at a board at once: half its worker's mailbox.
 const BOARD_JOBS: Word = 4;
+const LONG_AGO: Word = -4611686018427387904;
+
+extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 // a board this machine shares work with.
 struct AlphOnLine {
@@ -184,6 +192,10 @@ export struct AlphMachine {
   timekeeper: Word;
   // what is added to this machine's own clock to give that time, in ns.
   time_off: Word;
+  // the time when the offset last moved, and that clock reading. odd seq while they move.
+  time_floor: Word;
+  time_floor_at: Word;
+  time_seq: int32;
   // the way there and back of the asking it came from, in ns: -1 before any.
   time_trip: Word;
   // the ref of the asking that is out, 0 for none, and when it went, by this
@@ -673,6 +685,9 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   m->time.init(&m->core[0].node, &m->timers[0], 32);
   m->timekeeper = m->cores.spawn_on(0, &alph_machine_timekeeper, (rawptr)m);
   m->time_off = 0;
+  m->time_floor = LONG_AGO;
+  m->time_floor_at = 0;
+  m->time_seq = 0;
   m->time_trip = -1;
   m->time_asked = 0;
   m->time_rounds = 0;
@@ -943,10 +958,41 @@ fn alph_machine_clock(m: AlphMachine*) -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]) + m->time_skew;
 }
 
-// the time the machines agree on, in ns: each follows the lowest machine it reaches, within half
-// the way there and back. a machine with no peers reads its own clock.
+// the time at clock reading c: the clock plus the offset, or the time when the offset last moved
+// run on at half speed, whichever is later.
+fn alph_machine_at(m: AlphMachine*, c: Word) -> Word {
+  var t: Word = c + m->time_off;
+  var slow: Word = m->time_floor + (c - m->time_floor_at) / 2;
+  if (slow > t) {
+    return slow;
+  }
+  return t;
+}
+
+// only the timekeeper moves the offset. the first move may step back, later ones never do.
+fn alph_machine_follow(m: AlphMachine*, off: Word, first: bool) {
+  mettle_atomic_inc_i32(&m->time_seq);
+  var c: Word = alph_machine_clock(m);
+  if (first) {
+    m->time_floor = LONG_AGO;
+  } else {
+    m->time_floor = alph_machine_at(m, c);
+  }
+  m->time_floor_at = c;
+  m->time_off = off;
+  mettle_atomic_inc_i32(&m->time_seq);
+}
+
+// the time the machines agree on, in ns, within half the way to the lowest machine reached. once
+// agreed it never goes back: it runs at half speed through a correction back.
 export fn AlphMachine_now__ptr(m: AlphMachine*) -> Word {
-  return alph_machine_clock(m) + m->time_off;
+  var seq: int32 = 1;
+  var t: Word = 0;
+  while ((seq & 1) != 0 || mettle_atomic_compare_exchange_i32(&m->time_seq, -1, -1) != seq) {
+    seq = mettle_atomic_compare_exchange_i32(&m->time_seq, -1, -1);
+    t = alph_machine_at(m, alph_machine_clock(m));
+  }
+  return t;
 }
 
 // the machines' time at which board first on this machine's line read ticks on its clock, to a
@@ -995,8 +1041,8 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
     m->time_asked = 0;
     m->time_rounds = m->time_rounds + 1;
     if (m->time_trip < 0 || trip <= m->time_trip) {
+      alph_machine_follow(m, msg->arg + (Word)(trip / 2) - here, m->time_trip < 0);
       m->time_trip = trip;
-      m->time_off = msg->arg + (Word)(trip / 2) - here;
     }
     return 0;
   }

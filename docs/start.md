@@ -61,7 +61,7 @@ fn main() -> int32 {
 - the sizes are fixed: 1 to 16 cores, 32 actors a core, 16 messages a mailbox, 8 kinds.
 - `peer(first, count, ip, port)` adds another machine, up to eight, and `start(port)` joins them. `share(kind)` shares a kind with them. `board(first, count)` adds a microcontroller.
 - `find(port, ip)` before `start` finds the other machines with no `peer` calls. each machine says where it is once a second on that UDP port, sent to `ip`: `alph_ip4(255, 255, 255, 255)` for the LAN or `alph_ip4(127, 255, 255, 255)` for one host. see [tests/t_find.mettle](../tests/t_find.mettle).
-- `now()` is one time in nanoseconds on all machines, and `apart()` is how far it may be off, or -1 before the first answer. measure a span with two readings on one machine.
+- `now()` is one time in nanoseconds on all machines, and `apart()` is how far it may be off, or -1 before the first answer. after the first answer it never goes back: a correction back makes it run at half speed until it agrees. measure a span with two readings on one machine.
 
 a program that does other things while the work runs has an actor own an `AlphBatch`, as [examples/share.mettle](../examples/share.mettle) does:
 

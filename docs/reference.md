@@ -114,6 +114,10 @@ export struct AlphMachine {
   timekeeper: Word;
   // what is added to this machine's own clock to give that time, in ns.
   time_off: Word;
+  // the time when the offset last moved, and that clock reading. odd seq while they move.
+  time_floor: Word;
+  time_floor_at: Word;
+  time_seq: int32;
   // the way there and back of the asking it came from, in ns: -1 before any.
   time_trip: Word;
   // the ref of the asking that is out, 0 for none, and when it went, by this
@@ -305,8 +309,8 @@ export fn AlphMachine_now__ptr(m: AlphMachine*) -> Word
 
 Call it as `m->now()`, or `m.now()` on a value.
 
-the time the machines agree on, in ns: each follows the lowest machine it reaches, within half
-the way there and back. a machine with no peers reads its own clock.
+the time the machines agree on, in ns, within half the way to the lowest machine reached. once
+agreed it never goes back: it runs at half speed through a correction back.
 
 ### `AlphMachine_board_now__ptr`
 

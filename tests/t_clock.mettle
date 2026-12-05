@@ -89,6 +89,32 @@ fn main() -> int32 {
          "and each of the others says how far off it may be ({g_m[1].apart() / 1000} us)");
   expect(g_m[0].time_rounds == 0, "the one the others follow asks nobody ({g_m[0].time_rounds})");
 
+  // the second machine's clock jumps 50 ms ahead, and a later answer pulls its time back
+  var goal: Word = g_m[1].time_off - 50000000;
+  var last: Word = g_m[1].now();
+  var back: Word = 0;
+  var after_ms: int32 = -1;
+  waited = 0;
+  g_m[1].time_skew = g_m[1].time_skew + 50000000;
+  while (after_ms < 150 && waited < 5000) {
+    var t: Word = g_m[1].now();
+    if (t < last) {
+      back = back + 1;
+    }
+    last = t;
+    if (after_ms < 0 && apart(g_m[1].time_off, goal) < 5000000) {
+      after_ms = 0;
+    } else if (after_ms >= 0) {
+      after_ms = after_ms + 1;
+    }
+    Sleep(1);
+    waited = waited + 1;
+  }
+  var d4: Word = worst(&g_m[0], &g_m[1]);
+  expect(after_ms >= 0, "the time is pulled back ({waited} ms)");
+  expect(back == 0, "but never read going back ({back} times)");
+  expect(d4 < 500000, "and agrees again within 100 ms ({d4 / 1000} us off)");
+
   var before: Word = g_m[1].now();
   var own_before: Word = g_m[0].now();
   g_m[0].link.deaf = 1;
