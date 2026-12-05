@@ -2500,6 +2500,19 @@ export struct AlphLong {
 
 the bytes of a long message, and while it is on its way out, the message.
 
+### `AlphParked`
+
+```mettle
+export struct AlphParked {
+  to: Word;
+  core: Word;
+  bytes: Word;
+  m: AlphMsg;
+}
+```
+
+a message taken for an actor whose mailbox was full. bytes: 1 when arg is a parcel, 2 a long.
+
 ### `AlphPeer`
 
 ```mettle
@@ -2597,10 +2610,16 @@ export struct AlphLink {
   told_of: Word[8];
   told_count: Word;
   refused: Word;
-  // messages left to be sent again because their actor had no room, and
-  // messages dropped after half a second of it.
+  // messages left to be sent again because their actor had no room, messages that waited here for
+  // room, and messages dropped after half a second with no room and none here.
   full: Word;
+  waited: Word;
   shed: Word;
+  // what waits here for room, oldest first, and when it is next tried.
+  parked: AlphParked[32];
+  parked_count: Word;
+  parked_try: Word;
+  parked_wait: Word;
   // mail for a place that is neither on these cores nor a peer's goes to beyond
   // if it is set (a board on a serial line).
   beyond: fn(AlphLink*, Word, AlphMsg*) -> Word;

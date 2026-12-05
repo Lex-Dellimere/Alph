@@ -241,7 +241,7 @@ after this, spawn your actors and call `link.start(port)`.
 - call `link.init` before the first spawn. the door must be the first actor spawned, after the link, names and lives are set up and before the link starts.
 - `link.watch(pid)` names the actor sent `ALPH_UP` and `ALPH_DOWN` with the machine's first place in `arg`. set it before `start`.
 - messages between two machines that are both up arrive once and in order. a send to a machine that is down returns `ALPH_GONE`, and `ALPH_FULL` when too many messages wait for it.
-- a message for a full mailbox is sent again for half a second at most, then dropped.
+- a message for a full mailbox waits at the link, up to 32 of them, while the machine's other mail goes on. past that it is sent again for half a second at most, then dropped.
 - call `parcels(pool, room)` and `longs(array, room, memory, each)` before `start`.
 - `AlphSeal` encrypts and signs every datagram with one 32-byte key held by every machine. call `g_a_seal.init(&g_a_link, &key[0])` after the link's `init` and before `start`. it needs the cryptex package in `mettle.deps`.
 - `AlphSealPairs` gives each machine a secret key of its own. two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. call `pairs.init(&link, &secret[0], &pair[0], room)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. when one side's keys stop opening the other's datagrams, the two agree new keys within 200 ms. a datagram that opens under a machine's key moves that machine's address to where it came from. see [tests/t_pairs.mettle](../tests/t_pairs.mettle).

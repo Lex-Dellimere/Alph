@@ -271,8 +271,8 @@ fn main() -> int32 {
   expect(d.rounds == 100 && d.bad == 0,
          "and requests cross as before ({d.rounds} rounds, {d.bad} bad)");
 
-  // forty messages at once for an actor with a mailbox of eight that
-  // reads slowly: none is dropped, a refused one is sent again.
+  // forty messages at once for an actor with a mailbox of eight that reads slowly: none is dropped,
+  // what does not fit waits at the link or is sent again.
   g_slow_got = 0;
   g_slow_bad = 0;
   var sent: Word = 0;
@@ -293,16 +293,52 @@ fn main() -> int32 {
   expect(sent == 40 && g_slow_got == 40,
          "forty messages for a mailbox of eight all arrive ({g_slow_got} of {sent} sent)");
   expect(g_slow_bad == 0, "in the order they were sent ({g_slow_bad} out of order)");
-  expect(g_b_link.full > 0,
-         "because the ones that found it full were sent again ({g_b_link.full} times)");
-  var held: Word = g_b_link.full;
+  expect(g_b_link.waited + g_b_link.full > 0,
+         "because the ones that found it full waited at the link or were sent again " +
+         "({g_b_link.waited} and {g_b_link.full})");
+  var held: Word = g_b_link.waited + g_b_link.full;
 
-  // an actor that does not read at all: after half a second its message is dropped, and mail for
-  // the other actors of its machine crosses again.
+  // an actor that does not read for a while: what its mailbox cannot hold waits at the link, so
+  // mail for the other actors of its machine crosses at once, and it gets its own in order after.
+  g_slow_got = 0;
+  g_slow_bad = 0;
+  g_slow_stuck = 1;
+  var shed: Word = g_b_link.shed;
+  sent = 0;
+  tries = 0;
+  while (sent < 20 && tries < 20000) {
+    if (g_a.send(g_slow, NOTE, sent) == ALPH_OK) {
+      sent = sent + 1;
+    } else {
+      Sleep(1);
+    }
+    tries = tries + 1;
+  }
+  d.rounds = 0;
+  d.want = 20;
+  var crossed: Word = now_ms();
+  d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
+  g_a.run();
+  crossed = now_ms() - crossed;
+  expect(d.rounds == 20 && d.bad == 0 && crossed < 300,
+         "mail for another actor crosses while one does not read ({d.rounds} rounds in " +
+         "{crossed} ms)");
+  g_slow_stuck = 0;
+  waited = 0;
+  while (g_slow_got < 20 && waited < 8000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(g_slow_got == 20 && g_slow_bad == 0 && g_b_link.shed == shed,
+         "and the one that did not read gets all of its own in order ({g_slow_got} of 20, " +
+         "{g_slow_bad} out of order, {g_b_link.shed - shed} dropped)");
+
+  // an actor that does not read at all: what neither its mailbox nor the link holds is dropped
+  // after half a second, and mail for the other actors of its machine crosses again.
   g_slow_stuck = 1;
   sent = 0;
   tries = 0;
-  while (sent < 12 && tries < 20000) {
+  while (sent < 44 && tries < 20000) {
     if (g_a.send(g_slow, NOTE, 100 + sent) == ALPH_OK) {
       sent = sent + 1;
     } else {
@@ -391,7 +427,7 @@ fn main() -> int32 {
     return 1;
   }
   println("link ok: {ROUNDS} requests between two machines at {each_us} us each, {resent} lost " +
-          "messages sent again, {held} that found a mailbox full sent again, a lost machine " +
-          "noticed in {took} ms");
+          "messages sent again, {held} that found a mailbox full waited or were sent again, " +
+          "a lost machine noticed in {took} ms");
   return 0;
 }
