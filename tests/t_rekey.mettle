@@ -1,5 +1,5 @@
-// hellos and answers carried by hand between two sealed links: a hello played again is refused
-// before any x25519 work, and datagrams under the keys before a new handshake still open.
+// hellos and answers carried by hand between two sealed links: keys from a hello wait for a
+// datagram under them, a hello played again costs no x25519 work, and older keys still open.
 
 import "std/io";
 import "port/wire";
@@ -122,9 +122,14 @@ fn main() -> int32 {
   var n: int64 = heard(&answer[0]);
   expect(n == ANSWER_BYTES, "and answers it ({n} bytes)");
   open(&g_c_link, &answer[0], n);
-  expect(g_c_pair[0].ready == 1 && g_d_pair[0].ready == 1, "both hold keys");
+  expect(g_c_pair[0].ready == 1 && g_d_pair[0].ready == 0 && g_d_pair[0].next == 1,
+         "C holds keys, and D keeps them aside until a datagram of C's opens under them");
+  n = seal(&g_c_link, 2, &sealed[0]);
+  expect(open(&g_d_link, &sealed[0], n) == 32 && g_d_pair[0].ready == 1,
+         "C's first datagram opens at D, which then holds the keys");
+  expect(g_c_pair[0].last == 0 && g_d_pair[0].last == 0, "and neither has older keys to try");
   n = seal(&g_d_link, 0, &sealed[0]);
-  expect(open(&g_c_link, &sealed[0], n) == 32, "a datagram under them opens");
+  expect(open(&g_c_link, &sealed[0], n) == 32, "a datagram of D's under them opens");
 
   // C takes its keys for lost and asks again. D answers and keeps its keys until C uses the new.
   g_c_pair[0].ready = 0;

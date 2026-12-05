@@ -3232,12 +3232,14 @@ ALPH_GONE when the link is sealed already or the system gave no random bytes.
 ### `AlphSeal_make__ptr`
 
 ```mettle
-export fn AlphSeal_make__ptr(s: AlphSeal*, out: uint8*, plain: uint8*, count: int64) -> int64
+export fn AlphSeal_make__ptr(s: AlphSeal*, to: Word, out: uint8*, plain: uint8*,
+                             count: int64) -> int64
 ```
 
-Call it as `s->make(out, plain, count)`, or `s.make(out, plain, count)` on a value.
+Call it as `s->make(to, out, plain, count)`, or `s.make(to, out, plain, count)` on a value.
 
-a datagram sealed as this machine would seal it, for tests.
+a datagram sealed as this machine would seal it for the machine whose places start at to, for
+tests.
 
 ## alph/seal/pairs
 
@@ -3261,6 +3263,7 @@ export struct AlphPair {
   // what recv was before the last handshake, tried until a datagram opens under recv.
   last: Word;
   last_recv: CrKey32;
+  had: Word;  // recv holds keys agreed before
   asking: Word;
   asked: Word;
   ck: uint8[32];

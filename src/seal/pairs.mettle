@@ -45,6 +45,7 @@ export struct AlphPair {
   // what recv was before the last handshake, tried until a datagram opens under recv.
   last: Word;
   last_recv: CrKey32;
+  had: Word;  // recv holds keys agreed before
   asking: Word;
   asked: Word;
   ck: uint8[32];
@@ -312,8 +313,9 @@ fn alph_pairs_wall() -> Word {
   return (Word)alph_wall_ns();
 }
 
-// a hello from x: answers it and keeps the keys as next. false when it is not from x, or is no
-// later than the last one heard, which costs no x25519 work. called on the link's thread.
+// a hello from x: answers it and keeps the keys as next, used once a datagram opens under them, so
+// a hello played again from a record changes nothing. false when it is not from x, or is no later
+// than the last one heard, which costs no x25519 work. called on the link's thread.
 fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*) -> bool {
   var s: AlphKK;
   var e_i: CrX25519Public;
@@ -353,16 +355,6 @@ fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*
   x->next_send = send;
   x->next_recv = recv;
   x->next = 1;
-  if (x->ready == 0) {
-    x->last_recv = x->recv;
-    x->last = 1;
-    x->send = send;
-    x->recv = recv;
-    x->ready = 1;
-    x->next = 0;
-    x->heard = alph_pairs_now();
-  }
-  x->asking = 0;
   alph_pairs_leave(p);
   return true;
 }
@@ -400,7 +392,8 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
   var ok: bool = x->asking != 0 && x->asked == asked;
   if (ok) {
     x->last_recv = x->recv;
-    x->last = 1;
+    x->last = x->had;
+    x->had = 1;
     x->send = send;
     x->recv = recv;
     x->ready = 1;
@@ -438,7 +431,6 @@ fn alph_pairs_shake(
 ) {
   var reply: uint8[96];
   var ok: bool = false;
-  var moved: bool = false;  // the hello or answer opened under x's key
   var answered: bool = false;
   if (kind == HELLO && count == HELLO_BYTES) {
     alph_pairs_enter(p);
@@ -447,20 +439,20 @@ fn alph_pairs_shake(
     if (!ok) {
       ok = alph_pairs_answer(p, x, sealed, &reply[0]);
       answered = ok;
-      moved = ok;
     }
   } else if (kind == ANSWER && count == ANSWER_BYTES) {
+    // an answer opens only under this machine's fresh key, so its sender is x where it is now
     ok = alph_pairs_answered(p, x, sealed);
-    moved = ok;
+    if (ok) {
+      p->link->moved(from, p->link->from_ip, p->link->from_port);
+    }
   }
   if (!ok) {
     p->refused = p->refused + 1;
   }
-  if (moved) {
-    p->link->moved(from, p->link->from_ip, p->link->from_port);
-  }
   if (answered) {
-    alph_pairs_raw(p, from, &reply[0], ANSWER_BYTES);
+    // to where the hello came from: the address x is known by moves once a datagram opens
+    p->link->wire.send(p->link->from_ip, p->link->from_port, &reply[0], ANSWER_BYTES);
   }
 }
 
@@ -566,11 +558,13 @@ fn alph_pairs_open(ctx: rawptr, out: uint8*, sealed: uint8*, count: int64, place
     alph_pairs_enter(p);
     if (x->next != 0) {
       x->last_recv = x->recv;
-      x->last = 1;
+      x->last = x->had;
+      x->had = 1;
       x->send = x->next_send;
       x->recv = x->next_recv;
       x->ready = 1;
       x->next = 0;
+      x->asking = 0;
     }
     alph_pairs_leave(p);
   }
@@ -639,6 +633,7 @@ export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*)
   x->ready = 0;
   x->next = 0;
   x->last = 0;
+  x->had = 0;
   x->asking = 0;
   x->stamp = 0;
   x->heard = 0;

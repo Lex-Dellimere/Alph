@@ -179,7 +179,7 @@ fn main() -> int32 {
   k.to_life = g_a_link.life - 5000;
   k.ack = 0;
   for i in 0..5 {
-    n = g_old_seal.make(&sealed[0], (uint8*)&k, 24);
+    n = g_old_seal.make(0, &sealed[0], (uint8*)&k, 24);
     third.send(here, port_a, &sealed[0], n);
     thread_sleep_ms(20);
   }
@@ -235,18 +235,20 @@ fn main() -> int32 {
   k.ref = 0;
 
   third.send(here, port_a, (uint8*)&k, 80);     // in the clear
-  n = g_other_seal.make(&sealed[0], (uint8*)&k, 80);
+  n = g_other_seal.make(0, &sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);      // sealed with another key
-  n = g_b_seal.make(&sealed[0], (uint8*)&k, 80);
+  n = g_b_seal.make(0, &sealed[0], (uint8*)&k, 80);
   sealed[40] = sealed[40] + 1;
   third.send(here, port_a, &sealed[0], n);      // changed on the way
-  n = g_b_seal.make(&sealed[0], (uint8*)&k, 80);
+  n = g_b_seal.make(4, &sealed[0], (uint8*)&k, 80);
+  third.send(here, port_a, &sealed[0], n);      // sealed for another machine
+  n = g_b_seal.make(0, &sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);      // sound: arrives
   var fourth: AlphWire;
   expect(fourth.open(port_a + 3, 10), "a fourth socket");
   fourth.send(here, port_a, &sealed[0], n);     // the same datagram again, from elsewhere
   var waited: int32 = 0;
-  while (g_a_link.refused < 4 && waited < 100000) {
+  while (g_a_link.refused < 5 && waited < 100000) {
     thread_sleep_ms(0);
     waited = waited + 1;
   }
@@ -255,23 +257,23 @@ fn main() -> int32 {
   fourth.close();
   k.seq = k.seq + 1;
   k.tag = (int64)END;
-  n = g_b_seal.make(&sealed[0], (uint8*)&k, 80);
+  n = g_b_seal.make(0, &sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);
   g_a.run();
   expect(d.notes == 1,
-         "of five notes only the one sealed with the key and not played before " +
+         "of six notes only the one sealed with the key for A and not played before " +
          "arrives ({d.notes})");
-  expect(g_a_link.refused == 4, "the other four are refused ({g_a_link.refused})");
+  expect(g_a_link.refused == 5, "the other five are refused ({g_a_link.refused})");
 
   // the old run's beat again, after the real B is known: refused, since it
   // is from before the latest run heard.
   k.kind = 1;
   k.from_life = g_old_link.life;
-  n = g_old_seal.make(&sealed[0], (uint8*)&k, 24);
+  n = g_old_seal.make(0, &sealed[0], (uint8*)&k, 24);
   third.send(here, port_a, &sealed[0], n);
   thread_sleep_ms(50);
   third.close();
-  expect(g_a_link.refused == 5,
+  expect(g_a_link.refused == 6,
          "a beat from a run before the latest is refused ({g_a_link.refused})");
 
   g_b_link.stop();
