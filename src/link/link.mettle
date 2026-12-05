@@ -55,6 +55,9 @@ const BEAT_BYTES: int64 = 24;
 const MAIL_BYTES: int64 = 80;
 // messages to one machine that may be waiting for its word.
 const WINDOW: uint32 = 64;
+// of those, how many may be on the wire at first and at least.
+const FIRST_WIRE: Word = 16;
+const LEAST_WIRE: Word = 2;
 // the wait before what was not acked is sent again until a round trip is timed, then the least
 // and the most. each wait in a row is twice the last.
 const AGAIN_NS: Word = 40000000;
@@ -63,6 +66,8 @@ const AGAIN_MOST_NS: Word = 1000000000;
 // how long the link's thread waits in the kernel for a datagram, at most.
 const WIRE_MS: Word = 10;
 const ACK_EVERY: Word = 16;
+// an ack waits this long at most for an answer to carry it: less than the least wait to resend.
+const ACK_DELAY_NS: Word = 1000000;
 // messages held here for actors whose mailbox was full.
 const PARKED: Word = 32;
 // the most bytes one message can carry.
@@ -149,6 +154,7 @@ export struct AlphPeer {
   newest: Word;
   got: uint32;
   owed: Word;
+  owed_at: Word;  // when the oldest message owed an ack came, in ns
   waiting_since: Word;  // in ns
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
@@ -170,6 +176,13 @@ export struct AlphPeer {
   rto: Word;
   timed: uint32;
   timed_at: Word;
+  // messages that may be on the wire past the last acked (RFC 5681). high is the last ever put on
+  // the wire, recover the last out at the latest loss.
+  cwnd: Word;
+  ssthresh: Word;
+  grown: Word;
+  high: uint32;
+  recover: uint32;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
   window: AlphPacket[64];
@@ -515,8 +528,7 @@ fn alph_link_push(l: AlphLink*, p: AlphPeer*) {
     }
   }
   if (p->wired != p->sent) {
-    alph_link_wire(l, p, p->wired + 1, p->sent, true);
-    p->wired = p->sent;
+    alph_link_pump(l, p);
   }
 }
 
@@ -536,6 +548,11 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   p->again_ns = p->rto;
   p->timed = 0;
   p->refused = 0;
+  p->cwnd = FIRST_WIRE;
+  p->ssthresh = (Word)WINDOW;
+  p->grown = 0;
+  p->high = 0;
+  p->recover = 0;
   for i in 0..64 {
     if (p->held[i] != 0) {
       alph_link_give(l, p->held[i]);
@@ -666,8 +683,7 @@ fn alph_link_send(l: AlphLink*, p: AlphPeer*, to: Word, m: AlphMsg*, bytes: uint
       l->unsent = 1;
     }
   } else {
-    alph_link_wire(l, p, p->wired + 1, p->sent, true);
-    p->wired = p->sent;
+    alph_link_pump(l, p);
   }
   p->gate.leave(was);
   return ALPH_OK;
@@ -692,8 +708,7 @@ export fn AlphLink_flush__ptr(l: AlphLink*) {
     var p: AlphPeer* = &l->peers[i];
     var was: int32 = p->gate.enter();
     if (p->wired != p->sent) {
-      alph_link_wire(l, p, p->wired + 1, p->sent, true);
-      p->wired = p->sent;
+      alph_link_pump(l, p);
     }
     p->gate.leave(was);
   }
@@ -736,6 +751,28 @@ fn alph_link_say(l: AlphLink*, p: AlphPeer*) {
   alph_link_say_as(l, p, BEAT);
 }
 
+// one more message is owed an ack, if count, or at least one is. called inside the peer's gate.
+fn alph_link_owe(p: AlphPeer*, count: bool) {
+  if (p->owed == 0) {
+    p->owed_at = alph_link_ns();
+    p->owed = 1;
+  } else if (count) {
+    p->owed = p->owed + 1;
+  }
+}
+
+// all that came together is read: a peer owed two or more acks is told now, so a sender held to a
+// few on the wire goes on. one alone waits up to ACK_DELAY_NS for an answer to carry it.
+fn alph_link_burst(l: AlphLink*) {
+  var now: Word = alph_link_ns();
+  for i in 0..l->count {
+    var p: AlphPeer* = &l->peers[i];
+    if (p->owed >= 2 || (p->owed > 0 && (Word)(now - p->owed_at) >= ACK_DELAY_NS)) {
+      alph_link_say(l, p);
+    }
+  }
+}
+
 // a full mailbox is tried again next beat.
 fn alph_link_tell(l: AlphLink*, p: AlphPeer*) {
   if (p->told != 0 && (p->alive == 0 || p->told_life != p->life)) {
@@ -753,11 +790,72 @@ fn alph_link_tell(l: AlphLink*, p: AlphPeer*) {
   }
 }
 
-// sends again everything a peer has not said it has. called inside its gate.
+// puts on the wire what cwnd lets past the last acked: what went before goes again, the rest
+// for the first time. called inside the peer's gate.
+fn alph_link_pump(l: AlphLink*, p: AlphPeer*) {
+  if ((int32)(p->acked - p->wired) > 0) {
+    p->wired = p->acked;
+  }
+  var last: uint32 = p->acked + (uint32)p->cwnd;
+  if ((int32)(p->sent - last) < 0) {
+    last = p->sent;
+  }
+  var first: uint32 = p->wired + 1;
+  if ((int32)(last - first) < 0) {
+    return;
+  }
+  if ((int32)(p->high - first) >= 0) {
+    var again: uint32 = p->high;
+    if ((int32)(last - again) < 0) {
+      again = last;
+    }
+    alph_link_wire(l, p, first, again, false);
+    first = again + 1;
+  }
+  if ((int32)(last - first) >= 0) {
+    alph_link_wire(l, p, first, last, true);
+    p->high = last;
+  }
+  p->wired = last;
+}
+
+// sends again what a peer has not said it has, as much as cwnd lets. called inside its gate.
 fn alph_link_again(l: AlphLink*, p: AlphPeer*) {
-  alph_link_wire(l, p, p->acked + 1, p->sent, false);
-  p->wired = p->sent;
+  p->wired = p->acked;
+  alph_link_pump(l, p);
   p->waiting_since = alph_link_ns();
+}
+
+// a loss halves cwnd, once for what was out when it was seen. called inside the peer's gate.
+fn alph_link_cut(p: AlphPeer*) {
+  if (p->recover != 0 && (int32)(p->acked - p->recover) < 0) {
+    return;
+  }
+  var half: Word = (Word)(int32)(p->wired - p->acked) / 2;
+  if (half < LEAST_WIRE) {
+    half = LEAST_WIRE;
+  }
+  p->ssthresh = half;
+  p->cwnd = half;
+  p->grown = 0;
+  p->recover = p->wired;
+}
+
+// one more for each acked below ssthresh, then one more for each cwnd acked. called inside the
+// peer's gate.
+fn alph_link_grow(p: AlphPeer*, count: Word) {
+  if (p->cwnd < p->ssthresh) {
+    p->cwnd = p->cwnd + count;
+  } else {
+    p->grown = p->grown + count;
+    if (p->grown >= p->cwnd) {
+      p->grown = p->grown - p->cwnd;
+      p->cwnd = p->cwnd + 1;
+    }
+  }
+  if (p->cwnd > (Word)WINDOW) {
+    p->cwnd = (Word)WINDOW;
+  }
 }
 
 // each datagram of a run is taken once, and no run before the latest one heard,
@@ -884,6 +982,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   var roomy: bool = false;
   var was: int32 = p->gate.enter();
   if ((int32)(k->ack - p->acked) > 0 && (int32)(p->sent - k->ack) >= 0) {
+    alph_link_grow(p, (Word)(k->ack - p->acked));
     while (p->acked != k->ack) {
       p->acked = p->acked + 1;
       if (p->held[p->acked % WINDOW] != 0) {
@@ -914,6 +1013,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   if (k->kind == MISSED && k->ack == p->acked && p->sent != p->acked) {
     // a message after the last one it has did not arrive: send all again at
     // once, not when the clock says so.
+    alph_link_cut(p);
     alph_link_again(l, p);
   }
   if (k->kind == WAIT && p->hurry == 0 && p->sent != p->acked) {
@@ -952,9 +1052,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     // one before it was lost: the sender is told at once, the first time.
     var tell: bool = false;
     was = p->gate.enter();
-    if (p->owed == 0) {
-      p->owed = 1;
-    }
+    alph_link_owe(p, false);
     if ((int32)(k->seq - p->got) > 1 && p->missed != p->got + 1) {
       p->missed = p->got + 1;
       tell = true;
@@ -973,7 +1071,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     p->skipping = 1;
     was = p->gate.enter();
     p->got = k->seq;
-    p->owed = p->owed + 1;
+    alph_link_owe(p, true);
     p->gate.leave(was);
     return;
   }
@@ -993,9 +1091,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
         p->filling = alph_link_long(l, 0);
         if (p->filling == 0) {
           was = p->gate.enter();
-          if (p->owed == 0) {
-            p->owed = 1;
-          }
+          alph_link_owe(p, false);
           p->gate.leave(was);
           return;
         }
@@ -1015,7 +1111,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     }
     was = p->gate.enter();
     p->got = k->seq;
-    p->owed = p->owed + 1;
+    alph_link_owe(p, true);
     var pieces: Word = p->owed;
     p->gate.leave(was);
     if (pieces >= ACK_EVERY) {
@@ -1043,9 +1139,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     parcel = alph_link_parcel(l, 0);
     if (parcel == 0) {
       was = p->gate.enter();
-      if (p->owed == 0) {
-        p->owed = 1;
-      }
+      alph_link_owe(p, false);
       p->gate.leave(was);
       return;
     }
@@ -1126,7 +1220,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     p->filling = 0;
   }
   p->got = k->seq;
-  p->owed = p->owed + 1;
+  alph_link_owe(p, true);
   var owed: Word = p->owed;
   p->gate.leave(was);
   if (owed >= ACK_EVERY) {
@@ -1134,8 +1228,8 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   }
 }
 
-// when the soonest message out is to be sent again, in ns, 0 for none. read outside the gates, so
-// a guess.
+// when the soonest message out is to be sent again or ack owed is due, in ns, 0 for none. read
+// outside the gates, so a guess.
 fn alph_link_due(l: AlphLink*) -> Word {
   var due: Word = 0;
   for i in 0..l->count {
@@ -1145,6 +1239,9 @@ fn alph_link_due(l: AlphLink*) -> Word {
       if (due == 0 || at < due) {
         due = at;
       }
+    }
+    if (p->owed > 0 && (due == 0 || p->owed_at + ACK_DELAY_NS < due)) {
+      due = p->owed_at + ACK_DELAY_NS;
     }
   }
   return due;
@@ -1156,6 +1253,7 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) {
   var was: int32 = p->gate.enter();
   if (p->alive != 0 && p->sent != p->acked &&
       (Word)(now - p->waiting_since) >= p->again_ns) {
+    alph_link_cut(p);
     alph_link_again(l, p);
     p->waiting_since = now;
     p->owed = 0;
@@ -1380,6 +1478,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
       }
       if (got == 0) {
         count = -1;
+        alph_link_burst(l);
       }
     } else {
       // with a message out, the link waits for a datagram no longer than until it goes again.

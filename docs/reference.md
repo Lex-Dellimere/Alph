@@ -2671,6 +2671,7 @@ export struct AlphPeer {
   newest: Word;
   got: uint32;
   owed: Word;
+  owed_at: Word;  // when the oldest message owed an ack came, in ns
   waiting_since: Word;  // in ns
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
@@ -2692,6 +2693,13 @@ export struct AlphPeer {
   rto: Word;
   timed: uint32;
   timed_at: Word;
+  // messages that may be on the wire past the last acked (RFC 5681). high is the last ever put on
+  // the wire, recover the last out at the latest loss.
+  cwnd: Word;
+  ssthresh: Word;
+  grown: Word;
+  high: uint32;
+  recover: uint32;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
   window: AlphPacket[64];

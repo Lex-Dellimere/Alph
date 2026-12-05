@@ -162,6 +162,21 @@ fn slow(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+var g_tally: Word = 0;
+var g_tally_got: Word = 0;
+var g_tally_bad: Word = 0;
+
+// on machine b: counts notes and checks their order.
+fn tally(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == NOTE) {
+    if (m->arg != g_tally_got) {
+      g_tally_bad = g_tally_bad + 1;
+    }
+    g_tally_got = g_tally_got + 1;
+  }
+  return 0;
+}
+
 fn b_main(arg: cstring) -> uint32 {
   g_b.run();
   return 0;
@@ -174,6 +189,7 @@ fn start_b(port_a: int64, port_b: int64) {
   g_ponger = g_b.spawn_on(1, &ponger, 0);
   // a core of its own: when it is stuck the ponger still runs
   g_slow = g_b.spawn_on(0, &slow, 0);
+  g_tally = g_b.spawn_on(0, &tally, 0);
   expect(g_b_link.start(port_b) == ALPH_OK, "machine B listens");
   g_b_thread = CreateThread(0, 0, &b_main, 0, 0, 0);
 }
@@ -276,9 +292,10 @@ fn main() -> int32 {
          "and requests cross as before ({d.rounds} rounds, {d.bad} bad)");
 
   // forty messages at once for an actor with a mailbox of eight that reads slowly: none is dropped,
-  // what does not fit waits at the link or is sent again.
+  // what does not fit waits at the link or is sent again, and cwnd is not cut for it.
   g_slow_got = 0;
   g_slow_bad = 0;
+  var cut: Word = g_a_peers[0].ssthresh;
   var sent: Word = 0;
   var tries: Word = 0;
   while (sent < 40 && tries < 20000) {
@@ -301,6 +318,7 @@ fn main() -> int32 {
          "because the ones that found it full waited at the link or were sent again " +
          "({g_b_link.waited} and {g_b_link.full})");
   var held: Word = g_b_link.waited + g_b_link.full;
+  expect(g_a_peers[0].ssthresh == cut, "and cwnd was not cut for it ({g_a_peers[0].ssthresh})");
 
   // an actor that does not read for a while: what its mailbox cannot hold waits at the link, so
   // mail for the other actors of its machine crosses at once, and it gets its own in order after.
@@ -368,6 +386,40 @@ fn main() -> int32 {
   expect(g_b_link.shed > 0,
          "because what it would not take was dropped after half a second ({g_b_link.shed})");
   g_slow_stuck = 0;
+
+  // of 40 notes for a machine that does not answer, A puts cwnd on the wire and holds the rest.
+  // the silence halves cwnd, once, and each ack after lets more go.
+  waited = 0;
+  while (g_a_peers[0].acked != g_a_peers[0].sent && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_a_peers[0].cwnd = 16;
+  g_a_peers[0].ssthresh = 64;
+  g_tally_got = 0;
+  g_tally_bad = 0;
+  var base: uint32 = g_a_peers[0].acked;
+  g_b_link.deaf = 1;
+  sent = 0;
+  for i in 0..40 {
+    if (g_a.send(g_tally, NOTE, (Word)i) == ALPH_OK) {
+      sent = sent + 1;
+    }
+  }
+  var wired: Word = (Word)(g_a_peers[0].wired - base);
+  expect(sent == 40 && wired == 16, "of 40 notes taken, 16 go on the wire ({sent}, {wired})");
+  Sleep(40);
+  expect(g_a_peers[0].cwnd == 8, "a machine that does not answer halves cwnd once " +
+         "({g_a_peers[0].cwnd})");
+  g_b_link.deaf = 0;
+  waited = 0;
+  while (g_tally_got < 40 && waited < 4000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(g_tally_got == 40 && g_tally_bad == 0,
+         "all 40 arrive in order ({g_tally_got}, {g_tally_bad} out of order)");
+  expect(g_a_peers[0].cwnd > 8, "and cwnd grows as they are acked ({g_a_peers[0].cwnd})");
 
   // what a faulty machine might send, from a third socket claiming to be machine b.
   var notes: Word = 0;
