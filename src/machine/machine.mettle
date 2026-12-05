@@ -119,6 +119,8 @@ export struct AlphMachine {
   shared: Word[8];
   // by other machine and kind: the ref of the question to its door.
   asked: Word[256];
+  watched: Word[256];  // by other machine and kind: the worker watched, 0 for none
+  sweeps: Word;
   serving: AlphServing[8];
   taken: AlphTaken[32];
   done: AlphOnce[8];
@@ -343,25 +345,24 @@ fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> boo
 // starts the steward's round, once: each half second it asks the boards and the other machines
 // again for what they did not answer.
 fn alph_machine_round_on(m: AlphMachine*) {
-  if (m->round_on == 0) {
-    var round: AlphMsg = { tag: ALPH_ROUND, from: m->steward, arg: 0, ref: 0 };
-    if (m->cores.cores[0].node.put(m->steward, &round) == ALPH_OK) {
-      m->round_on = 1;
-    }
+  if (m->round_on == 0 && m->time.after_kept(0, m->steward, ALPH_ROUND, 0) > 0) {
+    m->round_on = 1;
   }
 }
 
-// asks again for each worker a machine that is up should have and its place does not know, unless
-// that machine said it has none: an ask or an answer that found no room is not lost for good.
+// asks again for each worker a machine that is up should have and its place does not know: every
+// round, or every eighth where that machine said it has none or refused the kind.
 fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
+  m->sweeps = m->sweeps + 1;
   for i in 0..m->peer_count {
     if (!m->link.reaches(m->peers[i].first)) {
       continue;
     }
     for k in 0..8 {
       var at: Word = i * 8 + (Word)k;
-      if (m->shared[k] != 0 && m->asked[at] != ALPH_GONE &&
-          m->places.far_worker(m->far_places[i], (Word)k) == 0) {
+      var worker: Word = m->places.far_worker(m->far_places[i], (Word)k);
+      var none: bool = m->asked[at] == ALPH_GONE || worker == ALPH_GONE;
+      if (m->shared[k] != 0 && worker <= 0 && (!none || m->sweeps % 8 == 0)) {
         m->asked[at] = m->door.find(a, m->peers[i].first, ALPH_SHARED + (Word)k);
       }
     }
@@ -420,6 +421,7 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
         continue;
       }
       for k in 0..8 {
+        m->watched[i * 8 + k] = 0;
         if (m->shared[k] != 0) {
           m->asked[i * 8 + k] = m->door.find(a, msg->arg, ALPH_SHARED + (Word)k);
           if (m->asked[i * 8 + k] == ALPH_FULL) {
@@ -441,7 +443,11 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
           if (msg->arg != 0) {
             m->asked[i * 8 + k] = 0;
             m->places.far_at(m->far_places[i], (Word)k, msg->arg);
-            m->door.watch(m->far_places[i], msg->arg);
+            // a worker found again is watched once: its watch holds while it lives.
+            if (m->watched[i * 8 + k] != msg->arg &&
+                m->door.watch(m->far_places[i], msg->arg) > 0) {
+              m->watched[i * 8 + k] = msg->arg;
+            }
           }
         }
       }
@@ -672,9 +678,9 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       t->from = msg->from;
       t->ref = msg->ref;
       t->once = once;
-      // another machine's job waits behind no work here: with every core busy it is refused and
-      // done by its asker. a board's waits.
-      if (from_board) {
+      // a machine's job waits behind no work here: with every core busy its asker does it. a
+      // board's waits, and one done at most once, which cannot go elsewhere once sent again.
+      if (from_board || once != 0) {
         why = m->places.ask(a, &t->job);
       } else {
         why = m->places.offer(a, &t->job);
@@ -750,7 +756,9 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   }
   for i in 0..ASKED {
     m->asked[i] = 0;
+    m->watched[i] = 0;
   }
+  m->sweeps = 0;
   for i in 0..TAKEN {
     m->taken[i].whole = 0;
     m->taken[i].whole_back = 0;
@@ -809,6 +817,10 @@ export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: u
     wide = wide - 1;  // its first core hands the work out
   }
   m->places.wide(m->far_places[m->peer_count], wide);
+  for k in 0..8 {
+    m->asked[m->peer_count * 8 + k] = 0;
+    m->watched[m->peer_count * 8 + k] = 0;
+  }
   if (m->peer_count == 0) {
     m->far_place = m->far_places[0];
   }

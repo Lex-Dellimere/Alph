@@ -38,6 +38,8 @@ export struct AlphMachine {
   shared: Word[8];
   // by other machine and kind: the ref of the question to its door.
   asked: Word[256];
+  watched: Word[256];  // by other machine and kind: the worker watched, 0 for none
+  sweeps: Word;
   serving: AlphServing[8];
   taken: AlphTaken[32];
   done: AlphOnce[8];
@@ -1609,6 +1611,7 @@ export struct AlphPlace {
   cut: Word;
   rest: Word;
   rest_ns: Word;  // the next rest, doubled with each refusal and cleared by an answer
+  refused: Word;  // a far place: a bit for each kind its machine refused as ALPH_GONE
 }
 ```
 
@@ -1708,7 +1711,7 @@ export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) ->
 
 Call it as `p->far_worker(place, kind)`, or `p.far_worker(place, kind)` on a value.
 
-the worker of a kind on the far place, 0 for none.
+the worker of a kind on the far place, 0 for none, ALPH_GONE when its machine refused the kind.
 
 ### `AlphPlaces_limit__ptr`
 

@@ -183,6 +183,7 @@ export struct AlphPlace {
   cut: Word;
   rest: Word;
   rest_ns: Word;  // the next rest, doubled with each refusal and cleared by an answer
+  refused: Word;  // a far place: a bit for each kind its machine refused as ALPH_GONE
 }
 
 // the places of one machine and the kinds of job they run.
@@ -351,6 +352,9 @@ export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker
     var x: AlphPlace* = &p->places[i];
     if (x->way == ALPH_FAR && x->pid == place) {
       x->workers[kind] = worker;
+      if (worker != 0) {
+        x->refused = (Word)(x->refused & ~((Word)1 << kind));
+      }
       out = ALPH_OK;
     }
   }
@@ -359,7 +363,7 @@ export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker
   return out;
 }
 
-// the worker of a kind on the far place, 0 for none.
+// the worker of a kind on the far place, 0 for none, ALPH_GONE when its machine refused the kind.
 export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) -> Word {
   var out: Word = 0;
   if (kind < 0 || kind >= 16) {
@@ -370,6 +374,9 @@ export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) ->
     var x: AlphPlace* = &p->places[i];
     if (x->way == ALPH_FAR && x->pid == place) {
       out = x->workers[kind];
+      if (out == 0 && (x->refused & ((Word)1 << kind)) != 0) {
+        out = ALPH_GONE;
+      }
     }
   }
   p->gate.leave(was);
@@ -506,6 +513,7 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
     x->cut = 0;
     x->rest = 0;
     x->rest_ns = 0;
+    x->refused = 0;
     for g in 0..4 {
       x->gave_ref[g] = 0;
     }
@@ -1004,12 +1012,17 @@ fn alph_place_once_ref(a: AlphActor*, x: AlphPlace*, job: AlphJob*) -> Word {
   return next;
 }
 
-fn alph_place_shut_far(p: AlphPlaces*, x: AlphPlace*, kind: Word) {
+// refused: its machine cannot do the kind, so it is not asked for the worker again until it is up
+// again. otherwise the worker ended.
+fn alph_place_shut_far(p: AlphPlaces*, x: AlphPlace*, kind: Word, refused: bool) {
   if (kind < 0 || kind >= 16) {
     return;
   }
   var was: int32 = p->gate.enter();
   x->workers[kind] = 0;
+  if (refused) {
+    x->refused = (Word)(x->refused | ((Word)1 << kind));
+  }
   x->once_known[kind] = 0;
   x->pace[kind] = 0;
   alph_place_far_open(p, kind);
@@ -1056,7 +1069,7 @@ fn alph_place_unpark(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
       alph_place_elsewhere(a, p, x, job);
     } else {
       if (job->kind < 16 && x->workers[job->kind] != 0) {
-        alph_place_shut_far(p, x, job->kind);
+        alph_place_shut_far(p, x, job->kind, true);
       }
       alph_place_elsewhere(a, p, x, job);
     }
@@ -1245,7 +1258,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
           // once: it cannot be told done or not.
           var kind: Word = job->kind;
           if (m->arg == ALPH_GONE) {
-            alph_place_shut_far(p, x, kind);
+            alph_place_shut_far(p, x, kind, true);
           }
           alph_place_lose(p, x, job);
           alph_place_lose_all(p, x, m->from);
@@ -1255,13 +1268,13 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
           return 0;
         }
         if (m->arg == ALPH_GONE) {
-          alph_place_shut_far(p, x, job->kind);
+          alph_place_shut_far(p, x, job->kind, true);
         }
         var t: AlphAt;
         if (m->arg == ALPH_BIG) {
           alph_place_too_big(x, job);
         }
-        if (m->arg == ALPH_FULL && (Word)(job->began - x->cut) > 0) {
+        if (m->arg == ALPH_FULL && x->room != 0 && (Word)(job->began - x->cut) > 0) {
           // its machine is full: half what was out may go, once a round, after a rest that
           // doubles with each refusal until an answer comes.
           x->cut = alph_place_ns();
@@ -1304,7 +1317,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_ENDED) {
     for i in 0..16 {
       if (x->workers[i] == m->from && m->from != 0) {
-        alph_place_shut_far(p, x, (Word)i);
+        alph_place_shut_far(p, x, (Word)i, false);
       }
     }
     var job: AlphJob* = x->open;
@@ -1449,7 +1462,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       alph_place_too_big(x, job);
       alph_place_elsewhere(a, p, x, job);
     } else {
-      alph_place_shut_far(p, x, job->kind);
+      alph_place_shut_far(p, x, job->kind, true);
       alph_place_elsewhere(a, p, x, job);
     }
   }
