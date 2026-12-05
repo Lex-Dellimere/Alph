@@ -36,6 +36,7 @@ var g_b_mail: AlphMsg[32];
 var g_b_link: AlphLink;
 var g_b_peers: AlphPeer[1];
 var g_b_longs: AlphLong[2];
+var g_b_parcels: AlphParcel[8];
 var g_b_memory: uint8[140000];
 
 var g_bytes: uint8[200000];
@@ -230,6 +231,7 @@ fn main() -> int32 {
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
   g_b_link.peer(0, 2, here, port_a);
   g_b_link.longs(&g_b_longs[0], 2, &g_b_memory[0], B_EACH);
+  g_b_link.parcels(&g_b_parcels[0], 8);
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
   // no long buffers given to machine a's link yet, then more bytes than one holds.
@@ -254,6 +256,7 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
+  var lost: Word = g_a_link.lost;
   g_a_link.lose = 7;
   g_b_link.lose = 9;
   s.to = g_checker;
@@ -268,12 +271,21 @@ fn main() -> int32 {
   expect(c.bad == 0, "each arrived once, whole and in its turn ({c.bad} did not)");
   expect(c.notes == TOTAL, "and so did the short message after each ({c.notes} of {TOTAL})");
   expect(g_a_link.resent > 0, "though some pieces were sent again ({g_a_link.resent})");
+  var dropped: Word = (Word)(g_a_link.lost / 7 - lost / 7);
+  expect(g_b_link.kept > 0 && g_a_link.resent <= dropped * 2,
+         "B keeps pieces that come after a lost one, so A sends again {g_a_link.resent} for " +
+         "{dropped} lost ({g_b_link.kept} kept)");
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);
     waited = waited + 1;
   }
   expect(in_use() == 0, "every long buffer is back in its pool ({in_use()} are not)");
+  var parcels: Word = 0;
+  for i in 0..8 {
+    parcels = parcels + g_b_parcels[i].used;
+  }
+  expect(parcels == 0, "and so is every parcel B kept pieces in ({parcels} are not)");
 
   // one that fits machine a's buffers and not machine b's: it arrives with no bytes.
   var long_one: AlphLong* = g_a_link.long();

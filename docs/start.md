@@ -266,7 +266,7 @@ after this, spawn your actors and call `link.start(port)`.
 - `link.on_room(pid)` names the actor sent `ALPH_ROOM` once a refused send would go: with a machine's first place in `arg` when that machine has room again after a send to it found too much waiting, and with -1 when parcels are free again after a send found none. the door sets it and keeps its answers until then.
 - messages between two machines that are both up arrive once and in order. a send to a machine that is down returns `ALPH_GONE`, and `ALPH_FULL` when too many messages wait for it.
 - what is not acked in time is sent again. the wait is the timed round trip plus four times its spread, 2 ms at least, and doubles each time in a row.
-- a machine keeps messages and parcels that come after a lost one, and each ack says which it holds, so the sender sends again only the lost ones. a parcel is kept only while a quarter of the pool is free. pieces of a long message that come early are dropped and sent again.
+- a machine keeps what comes after a lost message, and each ack says what it holds, so the sender sends again only what was lost. bytes, of a parcel or a piece of a long message, are kept in a parcel while more than half the pool is free.
 - a link takes up to 64 messages for each machine and puts up to `cwnd` of them on the wire, as TCP does: 16 at first, more as acks come, half on a loss. a machine acks once it has read what came together and owes two acks or more, and within 1 ms a single message no answer carries.
 - a message for a full mailbox waits at the link, up to 32 of them, while the machine's other mail goes on. past that it is sent again for half a second at most, then dropped.
 - call `parcels(pool, room)` and `longs(array, room, memory, each)` before `start`.

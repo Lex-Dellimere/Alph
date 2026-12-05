@@ -787,16 +787,16 @@ fn alph_link_held(p: AlphPeer*) -> uint64 {
   return mask;
 }
 
-// keeps a message that came before the one to take next. a parcel's bytes are kept only while a
-// quarter of the pool is free, for what comes in order. on the link's thread.
+// keeps a message that came before the one to take next, on the link's thread. bytes go in a parcel
+// while more than half the pool is free, so sends here are never refused for them.
 fn alph_link_hold(l: AlphLink*, p: AlphPeer*, k: AlphPacket*) {
   var at: uint32 = k->seq % WINDOW;
   if (p->early[at].kind != 0 && p->early[at].seq == k->seq) {
     return;
   }
   var parcel: AlphParcel* = 0;
-  if (k->kind == PARCEL) {
-    if (l->parcel_free <= l->parcel_room / 4) {
+  if (k->kind == PARCEL || k->kind == PART) {
+    if (l->parcel_free <= l->parcel_room / 2) {
       return;
     }
     parcel = alph_link_parcel(l, 0);
@@ -845,7 +845,7 @@ fn alph_link_drain(l: AlphLink*, place: Word) {
     }
     var k: AlphPacket = p->early[at];
     var size: int64 = MAIL_BYTES;
-    if (k.kind == PARCEL) {
+    if (k.kind == PARCEL || k.kind == PART) {
       size = MAIL_BYTES + (int64)k.unused;
     }
     p->taking = p->early_bytes[at];
@@ -1226,8 +1226,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   if (k->seq != p->got + 1) {
     // the next chase says where we are, once however many of these come. one too early means the
     // one before it was lost: it is kept, and the sender is told at once, the first time.
-    if ((int32)(k->seq - p->got) > 1 && (int32)(k->seq - p->got) <= (int32)WINDOW &&
-        (k->kind == MAIL || k->kind == PARCEL)) {
+    if ((int32)(k->seq - p->got) > 1 && (int32)(k->seq - p->got) <= (int32)WINDOW) {
       alph_link_hold(l, p, k);
     }
     var tell: bool = false;
@@ -1280,6 +1279,9 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
     var g: AlphLong* = p->filling;
     if (g != 0 && (Word)k->arg == g->count && g->count + n <= g->room) {
       var piece: uint8* = (uint8*)k + MAIL_BYTES;
+      if (p->taking != 0) {
+        piece = &p->taking->bytes[0];
+      }
       for i in 0..n {
         g->bytes[g->count + (Word)i] = piece[i];
       }
