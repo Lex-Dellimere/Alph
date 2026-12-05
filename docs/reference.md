@@ -3016,15 +3016,19 @@ until a send finds it gone.
 ### `AlphGroups_send__ptr`
 
 ```mettle
-export fn AlphGroups_send__ptr(g: AlphGroups*, a: AlphActor*, group: Word, tag: Word,
-                               arg: Word) -> Word
+export fn AlphGroups_send__ptr(
+  g: AlphGroups*,
+  a: AlphActor*,
+  group: Word,
+  tag: Word,
+  arg: Word
+) -> Word
 ```
 
 Call it as `g->send(a, group, tag, arg)`, or `g.send(a, group, tag, arg)` on a value.
 
 sends from a to each member of group and returns how many took it. a member found gone leaves
-the group, one with a full mailbox misses this message, and one on another machine is sent to
-as any pid there. members that join or leave during the send may or may not get it.
+the group, and one that joins or leaves during the send may miss it.
 
 ## alph/door/door
 
