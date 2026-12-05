@@ -59,6 +59,8 @@ export struct AlphMachine {
   gives: Word[8];
   records: AlphRecord[16];  // by core: the last messages it ran (record)
   recorded: Word;
+  heaps: AlphHeaps;         // memory for each actor (memory)
+  heap: AlphHeap[512];
   longs: AlphLong[16];
   // the batch of the last work (work): its counts are the program's to read.
   worked: AlphBatch;
@@ -290,6 +292,18 @@ Call it as `m->start(port)`, or `m.start(port)` on a value.
 
 listens on a port and joins the other machines. returns ALPH_GONE when
 the port cannot be had. a machine with no peers need not call it.
+
+### `AlphMachine_memory__ptr`
+
+```mettle
+export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8*, bytes: Word,
+                                  page: Word) -> Word
+```
+
+Call it as `m->memory(memory, bytes, page)`, or `m.memory(memory, bytes, page)` on a value.
+
+gives each actor of every core pages of memory, page bytes each, for m->heaps.alloc in its
+handler. call it after init, before run. returns the pages.
 
 ### `AlphMachine_record__ptr`
 

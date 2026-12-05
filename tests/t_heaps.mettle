@@ -5,6 +5,7 @@ import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/life/life";
 import "alph/heap/heap";
+import "alph/machine/machine";
 
 const PAGE: Word = 4096;
 // arg: bytes of each of 16 blocks, filled and checked
@@ -27,6 +28,8 @@ var g_heaps: AlphHeaps;
 var g_heap: AlphHeap[16];
 var g_memory: uint8[140000];
 var g_failures: int32 = 0;
+var g_machine: AlphMachine;
+var g_machine_memory: uint8[40000];
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -242,6 +245,25 @@ fn main() -> int32 {
   node.send(lone, END, 0);
   node.turn();
   expect(b.fills == 1 && b.bad == 0 && node_heaps.left == 4, "a bare node gives pages back too");
+
+  // a machine gives its actors heaps too.
+  g_machine.init(2, 0, false);
+  var pages: Word = g_machine.memory(&g_machine_memory[0], 40000, PAGE);
+  expect(pages >= 8 && g_machine.heaps.left == pages, "a machine cuts its memory into pages");
+  var mp: Probe;
+  mp.ended = 0;
+  mp.want = 1;
+  var m_watcher: Word = g_machine.cores.spawn_on(0, &probe, (rawptr)&mp);
+  var mu: User;
+  fresh(&mu, &g_machine.heaps);
+  var on_machine: Word = g_machine.cores.spawn_on(1, &user, (rawptr)&mu);
+  g_machine.life.watch(m_watcher, on_machine);
+  g_machine.cores.send(on_machine, FILL, 1000);
+  g_machine.cores.send(on_machine, CRASH, 0);
+  g_machine.run();
+  expect(mu.fills == 1 && mu.bad == 0 && mp.reason == ALPH_CRASHED &&
+         g_machine.heaps.left == pages,
+         "an actor of the machine takes blocks, and its crash gives them back");
 
   if (g_failures == 0) {
     println("heaps: ok");

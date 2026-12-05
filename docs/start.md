@@ -10,6 +10,7 @@ flowchart TD
   places ==> cores["cores: one node per thread"]
   places ==> link["link: UDP between machines"]
   cores ==> node["node: one thread"]
+  node ==> heap["heap: memory of each actor"]
   machine ==> board["board and tether: a microcontroller"]
 ```
 
@@ -211,6 +212,7 @@ g_heaps.free(a, p);
 - `limit(a, bytes)` caps the pages the actor holds until it ends. `held(a)` is the bytes of pages it holds.
 - only the actor's own handler calls `alloc`, `free`, `limit` and `held`.
 - a kept actor starts again with no pages.
+- `m.memory(&memory[0], bytes, page)` sets this up for every core of a machine, and a handler calls `g_m.heaps.alloc(a, size)`.
 
 ## message records
 

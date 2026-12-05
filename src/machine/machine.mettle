@@ -8,6 +8,7 @@ import "alph/time/time";
 import "alph/link/link";
 import "alph/name/name";
 import "alph/life/life";
+import "alph/heap/heap";
 import "alph/door/door";
 import "alph/place/place";
 import "alph/place/once";
@@ -138,6 +139,8 @@ export struct AlphMachine {
   gives: Word[8];
   records: AlphRecord[16];  // by core: the last messages it ran (record)
   recorded: Word;
+  heaps: AlphHeaps;         // memory for each actor (memory)
+  heap: AlphHeap[512];
   longs: AlphLong[16];
   // the batch of the last work (work): its counts are the program's to read.
   worked: AlphBatch;
@@ -934,6 +937,17 @@ fn alph_machine_recorded(m: AlphMachine*) {
   for i in 0..m->recorded {
     m->records[i].at(stamp, now);
   }
+}
+
+// gives each actor of every core pages of memory, page bytes each, for m->heaps.alloc in its
+// handler. call it after init, before run. returns the pages.
+export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8*, bytes: Word,
+                                  page: Word) -> Word {
+  m->heaps.init(&m->heap[0], 512, memory, bytes, page);
+  for i in 0..m->cores.count {
+    m->heaps.add(&m->core[i].node);
+  }
+  return m->heaps.pages;
 }
 
 // keeps a record of the last messages every core ran, in memory or a file (alph_record_file).
