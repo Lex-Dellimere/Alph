@@ -29,6 +29,8 @@ TIMED="t_bound t_fair t_shed t_shed_edge t_timer_handoff t_storm"
 # other tests that fail when the machine is loaded run alone too. add a test here if it fails only in a full run.
 # t_places is here: beside examples/frames the gpu is sometimes tried once in 300 small jobs, rather than twice.
 LOADED="t_places"
+# tests that crash on purpose by writing through null, which the compiler proves and refuses without --allow-faults.
+FAULTS=" t_exit_names t_heal t_lend t_life t_manage t_nested t_node t_outq_send t_record t_recover t_supervisor "
 ALONE="$TIMED $LOADED"
 # programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the same lock never run at once.
 # each lock is named after the lowest port of its range.
@@ -210,8 +212,9 @@ fi
 # a program's two modes are built one after the other in one job: the compiler names its object file after the output without its extension, so t_x.s and t_x.srelease both write t_x.o.
 # each build or run writes what it would print to $OUT/<name>.<tag>.result.
 build_program() {
-  local src="$1" name mode tag exe log result
+  local src="$1" name mode tag exe log result faults=""
   name="$(basename "$src" .mettle)"
+  [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
   for mode in "${MODES[@]}"; do
     tag="${mode//[- ]/}"
     exe="$OUT/$name.$tag"
@@ -220,7 +223,7 @@ build_program() {
     : > "$result"
     rm -f "$exe"
     # shellcheck disable=SC2086
-    if ! "$METTLE" --build $mode "$src" -I ports/host -o "$exe" > "$log" 2>&1; then
+    if ! "$METTLE" --build $mode $faults "$src" -I ports/host -o "$exe" > "$log" 2>&1; then
       {
         echo "FAIL  $name [$mode] build (see $log)"
         tail -n 8 "$log" | sed 's/^/      /'
@@ -389,7 +392,10 @@ build_board() {
           examples/spread examples/far examples/talk \
           examples/mcu/arm_host examples/mcu/tether_host examples/mcu/relay_host tests/mcu/arm_test; do
         name=$(basename "$src")
-        if ! "$METTLE" -s --release --target aarch64-linux "$src.mettle" -I ports/arm64 -I ports/host \
+        faults=""
+        [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
+        # shellcheck disable=SC2086
+        if ! "$METTLE" -s --release $faults --target aarch64-linux "$src.mettle" -I ports/arm64 -I ports/host \
             -o "$OUT/arm64_$name.o" > "$OUT/arm64_$name.log" 2>&1; then
           echo "$name" >> "$OUT/arm64.unbuilt"
           status=1
