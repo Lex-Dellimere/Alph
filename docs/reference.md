@@ -4,12 +4,11 @@ This page lists the structs, constants and functions of the newer layers, with t
 
 ## alph/machine/machine
 
-a machine: the layers put together with sizes that suit most programs (16
-cores, 32 actors a core, 8 other machines).
+a machine: the layers put together with sizes that suit most programs (16 cores, 64 actors a
+core, 32 other machines).
 
-other machines one machine joins, at most. the arrays sized by it in AlphMachine are 32 each,
-asked 256 (8 kinds each), seats 53 (with 16 cores, the gpu and 4 boards), far_times 288 and
-watches 320.
+other machines one machine joins, at most. AlphMachine's arrays by machine are 32, asked 256,
+seats 53 (16 cores, the gpu and 4 boards more), far_times 288 and watches 320.
 
 ```mettle
 export const ALPH_PEERS: Word = 32;
@@ -55,8 +54,8 @@ export struct AlphMachine {
   // refs for questions to boards: small, to fit the 32 bits a line carries.
   board_refs: Word;
   core: AlphCore[16];
-  actors: AlphActor[512];
-  mail: AlphMsg[8192];
+  actors: AlphActor[1024];
+  mail: AlphMsg[16384];
   peers: AlphPeer[32];
   parcels: AlphParcel[128];
   name_slots: AlphName[32];
@@ -68,7 +67,7 @@ export struct AlphMachine {
   records: AlphRecord[16];  // by core: the last messages it ran (record)
   recorded: Word;
   heaps: AlphHeaps;         // memory for each actor (memory)
-  heap: AlphHeap[512];
+  heap: AlphHeap[1024];
   longs: AlphLong[16];
   // the batch of the last work (work): its counts are the program's to read.
   worked: AlphBatch;

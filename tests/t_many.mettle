@@ -15,6 +15,7 @@ const MACHINES: Word = 12;
 const KINDS: Word = 6;
 
 var g_m: AlphMachine[12];
+var g_lone: AlphMachine;
 var g_batch: AlphBatch;
 var g_wrong: Word = 0;
 var g_failures: int32 = 0;
@@ -87,6 +88,23 @@ fn watching() -> Word {
 fn main() -> int32 {
   var port: int64 = 30000 + (syscall(ALPH_NR_GETPID) % 200) * 12;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
+  // a machine takes ALPH_PEERS others, each with a place of its own on its first core, and no more.
+  g_lone.init(2, 100, false);
+  var taken: Word = 0;
+  for i in 0..ALPH_PEERS + 1 {
+    if (g_lone.peer((Word)(200 + i * 2), 2, here, port) == ALPH_OK) {
+      taken = taken + 1;
+    }
+  }
+  var far: Word = 0;
+  for i in 0..g_lone.places.count {
+    if (g_lone.seats[i].way == ALPH_FAR) {
+      far = far + 1;
+    }
+  }
+  expect(taken == ALPH_PEERS && far == ALPH_PEERS,
+         "a machine takes 32 others, each with its own place ({taken} taken, {far} places)");
+  g_lone.shut();
   // machine i has places 2 * i and 2 * i + 1 and listens on port + i.
   for i in 0..MACHINES {
     g_m[i].init(2, (Word)(i * 2), false);
