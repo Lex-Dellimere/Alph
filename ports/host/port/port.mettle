@@ -184,14 +184,17 @@ fn alph_unlock(g: AlphGate*) {
   mettle_atomic_compare_exchange_i32(&g->lock, 0, 1);
 }
 
-// spins, then yields: the holder may have lost its cpu.
+// waits reading the lock, so the holder keeps its line, then yields: it may have lost its cpu.
 export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
   var tries: int32 = 0;
+  var lock: volatile int32* = (volatile int32*)&g->lock;
   while (mettle_atomic_exchange_i32(&g->lock, 1) != 0) {
-    tries = tries + 1;
-    if (tries == SPINS) {
-      tries = 0;
-      syscall(ALPH_NR_SCHED_YIELD);
+    while (*lock != 0) {
+      tries = tries + 1;
+      if (tries == SPINS) {
+        tries = 0;
+        syscall(ALPH_NR_SCHED_YIELD);
+      }
     }
   }
   return 0;
