@@ -1,0 +1,129 @@
+// a batch over twelve machines: one asks, eleven help, and each helper does some of it.
+
+import "std/io";
+import "std/thread";
+import "alph/actor/actor";
+import "alph/machine/machine";
+import "alph/batch/batch";
+import "port/sys";
+
+const GO: Word = 1;
+const SQUARE: Word = 0;  // out is in times in, after two milliseconds of work
+const PIECES: Word = 400;
+const MACHINES: Word = 12;
+
+var g_m: AlphMachine[12];
+var g_batch: AlphBatch;
+var g_wrong: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn square(job: AlphJob*) -> Word {
+  var rest: int64[2];
+  rest[0] = 0;
+  rest[1] = 2000000;
+  syscall(ALPH_NR_NANOSLEEP, (int64)&rest[0], 0);
+  job->out = (Word)(job->in * job->in);
+  return 0;
+}
+
+fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
+  job->in = piece + 2;
+}
+
+fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
+  if (job->status != ALPH_OK || job->out != (Word)((piece + 2) * (piece + 2))) {
+    g_wrong = g_wrong + 1;
+  }
+}
+
+fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == GO) {
+    g_batch.begin(a, SQUARE, PIECES, &fill, &took, 0);
+  } else if (g_batch.took(a, m) && g_batch.over()) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn helper_main(arg: cstring) -> uint32 {
+  var m: AlphMachine* = (AlphMachine*)arg;
+  m->run();
+  return 0;
+}
+
+// the asker's places for other machines that have a worker for the kind.
+fn workers() -> Word {
+  var found: Word = 0;
+  for i in 0..g_m[0].places.count {
+    if (g_m[0].seats[i].way == ALPH_FAR && g_m[0].seats[i].workers[SQUARE] != 0) {
+      found = found + 1;
+    }
+  }
+  return found;
+}
+
+fn main() -> int32 {
+  var port: int64 = 30000 + (syscall(ALPH_NR_GETPID) % 200) * 12;
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  // machine i has places 2 * i and 2 * i + 1 and listens on port + i. the helpers know the asker.
+  for i in 0..MACHINES {
+    g_m[i].init(2, (Word)(i * 2), false);
+    g_m[i].kind(SQUARE, &square, 0);
+    expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
+  }
+  for i in 1..MACHINES {
+    expect(g_m[0].peer((Word)(i * 2), 2, here, port + (int64)i) == ALPH_OK,
+           "the asker adds helper {i}");
+    g_m[i].peer(0, 2, here, port);
+  }
+  g_m[0].batch(&g_batch);
+  var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
+  for i in 0..MACHINES {
+    expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
+  }
+  var helpers: int64[12];
+  for i in 1..MACHINES {
+    helpers[i] = CreateThread(0, 0, &helper_main, (cstring)&g_m[i], 0, 0);
+  }
+  var waited: int32 = 0;
+  while (workers() < MACHINES - 1 && waited < 3000) {
+    g_m[0].core[0].node.turn();
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(workers() == MACHINES - 1, "the asker finds a worker on each of 11 ({workers()})");
+
+  g_m[0].cores.send(pid, GO, 0);
+  g_m[0].run();
+  var idle: Word = 0;
+  var served: Word = 0;
+  for i in 1..MACHINES {
+    served = served + g_m[i].served;
+    if (g_m[i].served == 0) {
+      idle = idle + 1;
+    }
+  }
+  expect(g_batch.over() && g_wrong == 0, "every piece is answered rightly ({g_wrong} wrong)");
+  expect(idle == 0, "each of the 11 helpers did some of it ({idle} did none)");
+
+  for i in 1..MACHINES {
+    g_m[i].stop();
+    thread_join_infinite(helpers[i]);
+    thread_close(helpers[i]);
+  }
+  for i in 0..MACHINES {
+    g_m[i].shut();
+  }
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("many ok: {PIECES} pieces over 12 machines, {served} done by the 11 helpers");
+  return 0;
+}

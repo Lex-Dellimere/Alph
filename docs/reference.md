@@ -7,6 +7,13 @@ This page lists the structs, constants and functions of the newer layers, with t
 a machine: the layers put together with sizes that suit most programs (16
 cores, 32 actors a core, 8 other machines).
 
+other machines one machine joins, at most. the arrays sized by it in AlphMachine are 32 each,
+asked 256 (8 kinds each), seats 53 (with 16 cores, the gpu and 4 boards), far_times 288.
+
+```mettle
+export const ALPH_PEERS: Word = 32;
+```
+
 ### `AlphMachine`
 
 ```mettle
@@ -21,16 +28,16 @@ export struct AlphMachine {
   // the place that sends work to the first other machine, and to each in the
   // order they were added.
   far_place: Word;
-  far_places: Word[8];
+  far_places: Word[32];
   peer_count: Word;
-  found: AlphFound[8];
+  found: AlphFound[32];
   found_count: Word;
   steward: Word;
   told: Word;        // the program's actor told of machines up and down
   served: Word;
   shared: Word[8];
   // by other machine and kind: the ref of the question to its door.
-  asked: Word[64];
+  asked: Word[256];
   serving: AlphServing[8];
   taken: AlphTaken[32];
   done: AlphOnce[8];
@@ -49,13 +56,13 @@ export struct AlphMachine {
   core: AlphCore[16];
   actors: AlphActor[512];
   mail: AlphMsg[8192];
-  peers: AlphPeer[8];
+  peers: AlphPeer[32];
   parcels: AlphParcel[128];
   name_slots: AlphName[32];
   watches: AlphWatch[64];
   keeps: AlphKeep[32];
   timers: AlphTimer[32];
-  seats: AlphPlace[26];
+  seats: AlphPlace[53];
   gives: Word[8];
   records: AlphRecord[16];  // by core: the last messages it ran (record)
   recorded: Word;
@@ -99,9 +106,9 @@ export struct AlphMachine {
   rows_peer: Word[128];
   // by other machine: how many pieces its big jobs hold, how many of them are
   // out, and 1 once one was not done there, after which they stay that size.
-  far_run: Word[8];
-  far_big: Word[8];
-  far_stop: Word[8];
+  far_run: Word[32];
+  far_big: Word[32];
+  far_stop: Word[32];
   rows_again: Word;
   rows_again_from: Word[130];
   rows_again_len: Word[130];
@@ -132,7 +139,7 @@ export struct AlphMachine {
   slots: AlphBatchSlot[128];
   slots_used: Word;
   // each other machine's and board's own times, eight kinds each.
-  far_times: AlphTimes[96];
+  far_times: AlphTimes[288];
   kinds: AlphKind[8];
 }
 ```
@@ -158,7 +165,7 @@ export fn AlphMachine_peer__ptr(m: AlphMachine*, first: Word, count: Word, ip: u
 Call it as `m->peer(first, count, ip, port)`, or `m.peer(first, count, ip, port)` on a value.
 
 another machine: where its places start, how many it has and where it listens. work for it
-goes through a place of its own here. returns ALPH_FULL after eight.
+goes through a place of its own here. returns ALPH_FULL after ALPH_PEERS.
 
 ### `AlphMachine_board__ptr`
 
@@ -2806,7 +2813,7 @@ export struct AlphLink {
   beacon_at: Word;
   find: fn(rawptr, Word, Word, uint32, int64) -> void;
   finder: rawptr;
-  told_of: Word[8];
+  told_of: Word[32];
   told_count: Word;
   refused: Word;
   // messages left to be sent again because their actor had no room, messages that waited here for

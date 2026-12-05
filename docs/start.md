@@ -61,7 +61,7 @@ fn main() -> int32 {
 - `piece_gpu(kind, run, outs, room)` gives a kind a GPU way that does many pieces in one call. its jobs double in size, up to half of `room`, while each takes less than a millisecond. with long buffers on both machines, two jobs at a time for another machine grow the same way, so a GPU there gets long runs too. see [tests/t_far_gpu.mettle](../tests/t_far_gpu.mettle).
 - `kind(kind, cpu, gpu)` and `work(kind, total, fill, took, ctx)` are for jobs that carry data or have a GPU way. a kind is 0 to 7, and 0 stands for a way a kind does not have.
 - the sizes are fixed: 1 to 16 cores, 32 actors a core, 16 messages a mailbox, 8 kinds.
-- `peer(first, count, ip, port)` adds another machine, up to eight, and `start(port)` joins them. `share(kind)` shares a kind with them. `board(first, count)` adds a microcontroller.
+- `peer(first, count, ip, port)` adds another machine, up to 32 (`ALPH_PEERS`), and `start(port)` joins them. `share(kind)` shares a kind with them. `board(first, count)` adds a microcontroller.
 - `find(port, ip)` before `start` finds the other machines with no `peer` calls. each machine says where it is once a second on that UDP port, sent to `ip`: `alph_ip4(255, 255, 255, 255)` for the LAN or `alph_ip4(127, 255, 255, 255)` for one host. see [tests/t_find.mettle](../tests/t_find.mettle).
 - `now()` is one time in nanoseconds on all machines, and `apart()` is how far it may be off, or -1 before the first answer. after the first answer it never goes back: a correction back makes it run at half speed until it agrees. measure a span with two readings on one machine.
 
@@ -401,7 +401,7 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - a microcontroller joins through a serial line to one machine. a lost byte is sent again only when both ends make the line sure.
 - a board's jobs are one word in and one word out, one at a time.
 - a machine has room for 128 pieces out over all its batches and takes 32 jobs for others at once.
-- beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a machine finds at most eight others.
+- beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a machine finds at most 32 others.
 - a watch cannot be dropped across machines.
 - restart limits are counted in all, not over time, and there are no groups that restart together.
 - an actor's block is at most a page less 16 bytes. a block it frees is kept for its own next block of that size, and its pages go back only when it ends.

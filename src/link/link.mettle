@@ -256,7 +256,7 @@ export struct AlphLink {
   beacon_at: Word;
   find: fn(rawptr, Word, Word, uint32, int64) -> void;
   finder: rawptr;
-  told_of: Word[8];
+  told_of: Word[32];
   told_count: Word;
   refused: Word;
   // messages left to be sent again because their actor had no room, messages that waited here for
@@ -1622,7 +1622,7 @@ fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: 
     l->peer(first, count, ip, port);
     return;
   }
-  if (l->told_count < 8) {
+  if (l->told_count < 32) {
     l->told_of[l->told_count] = first;
     l->told_count = l->told_count + 1;
     l->find(l->finder, first, count, ip, port);
