@@ -1600,6 +1600,13 @@ export struct AlphPlace {
   // and the most bytes it can give back. 0 when none was refused.
   too_big: Word;
   back_most: Word;
+  // a far place: the jobs it may have out (0 for any number), answers since that grew, when a
+  // refusal for room last cut it, and until when it takes none after that refusal.
+  room: Word;
+  grow: Word;
+  cut: Word;
+  rest: Word;
+  rest_ns: Word;  // the next rest, doubled with each refusal and cleared by an answer
 }
 ```
 

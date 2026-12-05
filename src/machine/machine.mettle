@@ -611,7 +611,13 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       t->from = msg->from;
       t->ref = msg->ref;
       t->once = once;
-      why = m->places.ask(a, &t->job);
+      // another machine's job waits behind no work here: with every core busy it is refused and
+      // done by its asker. a board's waits.
+      if (from_board) {
+        why = m->places.ask(a, &t->job);
+      } else {
+        why = m->places.offer(a, &t->job);
+      }
       if (why > 0) {
         if (once != 0) {
           m->done[s->kind].begin(msg->from, msg->ref);

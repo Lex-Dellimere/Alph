@@ -174,6 +174,13 @@ export struct AlphPlace {
   // and the most bytes it can give back. 0 when none was refused.
   too_big: Word;
   back_most: Word;
+  // a far place: the jobs it may have out (0 for any number), answers since that grew, when a
+  // refusal for room last cut it, and until when it takes none after that refusal.
+  room: Word;
+  grow: Word;
+  cut: Word;
+  rest: Word;
+  rest_ns: Word;  // the next rest, doubled with each refusal and cleared by an answer
 }
 
 // the places of one machine and the kinds of job they run.
@@ -370,6 +377,9 @@ export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word 
   for i in 0..p->count {
     if (p->places[i].pid == place) {
       p->places[i].wide = jobs;
+      if (p->places[i].way == ALPH_FAR) {
+        p->places[i].room = DEEP;
+      }
       out = ALPH_OK;
     }
   }
@@ -464,6 +474,11 @@ export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
     x->own_kinds = 0;
     x->too_big = 0;
     x->back_most = 0;
+    x->room = 0;
+    x->grow = 0;
+    x->cut = 0;
+    x->rest = 0;
+    x->rest_ns = 0;
     for g in 0..4 {
       x->gave_ref[g] = 0;
     }
@@ -562,6 +577,7 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
   var best_est: Word = 0;
   var size: Word = alph_place_size(job->size);
   var held: bool = false;
+  var now: Word = alph_place_ns();
   var was: int32 = p->gate.enter();
   for i in 0..p->count {
     var x: AlphPlace* = &p->places[i];
@@ -572,6 +588,10 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
       continue;
     }
     if (x->limit != 0 && x->waiting >= x->limit) {
+      held = true;
+      continue;
+    }
+    if (x->room != 0 && (x->waiting >= x->room || (Word)(x->rest - now) > 0)) {
       held = true;
       continue;
     }
@@ -1162,6 +1182,15 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
           x->pace[job->kind] = pace;
         }
         alph_place_ran(p, x, job, job->ns, 0);
+        x->rest_ns = 0;
+        if (x->room != 0 && x->room < x->wide * DEEP * 2) {
+          // one more for each answer until the first cut, then one more for each round of answers
+          x->grow = x->grow + 1;
+          if (x->cut == 0 || x->grow >= x->room) {
+            x->grow = 0;
+            x->room = x->room + 1;
+          }
+        }
         x->paced = x->answered;
         x->busy = 0;
         if (x->waiting > 0) {
@@ -1193,6 +1222,23 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         var t: AlphAt;
         if (m->arg == ALPH_BIG) {
           alph_place_too_big(x, job);
+        }
+        if (m->arg == ALPH_FULL && (Word)(job->began - x->cut) > 0) {
+          // its machine is full: half what was out may go, once a round, after a rest that
+          // doubles with each refusal until an answer comes.
+          x->cut = alph_place_ns();
+          if (x->rest_ns == 0) {
+            x->rest_ns = 1000000;
+          }
+          x->rest = x->cut + x->rest_ns;
+          if (x->rest_ns < 256000000) {
+            x->rest_ns = x->rest_ns * 2;
+          }
+          x->room = (Word)(x->waiting / 2);
+          if (x->room < 1) {
+            x->room = 1;
+          }
+          x->grow = 0;
         }
         var was: int32 = p->gate.enter();
         if (m->arg != ALPH_GONE && m->arg != ALPH_BIG) {
