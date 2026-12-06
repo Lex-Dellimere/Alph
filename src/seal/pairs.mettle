@@ -23,6 +23,11 @@ const QUIET_NS: Word = 200000000;
 // x25519 work, which a flood must not take from the link's thread.
 const SPOILT_NS: Word = 20000000;
 const NAME: string = "Noise_KK_25519_ChaChaPoly_SHA256";
+const GCM: string = "alph gcm";
+// high bits of a datagram's life: it is sealed with aes-gcm, and its machine's cpu opens aes-gcm.
+const AES_SEALED: int64 = 4611686018427387904;
+const AES_OPENS: int64 = 2305843009213693952;
+const LIFE: int64 = 2305843009213693951;
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
     "mettle_atomic_exchange_i32";
@@ -60,6 +65,13 @@ export struct AlphPair {
   // when a datagram from it last opened, and how many have not since.
   heard: Word;
   missed: Word;
+  // aes-gcm under send, recv and last_recv: a seal takes it where both cpus have aes. gen counts
+  // its set ups. gcm: the other machine said its cpu opens aes-gcm.
+  gcm: Word;
+  gen: int32;
+  send_aes: CrAesGcm;
+  recv_aes: CrAesGcm;
+  last_aes: CrAesGcm;
 }
 
 // a link sealed with a key per machine: this machine's keys and a pair for each peer.
@@ -74,6 +86,7 @@ export struct AlphSealPairs {
   lock: int32;
   sealed: int64;
   refused: Word;
+  opens: int64;  // AES_OPENS when this cpu has aes, else 0
 }
 
 // the noise symmetric state during one handshake.
@@ -270,6 +283,28 @@ fn alph_pairs_raw(p: AlphSealPairs*, first: Word, bytes: uint8*, count: int64) {
   }
 }
 
+// aes-gcm under a key of its own made from key, so no key serves two ciphers.
+fn alph_pairs_gcm(aes: CrAesGcm*, key: CrKey32*) {
+  var label: uint8[8];
+  var own: CrHmacSha256;
+  for i in 0..8 {
+    label[i] = (uint8)GCM.chars[i];
+  }
+  cr_hmac_sha256(&own, &key->b[0], 32, &label[0], 8);
+  cr_aes_gcm_init(aes, &own.b[0], 32);
+  cr_wipe(&own.b[0], 32);
+}
+
+// sets aes-gcm up under the pair's new send and recv keys, keeping recv's as last's. inside the
+// lock on the link's thread: a seal that read gen under the lock finds it changed and seals again.
+fn alph_pairs_aes(x: AlphPair*) {
+  x->last_aes = x->recv_aes;
+  alph_sys_publish(&x->gen, x->gen + 1);
+  alph_pairs_gcm(&x->send_aes, &x->send);
+  alph_pairs_gcm(&x->recv_aes, &x->recv);
+  alph_sys_publish(&x->gen, x->gen + 1);
+}
+
 // whether this machine's public key sorts below the other's. the lower one's
 // hello wins when two cross.
 fn alph_pairs_lower(p: AlphSealPairs*, x: AlphPair*) -> bool {
@@ -425,6 +460,7 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
     x->next = 0;
     x->asking = 0;
     x->heard = alph_pairs_now();
+    alph_pairs_aes(x);
   }
   alph_pairs_leave(p);
   return ok;
@@ -494,6 +530,8 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
   var key: CrKey32;
   var asked: Word = 0;
   var mine: int64 = 0;
+  var aes: bool = false;
+  var gen: int32 = 0;
   alph_pairs_enter(p);
   var x: AlphPair* = alph_pairs_find(p, to);
   var ready: Word = 0;
@@ -503,6 +541,8 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
       key = x->send;
       p->sealed = p->sealed + 1;
       mine = p->sealed;
+      aes = p->opens != 0 && x->gcm != 0;
+      gen = x->gen;
     } else {
       var now: Word = alph_pairs_now();
       if (x->asking == 0 || now - x->asked > RETRY_NS) {
@@ -519,12 +559,37 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
   if (ready == 0) {
     return 0;
   }
-  var nonce: CrNonce24;
-  var sealed: int64 = 0;
   alph_pairs_head(p, out, mine, 0);
   for i in 0..4 {
     out[20 + i] = p->salt[i];
   }
+  var life: int64 = (int64)p->link->born | p->opens;
+  var sealed: int64 = 0;
+  if (aes) {
+    var n12: CrNonce12;
+    alph_pairs_put(&out[4], life | AES_SEALED, 8);
+    for i in 0..12 {
+      n12.b[i] = out[12 + i];
+    }
+    var done: bool = cr_aes_gcm_encrypt(
+      &x->send_aes,
+      &out[HEAD],
+      count + TAG,
+      &sealed,
+      plain,
+      count,
+      &out[0],
+      HEAD,
+      &n12
+    ) == CR_OK;
+    // a handshake that set other keys up meanwhile spoils it: it is sealed again under key
+    alph_sys_loads_done();
+    if (done && alph_sys_seen(&x->gen) == gen) {
+      return HEAD + sealed;
+    }
+  }
+  var nonce: CrNonce24;
+  alph_pairs_put(&out[4], life, 8);
   for i in 0..24 {
     nonce.b[i] = out[i];
   }
@@ -543,6 +608,71 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
     return 0;
   }
   return HEAD + sealed;
+}
+
+fn alph_pairs_gcm_open(
+  aes: CrAesGcm*,
+  out: uint8*,
+  plain: int64*,
+  sealed: uint8*,
+  count: int64,
+  n12: CrNonce12*
+) -> bool {
+  var got: int32 = cr_aes_gcm_decrypt(
+    aes,
+    out,
+    ALPH_DATAGRAM,
+    plain,
+    &sealed[HEAD],
+    count - HEAD,
+    sealed,
+    HEAD,
+    n12
+  );
+  return got == CR_OK;
+}
+
+// opens a datagram sealed under key, with aes-gcm when its life says so: under aes, or for none a
+// context set up here.
+fn alph_pairs_unseal(
+  out: uint8*,
+  plain: int64*,
+  sealed: uint8*,
+  count: int64,
+  life: int64,
+  key: CrKey32*,
+  aes: CrAesGcm*
+) -> bool {
+  if ((life & AES_SEALED) == 0) {
+    var nonce: CrNonce24;
+    for i in 0..24 {
+      nonce.b[i] = sealed[i];
+    }
+    var got: int32 = cr_aead_decrypt(
+      out,
+      ALPH_DATAGRAM,
+      plain,
+      &sealed[HEAD],
+      count - HEAD,
+      sealed,
+      HEAD,
+      &nonce,
+      key
+    );
+    return got == CR_OK;
+  }
+  var n12: CrNonce12;
+  for i in 0..12 {
+    n12.b[i] = sealed[12 + i];
+  }
+  if (aes != 0) {
+    return alph_pairs_gcm_open(aes, out, plain, sealed, count, &n12);
+  }
+  var fresh: CrAesGcm;
+  alph_pairs_gcm(&fresh, key);
+  var opened: bool = alph_pairs_gcm_open(&fresh, out, plain, sealed, count, &n12);
+  cr_aes_gcm_wipe(&fresh);
+  return opened;
 }
 
 fn alph_pairs_open(
@@ -579,22 +709,16 @@ fn alph_pairs_open(
     alph_pairs_shake(p, x, from, kind, sealed, count);
     return -1;
   }
-  var nonce: CrNonce24;
   var plain: int64 = 0;
-  for i in 0..24 {
-    nonce.b[i] = sealed[i];
-  }
+  var life: int64 = alph_pairs_get(&sealed[4], 8);
   var opened: bool = ready != 0 &&
-      cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD,
-                      &nonce, &key) == CR_OK;
+      alph_pairs_unseal(out, &plain, sealed, count, life, &key, &x->recv_aes);
   if (opened && last != 0) {
     alph_pairs_enter(p);
     x->last = 0;
     alph_pairs_leave(p);
   }
-  if (!opened && next != 0 &&
-      cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD,
-                      &nonce, &next_key) == CR_OK) {
+  if (!opened && next != 0 && alph_pairs_unseal(out, &plain, sealed, count, life, &next_key, 0)) {
     opened = true;
     alph_pairs_enter(p);
     if (x->next != 0) {
@@ -606,12 +730,12 @@ fn alph_pairs_open(
       x->ready = 1;
       x->next = 0;
       x->asking = 0;
+      alph_pairs_aes(x);
     }
     alph_pairs_leave(p);
   }
   if (!opened && last != 0 &&
-      cr_aead_decrypt(out, ALPH_DATAGRAM, &plain, &sealed[HEAD], count - HEAD, &sealed[0], HEAD,
-                      &nonce, &last_key) == CR_OK) {
+      alph_pairs_unseal(out, &plain, sealed, count, life, &last_key, &x->last_aes)) {
     opened = true;
   }
   if (!opened) {
@@ -620,8 +744,14 @@ fn alph_pairs_open(
   }
   x->heard = alph_pairs_now();
   x->missed = 0;
+  var gcm: Word = if ((life & AES_OPENS) != 0) 1 else 0;
+  if (x->gcm != gcm) {
+    alph_pairs_enter(p);
+    x->gcm = gcm;
+    alph_pairs_leave(p);
+  }
   *place = (uint32)from;
-  *born = (Word)alph_pairs_get(&sealed[4], 8);
+  *born = (Word)(life & LIFE);
   *which = number;
   if (*born <= 0) {
     return 0;
@@ -655,6 +785,7 @@ export fn AlphSealPairs_init__ptr(
   p->lock = 0;
   p->sealed = 0;
   p->refused = 0;
+  p->opens = if (crx_aes_hw_available() == 1) AES_OPENS else 0;
   link->seal = &alph_pairs_seal;
   link->open = &alph_pairs_open;
   link->known = &alph_pairs_known;
@@ -685,6 +816,8 @@ export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*)
   x->stamp = 0;
   x->heard = 0;
   x->missed = 0;
+  x->gcm = 0;
+  x->gen = 0;
   p->count = p->count + 1;
   return ALPH_OK;
 }

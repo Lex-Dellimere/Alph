@@ -3992,6 +3992,13 @@ export struct AlphPair {
   // when a datagram from it last opened, and how many have not since.
   heard: Word;
   missed: Word;
+  // aes-gcm under send, recv and last_recv: a seal takes it where both cpus have aes. gen counts
+  // its set ups. gcm: the other machine said its cpu opens aes-gcm.
+  gcm: Word;
+  gen: int32;
+  send_aes: CrAesGcm;
+  recv_aes: CrAesGcm;
+  last_aes: CrAesGcm;
 }
 ```
 
@@ -4011,6 +4018,7 @@ export struct AlphSealPairs {
   lock: int32;
   sealed: int64;
   refused: Word;
+  opens: int64;  // AES_OPENS when this cpu has aes, else 0
 }
 ```
 

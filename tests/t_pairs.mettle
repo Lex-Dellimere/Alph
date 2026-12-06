@@ -1,4 +1,4 @@
-// links sealed with a key per machine: a lossy handshake, an impostor, a restart.
+// links sealed with a key per machine: a lossy handshake, an impostor, no aes, a restart.
 
 import "std/io";
 import "std/thread";
@@ -7,6 +7,7 @@ import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/link/link";
 import "alph/seal/pairs";
+import "cryptex/cryptex";
 import "port/sys";
 
 const PING: Word = 1;
@@ -209,6 +210,9 @@ fn main() -> int32 {
     g_a_pair[0].send.b[i] = (uint8)(i + 99);
     g_a_pair[0].recv.b[i] = (uint8)(i + 199);
   }
+  // the aes-gcm made from them goes with them
+  cr_aes_gcm_wipe(&g_a_pair[0].send_aes);
+  cr_aes_gcm_wipe(&g_a_pair[0].recv_aes);
   d.want = d.want + MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
@@ -219,6 +223,19 @@ fn main() -> int32 {
   expect(same(&g_a_pair[0].send.b[0], &g_b_pair[0].recv.b[0]) &&
          same(&g_a_pair[0].recv.b[0], &g_b_pair[0].send.b[0]),
          "both sides hold the same keys again");
+  expect(
+    crx_aes_hw_available() != 1 || g_a_pair[0].gcm == 1,
+    "A seals with aes-gcm, which B says its cpu opens"
+  );
+  g_b_pairs.opens = 0;
+  d.want = d.want + MORE;
+  g_a.send(driver_pid, GO, 0);
+  g_a.run();
+  expect(
+    d.rounds == ROUNDS + 3 * MORE && d.bad == 0,
+    "a machine without aes talks with one that has it ({d.rounds} rounds, {d.bad} bad)"
+  );
+  expect(g_a_pair[0].gcm == 0, "and A seals for it with chacha");
 
   var old: uint8[32];
   for i in 0..32 {
@@ -253,7 +270,7 @@ fn main() -> int32 {
   g_a.send(driver_pid, GO, 0);
   g_a.run();
   expect(
-    d.rounds == ROUNDS + 3 * MORE && d.bad == 0,
+    d.rounds == ROUNDS + 4 * MORE && d.bad == 0,
     "requests cross after the restart ({d.rounds} rounds, {d.bad} bad)"
   );
   expect(g_b2_pair[0].ready == 1, "B's second run holds keys");
