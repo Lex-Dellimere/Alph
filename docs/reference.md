@@ -1492,32 +1492,37 @@ lanes between cores on linux: a ring for each pair, written by the sender, read 
 
 ```mettle
 export struct AlphLetter {
+  lap: int32;
+  unused: int32;
   to: Word;
   msg: AlphMsg;
 }
 ```
 
-a message in a lane, with the pid it is for.
+a message in a lane, with the pid it is for. lap is 1 or 2 by turns each time the ring comes
+round, so the receiver learns a letter is new from the letter alone.
 
 ### `AlphLane`
 
 ```mettle
 export struct AlphLane {
-  tail: int32;
-  head_seen: int32;
   mail: AlphLetter*;
   room: int32;
-  sender: int32[19];
-  head: int32;
-  tail_seen: int32;
-  start: int32;  // in a core's lane to itself: the lane its next gather takes first
   unused: int32;
-  receiver: int64[10];
+  fixed: int64[6];
+  tail: int32;
+  head_seen: int32;
+  lap: int32;
+  sender: int32[13];
+  head: int32;
+  lap_taken: int32;
+  start: int32;  // in a core's lane to itself: the lane its next gather takes first
+  receiver: int32[13];
 }
 ```
 
-the sender's words and the receiver's lie 64 bytes or more apart. a lane from a core to itself
-carries nothing: its tail says that core sleeps, so a sender wakes it.
+three 64-byte parts: set once, written by the sender, written by the receiver. a lane from a
+core to itself carries nothing: its tail says that core sleeps, so a sender wakes it.
 
 ### `AlphCores_lanes__ptr`
 

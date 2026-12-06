@@ -7,25 +7,30 @@ import "alph/cores/cores";
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
     "mettle_atomic_exchange_i32";
 
-// a message in a lane, with the pid it is for.
+// a message in a lane, with the pid it is for. lap is 1 or 2 by turns each time the ring comes
+// round, so the receiver learns a letter is new from the letter alone.
 export struct AlphLetter {
+  lap: int32;
+  unused: int32;
   to: Word;
   msg: AlphMsg;
 }
 
-// the sender's words and the receiver's lie 64 bytes or more apart. a lane from a core to itself
-// carries nothing: its tail says that core sleeps, so a sender wakes it.
+// three 64-byte parts: set once, written by the sender, written by the receiver. a lane from a
+// core to itself carries nothing: its tail says that core sleeps, so a sender wakes it.
 export struct AlphLane {
-  tail: int32;
-  head_seen: int32;
   mail: AlphLetter*;
   room: int32;
-  sender: int32[19];
-  head: int32;
-  tail_seen: int32;
-  start: int32;  // in a core's lane to itself: the lane its next gather takes first
   unused: int32;
-  receiver: int64[10];
+  fixed: int64[6];
+  tail: int32;
+  head_seen: int32;
+  lap: int32;
+  sender: int32[13];
+  head: int32;
+  lap_taken: int32;
+  start: int32;  // in a core's lane to itself: the lane its next gather takes first
+  receiver: int32[13];
 }
 
 // a read the compiler must make each time: another core writes the value.
@@ -39,8 +44,8 @@ fn alph_lane(c: AlphCores*, from: Word, to: Word) -> AlphLane* {
   return &lanes[from * c->count + to];
 }
 
-// only the thread that runs n gets here. the exchange that publishes tail is a full barrier, so
-// either the receiver sees the message or this sees it idle and wakes it through its gate.
+// only the thread that runs n gets here. the exchange that publishes the letter is a full
+// barrier, so either the receiver sees the letter or this sees it idle and wakes it.
 fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var from: Word = n->place - c->first;
   var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
@@ -56,9 +61,14 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
     }
   }
   var at: AlphLetter* = &l->mail[l->tail];
+  var lap: int32 = l->lap;
   at->to = to;
   at->msg = *m;
-  mettle_atomic_exchange_i32(&l->tail, next);
+  l->tail = next;
+  if (next == 0) {
+    l->lap = 3 - lap;
+  }
+  mettle_atomic_exchange_i32(&at->lap, lap);
   if (alph_look(&alph_lane(c, core, core)->tail) != 0) {
     var g: AlphGate* = &c->cores[core].node.gate;
     var was: int32 = g->enter();
@@ -68,27 +78,24 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return ALPH_OK;
 }
 
-// the letter is read through volatile words so no read of it precedes the read of tail.
+// the letter is read through volatile words so no read of it precedes the read of its lap.
 fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var head: int32 = l->head;
-  while (true) {
-    if (head == l->tail_seen) {
-      l->tail_seen = alph_look(&l->tail);
-      if (head == l->tail_seen) {
-        break;
-      }
-    }
+  var lap: int32 = l->lap_taken;
+  while (alph_look(&l->mail[head].lap) == lap) {
     var w: volatile Word* = (volatile Word*)&l->mail[head];
-    var m: AlphMsg = { tag: (Word)w[1], from: (Word)w[2], arg: (Word)w[3], ref: (Word)w[4] };
-    if (n->deliver((Word)w[0], &m) == ALPH_FULL) {
+    var m: AlphMsg = { tag: (Word)w[2], from: (Word)w[3], arg: (Word)w[4], ref: (Word)w[5] };
+    if (n->deliver((Word)w[1], &m) == ALPH_FULL) {
       break;
     }
     head = head + 1;
     if (head == l->room) {
       head = 0;
+      lap = 3 - lap;
     }
   }
   if (head != l->head) {
+    l->lap_taken = lap;
     mettle_atomic_exchange_i32(&l->head, head);
   }
 }
@@ -129,7 +136,7 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   var found: bool = false;
   for i in 0..c->count {
     var l: AlphLane* = alph_lane(c, (Word)i, core);
-    if ((Word)i != core && alph_look(&l->tail) != l->head) {
+    if ((Word)i != core && alph_look(&l->mail[l->head].lap) == l->lap_taken) {
       found = true;
     }
   }
@@ -145,11 +152,15 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
   for i in 0..c->count * c->count {
     lanes[i].tail = 0;
     lanes[i].head_seen = 0;
+    lanes[i].lap = 1;
     lanes[i].head = 0;
-    lanes[i].tail_seen = 0;
+    lanes[i].lap_taken = 1;
     lanes[i].start = 0;
     lanes[i].room = (int32)room;
     lanes[i].mail = &mail[(Word)i * room];
+  }
+  for i in 0..c->count * c->count * room {
+    mail[i].lap = 0;
   }
   c->ways = (rawptr)lanes;
   c->cross = &alph_lane_put;
