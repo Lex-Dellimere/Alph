@@ -121,6 +121,7 @@ export struct AlphMachine {
   asked: Word[256];
   asked_round: Word[256];  // the sweep the question out was asked in
   watched: Word[256];  // by other machine and kind: the worker watched, 0 for none
+  watch_refs: Word[256];  // the ref of the watch on each worker in watched
   sweeps: Word;
   serving: AlphServing[8];
   taken: AlphTaken[32];
@@ -351,6 +352,19 @@ fn alph_machine_round_on(m: AlphMachine*) {
   }
 }
 
+// watches the worker at at, of other machine i, once: a worker found again keeps the watch it has
+// while that holds. a watch ends with its worker or its machine.
+fn alph_machine_watch(m: AlphMachine*, i: Word, at: Word, worker: Word) {
+  if (m->watched[at] == worker && m->life.holds(m->watch_refs[at])) {
+    return;
+  }
+  var ref: Word = m->door.watch(m->far_places[i], worker);
+  if (ref > 0) {
+    m->watched[at] = worker;
+    m->watch_refs[at] = ref;
+  }
+}
+
 // asks again for each worker a machine that is up should have and its place does not know: every
 // round, or every eighth where that machine said it has none or refused the kind.
 fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
@@ -369,10 +383,9 @@ fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
         m->asked[at] = m->door.find(a, m->peers[i].first, ALPH_SHARED + (Word)k);
         m->asked_round[at] = m->sweeps;
       }
-      // a worker whose watch found no room is watched again, so its loss is heard
-      if (worker > 0 && m->watched[at] != worker &&
-          m->door.watch(m->far_places[i], worker) > 0) {
-        m->watched[at] = worker;
+      // a worker whose watch found no room or ended with its machine is watched again
+      if (worker > 0) {
+        alph_machine_watch(m, (Word)i, at, worker);
       }
     }
   }
@@ -430,7 +443,6 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
         continue;
       }
       for k in 0..8 {
-        m->watched[i * 8 + k] = 0;
         if (m->shared[k] != 0) {
           m->asked[i * 8 + k] = m->door.find(a, msg->arg, ALPH_SHARED + (Word)k);
           m->asked_round[i * 8 + k] = m->sweeps;
@@ -446,11 +458,7 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
           if (msg->arg != 0) {
             m->asked[i * 8 + k] = 0;
             m->places.far_at(m->far_places[i], (Word)k, msg->arg);
-            // a worker found again is watched once: its watch holds while it lives.
-            if (m->watched[i * 8 + k] != msg->arg &&
-                m->door.watch(m->far_places[i], msg->arg) > 0) {
-              m->watched[i * 8 + k] = msg->arg;
-            }
+            alph_machine_watch(m, (Word)i, (Word)i * 8 + (Word)k, msg->arg);
           }
         }
       }
@@ -774,6 +782,7 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
     m->asked[i] = 0;
     m->asked_round[i] = 0;
     m->watched[i] = 0;
+    m->watch_refs[i] = 0;
   }
   m->sweeps = 0;
   for i in 0..TAKEN {
@@ -848,6 +857,7 @@ export fn AlphMachine_peer__ptr(
   for k in 0..8 {
     m->asked[m->peer_count * 8 + k] = 0;
     m->watched[m->peer_count * 8 + k] = 0;
+    m->watch_refs[m->peer_count * 8 + k] = 0;
   }
   if (m->peer_count == 0) {
     m->far_place = m->far_places[0];

@@ -271,6 +271,23 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
   return out;
 }
 
+// whether the watch ref, made here, still waits for its target.
+export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool {
+  var out: bool = false;
+  if (ref <= 0) {
+    return out;
+  }
+  var was: int32 = l->gate.enter();
+  for i in 0..l->watch_room {
+    if (l->watches[i].ref == ref && l->watches[i].owed == 0 && l->watches[i].far == 0) {
+      out = true;
+      break;
+    }
+  }
+  l->gate.leave(was);
+  return out;
+}
+
 // keeps pid: on a failure reset runs on its state and it goes on with its pid and mail, at most
 // times times. an end with ALPH_STOPPED is not kept. ALPH_FULL: no keep free. ALPH_GONE: not alive.
 export fn AlphLife_keep__ptr(

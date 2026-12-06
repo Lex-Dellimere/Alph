@@ -39,6 +39,7 @@ export struct AlphMachine {
   asked: Word[256];
   asked_round: Word[256];  // the sweep the question out was asked in
   watched: Word[256];  // by other machine and kind: the worker watched, 0 for none
+  watch_refs: Word[256];  // the ref of the watch on each worker in watched
   sweeps: Word;
   serving: AlphServing[8];
   taken: AlphTaken[32];
@@ -2570,6 +2571,16 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word
 Call it as `l->unwatch(ref)`, or `l.unwatch(ref)` on a value.
 
 stops watching. returns ALPH_GONE when the watch is over or its message is on the way.
+
+### `AlphLife_holds__ptr`
+
+```mettle
+export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool
+```
+
+Call it as `l->holds(ref)`, or `l.holds(ref)` on a value.
+
+whether the watch ref, made here, still waits for its target.
 
 ### `AlphLife_keep__ptr`
 
