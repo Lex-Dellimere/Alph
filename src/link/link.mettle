@@ -34,10 +34,15 @@ const LONG: uint32 = 6;
 const MISSED: uint32 = 7;
 // what is left of a given up piece of a long message: taken, nothing done.
 const VOID: uint32 = 8;
+// mail without bytes, several to a datagram: a head, then each message without the words the head
+// holds, numbered on from first.
+const MANY: uint32 = 9;
+const MANY_HEAD: int64 = 32;
+const MANY_ONE: int64 = 48;
 // the wait to send again once a machine says a mailbox is full.
 const SOON_NS: Word = 5000000;
 // messages without bytes that fit one datagram.
-const BUNDLE: uint32 = 13;
+const BUNDLE: uint32 = 22;
 // how long after a datagram the next is looked for without sleeping, at most and at least. a sleep
 // after a vain look doubles the next look when it is short and halves it when it is long.
 const WARM_NS: Word = 50000;
@@ -130,6 +135,30 @@ struct AlphPacket {
   src_gen: uint32;
   src_index: uint32;
   unused: uint32;
+  tag: int64;
+  arg: int64;
+  ref: int64;
+}
+
+struct AlphMany {
+  magic: uint32;
+  kind: uint32;
+  from_place: uint32;
+  from_life: uint32;
+  to_life: uint32;
+  ack: uint32;
+  first: uint32;
+  count: uint32;
+}
+
+// a message in a MANY datagram: a packet's words from to_place on, but for unused.
+struct AlphOne {
+  to_place: uint32;
+  to_gen: uint32;
+  to_index: uint32;
+  src_place: uint32;
+  src_gen: uint32;
+  src_index: uint32;
   tag: int64;
   arg: int64;
   ref: int64;
@@ -455,12 +484,36 @@ fn alph_link_post(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, parcel: AlphParcel
   alph_link_out(l, p, &whole[0], MAIL_BYTES + (int64)k->unused);
 }
 
-// messages without bytes go several to a datagram, one with bytes goes alone.
-// called inside the peer's gate.
+fn alph_link_begin(many: AlphMany*, k: AlphPacket*) {
+  many->magic = MAGIC;
+  many->kind = MANY;
+  many->from_place = k->from_place;
+  many->from_life = k->from_life;
+  many->to_life = k->to_life;
+  many->ack = k->ack;
+  many->first = k->seq;
+  many->count = 0;
+}
+
+fn alph_link_one(one: AlphOne*, k: AlphPacket*) {
+  one->to_place = k->to_place;
+  one->to_gen = k->to_gen;
+  one->to_index = k->to_index;
+  one->src_place = k->src_place;
+  one->src_gen = k->src_gen;
+  one->src_index = k->src_index;
+  one->tag = k->tag;
+  one->arg = k->arg;
+  one->ref = k->ref;
+}
+
+// messages without bytes go several to a datagram, mail in a MANY while each is the next one, and
+// one with bytes goes alone. called inside the peer's gate.
 fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh: bool) {
   var room: int64[138];
   var whole: uint8* = (uint8*)&room[0];
   var filled: int64 = 0;
+  var open: int64 = -1;  // where the MANY that mail may join begins in whole
   var seq: uint32 = first;
   while ((int32)(last - seq) >= 0) {
     var k: AlphPacket* = &p->window[seq % WINDOW];
@@ -473,25 +526,44 @@ fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh
     } else if (!skip) {
       l->resent = l->resent + 1;
     }
+    var joins: bool = false;
+    if (k->kind == MAIL && open >= 0) {
+      var before: AlphMany* = (AlphMany*)(whole + open);
+      joins = before->first + before->count == seq;
+    }
+    var size: int64 = MAIL_BYTES;
+    if (k->kind == MAIL) {
+      size = if (joins) MANY_ONE else MANY_HEAD + MANY_ONE;
+    }
+    if (!skip && filled > 0 &&
+        (k->kind == PARCEL || k->kind == PART || filled + size > ALPH_DATAGRAM)) {
+      alph_link_out(l, p, whole, filled);
+      filled = 0;
+      open = -1;
+      joins = false;
+    }
+    if (!skip && filled > 0) {
+      l->shared = l->shared + 1;
+    }
     if (!skip && (k->kind == PARCEL || k->kind == PART)) {
-      if (filled > 0) {
-        alph_link_out(l, p, whole, filled);
-        filled = 0;
-      }
       alph_link_post(l, p, k, p->held[seq % WINDOW]);
-    } else if (!skip) {
+    } else if (!skip && k->kind != MAIL) {
       var head: uint8* = (uint8*)k;
       for i in 0..MAIL_BYTES {
         whole[filled + (int64)i] = head[i];
       }
-      if (filled > 0) {
-        l->shared = l->shared + 1;
-      }
       filled = filled + MAIL_BYTES;
-      if (filled + MAIL_BYTES > ALPH_DATAGRAM) {
-        alph_link_out(l, p, whole, filled);
-        filled = 0;
+      open = -1;
+    } else if (!skip) {
+      if (!joins) {
+        open = filled;
+        alph_link_begin((AlphMany*)(whole + open), k);
+        filled = filled + MANY_HEAD;
       }
+      alph_link_one((AlphOne*)(whole + filled), k);
+      var many: AlphMany* = (AlphMany*)(whole + open);
+      many->count = many->count + 1;
+      filled = filled + MANY_ONE;
     }
     seq = seq + 1;
   }
@@ -739,7 +811,7 @@ fn alph_link_send(
     p->waiting_since = alph_link_ns();
   }
   // a short message from an actor is held until its node next looks for mail, so what it sends goes
-  // in one datagram. thirteen fill one and go at once. the rest goes inside the gate, in order.
+  // in one datagram. twenty-two fill one and go at once. the rest goes inside the gate, in order.
   if (parcel == 0 && p->sent - p->wired < BUNDLE && alph_link_runs(l)) {
     if (l->unsent == 0) {
       l->unsent_at = alph_link_ns();
@@ -1192,18 +1264,20 @@ fn alph_link_unpark(l: AlphLink*) {
   l->parked_try = alph_link_ns() + l->parked_wait;
 }
 
-fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
+// hears what k's head says: who sent it, its ack and what a beat holds. returns its sender when k
+// is mail to take, else 0.
+fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* {
   if (got < BEAT_BYTES || k->magic != MAGIC) {
-    return;
+    return 0;
   }
   var p: AlphPeer* = alph_link_peer(l, (Word)(int64)k->from_place);
   if (p == 0 || p->first != (Word)(int64)k->from_place) {
-    return;
+    return 0;
   }
   // a life is the time its machine started: mail still on its way from the run
   // before must not bring that run back.
   if (p->alive != 0 && k->from_life != p->life && (int32)(k->from_life - p->life) < 0) {
-    return;
+    return 0;
   }
   if (p->life != k->from_life) {
     alph_link_fresh(l, p, k->from_life);
@@ -1214,7 +1288,7 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   if (k->to_life != l->life) {
     // not counted as alive until it answers this run: something recorded before
     // we started cannot do that.
-    return;
+    return 0;
   }
   p->seen = alph_now();
   p->alive = 1;
@@ -1309,8 +1383,14 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   if ((k->kind != MAIL && k->kind != PARCEL && k->kind != PART && k->kind != LONG &&
        k->kind != VOID) ||
       got < MAIL_BYTES) {
-    return;
+    return 0;
   }
+  return p;
+}
+
+// takes k's mail from p.
+fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
+  var was: int32 = 0;
   if ((k->kind == PARCEL || k->kind == PART) &&
       ((Word)(int64)k->unused > ALPH_PARCEL_BYTES || k->unused == 0 ||
        got < MAIL_BYTES + (int64)k->unused)) {
@@ -1516,6 +1596,13 @@ fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
   p->gate.leave(was);
   if (owed >= ACK_EVERY) {
     alph_link_say(l, p);
+  }
+}
+
+fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
+  var p: AlphPeer* = alph_link_head(l, k, got);
+  if (p != 0) {
+    alph_link_mail(l, p, k, got);
   }
 }
 
@@ -1750,6 +1837,41 @@ fn alph_link_recv_now(
   return l->wire.recv_now(raw, 1200, ip, port);
 }
 
+// hears each message of a MANY as the packet it was.
+fn alph_link_many(l: AlphLink*, many: AlphMany*) {
+  var k: AlphPacket;
+  k.magic = MAGIC;
+  k.kind = MAIL;
+  k.from_place = many->from_place;
+  k.from_life = many->from_life;
+  k.to_life = many->to_life;
+  k.ack = many->ack;
+  k.unused = 0;
+  k.seq = many->first;
+  var p: AlphPeer* = alph_link_head(l, &k, MAIL_BYTES);
+  if (p == 0) {
+    return;
+  }
+  var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
+  for i in 0..(Word)many->count {
+    var one: AlphOne* = &ones[i];
+    k.seq = many->first + (uint32)i;
+    k.to_place = one->to_place;
+    k.to_gen = one->to_gen;
+    k.to_index = one->to_index;
+    k.src_place = one->src_place;
+    k.src_gen = one->src_gen;
+    k.src_index = one->src_index;
+    k.tag = one->tag;
+    k.arg = one->arg;
+    k.ref = one->ref;
+    alph_link_mail(l, p, &k, MAIL_BYTES);
+    if (l->early > 0) {
+      alph_link_drain(l, (Word)(int64)k.from_place);
+    }
+  }
+}
+
 // opens a datagram got bytes long on a sealed link, from raw into whole, and hears each message.
 fn alph_link_take_in(
   l: AlphLink*,
@@ -1800,6 +1922,15 @@ fn alph_link_take_in(
     if (size > MAIL_BYTES && one->magic == MAGIC &&
         (one->kind == MAIL || one->kind == LONG || one->kind == VOID)) {
       size = MAIL_BYTES;
+    }
+    if (one->magic == MAGIC && one->kind == MANY && size >= MANY_HEAD) {
+      var many: AlphMany* = (AlphMany*)one;
+      if ((int64)many->count > (size - MANY_HEAD) / MANY_ONE) {
+        break;
+      }
+      alph_link_many(l, many);
+      at = at + MANY_HEAD + (int64)many->count * MANY_ONE;
+      continue;
     }
     alph_link_heard(l, one, size);
     if (l->early > 0) {
