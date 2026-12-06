@@ -99,6 +99,11 @@ export fn alph_sys_stamp() -> int64 {
   return ts[0] * 1000000000 + ts[1];
 }
 
+// the cpu the calling thread runs on: -1, as this port does not know it.
+export fn alph_sys_cpu() -> int64 {
+  return -1;
+}
+
 // a spin-wait hint: the core slows the loop and gives its twin thread room.
 @naked export fn alph_sys_relax() {
   asm {

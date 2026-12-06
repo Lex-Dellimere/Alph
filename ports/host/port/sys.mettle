@@ -100,6 +100,16 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
   }
 }
 
+// the cpu the calling thread runs on, from the number linux keeps in TSC_AUX.
+@naked export fn alph_sys_cpu() -> int64 {
+  asm {
+    rdtscp
+    mov eax, ecx
+    and eax, 4095
+    ret
+  }
+}
+
 // a spin-wait hint: the core slows the loop and gives its twin thread room.
 @naked export fn alph_sys_relax() {
   asm {

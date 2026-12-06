@@ -33,6 +33,20 @@ const ASLEEP: int16 = 2;   // in the kernel: a wake changes wakes and makes a sy
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
     "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+
+// the threads that run a node or the link and the cpus the process may use. each such thread has a
+// seat: the cpu it last waited on plus 1, 0 while it sleeps.
+const SEATS: int32 = 64;
+var g_runners: int32 = 0;
+var g_cpus: int32 = 0;
+var g_taken: int32[64];
+var g_on: int32[64];
+var g_seats: int32 = 0;  // seats ever taken: a scan ends there
 
 // lock, state and owed are all a sender touches while the node is awake, and share 8 bytes, which
 // no cache line boundary can split.
@@ -65,6 +79,7 @@ export struct AlphGate {
   borrow: fn(rawptr, bool) -> bool;
   offer_to: fn(rawptr) -> void;
   lender: rawptr;
+  seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
 }
 
 export fn AlphGate_init__ptr(g: AlphGate*) {
@@ -89,6 +104,7 @@ export fn AlphGate_init__ptr(g: AlphGate*) {
   g->borrow = 0;
   g->offer_to = 0;
   g->lender = 0;
+  g->seat = 0;
 }
 
 // set once: a reader that sees borrow before lender takes lending as off.
@@ -157,6 +173,10 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
 // the node's thread has stopped running it.
 export fn AlphGate_done__ptr(g: AlphGate*) {
   g->stack = 0;
+  if (g->seat != 0) {
+    alph_gate_out(g->seat - 1);
+    g->seat = 0;
+  }
 }
 
 // whether the calling thread runs this gate's node: its stack is near where
@@ -195,7 +215,8 @@ fn alph_unlock(g: AlphGate*) {
   alph_sys_release(&g->lock, 0);
 }
 
-// waits reading the lock, so the holder keeps its line, then yields: it may have lost its cpu.
+// waits reading the lock, so the holder keeps its line. it yields when alph's threads outnumber the
+// cpus: the holder may have lost its cpu to one.
 export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
   var tries: int32 = 0;
   var lock: volatile int32* = (volatile int32*)&g->lock;
@@ -204,7 +225,9 @@ export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
       tries = tries + 1;
       if (tries == SPINS) {
         tries = 0;
-        syscall(ALPH_NR_SCHED_YIELD);
+        if (alph_gate_crowded(-1)) {
+          syscall(ALPH_NR_SCHED_YIELD);
+        }
       }
     }
   }
@@ -226,6 +249,92 @@ export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
 
 var g_stamps_per_us: int64 = 0;
 
+fn alph_gate_cpus() {
+  var mask: uint64[16];
+  var size: int64 = syscall(ALPH_NR_SCHED_GETAFFINITY, 0, 128, (int64)&mask[0]);
+  var cpus: int32 = 0;
+  for i in 0..(int32)(size / 8) {
+    var left: uint64 = mask[i];
+    while (left != 0) {
+      cpus = cpus + 1;
+      left = left & (left - 1);
+    }
+  }
+  g_cpus = if (cpus > 0) cpus else 1;
+}
+
+fn alph_gate_add(at: int32*, add: int32) {
+  var was: int32 = *at;
+  while (mettle_atomic_compare_exchange_i32(at, was + add, was) != was) {
+    was = *at;
+  }
+}
+
+// counts the calling thread in as one that runs a node or the link. returns its seat, SEATS when
+// every seat is taken.
+export fn alph_gate_in() -> int32 {
+  if (g_cpus == 0) {
+    alph_gate_cpus();
+  }
+  alph_gate_add(&g_runners, 1);
+  for i in 0..SEATS {
+    if (mettle_atomic_compare_exchange_i32(&g_taken[i], 1, 0) == 0) {
+      var top: int32 = g_seats;
+      while (top <= i && mettle_atomic_compare_exchange_i32(&g_seats, i + 1, top) != top) {
+        top = g_seats;
+      }
+      return i;
+    }
+  }
+  return SEATS;
+}
+
+// counts the thread at seat out.
+export fn alph_gate_out(seat: int32) {
+  if (seat < SEATS) {
+    g_on[seat] = 0;
+    alph_sys_publish(&g_taken[seat], 0);
+  }
+  alph_gate_add(&g_runners, -1);
+}
+
+// the thread at seat goes to sleep: none waits for its cpu.
+export fn alph_gate_away(seat: int32) {
+  if (seat >= 0 && seat < SEATS) {
+    g_on[seat] = 0;
+  }
+}
+
+// the thread at seat is up: notes its cpu. returns the cpu plus 1, 0 when not known.
+export fn alph_gate_here(seat: int32) -> int32 {
+  if (seat < 0 || seat >= SEATS) {
+    return 0;
+  }
+  var cpu: int32 = (int32)alph_sys_cpu() + 1;
+  if (g_on[seat] != cpu) {
+    g_on[seat] = cpu;
+  }
+  return cpu;
+}
+
+// whether a thread may wait for the cpu of the one at seat, -1 for none: alph's threads outnumber
+// the cpus, or another that is not asleep last waited on this cpu.
+export fn alph_gate_crowded(seat: int32) -> bool {
+  if (g_runners > g_cpus) {
+    return true;
+  }
+  var cpu: int32 = alph_gate_here(seat);
+  if (cpu <= 0) {
+    return false;
+  }
+  for i in 0..g_seats {
+    if (i != seat && g_on[i] == cpu) {
+      return true;
+    }
+  }
+  return false;
+}
+
 fn alph_gate_rate() {
   var began: int64 = alph_ns();
   var first: int64 = alph_sys_stamp();
@@ -243,6 +352,9 @@ fn alph_gate_rate() {
 // looks for mail before sleeping, as a sleep and its wake cost two system calls. the look doubles
 // when the most would have reached what ended the sleep, else halves, below 4 us only after 200 us.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
+  if (g->seat == 0) {
+    g->seat = alph_gate_in() + 1;
+  }
   var seen: int32 = g->wakes;
   g->state = LOOKING;
   alph_unlock(g);
@@ -278,7 +390,9 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
       }
       // a thread waiting for this cpu, such as the link's, gets it within YIELD_US
       if (now >= yield_at) {
-        syscall(ALPH_NR_SCHED_YIELD);
+        if (alph_gate_crowded(g->seat - 1)) {
+          syscall(ALPH_NR_SCHED_YIELD);
+        }
         yield_at = now + YIELD_US * g_stamps_per_us;
       }
     }
@@ -291,6 +405,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   }
   g->state = ASLEEP;
   alph_unlock(g);
+  alph_gate_away(g->seat - 1);
   var began: int64 = alph_ns();
   if (g->nap != 0) {
     g->nap(g->napper, 1);
@@ -299,6 +414,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   } else {
     syscall(ALPH_NR_FUTEX, (int64)&g->wakes, FUTEX_WAIT, (int64)seen, 0);
   }
+  alph_gate_here(g->seat - 1);
   var slept: int64 = alph_ns() - began;
   g->slept = g->slept + slept;
   if ((int64)g->spins * 1000 + slept <= (int64)g->most * 1000) {

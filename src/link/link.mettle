@@ -2154,6 +2154,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
   var warm: Word = 0;  // when the last datagram came, in ns
   var warm_for: Word = WARM_NS;
   var empty: Word = 0;
+  var seat: int32 = alph_gate_in();
   while (l->stopping == 0) {
     var got: int64 = 0;
     var slept: bool = false;
@@ -2186,7 +2187,9 @@ fn alph_link_main(arg: cstring) -> uint32 {
           if (wait > HURRY_MOST) {
             wait = HURRY_MOST;
           }
+          alph_gate_away(seat);
           l->wire.wait((int64)wait);
+          alph_gate_here(seat);
         }
       }
     } else if ((Word)(alph_link_ns() - warm) < warm_for) {
@@ -2197,12 +2200,13 @@ fn alph_link_main(arg: cstring) -> uint32 {
         alph_link_burst(l);
         // a core thread that shares this cpu gets it every few microseconds
         empty = empty + 1;
-        if (empty % 8 == 0) {
+        if (empty % 8 == 0 && alph_gate_crowded(seat)) {
           syscall(ALPH_NR_SCHED_YIELD);
         }
       }
     } else {
       slept = true;
+      alph_gate_away(seat);
       // with a message out, the link waits for a datagram no longer than until it goes again.
       var due: Word = alph_link_due(l);
       var now_ns: Word = alph_link_ns();
@@ -2217,6 +2221,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
       } else {
         got = l->wire.recv(&raw[0], 1200, &ip, &port);
       }
+      alph_gate_here(seat);
     }
     if (got > 0) {
       var now: Word = alph_link_ns();
@@ -2233,12 +2238,13 @@ fn alph_link_main(arg: cstring) -> uint32 {
     }
     alph_link_timers(l, slept && got == 0);
   }
+  alph_gate_out(seat);
   return 0;
 }
 
 // one pass of a link that a core runs: up to most datagrams, what is late and the timers, with no
 // wait. stop waits for turning to clear, so no pass runs once it returns.
-fn alph_link_round(l: AlphLink*, most: Word) {
+fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
   var room: int64[138];
   var raw: uint8[1200];
   var ip: uint32 = 0;
@@ -2256,6 +2262,11 @@ fn alph_link_round(l: AlphLink*, most: Word) {
   while (got > 0) {
     alph_link_take_in(l, (uint8*)&room[0], &raw[0], got, ip, port);
     heard = heard + 1;
+    // an idle node runs its new mail first: acks and timers wait for the next round
+    if (idle && l->on->first != 0) {
+      alph_sys_publish(&l->turning, 0);
+      return;
+    }
     got = 0;
     if (heard < most) {
       got = alph_link_recv_now(l, (uint8*)&room[0], &raw[0], &ip, &port);
@@ -2336,10 +2347,10 @@ fn alph_link_nap(napper: rawptr, how: int32) -> bool {
     // mail the pass hands this node needs no rouse. one datagram, so its actor runs before the
     // next is read: the look before the node sleeps again takes the rest.
     l->on->gate.rise();
-    alph_link_round(l, 1);
+    alph_link_round(l, 1, false);
     return false;
   }
-  alph_link_round(l, PASS_MOST);
+  alph_link_round(l, PASS_MOST, how == 3);
   return false;
 }
 
