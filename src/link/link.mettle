@@ -38,8 +38,12 @@ const VOID: uint32 = 8;
 const SOON_NS: Word = 5000000;
 // messages without bytes that fit one datagram.
 const BUNDLE: uint32 = 13;
-// how long after a datagram the next is looked for without sleeping.
+// how long after a datagram the next is looked for without sleeping, at most and at least. a sleep
+// after a vain look doubles the next look when it is short and halves it when it is long.
 const WARM_NS: Word = 50000;
+const WARM_LEAST_NS: Word = 1000;
+const WARM_SOON_NS: Word = 30000;
+const WARM_LONG_NS: Word = 200000;
 // the first wait before sending again what found a mailbox full, and the
 // longest. each is twice the last.
 const HURRY_NS: Word = 100000;
@@ -1730,11 +1734,13 @@ fn alph_link_main(arg: cstring) -> uint32 {
   var beat: Word = alph_now() - alph_ms(BEAT_MS);
   var chase: Word = alph_now();
   var warm: Word = 0;  // when the last datagram came, in ns
+  var warm_for: Word = WARM_NS;
   var empty: Word = 0;
   while (l->stopping == 0) {
     var got: int64 = 0;
     var count: Word = 0;
     var born: Word = 0;
+    var slept: bool = false;
     if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
       alph_link_unpark(l);
     }
@@ -1784,7 +1790,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
         }
         count = -1;
       }
-    } else if ((Word)(alph_link_ns() - warm) < WARM_NS) {
+    } else if ((Word)(alph_link_ns() - warm) < warm_for) {
       // a datagram came a moment ago and the next often follows at once:
       // looking costs less than sleeping and being woken.
       if (l->open == 0) {
@@ -1802,6 +1808,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
         }
       }
     } else {
+      slept = true;
       // with a message out, the link waits for a datagram no longer than until it goes again.
       var due: Word = alph_link_due(l);
       var now_ns: Word = alph_link_ns();
@@ -1820,7 +1827,14 @@ fn alph_link_main(arg: cstring) -> uint32 {
       }
     }
     if (got > 0) {
-      warm = alph_link_ns();
+      var now: Word = alph_link_ns();
+      var asleep: Word = now - warm - warm_for;
+      if (slept && warm != 0 && asleep < WARM_SOON_NS) {
+        warm_for = if (warm_for * 2 > WARM_NS) WARM_NS else warm_for * 2;
+      } else if (slept && warm != 0 && asleep > WARM_LONG_NS && warm_for > WARM_LEAST_NS) {
+        warm_for = warm_for / 2;
+      }
+      warm = now;
     }
     if (l->open != 0) {
       if (got > 0) {
