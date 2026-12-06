@@ -21,13 +21,10 @@ export const ALPH_ENDS: Word = 1;
 const FUTEX_WAIT: int64 = 128;  // private
 const FUTEX_WAKE: int64 = 129;
 const SPINS: int32 = 100;
-// spin times in microseconds. a sleep shorter than SOON_NS was not worth its
-// system calls, and one longer than LONG_NS was.
-
+// look times in microseconds
 const IDLE_SPINS: int32 = 4;
 const MOST_SPINS: int32 = 32;
 const LEAST_SPINS: int32 = 1;
-const SOON_NS: int64 = 30000;
 const LONG_NS: int64 = 200000;
 const YIELD_US: int64 = 4;
 const AWAKE: int16 = 0;
@@ -249,8 +246,8 @@ fn alph_gate_rate() {
   g_stamps_per_us = rate;
 }
 
-// looks for mail before sleeping, since a sleep and its wake cost two system calls. the look
-// time doubles after a wake just after a sleep and halves after a vain look before a long sleep.
+// looks for mail before sleeping, since a sleep and its wake cost two system calls. the look doubles
+// when the most would have reached what ended the sleep, else halves, below 4 us only after 200 us.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var seen: int32 = g->wakes;
   g->state = LOOKING;
@@ -310,11 +307,9 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   }
   var slept: int64 = alph_ns() - began;
   g->slept = g->slept + slept;
-  if (slept < SOON_NS) {
-    if (g->spins < g->most) {
-      g->spins = g->spins * 2;
-    }
-  } else if (slept > LONG_NS && g->spins > LEAST_SPINS) {
+  if ((int64)g->spins * 1000 + slept <= (int64)g->most * 1000) {
+    g->spins = if (g->spins * 2 > g->most) g->most else g->spins * 2;
+  } else if (g->spins > LEAST_SPINS && (slept > LONG_NS || g->spins > IDLE_SPINS)) {
     g->spins = g->spins / 2;
   }
 }

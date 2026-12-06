@@ -1943,9 +1943,9 @@ fn alph_link_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// one pass of a link that a core runs: the datagrams here, what is late and the timers, with no
+// one pass of a link that a core runs: up to most datagrams, what is late and the timers, with no
 // wait. stop waits for turning to clear, so no pass runs once it returns.
-fn alph_link_round(l: AlphLink*) {
+fn alph_link_round(l: AlphLink*, most: Word) {
   var room: int64[138];
   var raw: uint8[1200];
   var ip: uint32 = 0;
@@ -1964,7 +1964,7 @@ fn alph_link_round(l: AlphLink*) {
     alph_link_take_in(l, (uint8*)&room[0], &raw[0], got, ip, port);
     heard = heard + 1;
     got = 0;
-    if (heard < PASS_MOST) {
+    if (heard < most) {
       got = alph_link_recv_now(l, (uint8*)&room[0], &raw[0], &ip, &port);
     }
   }
@@ -2040,10 +2040,13 @@ fn alph_link_nap(napper: rawptr, how: int32) -> bool {
   }
   if (how == 1) {
     alph_link_doze(l);
-    // mail the pass hands this node needs no rouse
+    // mail the pass hands this node needs no rouse. one datagram, so its actor runs before the
+    // next is read: the look before the node sleeps again takes the rest.
     l->on->gate.rise();
+    alph_link_round(l, 1);
+    return false;
   }
-  alph_link_round(l);
+  alph_link_round(l, PASS_MOST);
   return false;
 }
 
