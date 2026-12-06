@@ -58,7 +58,8 @@ fn main() -> int32 {
 ```
 
 - a piece is a function from a number to a number. `pieces` returns how many were not done, and `rows_by` how many each way did. call it from the program's main thread.
-- `@alph_piece` on a piece writes `f__on(&m, kind)`, which sets the kind up with `piece` and with a GPU way that runs `f` as a kernel, so each job goes to whichever finishes it first. it takes `fn(n: Word) -> Word`, or `fn(n: Word, bytes: uint8*, each: Word) -> Word` for `pieces_of`. the build refuses a piece that is not pure, as the GPU cannot reach the program's memory. with no GPU every piece runs on the cores. `g_m.piece(PRIMES, &primes_in)` alone gives the cores only.
+- `@alph_piece` on a piece writes `f__on(&m, kind)`, which sets the kind up with `piece` and with a GPU way that runs `f` as a kernel, so each job goes to whichever finishes it first. it takes `fn(n: Word) -> Word`, `fn(n: Word, bytes: uint8*, each: Word) -> Word` for `pieces_of`, or `fn(n: Word, x: T*) -> Word`, for which `f__all(&m, kind, &items[0], count, &outs[0])` runs `f` on each item of an array. the build refuses a piece that is not pure, as the GPU cannot reach the program's memory. with no GPU every piece runs on the cores. `g_m.piece(PRIMES, &primes_in)` alone gives the cores only.
+- a piece of integers gives the same answers whichever way ran it. a GPU may round floats otherwise than the cores, so `f__on_exact(&m, kind)` keeps a piece that holds a float on the cores, and its answers are then the same bits on every run.
 - `pieces_into(kind, total, &outs[0])` puts each answer in `outs[piece]` and calls nothing for it. the entries of pieces not done may hold anything. a job then holds a quarter of a millisecond of work, where `pieces` stops at 64 pieces, and at most 127 when the machine has peers. `pieces_of_into` does the same for `pieces_of`.
 - `piece_gpu(kind, run, outs, room)` gives a kind a GPU way that does many pieces in one call. its jobs double in size, up to half of `room`, while each takes less than a millisecond. with long buffers on both machines, two jobs at a time for another machine grow the same way, so a GPU there gets long runs too. see [tests/t_far_gpu.mettle](../tests/t_far_gpu.mettle).
 - `kind(kind, cpu, gpu)` and `work(kind, total, fill, took, ctx)` are for jobs that carry data or have a GPU way. a kind is 0 to 7, and 0 stands for a way a kind does not have.
@@ -274,7 +275,7 @@ g_record.on(&g_node);
 
 ## places and jobs
 
-`AlphPlaces` sends a job to the place where it will finish first: a core, the GPU or another machine. it is for x86-64 Linux. a place is an actor that runs jobs one way on a core you give it, and a GPU place needs a core to itself.
+`AlphPlaces` sends a job to the place where it will finish first: a core, the GPU or another machine. it is for x86-64 Linux. a place is an actor that runs jobs one way on a core you give it, and a GPU place needs a core to itself. a GPU place takes jobs for the cores once every kind's GPU way has failed, as it does on a machine with no GPU.
 
 ```mettle
 g_places.init(&g_seats[0], 4, &g_kinds[0], 4);

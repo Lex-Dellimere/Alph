@@ -834,6 +834,16 @@ fn alph_place_ask(p: AlphPlaces*, a: AlphActor*, job: AlphJob*, soon: bool) -> W
   return out;
 }
 
+// called inside the gate.
+fn alph_place_no_gpu(p: AlphPlaces*) -> bool {
+  for i in 0..p->kind_count {
+    if (p->kinds[i].off[ALPH_GPU] == 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // the lesser of the last two times is the cost when nothing gets in the way:
 // one slow run may mean the thread lost its cpu.
 fn alph_place_ran(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*, ns: Word, failed: Word) {
@@ -845,6 +855,10 @@ fn alph_place_ran(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*, ns: Word, failed
   alph_place_at(k, x, job->kind, job->at, &t);
   if (failed != 0) {
     k->off[way] = 1;
+    // with no kind left that can use the gpu, its place takes jobs for the cores on its core
+    if (way == ALPH_GPU && alph_place_no_gpu(p)) {
+      x->way = ALPH_CPU;
+    }
   } else if (t.warm[0] == 0) {
     t.warm[0] = 1;
     if (way == ALPH_FAR) {

@@ -63,9 +63,8 @@ export struct AlphGate {
   spins: int32;
   most: int32;
   slept: int64;
-  // a node that waits on descriptors (src/poll) sleeps there: nap(napper, 1) sleeps outside the
-  // gate, nap(napper, 0) tells inside it, 2 and 3 look outside it, 3 saying whether one is ready.
-  // rouse ends a nap.
+  // a node waiting on descriptors (src/poll) naps there: 1 sleeps and 2 or 3 look outside the
+  // gate, 0 tells inside it, and 3 says whether one is ready. rouse ends a nap.
   nap: fn(rawptr, int32) -> bool;
   rouse: fn(rawptr) -> void;
   napper: rawptr;

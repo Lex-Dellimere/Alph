@@ -219,9 +219,8 @@ fn alph_poll_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the node's nap (see the port's gate). how 1 waits in the kernel for a ready descriptor or a
-// rouse, 0 tells the actors what is ready, inside the gate, 2 looks without waiting when a busy
-// node asked to, and 3 looks for an idle one. true when something is ready.
+// the node's nap (see the port's gate): 1 waits for a descriptor or a rouse, 0 tells the actors,
+// 2 looks when a busy node asked, 3 looks for an idle one. true when something is ready.
 fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
   var p: AlphPoll* = (AlphPoll*)napper;
   if (p->epoll < 0) {

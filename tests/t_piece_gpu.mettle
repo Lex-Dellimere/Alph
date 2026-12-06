@@ -7,6 +7,8 @@ import "alph/gpu/gpu";
 
 const MIX: Word = 0;
 const SUM: Word = 1;
+const NEAR: Word = 2;
+const HALF: Word = 3;
 const TOTAL: Word = 300000;
 const EACH: Word = 4;
 
@@ -14,6 +16,13 @@ var g_m: AlphMachine;
 var g_outs: Word[300000];
 var g_bytes: uint8[1200000];
 var g_failures: int32 = 0;
+
+struct Point {
+  x: Word;
+  y: Word;
+}
+
+var g_points: Point[300000];
 
 @alph_piece fn mix(n: Word) -> Word {
   var x: Word = n;
@@ -31,6 +40,15 @@ var g_failures: int32 = 0;
   return s;
 }
 
+@alph_piece fn near(n: Word, p: Point*) -> Word {
+  return p->x * p->x + p->y * p->y + n;
+}
+
+@alph_piece fn half(n: Word) -> Word {
+  var x: float64 = (float64)n * 0.5 + 0.25;
+  return (Word)(x * 4.0);
+}
+
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
@@ -42,9 +60,15 @@ fn main() -> int32 {
   for i in 0..(TOTAL * EACH) {
     g_bytes[i] = (uint8)((i * 7 + 3) % 251);
   }
+  for i in 0..TOTAL {
+    g_points[i].x = (Word)(i % 1000);
+    g_points[i].y = (Word)(i / 1000);
+  }
   g_m.init(4, 0, true);
   mix__on(&g_m, MIX);
   sum__on(&g_m, SUM);
+  near__on(&g_m, NEAR);
+  half__on_exact(&g_m, HALF);
   var undone: Word = g_m.pieces_into(MIX, TOTAL, &g_outs[0]);
   var gpu: Word = g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} mix pieces undone");
@@ -65,10 +89,40 @@ fn main() -> int32 {
     }
   }
   expect(wrong == 0, "{wrong} sum answers wrong");
+  undone = near__all(&g_m, NEAR, &g_points[0], TOTAL, &g_outs[0]);
+  gpu = gpu + g_m.rows_by[ALPH_GPU];
+  expect(undone == 0, "{undone} near pieces undone");
+  wrong = 0;
+  for i in 0..TOTAL {
+    if (g_outs[i] != near((Word)i, &g_points[i])) {
+      wrong = wrong + 1;
+    }
+  }
+  expect(wrong == 0, "{wrong} near answers wrong");
+  undone = g_m.pieces_into(HALF, TOTAL, &g_outs[0]);
+  expect(undone == 0 && g_m.rows_by[ALPH_GPU] == 0,
+         "a piece with floats set up exact stays on the cores " +
+         "({undone} undone, {g_m.rows_by[ALPH_GPU]} on the gpu)");
+  wrong = 0;
+  for i in 0..TOTAL {
+    if (g_outs[i] != (Word)(i * 2 + 1)) {
+      wrong = wrong + 1;
+    }
+  }
+  expect(wrong == 0, "{wrong} half answers wrong");
+  if (gpu == 0) {
+    var cores: Word = 0;
+    for i in 0..g_m.places.count {
+      if (g_m.places.places[i].way == ALPH_CPU) {
+        cores = cores + 1;
+      }
+    }
+    expect(cores == 3, "with no gpu its core works for the cores ({cores} places on cores)");
+  }
   g_m.shut();
   if (g_failures != 0) {
     return 1;
   }
-  println("ok t_piece_gpu ({gpu} of {TOTAL * 2} pieces on the gpu)");
+  println("ok t_piece_gpu ({gpu} of {TOTAL * 3} pieces on the gpu)");
   return 0;
 }

@@ -730,8 +730,8 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   return 0;
 }
 
-// sets the machine up with cores cores (1 to 16), its places starting at first. with gpu, the
-// last core is the gpu's place and takes no other work. call it before anything else.
+// sets the machine up with cores cores (1 to 16), its places starting at first. with gpu the last
+// core is the gpu's place, which works for the cores once no gpu way works. call it first.
 export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: bool) {
   var n: Word = cores;
   if (n < 1) {

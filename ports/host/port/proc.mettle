@@ -254,9 +254,8 @@ export fn alph_proc_run(p: AlphProc*) -> int64 {
     g_plain[1] = 0;
     env = &g_plain[0];
   }
-  // the child shares this memory and runs on the array stack while this thread waits for its
-  // exec, so nothing is copied. no handler of this program may run in it: the kernel puts back
-  // their plain handling, or signals are held off until the child has.
+  // the child runs on this stack, sharing memory, until its exec. no handler may run in it: the
+  // kernel resets them, or signals are held off until the child has.
   var stack: uint8[32768];
   var spawn: AlphSpawn = { p: p, give: &give[0], env: env, error: 0, cleared: g_clear != 0 };
   var all: int64 = -1;

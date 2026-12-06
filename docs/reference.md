@@ -158,8 +158,8 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
 
 Call it as `m->init(cores, first, gpu)`, or `m.init(cores, first, gpu)` on a value.
 
-sets the machine up with cores cores (1 to 16), its places starting at first. with gpu, the
-last core is the gpu's place and takes no other work. call it before anything else.
+sets the machine up with cores cores (1 to 16), its places starting at first. with gpu the last
+core is the gpu's place, which works for the cores once no gpu way works. call it first.
 
 ### `AlphMachine_peer__ptr`
 
@@ -671,9 +671,8 @@ it only from the gpu place's core.
 @generate export fn alph_piece(f: FunctionInfo) -> Generated
 ```
 
-on fn f(n: Word) -> Word, or fn f(n: Word, bytes: uint8*, each: Word) -> Word for piece_of,
-writes f__on(m, kind), which sets the kind up with f on the cores and as a gpu kernel. f must
-be pure: the gpu cannot reach the program's memory.
+writes f as a gpu kernel, f__on(m, kind) for both ways, f__on_exact for the cores alone if f
+holds a float, and f__all(m, kind, items, count, outs) for fn(n: Word, x: T*). f must be pure.
 
 ## alph/board/board
 
