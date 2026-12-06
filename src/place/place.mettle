@@ -101,6 +101,7 @@ export struct AlphKind {
   far: Word;
   off: Word[3];
   warm: Word[3];   // its first run is over: that one pays for starting up
+  gpu_from: Word;  // with a rule: the least size that goes to the gpu, 0 for none
   // times are kept by way, by whether the data was at home or had to cross, and
   // by size.
   est: Word[192];   // ns a job takes on average, 0 when not known
@@ -220,6 +221,12 @@ fn alph_place_can(k: AlphKind*, job: AlphJob*, way: Word) -> bool {
   if (k->off[way] != 0) {
     return false;
   }
+  if (k->gpu_from != 0) {
+    var big: bool = job->size >= k->gpu_from && k->off[ALPH_GPU] == 0;
+    if (way == ALPH_FAR || big != (way == ALPH_GPU)) {
+      return false;
+    }
+  }
   if (way == ALPH_CPU && job->home == ALPH_GPU && k->bring == 0) {
     return false;
   }
@@ -292,6 +299,7 @@ export fn AlphPlaces_kind__ptr(
   k->far = 0;
   k->off[ALPH_GPU] = 0;
   k->off[ALPH_FAR] = 1;
+  k->gpu_from = 0;
   if (cpu == 0) {
     k->off[ALPH_CPU] = 1;
   }
@@ -316,6 +324,12 @@ export fn AlphPlaces_kind__ptr(
       alph_place_clear(&x->own[kind]);
     }
   }
+}
+
+// runs a kind by size alone, the same way each run: from gpu_from on the gpu while its gpu way
+// works, smaller on the cores, none on another machine. 0 goes back to times. call it after kind.
+export fn AlphPlaces_rule__ptr(p: AlphPlaces*, kind: Word, gpu_from: Word) {
+  p->kinds[kind].gpu_from = gpu_from;
 }
 
 // a job of this kind is never done twice: far, it goes as ALPH_WORK_ONCE, and ALPH_LOST comes back

@@ -436,6 +436,17 @@ Call it as `m->piece_gpu(kind, run, outs, room)`, or `m.piece_gpu(kind, run, out
 run(first, bytes, each, count, outs) does count pieces on the gpu's core, answers in outs, and
 returns non-zero with no gpu. outs has room for room answers, two jobs. call it after piece.
 
+### `AlphMachine_rule__ptr`
+
+```mettle
+export fn AlphMachine_rule__ptr(m: AlphMachine*, kind: Word, gpu_from: Word)
+```
+
+Call it as `m->rule(kind, gpu_from)`, or `m.rule(kind, gpu_from)` on a value.
+
+as places' rule, each pieces call as big as its count: all of one call's pieces go one way, to
+the gpu from gpu_from pieces while its way works. call it after piece_gpu.
+
 ### `AlphMachine_pieces__ptr`
 
 ```mettle
@@ -1849,6 +1860,7 @@ export struct AlphKind {
   far: Word;
   off: Word[3];
   warm: Word[3];   // its first run is over: that one pays for starting up
+  gpu_from: Word;  // with a rule: the least size that goes to the gpu, 0 for none
   // times are kept by way, by whether the data was at home or had to cross, and
   // by size.
   est: Word[192];   // ns a job takes on average, 0 when not known
@@ -1988,6 +2000,17 @@ Call it as `p->kind(kind, cpu, gpu)`, or `p.kind(kind, cpu, gpu)` on a value.
 
 says how a kind is run each way, 0 for a way it lacks. a run returns non-zero
 when it cannot run here (no gpu), and that way is then not tried again.
+
+### `AlphPlaces_rule__ptr`
+
+```mettle
+export fn AlphPlaces_rule__ptr(p: AlphPlaces*, kind: Word, gpu_from: Word)
+```
+
+Call it as `p->rule(kind, gpu_from)`, or `p.rule(kind, gpu_from)` on a value.
+
+runs a kind by size alone, the same way each run: from gpu_from on the gpu while its gpu way
+works, smaller on the cores, none on another machine. 0 goes back to times. call it after kind.
 
 ### `AlphPlaces_once__ptr`
 

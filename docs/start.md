@@ -61,6 +61,7 @@ fn main() -> int32 {
 - `@alph_piece` on a piece writes `f__on(&m, kind)`, which sets the kind up with `piece` and with a GPU way that runs `f` as a kernel, so each job goes to whichever finishes it first. it takes `fn(n: Word) -> Word`, `fn(n: Word, bytes: uint8*, each: Word) -> Word` for `pieces_of`, or `fn(n: Word, x: T*) -> Word`, for which `f__all(&m, kind, &items[0], count, &outs[0])` runs `f` on each item of an array. the build refuses a piece that is not pure, as the GPU cannot reach the program's memory. with no GPU every piece runs on the cores. `g_m.piece(PRIMES, &primes_in)` alone gives the cores only.
 - a piece of integers gives the same answers whichever way ran it. a GPU may round floats otherwise than the cores, so `f__on_exact(&m, kind)` keeps a piece that holds a float on the cores, and its answers are then the same bits on every run.
 - `pieces_into(kind, total, &outs[0])` puts each answer in `outs[piece]` and calls nothing for it. the entries of pieces not done may hold anything. a job then holds a quarter of a millisecond of work, where `pieces` stops at 64 pieces, and at most 127 when the machine has peers. `pieces_of_into` does the same for `pieces_of`.
+- by default each run goes where its measured time is least, so where a piece runs can change from run to run. `m.rule(kind, gpu_from)`, after `piece_gpu`, decides by the count of a call alone: a call of `gpu_from` pieces or more runs on the GPU while its way works, a smaller one on the cores, and none on another machine. `rule(kind, 0)` goes back to measured times.
 - `piece_gpu(kind, run, outs, room)` gives a kind a GPU way that does many pieces in one call. its jobs double in size, up to half of `room`, while each takes less than a millisecond. with long buffers on both machines, two jobs at a time for another machine grow the same way, so a GPU there gets long runs too. see [tests/t_far_gpu.mettle](../tests/t_far_gpu.mettle).
 - `kind(kind, cpu, gpu)` and `work(kind, total, fill, took, ctx)` are for jobs that carry data or have a GPU way. a kind is 0 to 7, and 0 stands for a way a kind does not have.
 - the sizes are fixed: 1 to 16 cores, 64 actors a core, 16 messages a mailbox, 8 kinds. `time` holds 128 timers and keeps 64 of them for the machine's own clocks.
@@ -288,6 +289,7 @@ g_places.on_core(&g_cores, 4, ALPH_GPU);
 - both ways should call the same Mettle code.
 - `ask(a, job)` returns the request's ref, `ALPH_FULL` when the place's mailbox is full, or `ALPH_GONE` when no place runs the kind. the job stays yours after a refusal.
 - from a successful `ask` to `ALPH_DONE` the job belongs to alph. take it off your own lists first, because alph uses its `next` field.
+- `rule(kind, gpu_from)`, called after `kind`, sends a job by its `size` alone: `gpu_from` or more to the GPU while its way works, less to the cores, none to another machine. 0 goes back to measured times.
 - `bring(kind, function)`, called after `kind`, brings data from the GPU to the host so a core can run the job. without it a job whose data is on the GPU runs only there. [examples/render.mettle](../examples/render.mettle) uses it.
 
 ## other machines

@@ -259,6 +259,22 @@ fn main() -> int32 {
   expect(g_boss.back == 100 && g_boss.gone == 0, "every large job is answered");
   expect(large_gpu >= 85, "large jobs go to the gpu ({large_gpu} of 100)");
 
+  // a rule goes by size alone, against the times: small jobs to the gpu, then large ones to the
+  // cores.
+  g_places.rule(TRADE, SMALL);
+  run(TRADE, SMALL, 40, 2, 0);
+  expect(
+    g_boss.by_way[ALPH_GPU] == 40 && g_boss.gone == 0,
+    "a rule from 16 sends every small job to the gpu ({g_boss.by_way[ALPH_GPU]} of 40)"
+  );
+  g_places.rule(TRADE, LARGE + 1);
+  run(TRADE, LARGE, 12, 2, 0);
+  expect(
+    g_boss.by_way[ALPH_CPU] == 12 && g_boss.gone == 0,
+    "a rule from 4097 sends every large job to the cores ({g_boss.by_way[ALPH_CPU]} of 12)"
+  );
+  g_places.rule(TRADE, 0);
+
   // a way that cannot run: tried once, then the cpu does all of it, on both
   // of its places.
   var ran1: Word = g_seats[0].ran;
@@ -270,6 +286,13 @@ fn main() -> int32 {
   );
   expect(g_gpu_tries == 1, "the gpu way is tried once ({g_gpu_tries})");
   expect(g_seats[0].ran > ran1 && g_seats[1].ran > ran2, "both cpu places take work");
+  g_places.rule(NO_GPU, 1);
+  run(NO_GPU, SMALL, 8, 2, 0);
+  expect(
+    g_boss.by_way[ALPH_CPU] == 8 && g_boss.gone == 0 && g_gpu_tries == 1,
+    "under a rule the cores take what a failed gpu way would ({g_boss.by_way[ALPH_CPU]} of 8)"
+  );
+  g_places.rule(NO_GPU, 0);
 
   g_gpu_tries = 0;
   run(NOWHERE, SMALL, 3, 1, 0);

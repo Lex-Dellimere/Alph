@@ -1422,6 +1422,14 @@ export fn AlphMachine_piece_gpu__ptr(
   }
 }
 
+// as places' rule, each pieces call as big as its count: all of one call's pieces go one way, to
+// the gpu from gpu_from pieces while its way works. call it after piece_gpu.
+export fn AlphMachine_rule__ptr(m: AlphMachine*, kind: Word, gpu_from: Word) {
+  if (kind >= 0 && kind < 8) {
+    m->places.rule(kind, gpu_from);
+  }
+}
+
 // when the gpu or another machine is picked, the job takes the pieces after its
 // own too, as many as its jobs there hold.
 fn alph_machine_rows_fit(job: AlphJob*, way: Word, ctx: rawptr) {
@@ -1596,6 +1604,10 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     var job: AlphJob* = &b->slots[slot].job;
     job->kind = m->work_kind;
     job->size = len;
+    // under a rule each run is as big as the call, so all of its pieces go one way
+    if (m->kinds[job->kind].gpu_from != 0) {
+      job->size = m->run_total;
+    }
     job->home = ALPH_NOWHERE;
     job->data = 0;
     job->stay = 0;
@@ -1769,6 +1781,9 @@ fn alph_machine_run_slot(m: AlphMachine*, job: AlphJob*) -> Word {
 
 fn alph_machine_run_fill(b: AlphBatch*, job: AlphJob*, at: Word) {
   var m: AlphMachine* = (AlphMachine*)b->ctx;
+  if (m->kinds[job->kind].gpu_from != 0) {
+    job->size = m->run_total;
+  }
   if (m->run_bytes != 0) {
     job->bytes = m->run_bytes + (Word)(at * m->run_each);
     job->count = m->run_each;

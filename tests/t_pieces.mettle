@@ -375,6 +375,21 @@ fn main() -> int32 {
     undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] > 0 && g_gpu_most <= 20,
     "the GPU is never given more than half its room ({g_gpu_most} at most, run {g_g.run})"
   );
+  // a rule puts all of one call's pieces one way: a call of 50,000 on the GPU, then the cores
+  g_g.rule(SQUARE, MANY);
+  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  expect(
+    undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_CPU] == 0,
+    "under a rule from 50,000 every piece of a call of as many goes to the GPU " +
+    "({g_g.rows_by[ALPH_GPU]} there, {g_g.rows_by[ALPH_CPU]} on the cores)"
+  );
+  g_g.rule(SQUARE, MANY + 1);
+  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  expect(
+    undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] == 0,
+    "and from 50,001 every piece goes to the cores ({g_g.rows_by[ALPH_CPU]} there)"
+  );
+  g_g.rule(SQUARE, 0);
   g_g.shut();
 
   for i in 0..2 {
