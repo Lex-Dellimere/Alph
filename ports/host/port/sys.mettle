@@ -20,6 +20,7 @@ export const ALPH_NR_PPOLL: int64 = 271;
 export const ALPH_NR_SOCKET: int64 = 41;
 export const ALPH_NR_CONNECT: int64 = 42;
 export const ALPH_NR_SENDTO: int64 = 44;
+export const ALPH_NR_SENDMSG: int64 = 46;
 export const ALPH_NR_RECVFROM: int64 = 45;
 export const ALPH_NR_BIND: int64 = 49;
 export const ALPH_NR_GETSOCKNAME: int64 = 51;

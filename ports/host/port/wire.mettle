@@ -9,10 +9,51 @@ const SOL_SOCKET: int64 = 1;
 const SO_RCVTIMEO: int64 = 20;
 const SO_REUSEADDR: int64 = 2;
 const SO_BROADCAST: int64 = 6;
+const SOL_UDP: int32 = 17;
+const UDP_SEGMENT: int32 = 103;
+
+// what sendmsg takes: the address, one buffer and one control word.
+struct AlphSendHead {
+  name: int64;
+  name_len: int64;
+  io: int64;
+  io_len: int64;
+  control: int64;
+  control_len: int64;
+  flags: int64;
+}
+
+// a control word that cuts a send into datagrams of size bytes (UDP GSO).
+struct AlphSegments {
+  len: int64;
+  level: int32;
+  kind: int32;
+  size: uint16;
+  unused: uint16[3];
+}
 
 // a udp socket.
 export struct AlphWire {
   fd: int64;
+  parts: int64;  // 1 when the kernel cuts one send into datagrams (UDP GSO)
+}
+
+// a kernel with UDP GSO answers for UDP_SEGMENT.
+fn alph_wire_parts(w: AlphWire*) {
+  var size: int32 = 0;
+  var len: int32 = 4;
+  w->parts = 0;
+  var asked: int64 = syscall(
+    ALPH_NR_GETSOCKOPT,
+    w->fd,
+    (int64)SOL_UDP,
+    (int64)UDP_SEGMENT,
+    (int64)&size,
+    (int64)&len
+  );
+  if (asked == 0) {
+    w->parts = 1;
+  }
 }
 
 // the address a.b.c.d as one number.
@@ -51,6 +92,7 @@ export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool 
     w->fd = -1;
     return false;
   }
+  alph_wire_parts(w);
   return true;
 }
 
@@ -71,6 +113,7 @@ export fn AlphWire_open_shared__ptr(w: AlphWire*, port: int64) -> bool {
     w->fd = -1;
     return false;
   }
+  alph_wire_parts(w);
   return true;
 }
 
@@ -85,6 +128,44 @@ export fn AlphWire_send__ptr(
   var address: uint8[16];
   alph_wire_address(&address[0], ip, port);
   return syscall(ALPH_NR_SENDTO, w->fd, (int64)bytes, count, 0, (int64)&address[0], 16) == count;
+}
+
+// sends count bytes to ip and port as datagrams of part bytes each, the last as long or shorter,
+// in one system call (UDP GSO). false when not sent, as on a kernel without GSO.
+export fn AlphWire_send_parts__ptr(
+  w: AlphWire*,
+  ip: uint32,
+  port: int64,
+  bytes: uint8*,
+  count: int64,
+  part: int64
+) -> bool {
+  if (w->parts == 0) {
+    return false;
+  }
+  var address: uint8[16];
+  alph_wire_address(&address[0], ip, port);
+  var io: int64[2];
+  io[0] = (int64)bytes;
+  io[1] = count;
+  var cut: AlphSegments;
+  cut.len = 18;
+  cut.level = SOL_UDP;
+  cut.kind = UDP_SEGMENT;
+  cut.size = (uint16)part;
+  var head: AlphSendHead;
+  head.name = (int64)&address[0];
+  head.name_len = 16;
+  head.io = (int64)&io[0];
+  head.io_len = 1;
+  head.control = (int64)&cut;
+  head.control_len = 24;
+  var sent: int64 = syscall(ALPH_NR_SENDMSG, w->fd, (int64)&head, 0);
+  // EIO or EINVAL: the kernel or the device cannot cut a send
+  if (sent == -5 || sent == -22) {
+    w->parts = 0;
+  }
+  return sent == count;
 }
 
 // the next datagram and who sent it. returns its length, or 0 when none came in

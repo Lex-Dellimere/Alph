@@ -4656,6 +4656,7 @@ datagrams between machines: udp over ipv4.
 ```mettle
 export struct AlphWire {
   fd: int64;
+  parts: int64;  // 1 when the kernel cuts one send into datagrams (UDP GSO)
 }
 ```
 
@@ -4706,6 +4707,24 @@ export fn AlphWire_send__ptr(
 Call it as `w->send(ip, port, bytes, count)`, or `w.send(ip, port, bytes, count)` on a value.
 
 any thread may send. false when the datagram could not go out.
+
+### `AlphWire_send_parts__ptr`
+
+```mettle
+export fn AlphWire_send_parts__ptr(
+  w: AlphWire*,
+  ip: uint32,
+  port: int64,
+  bytes: uint8*,
+  count: int64,
+  part: int64
+) -> bool
+```
+
+Call it as `w->send_parts(ip, port, bytes, count, part)`, or `w.send_parts(ip, port, bytes, count, part)` on a value.
+
+sends count bytes to ip and port as datagrams of part bytes each, the last as long or shorter,
+in one system call (UDP GSO). false when not sent, as on a kernel without GSO.
 
 ### `AlphWire_recv__ptr`
 

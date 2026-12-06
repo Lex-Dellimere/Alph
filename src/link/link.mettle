@@ -39,6 +39,9 @@ const VOID: uint32 = 8;
 const MANY: uint32 = 9;
 const MANY_HEAD: int64 = 32;
 const MANY_ONE: int64 = 48;
+// the most bytes a sealed datagram takes, and a batch of eight of them.
+const SEALED_MOST: int64 = 1200;
+const BATCH_BYTES: int64 = 9600;
 // the wait to send again once a machine says a mailbox is full.
 const SOON_NS: Word = 5000000;
 // messages without bytes that fit one datagram.
@@ -507,11 +510,89 @@ fn alph_link_one(one: AlphOne*, k: AlphPacket*) {
   one->ref = k->ref;
 }
 
+// datagrams for one peer that go out in one system call: each of part bytes but the last, which may
+// be shorter and then must stay last.
+struct AlphBatch {
+  bytes: uint8*;
+  room: int64;
+  used: int64;
+  part: int64;
+  count: int64;
+  last: bool;
+}
+
+// where the next datagram is built: in b itself, or apart for the seal to write into b.
+fn alph_link_spot(l: AlphLink*, b: AlphBatch*, plain: uint8*) -> uint8* {
+  if (l->seal != 0) {
+    return plain;
+  }
+  return &b->bytes[b->used];
+}
+
+// sends what b holds, the kernel cutting it into datagrams where it can, else one by one.
+fn alph_link_send_batch(l: AlphLink*, p: AlphPeer*, b: AlphBatch*) {
+  if (b->count == 1 ||
+      (b->count > 1 && !l->wire.send_parts(p->ip, p->port, &b->bytes[0], b->used, b->part))) {
+    var at: int64 = 0;
+    while (at < b->used) {
+      var n: int64 = if (b->used - at < b->part) b->used - at else b->part;
+      l->wire.send(p->ip, p->port, &b->bytes[at], n);
+      at = at + n;
+    }
+  }
+  b->used = 0;
+  b->part = 0;
+  b->count = 0;
+  b->last = false;
+}
+
+// takes the datagram of count bytes built at whole into b, sealed on a sealed link, and returns
+// where the next one is built. one that cannot follow what b holds goes after b is sent.
+fn alph_link_ready(
+  l: AlphLink*,
+  p: AlphPeer*,
+  b: AlphBatch*,
+  whole: uint8*,
+  count: int64,
+  plain: uint8*
+) -> uint8* {
+  var at: uint8* = &b->bytes[b->used];
+  var n: int64 = count;
+  if (l->seal != 0) {
+    n = l->seal(l->sealer, p->first, at, whole, count);
+  }
+  if (n > 0) {
+    if (b->count > 0 && (b->last || n > b->part)) {
+      alph_link_send_batch(l, p, b);
+      for i in 0..n {
+        b->bytes[i] = at[i];
+      }
+    }
+    if (b->count == 0) {
+      b->part = n;
+    }
+    b->used = b->used + n;
+    b->count = b->count + 1;
+    b->last = n < b->part;
+  }
+  if (b->used + SEALED_MOST > b->room) {
+    alph_link_send_batch(l, p, b);
+  }
+  return alph_link_spot(l, b, plain);
+}
+
 // messages without bytes go several to a datagram, mail in a MANY while each is the next one, and
 // one with bytes goes alone. called inside the peer's gate.
-fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh: bool) {
-  var room: int64[138];
-  var whole: uint8* = (uint8*)&room[0];
+fn alph_link_wire_in(
+  l: AlphLink*,
+  p: AlphPeer*,
+  first: uint32,
+  last: uint32,
+  fresh: bool,
+  batch: AlphBatch*,
+  plain: uint8*
+) {
+  var whole: uint8* = alph_link_spot(l, batch, plain);
   var filled: int64 = 0;
   var open: int64 = -1;  // where the MANY that mail may join begins in whole
   var seq: uint32 = first;
@@ -537,7 +618,7 @@ fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh
     }
     if (!skip && filled > 0 &&
         (k->kind == PARCEL || k->kind == PART || filled + size > ALPH_DATAGRAM)) {
-      alph_link_out(l, p, whole, filled);
+      whole = alph_link_ready(l, p, batch, whole, filled, plain);
       filled = 0;
       open = -1;
       joins = false;
@@ -546,6 +627,8 @@ fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh
       l->shared = l->shared + 1;
     }
     if (!skip && (k->kind == PARCEL || k->kind == PART)) {
+      alph_link_send_batch(l, p, batch);
+      whole = alph_link_spot(l, batch, plain);
       alph_link_post(l, p, k, p->held[seq % WINDOW]);
     } else if (!skip && k->kind != MAIL) {
       var head: uint8* = (uint8*)k;
@@ -568,8 +651,9 @@ fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh
     seq = seq + 1;
   }
   if (filled > 0) {
-    alph_link_out(l, p, whole, filled);
+    alph_link_ready(l, p, batch, whole, filled, plain);
   }
+  alph_link_send_batch(l, p, batch);
   p->owed = 0;
   // one message is timed at a time, and none that went twice: its ack could be for either.
   if (!fresh) {
@@ -577,6 +661,29 @@ fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh
   } else if (p->timed == 0 && (int32)(last - first) >= 0) {
     p->timed = last;
     p->timed_at = alph_link_ns();
+  }
+}
+
+// a local starts zeroed: room for several datagrams is taken only when they may come, and room to
+// seal into only on a sealed link.
+fn alph_link_wire(l: AlphLink*, p: AlphPeer*, first: uint32, last: uint32, fresh: bool) {
+  var room: int64[138];
+  var plain: uint8* = (uint8*)&room[0];
+  var batch: AlphBatch;
+  if ((int32)(last - first) >= (int32)BUNDLE) {
+    var several: uint8[BATCH_BYTES];
+    batch.bytes = &several[0];
+    batch.room = BATCH_BYTES;
+    alph_link_wire_in(l, p, first, last, fresh, &batch, plain);
+  } else if (l->seal != 0) {
+    var one: uint8[SEALED_MOST];
+    batch.bytes = &one[0];
+    batch.room = SEALED_MOST;
+    alph_link_wire_in(l, p, first, last, fresh, &batch, plain);
+  } else {
+    batch.bytes = plain;
+    batch.room = ALPH_DATAGRAM;
+    alph_link_wire_in(l, p, first, last, fresh, &batch, plain);
   }
 }
 
@@ -811,8 +918,8 @@ fn alph_link_send(
     p->waiting_since = alph_link_ns();
   }
   // a short message from an actor is held until its node next looks for mail, so what it sends goes
-  // in one datagram. twenty-two fill one and go at once. the rest goes inside the gate, in order.
-  if (parcel == 0 && p->sent - p->wired < BUNDLE && alph_link_runs(l)) {
+  // in few datagrams. two full go at once in one system call. the rest goes in the gate, in order.
+  if (parcel == 0 && p->sent - p->wired < 2 * BUNDLE && alph_link_runs(l)) {
     if (l->unsent == 0) {
       l->unsent_at = alph_link_ns();
       l->unsent = 1;
