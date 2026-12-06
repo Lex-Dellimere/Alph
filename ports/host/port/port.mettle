@@ -33,11 +33,6 @@ const ASLEEP: int16 = 2;   // in the kernel: a wake changes wakes and makes a sy
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
     "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 // lock, state and owed are all a sender touches while the node is awake, and share 8 bytes, which
 // no cache line boundary can split.
@@ -195,10 +190,9 @@ export fn AlphGate_peek__ptr(g: AlphGate*) {
   }
 }
 
-// a compare-and-swap, not an exchange: it makes what was written inside the
-// gate visible before the lock reads as free.
+// what was written inside the gate is visible before the lock reads as free.
 fn alph_unlock(g: AlphGate*) {
-  mettle_atomic_compare_exchange_i32(&g->lock, 0, 1);
+  alph_sys_release(&g->lock, 0);
 }
 
 // waits reading the lock, so the holder keeps its line, then yields: it may have lost its cpu.
@@ -246,7 +240,7 @@ fn alph_gate_rate() {
   g_stamps_per_us = rate;
 }
 
-// looks for mail before sleeping, since a sleep and its wake cost two system calls. the look doubles
+// looks for mail before sleeping, as a sleep and its wake cost two system calls. the look doubles
 // when the most would have reached what ended the sleep, else halves, below 4 us only after 200 us.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var seen: int32 = g->wakes;

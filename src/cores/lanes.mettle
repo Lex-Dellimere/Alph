@@ -94,7 +94,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   }
   if (head != l->head) {
     l->lap_taken = lap;
-    alph_sys_publish(&l->head, head);
+    alph_sys_release(&l->head, head);
   }
 }
 
