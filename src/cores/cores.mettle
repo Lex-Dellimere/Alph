@@ -3,8 +3,11 @@
 import "port/cpu";
 import "alph/actor/actor";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
+extern fn mettle_atomic_compare_exchange_i32(
+  target: int32*,
+  exchange: int32,
+  comparand: int32
+) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 // one core: its node and the thread or hart that runs it.
 export struct AlphCore {
@@ -247,7 +250,7 @@ fn alph_core_main(arg: cstring) -> uint32 {
   }
   core->node.run();
   if (ALPH_GATHER != 0) {
-    mettle_atomic_exchange_i32(&core->self, 0);
+    mettle_atomic_compare_exchange_i32(&core->self, 0, core->self);
   }
   return 0;
 }

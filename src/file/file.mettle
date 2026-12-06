@@ -197,7 +197,7 @@ export fn AlphFiles_init__ptr(
 
 // no answer comes after this returns.
 export fn AlphFiles_stop__ptr(f: AlphFiles*) {
-  mettle_atomic_exchange_i32(&f->stopping, 1);
+  alph_sys_publish(&f->stopping, 1);
   for i in 0..f->helpers {
     mettle_atomic_inc_i32(&f->helper[i].posted);
     syscall(ALPH_NR_FUTEX, (int64)&f->helper[i].posted, FUTEX_WAKE, 1);

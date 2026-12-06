@@ -10,9 +10,6 @@ import "port/wire";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-
 // to the watcher: arg is the first place of a machine that is reachable.
 export const ALPH_UP: Word = -4;
 // to the watcher: arg is the first place of a machine that is lost.
@@ -751,7 +748,7 @@ fn alph_link_runs(l: AlphLink*) -> bool {
 // sends what is held back for every peer. a node calls it when it next looks for mail, the link's
 // thread within a few ms. a handler that runs long calls it to get its sends out before it returns.
 export fn AlphLink_flush__ptr(l: AlphLink*) {
-  mettle_atomic_exchange_i32(&l->unsent, 0);
+  alph_sys_publish(&l->unsent, 0);
   for i in 0..l->count {
     var p: AlphPeer* = &l->peers[i];
     var was: int32 = p->gate.enter();
@@ -2033,7 +2030,7 @@ export fn AlphLink_peer__ptr(
   p->rto = AGAIN_NS;
   alph_link_fresh(l, p, 0);
   var fence: int32 = 0;
-  mettle_atomic_exchange_i32(&fence, 1);
+  alph_sys_publish(&fence, 1);
   l->count = l->count + 1;
   return ALPH_OK;
 }

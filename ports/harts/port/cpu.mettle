@@ -8,8 +8,6 @@ var g_arg: cstring[4];
 var g_done: int32[4];
 var g_stacks: int64[2048];
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
 extern fn mettle_atomic_compare_exchange_i32(
   target: int32*,
   exchange: int32,
@@ -19,7 +17,7 @@ extern fn mettle_atomic_compare_exchange_i32(
 fn alph_cpu_entry(hart: int32) {
   var run: fn(cstring) -> uint32 = g_run[hart];
   var ended: uint32 = run(g_arg[hart]);
-  mettle_atomic_exchange_i32(&g_done[hart], 1);
+  mettle_atomic_compare_exchange_i32(&g_done[hart], 1, 0);
 }
 
 // the least padding around each core's part: a board has little memory to spend on it

@@ -107,6 +107,22 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
   }
 }
 
+// reads a word another core writes before any read after this one.
+@naked export fn alph_sys_seen(at: int32*) -> int32 {
+  asm {
+    mov eax, dword [rdi]
+    ret
+  }
+}
+
+// writes a word for other cores after every access before it and before any after it.
+@naked export fn alph_sys_publish(at: int32*, value: int32) {
+  asm {
+    xchg dword [rdi], esi
+    ret
+  }
+}
+
 // clone3 with the size bytes at args. the new process runs child(arg) on the stack args names, and
 // child must not return. here comes the pid or -errno.
 @naked export fn alph_sys_clone_into(

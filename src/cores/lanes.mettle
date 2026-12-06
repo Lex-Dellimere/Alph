@@ -1,11 +1,9 @@
 // lanes between cores on linux: a ring for each pair, written by the sender, read by the receiver.
 
 import "port/port";
+import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
-
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
 
 // a message in a lane, with the pid it is for. lap is 1 or 2 by turns each time the ring comes
 // round, so the receiver learns a letter is new from the letter alone.
@@ -44,8 +42,8 @@ fn alph_lane(c: AlphCores*, from: Word, to: Word) -> AlphLane* {
   return &lanes[from * c->count + to];
 }
 
-// only the thread that runs n gets here. the exchange that publishes the letter is a full
-// barrier, so either the receiver sees the letter or this sees it idle and wakes it.
+// only the thread that runs n gets here. publishing the letter is a full barrier, so either the
+// receiver sees the letter or this sees it idle and wakes it.
 fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var from: Word = n->place - c->first;
   var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
@@ -68,7 +66,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (next == 0) {
     l->lap = 3 - lap;
   }
-  mettle_atomic_exchange_i32(&at->lap, lap);
+  alph_sys_publish(&at->lap, lap);
   if (alph_look(&alph_lane(c, core, core)->tail) != 0) {
     var g: AlphGate* = &c->cores[core].node.gate;
     var was: int32 = g->enter();
@@ -78,11 +76,11 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return ALPH_OK;
 }
 
-// the letter is read through volatile words so no read of it precedes the read of its lap.
+// the letter is read through volatile words after its lap, which no read of it may precede.
 fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var head: int32 = l->head;
   var lap: int32 = l->lap_taken;
-  while (alph_look(&l->mail[head].lap) == lap) {
+  while (alph_sys_seen(&l->mail[head].lap) == lap) {
     var w: volatile Word* = (volatile Word*)&l->mail[head];
     var m: AlphMsg = { tag: (Word)w[2], from: (Word)w[3], arg: (Word)w[4], ref: (Word)w[5] };
     if (n->deliver((Word)w[1], &m) == ALPH_FULL) {
@@ -96,7 +94,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   }
   if (head != l->head) {
     l->lap_taken = lap;
-    mettle_atomic_exchange_i32(&l->head, head);
+    alph_sys_publish(&l->head, head);
   }
 }
 
@@ -107,7 +105,7 @@ fn alph_lanes_gather(near: rawptr) {
   var core: Word = n->place - c->first;
   var idle: AlphLane* = alph_lane(c, core, core);
   if (idle->tail != 0) {
-    mettle_atomic_exchange_i32(&idle->tail, 0);
+    alph_sys_publish(&idle->tail, 0);
   }
   // the first lane turns round, so one busy sender cannot keep the mailboxes full alone
   var from: Word = (Word)idle->start;
@@ -131,7 +129,7 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   var core: Word = n->place - c->first;
   var idle: AlphLane* = alph_lane(c, core, core);
   if (sleeping) {
-    mettle_atomic_exchange_i32(&idle->tail, 1);
+    alph_sys_publish(&idle->tail, 1);
   }
   var found: bool = false;
   for i in 0..c->count {
@@ -141,7 +139,7 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
     }
   }
   if (found && sleeping) {
-    mettle_atomic_exchange_i32(&idle->tail, 0);
+    alph_sys_publish(&idle->tail, 0);
   }
   return found;
 }
