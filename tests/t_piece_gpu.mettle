@@ -1,0 +1,74 @@
+// a piece written once with @alph_piece runs on the cores and, given a gpu, as a kernel.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/machine/machine";
+import "alph/gpu/gpu";
+
+const MIX: Word = 0;
+const SUM: Word = 1;
+const TOTAL: Word = 300000;
+const EACH: Word = 4;
+
+var g_m: AlphMachine;
+var g_outs: Word[300000];
+var g_bytes: uint8[1200000];
+var g_failures: int32 = 0;
+
+@alph_piece fn mix(n: Word) -> Word {
+  var x: Word = n;
+  for i in 0..64 {
+    x = x * 6364136223846793005 + 1442695040888963407;
+  }
+  return (Word)(x ^ (x >> 29));
+}
+
+@alph_piece fn sum(n: Word, bytes: uint8*, each: Word) -> Word {
+  var s: Word = n * 1000;
+  for i in 0..each {
+    s = s + (Word)bytes[i] * (Word)(i + 1);
+  }
+  return s;
+}
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn main() -> int32 {
+  for i in 0..(TOTAL * EACH) {
+    g_bytes[i] = (uint8)((i * 7 + 3) % 251);
+  }
+  g_m.init(4, 0, true);
+  mix__on(&g_m, MIX);
+  sum__on(&g_m, SUM);
+  var undone: Word = g_m.pieces_into(MIX, TOTAL, &g_outs[0]);
+  var gpu: Word = g_m.rows_by[ALPH_GPU];
+  expect(undone == 0, "{undone} mix pieces undone");
+  var wrong: Word = 0;
+  for i in 0..TOTAL {
+    if (g_outs[i] != mix((Word)i)) {
+      wrong = wrong + 1;
+    }
+  }
+  expect(wrong == 0, "{wrong} mix answers wrong");
+  undone = g_m.pieces_of_into(SUM, TOTAL, &g_bytes[0], EACH, &g_outs[0]);
+  gpu = gpu + g_m.rows_by[ALPH_GPU];
+  expect(undone == 0, "{undone} sum pieces undone");
+  wrong = 0;
+  for i in 0..TOTAL {
+    if (g_outs[i] != sum((Word)i, &g_bytes[i * EACH], EACH)) {
+      wrong = wrong + 1;
+    }
+  }
+  expect(wrong == 0, "{wrong} sum answers wrong");
+  g_m.shut();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("ok t_piece_gpu ({gpu} of {TOTAL * 2} pieces on the gpu)");
+  return 0;
+}

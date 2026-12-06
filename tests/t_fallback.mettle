@@ -77,7 +77,8 @@ fn main() -> int32 {
   expect(undone == 0 && right == TOTAL, "every answer is right ({right} of {TOTAL})");
   var cpu: Word = g_m[0].rows_by[ALPH_CPU];
   var jobs: Word = g_m[0].worked.by_way[ALPH_CPU];
-  expect(cpu <= jobs * g_m[0].run,
+  // rows_by counts the 32 pieces timed alone first as well, by_way only the jobs after them
+  expect(cpu <= jobs * g_m[0].run + 32,
          "no job on the asker's cores holds more than a run ({cpu} pieces in {jobs} jobs " +
          "of {g_m[0].run})");
   expect(g_gpu_failed > 0, "the helper's gpu fails a run");

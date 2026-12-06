@@ -1750,7 +1750,6 @@ fn alph_machine_rows_all(m: AlphMachine*, kind: Word) {
   m->gpu_run = GPU_FIRST;
   for i in 0..3 {
     b->by_way[i] = 0;
-    m->rows_by[i] = 0;
   }
   b->total = 0;
   b->gone = 0;
@@ -1796,6 +1795,7 @@ fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
   if (job->way == ALPH_FAR && (m->run_least_far == 0 || job->ns < m->run_least_far)) {
     m->run_least_far = job->ns;
   }
+  m->rows_by[job->way] = m->rows_by[job->way] + 1;
   alph_machine_answer(m, at, job->out);
 }
 
@@ -1886,6 +1886,9 @@ fn alph_machine_run_all(
   m->run_least_far = 0;
   m->run_first = 0;
   m->run = 1;
+  for i in 0..3 {
+    m->rows_by[i] = 0;
+  }
   m->work(kind, tried, &alph_machine_run_fill, &alph_machine_run_took, (rawptr)m);
   if (tried == total) {
     return m->run_undone;

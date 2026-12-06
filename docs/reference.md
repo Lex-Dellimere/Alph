@@ -646,6 +646,35 @@ Call it as `b->over()`, or `b.over()` on a value.
 whether every piece of a begun batch has been answered. a batch of no pieces
 is over at once.
 
+## alph/gpu/gpu
+
+one function for the cores and the gpu: @alph_piece writes a piece's gpu way.
+
+answers a generated gpu way has room for: the machine runs up to half of them at once
+
+```mettle
+export const ALPH_GPU_ROOM: Word = 65536;
+```
+
+### `alph_gpu_room`
+
+```mettle
+export fn alph_gpu_room(at: int64*, room: Word*, bytes: Word) -> bool
+```
+
+true once the gpu is ready and *at holds bytes of its memory, *room being what it holds. call
+it only from the gpu place's core.
+
+### `alph_piece`
+
+```mettle
+@generate export fn alph_piece(f: FunctionInfo) -> Generated
+```
+
+on fn f(n: Word) -> Word, or fn f(n: Word, bytes: uint8*, each: Word) -> Word for piece_of,
+writes f__on(m, kind), which sets the kind up with f on the cores and as a gpu kernel. f must
+be pure: the gpu cannot reach the program's memory.
+
 ## alph/board/board
 
 a board: a node, its line to the machine at the other end, and an actor for each kind of work.

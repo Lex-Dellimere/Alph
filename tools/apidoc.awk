@@ -111,10 +111,10 @@ BEGIN { ndoc = 0; header_done = 0; in_const = 0 }
   next
 }
 
-/^(@naked )?export (fn|struct|effect) / {
+/^(@naked |@generate )?export (fn|struct|effect) / {
   if (in_const) { print "```"; print ""; in_const = 0 }
   name = $0
-  sub(/^(@naked )?export (fn|struct|effect) /, "", name)
+  sub(/^(@naked |@generate )?export (fn|struct|effect) /, "", name)
   sub(/[(<{ ;].*/, "", name)
   if (ndoc == 0) missing(name)
   print "### `" name "`"

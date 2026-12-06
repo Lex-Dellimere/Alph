@@ -318,7 +318,7 @@ fn main() -> int32 {
            "with a GPU every row is answered once and rightly ({seen()} of {ROW_COUNT}, " +
            "{g_twice} twice, {g_wrong} wrong)");
     expect(g_g.rows_by[ALPH_GPU] > 0 &&
-           g_g.rows_by[ALPH_GPU] + g_g.rows_by[ALPH_CPU] == ROW_COUNT - 32,
+           g_g.rows_by[ALPH_GPU] + g_g.rows_by[ALPH_CPU] == ROW_COUNT,
            "the GPU and the cores did them between them " +
            "({g_g.rows_by[ALPH_GPU]} and {g_g.rows_by[ALPH_CPU]})");
     expect(g_gpu_most > g_g.run && g_gpu_most <= 2048,
@@ -363,7 +363,8 @@ fn main() -> int32 {
     undone == 0 && g_answers == 128 && g_wrong == 0,
     "slow pieces are all answered rightly ({g_answers}, {g_wrong} wrong)"
   );
-  expect(g_gpu_asked > 0 && g_g.rows_by[ALPH_CPU] <= g_g.worked.by_way[ALPH_CPU] * g_g.run,
+  // rows_by counts the 32 pieces timed alone first as well, by_way only the jobs after them
+  expect(g_gpu_asked > 0 && g_g.rows_by[ALPH_CPU] <= g_g.worked.by_way[ALPH_CPU] * g_g.run + 32,
          "and a run the GPU failed is cut for the cores ({g_g.rows_by[ALPH_CPU]} pieces in " +
          "{g_g.worked.by_way[ALPH_CPU]} jobs of {g_g.run})");
   // runs into the program's array, for a GPU with room for 40 answers.

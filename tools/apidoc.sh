@@ -21,6 +21,7 @@ done
 MODULES=(
   src/machine/machine.mettle
   src/batch/batch.mettle
+  src/gpu/gpu.mettle
   src/board/board.mettle
   src/board/once.mettle
   src/board/asks.mettle
