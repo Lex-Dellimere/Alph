@@ -3420,11 +3420,13 @@ export struct AlphPeer {
   more_count: Word;
   ip: uint32;
   port: int64;
+  out: AlphWire;  // on an unsealed link, a socket aimed at it alone: fd -1 for none
   life: uint32;  // which run of that machine this is, 0 before it is heard
   alive: Word;
   told: Word;
   told_life: uint32;
   seen: Word;
+  heard_at: Word;  // when its latest datagram came, in ns
   gate: AlphGate;     // the rest is shared by senders and the link's thread
   sent: uint32;
   acked: uint32;
@@ -4668,6 +4670,7 @@ datagrams between machines: udp over ipv4.
 export struct AlphWire {
   fd: int64;
   parts: int64;  // 1 when the kernel cuts one send into datagrams (UDP GSO)
+  aimed: int64;  // 1 when every send goes to the one address it was aimed at
 }
 ```
 
@@ -4691,6 +4694,27 @@ Call it as `w->open(port, wait_ms)`, or `w.open(port, wait_ms)` on a value.
 
 listens on a port. recv gives up after wait_ms with nothing. false when
 the port cannot be had.
+
+### `AlphWire_open_to__ptr`
+
+```mettle
+export fn AlphWire_open_to__ptr(w: AlphWire*, ip: uint32, port: int64) -> bool
+```
+
+Call it as `w->open_to(ip, port)`, or `w.open_to(ip, port)` on a value.
+
+opens a socket on a port the kernel picks, for sending to ip and port alone: no route lookup for
+each datagram. false when it cannot.
+
+### `AlphWire_aim__ptr`
+
+```mettle
+export fn AlphWire_aim__ptr(w: AlphWire*, ip: uint32, port: int64) -> bool
+```
+
+Call it as `w->aim(ip, port)`, or `w.aim(ip, port)` on a value.
+
+aims a socket from open_to at ip and port instead. false, aimed as before, when it cannot.
 
 ### `AlphWire_open_shared__ptr`
 
@@ -4717,7 +4741,8 @@ export fn AlphWire_send__ptr(
 
 Call it as `w->send(ip, port, bytes, count)`, or `w.send(ip, port, bytes, count)` on a value.
 
-any thread may send. false when the datagram could not go out.
+any thread may send. an aimed wire sends where it is aimed. false when the datagram could not go
+out.
 
 ### `AlphWire_send_parts__ptr`
 
