@@ -1837,7 +1837,67 @@ fn alph_link_recv_now(
   return l->wire.recv_now(raw, 1200, ip, port);
 }
 
-// hears each message of a MANY as the packet it was.
+fn alph_link_unpack(k: AlphPacket*, one: AlphOne*, seq: uint32) {
+  k->seq = seq;
+  k->to_place = one->to_place;
+  k->to_gen = one->to_gen;
+  k->to_index = one->to_index;
+  k->src_place = one->src_place;
+  k->src_gen = one->src_gen;
+  k->src_index = one->src_index;
+  k->tag = one->tag;
+  k->arg = one->arg;
+  k->ref = one->ref;
+}
+
+// delivers under one hold of a node's gate the mail of a MANY from message at on that needs only a
+// put: the next numbers, sound, all for one core, with nothing parked. returns how many it took.
+fn alph_link_run(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, many: AlphMany*, at: Word) -> Word {
+  if (l->parked_count != 0) {
+    return 0;
+  }
+  var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
+  var to: Word[BUNDLE];
+  var m: AlphMsg[BUNDLE];
+  var core: Word = -1;
+  var n: Word = 0;
+  while (at + n < (Word)many->count && n < (Word)BUNDLE) {
+    var seq: uint32 = many->first + (uint32)(at + n);
+    alph_link_unpack(k, &ones[at + n], seq);
+    var c: Word = (Word)(int64)k->to_place - l->cores->first;
+    if (seq != p->got + 1 + (uint32)n || !alph_link_sound(l, p, k) ||
+        !alph_pid_fits(k->to_place, k->to_gen, k->to_index) ||
+        !alph_pid_fits(k->src_place, k->src_gen, k->src_index) || c < 0 ||
+        c >= l->cores->count || (core >= 0 && c != core)) {
+      break;
+    }
+    core = c;
+    to[n] = alph_pid_of(k->to_place, k->to_gen, k->to_index);
+    m[n] = { tag: (Word)k->tag, from: alph_pid_of(k->src_place, k->src_gen, k->src_index),
+      arg: (Word)k->arg, ref: (Word)k->ref };
+    n = n + 1;
+  }
+  if (n == 0) {
+    return 0;
+  }
+  var took: Word = l->cores->cores[core].node.put_run(&to[0], &m[0], n);
+  if (took == 0) {
+    return 0;
+  }
+  var was: int32 = p->gate.enter();
+  p->got = p->got + (uint32)took;
+  for i in 0..took {
+    alph_link_owe(p, true);
+  }
+  var owed: Word = p->owed;
+  p->gate.leave(was);
+  if (owed >= ACK_EVERY) {
+    alph_link_say(l, p);
+  }
+  return took;
+}
+
+// hears each message of a MANY as the packet it was, runs that need only a put at once.
 fn alph_link_many(l: AlphLink*, many: AlphMany*) {
   var k: AlphPacket;
   k.magic = MAGIC;
@@ -1853,19 +1913,14 @@ fn alph_link_many(l: AlphLink*, many: AlphMany*) {
     return;
   }
   var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
-  for i in 0..(Word)many->count {
-    var one: AlphOne* = &ones[i];
-    k.seq = many->first + (uint32)i;
-    k.to_place = one->to_place;
-    k.to_gen = one->to_gen;
-    k.to_index = one->to_index;
-    k.src_place = one->src_place;
-    k.src_gen = one->src_gen;
-    k.src_index = one->src_index;
-    k.tag = one->tag;
-    k.arg = one->arg;
-    k.ref = one->ref;
-    alph_link_mail(l, p, &k, MAIL_BYTES);
+  var i: Word = 0;
+  while (i < (Word)many->count) {
+    i = i + alph_link_run(l, p, &k, many, i);
+    if (i < (Word)many->count) {
+      alph_link_unpack(&k, &ones[i], many->first + (uint32)i);
+      alph_link_mail(l, p, &k, MAIL_BYTES);
+      i = i + 1;
+    }
     if (l->early > 0) {
       alph_link_drain(l, (Word)(int64)k.from_place);
     }

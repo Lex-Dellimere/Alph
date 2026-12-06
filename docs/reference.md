@@ -1172,6 +1172,17 @@ Call it as `n->put(to, m)`, or `n.put(to, m)` on a value.
 
 delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
 
+### `AlphNode_put_run__ptr`
+
+```mettle
+export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Word) -> Word
+```
+
+Call it as `n->put_run(to, m, count)`, or `n.put_run(to, m, count)` on a value.
+
+as put for count messages under one hold of the gate, m[i] for to[i]. returns how many it
+delivered, in order up to the first that is refused or for another node.
+
 ### `AlphNode_deliver__ptr`
 
 ```mettle

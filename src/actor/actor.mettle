@@ -320,6 +320,24 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return out;
 }
 
+// as put for count messages under one hold of the gate, m[i] for to[i]. returns how many it
+// delivered, in order up to the first that is refused or for another node.
+export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Word) -> Word {
+  var took: Word = 0;
+  var was: int32 = n->gate.enter();
+  while (took < count && (Word)(to[took] >> ALPH_PLACE_SHIFT) == n->place &&
+         n->deliver(to[took], &m[took]) == ALPH_OK) {
+    took = took + 1;
+  }
+  // a free actor waiting here may be taken by an idle core
+  var offer: bool = ALPH_LEND != 0 && took > 0 && n->lendable();
+  n->gate.leave(was);
+  if (offer) {
+    n->gate.offer();
+  }
+  return took;
+}
+
 // put for an actor here, by code already inside the node's gate. returns
 // ALPH_OK, ALPH_FULL or ALPH_GONE.
 export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
