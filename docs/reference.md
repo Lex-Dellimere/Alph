@@ -1506,6 +1506,7 @@ export struct AlphLetter {
   unused: int32;
   to: Word;
   msg: AlphMsg;
+  after: int64[2];  // a letter fills one 64-byte line
 }
 ```
 
