@@ -54,8 +54,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
     c->have = got;
     c->sent = 0;
   }
-  g_poll.forget(c->fd);
-  alph_close(c->fd);
+  g_poll.close(c->fd);
   a->cores()->stop();
   return ALPH_END;
 }
@@ -71,8 +70,7 @@ fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   g_conn.have = 0;
   g_conn.sent = 0;
   g_poll.want(conn, ALPH_READ, a->cores()->spawn_on(0, &echo, (rawptr)&g_conn), READY);
-  g_poll.forget(*fd);
-  alph_close(*fd);
+  g_poll.close(*fd);
   return ALPH_END;
 }
 
@@ -130,8 +128,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       c->have = 0;
     }
   }
-  g_poll.forget(c->fd);
-  alph_close(c->fd);
+  g_poll.close(c->fd);
   return ALPH_END;
 }
 

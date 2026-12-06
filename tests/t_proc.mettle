@@ -55,8 +55,7 @@ fn runner(a: AlphActor*, m: AlphMsg*) -> Word {
           g_poll.want(r->fds[i], ALPH_READ, a->pid, ENDED);
           return 0;
         }
-        g_poll.forget(r->fds[i]);
-        alph_close(r->fds[i]);
+        g_poll.close(r->fds[i]);
         r->back = r->back + 1;
       }
     }

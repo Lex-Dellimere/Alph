@@ -120,8 +120,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
       size = request(c);
     }
     if (got <= 0 || c->have == ROOM) {
-      poll->forget(c->fd);
-      alph_close(c->fd);
+      poll->close(c->fd);
       return ALPH_END;
     }
     if (got < room) {
@@ -150,8 +149,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
       alph_close(fd);
     }
   }
-  g_polls[0].forget(*listening);
-  alph_close(*listening);
+  g_polls[0].close(*listening);
   return ALPH_END;
 }
 
@@ -206,8 +204,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       c->have = 0;
     }
   }
-  poll->forget(c->fd);
-  alph_close(c->fd);
+  poll->close(c->fd);
   a->send(g_boss, DONE, 0);
   return ALPH_END;
 }

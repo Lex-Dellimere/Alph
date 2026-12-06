@@ -220,22 +220,23 @@ fn alph_poll_main(arg: cstring) -> uint32 {
 }
 
 // the node's nap (see the port's gate). how 1 waits in the kernel for a ready descriptor or a
-// rouse, 0 tells the actors what is ready, inside the gate, and 2 looks without waiting.
-fn alph_poll_nap(napper: rawptr, how: int32) {
+// rouse, 0 tells the actors what is ready, inside the gate, 2 looks without waiting when a busy
+// node asked to, and 3 looks for an idle one. true when something is ready.
+fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
   var p: AlphPoll* = (AlphPoll*)napper;
   if (p->epoll < 0) {
-    return;
+    return false;
   }
   if (how == 1) {
     p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, -1);
-    return;
+    return p->got > 0;
   }
-  if (how == 2) {
-    if (p->look != 0) {
+  if (how == 2 || how == 3) {
+    if ((how == 3 || p->look != 0) && p->got <= 0) {
       p->look = 0;
       p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 0);
     }
-    return;
+    return p->got > 0;
   }
   // a node with nothing to run is about to sleep here, which tells it as well:
   // only a busy one has to look.
@@ -249,6 +250,7 @@ fn alph_poll_nap(napper: rawptr, how: int32) {
     alph_poll_events(p, &p->events[0], n);
     p->gate.leave(was);
   }
+  return n > 0;
 }
 
 fn alph_poll_rouse(napper: rawptr) {
@@ -384,6 +386,8 @@ fn alph_poll_ask(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word, how: 
     return ALPH_FULL;
   }
   var e: AlphEar* = &p->ears[mine];
+  // a descriptor new to its ear is most likely new to epoll as well
+  var fresh: bool = e->fd != fd;
   if (e->fd != fd || e->to != to) {
     // another descriptor in the slot, or another actor asking: what was ready for
     // the last one is not theirs.
@@ -407,9 +411,15 @@ fn alph_poll_ask(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word, how: 
   // descriptor the slot has let go of is dropped.
   event.slot = (uint32)mine;
   event.turn = e->turn;
-  var done: int64 = syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_MOD, fd, (int64)&event);
-  if (done == ENOENT) {
+  var first: int64 = EPOLL_MOD;
+  if (fresh) {
+    first = EPOLL_ADD;
+  }
+  var done: int64 = syscall(ALPH_NR_EPOLL_CTL, p->epoll, first, fd, (int64)&event);
+  if (done == ENOENT && !fresh) {
     done = syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_ADD, fd, (int64)&event);
+  } else if (done == EEXIST && fresh) {
+    done = syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_MOD, fd, (int64)&event);
   }
   if (done < 0) {
     alph_poll_free(p, e);
@@ -430,6 +440,18 @@ export fn AlphPoll_forget__ptr(p: AlphPoll*, fd: int64) {
     alph_poll_free(p, &p->ears[mine]);
   }
   p->gate.leave(was);
+}
+
+// forgets fd and closes it with one system call, as the close ends epoll's watch. a copy made by
+// dup or fork stays watched until it closes too, and nothing is told of it.
+export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64) {
+  var was: int32 = p->gate.enter();
+  var mine: Word = alph_poll_find(p, fd);
+  if (mine >= 0) {
+    alph_poll_free(p, &p->ears[mine]);
+  }
+  p->gate.leave(was);
+  syscall(ALPH_NR_CLOSE, fd);
 }
 
 // no message is sent after this returns, and asking after it is refused.

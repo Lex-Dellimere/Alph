@@ -68,8 +68,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
     c->sent = 0;
   }
   // the other side closed, or the connection broke.
-  g_poll.forget(c->fd);
-  alph_close(c->fd);
+  g_poll.close(c->fd);
   atomic_inc_i32(&g_closed);
   return ALPH_END;
 }
@@ -160,8 +159,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       c->have = 0;
     }
   }
-  g_poll.forget(c->fd);
-  alph_close(c->fd);
+  g_poll.close(c->fd);
   if (atomic_inc_i32(&g_done) == (int32)CLIENTS) {
     a->cores()->stop();
   }

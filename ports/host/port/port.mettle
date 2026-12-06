@@ -64,8 +64,9 @@ export struct AlphGate {
   most: int32;
   slept: int64;
   // a node that waits on descriptors (src/poll) sleeps there: nap(napper, 1) sleeps outside the
-  // gate, nap(napper, 0) tells inside it, nap(napper, 2) looks outside it. rouse ends a nap.
-  nap: fn(rawptr, int32) -> void;
+  // gate, nap(napper, 0) tells inside it, 2 and 3 look outside it, 3 saying whether one is ready.
+  // rouse ends a nap.
+  nap: fn(rawptr, int32) -> bool;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
   // borrow(lender, true) runs another core's waiting free actor here, false only says whether
@@ -275,6 +276,10 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
     if (looks == 8) {
       looks = 0;
       if (alph_gate_lending(g) && g->borrow(g->lender, false)) {
+        return;
+      }
+      // a ready descriptor changes no state here: without a look it would wait out the spin
+      if (g->nap != 0 && g->nap(g->napper, 3)) {
         return;
       }
       now = alph_sys_stamp();

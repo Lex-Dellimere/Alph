@@ -4094,6 +4094,17 @@ Call it as `p->forget(fd)`, or `p.forget(fd)` on a value.
 
 stops asking about a descriptor. do this before closing it.
 
+### `AlphPoll_close__ptr`
+
+```mettle
+export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64)
+```
+
+Call it as `p->close(fd)`, or `p.close(fd)` on a value.
+
+forgets fd and closes it with one system call, as the close ends epoll's watch. a copy made by
+dup or fork stays watched until it closes too, and nothing is told of it.
+
 ### `AlphPoll_stop__ptr`
 
 ```mettle

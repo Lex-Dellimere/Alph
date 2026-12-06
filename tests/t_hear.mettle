@@ -80,8 +80,7 @@ fn serve(fd: int64) {
     }
     e->held = got;
   }
-  g_poll.forget(fd);
-  alph_close(fd);
+  g_poll.close(fd);
 }
 
 fn server(a: AlphActor*, m: AlphMsg*) -> Word {
