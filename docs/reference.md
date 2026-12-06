@@ -3518,6 +3518,14 @@ export struct AlphLink {
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;
   kept: Word;
+  beat_at: Word;  // in ms
+  chase_at: Word;
+  // with start_on: the node that runs the link, what wakes it and when it last looked while busy.
+  // turning is 1 while it runs a pass.
+  on: AlphNode*;
+  rouser: int64;
+  peeked: Word;
+  turning: int32;
 }
 ```
 
@@ -3778,8 +3786,19 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word
 
 Call it as `l->start(port)`, or `l.start(port)` on a value.
 
-listens on a port and starts telling the peers this machine is alive. add the
-peers first. returns ALPH_GONE when the port cannot be had.
+listens on a port and starts telling the peers this machine is alive. add the peers first.
+returns ALPH_GONE when the port cannot be had, or the link ran on a core and is not closed.
+
+### `AlphLink_start_on__ptr`
+
+```mettle
+export fn AlphLink_start_on__ptr(l: AlphLink*, port: int64, core: Word) -> Word
+```
+
+Call it as `l->start_on(port, core)`, or `l.start_on(port, core)` on a value.
+
+as start, but core runs the link between its actors, with no thread of its own. call it before
+the cores run. ALPH_GONE: the port is taken, the link runs, or the core has a poll of its own.
 
 ### `AlphLink_first_of__ptr`
 

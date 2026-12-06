@@ -304,11 +304,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   if (g->nap != 0) {
     g->nap(g->napper, 1);
     // a descriptor may have ended the nap, with no wake to say so.
-    g->enter();
-    if (g->state == ASLEEP) {
-      g->state = AWAKE;
-    }
-    alph_unlock(g);
+    g->rise();
   } else {
     syscall(ALPH_NR_FUTEX, (int64)&g->wakes, FUTEX_WAIT, (int64)seen, 0);
   }
@@ -321,6 +317,15 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   } else if (slept > LONG_NS && g->spins > LEAST_SPINS) {
     g->spins = g->spins / 2;
   }
+}
+
+// a napping node's own thread is up: a wake from here needs no rouse. called outside the gate.
+export fn AlphGate_rise__ptr(g: AlphGate*) {
+  g->enter();
+  if (g->state == ASLEEP) {
+    g->state = AWAKE;
+  }
+  alph_unlock(g);
 }
 
 // called inside the gate.

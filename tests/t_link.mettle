@@ -189,7 +189,8 @@ fn start_b(port_a: int64, port_b: int64) {
   // a core of its own: when it is stuck the ponger still runs
   g_slow = g_b.spawn_on(0, &slow, 0);
   g_tally = g_b.spawn_on(0, &tally, 0);
-  expect(g_b_link.start(port_b) == ALPH_OK, "machine B listens");
+  // machine b runs its link on the ponger's core
+  expect(g_b_link.start_on(port_b, 1) == ALPH_OK, "machine B listens");
   g_b_thread = CreateThread(0, 0, &b_main, 0, 0, 0);
 }
 

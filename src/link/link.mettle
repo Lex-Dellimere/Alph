@@ -70,6 +70,12 @@ const AGAIN_LEAST_NS: Word = 2000000;
 const AGAIN_MOST_NS: Word = 1000000000;
 // how long the link's thread waits in the kernel for a datagram, at most.
 const WIRE_MS: Word = 10;
+// on a core (start_on): the most datagrams a pass takes, and how often a busy core looks.
+const PASS_MOST: Word = 16;
+const PEEK_NS: Word = 20000;
+const POLLIN: int32 = 1;
+const EFD_NONBLOCK: int64 = 2048;
+const EFD_CLOEXEC: int64 = 524288;
 // messages taken before an ack goes at once: half the window, so the sender goes on with the
 // other half while it travels. fewer are acked when no datagram waits to be read.
 const ACK_EVERY: Word = 32;
@@ -300,6 +306,14 @@ export struct AlphLink {
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;
   kept: Word;
+  beat_at: Word;  // in ms
+  chase_at: Word;
+  // with start_on: the node that runs the link, what wakes it and when it last looked while busy.
+  // turning is 1 while it runs a pass.
+  on: AlphNode*;
+  rouser: int64;
+  peeked: Word;
+  turning: int32;
 }
 
 fn alph_link_ns() -> Word {
@@ -1722,24 +1736,133 @@ fn alph_link_heard_of(l: AlphLink*, first: Word, count: Word, ip: uint32, port: 
   }
 }
 
+// the next datagram if one is here already, into whole or, on a sealed link, raw. 0 for none.
+fn alph_link_recv_now(
+  l: AlphLink*,
+  whole: uint8*,
+  raw: uint8*,
+  ip: uint32*,
+  port: int64*
+) -> int64 {
+  if (l->open == 0) {
+    return l->wire.recv_now(whole, ALPH_DATAGRAM, ip, port);
+  }
+  return l->wire.recv_now(raw, 1200, ip, port);
+}
+
+// opens a datagram got bytes long on a sealed link, from raw into whole, and hears each message.
+fn alph_link_take_in(
+  l: AlphLink*,
+  whole: uint8*,
+  raw: uint8*,
+  got: int64,
+  ip: uint32,
+  port: int64
+) {
+  var k: AlphPacket* = (AlphPacket*)whole;
+  var born: Word = 0;
+  var count: Word = 0;
+  if (l->open != 0) {
+    var place: uint32 = 0;
+    l->from_ip = ip;
+    l->from_port = port;
+    got = l->open(l->sealer, whole, raw, got, &place, &born, &count);
+    // the sender named outside the seal must be the one named inside.
+    if (got != -1 &&
+        (got < BEAT_BYTES || place != k->from_place ||
+         (uint32)(born & 4294967295) != k->from_life)) {
+      l->refused = l->refused + 1;
+      got = -1;
+    }
+  }
+  if (got <= 0 || l->deaf != 0) {
+    if (l->unsent != 0) {
+      l->flush();
+    }
+    return;
+  }
+  // a datagram is one message, or several without bytes, all from one run of one machine to
+  // this run of ours. on a sealed link a replayed one is dropped whole.
+  var at: int64 = 0;
+  if (l->open != 0 && !alph_link_new(l, k, got, born, count)) {
+    at = got;
+  } else if (l->open != 0) {
+    l->moved((Word)(int64)k->from_place, ip, port);
+  }
+  while (at + BEAT_BYTES <= got) {
+    var one: AlphPacket* = (AlphPacket*)(whole + at);
+    var size: int64 = got - at;
+    if (at != 0 &&
+        (one->from_place != k->from_place || one->from_life != k->from_life ||
+         one->to_life != k->to_life)) {
+      break;
+    }
+    if (size > MAIL_BYTES && one->magic == MAGIC &&
+        (one->kind == MAIL || one->kind == LONG || one->kind == VOID)) {
+      size = MAIL_BYTES;
+    }
+    alph_link_heard(l, one, size);
+    if (l->early > 0) {
+      alph_link_drain(l, (Word)(int64)one->from_place);
+    }
+    at = at + size;
+  }
+  if (l->unsent != 0 && (Word)(alph_link_ns() - l->unsent_at) > 1000000) {
+    l->flush();
+  }
+}
+
+// sends again what waits for each peer whose hurry has come. returns the soonest of next and the
+// hurries still to come, 0 for none.
+fn alph_link_late(l: AlphLink*, now_ns: Word, next: Word) -> Word {
+  for i in 0..l->count {
+    var late: AlphPeer* = &l->peers[i];
+    var was: int32 = late->gate.enter();
+    if (late->hurry != 0 && now_ns >= late->hurry) {
+      late->hurry = 0;
+      if (late->alive != 0 && late->sent != late->acked) {
+        alph_link_again(l, late);
+      }
+    } else if (late->hurry != 0 && (next == 0 || late->hurry < next)) {
+      next = late->hurry;
+    }
+    late->gate.leave(was);
+  }
+  return next;
+}
+
+// chases what waits for an ack every 5 ms, or at once after an idle wait, beats every BEAT_MS and
+// says and hears beacons.
+fn alph_link_timers(l: AlphLink*, idle: bool) {
+  var now: Word = alph_now();
+  if (idle || (Word)(now - l->chase_at) >= alph_ms(5)) {
+    l->chase_at = now;
+    for i in 0..l->count {
+      alph_link_chase(l, &l->peers[i]);
+    }
+  }
+  if ((Word)(now - l->beat_at) >= alph_ms(BEAT_MS)) {
+    l->beat_at = now;
+    alph_link_beat(l);
+  }
+  if (l->beacon_port != 0) {
+    alph_link_beacons(l);
+  }
+}
+
 fn alph_link_main(arg: cstring) -> uint32 {
   var l: AlphLink* = (AlphLink*)arg;
   // 1,104 bytes, where a packet's words fall on their boundaries.
   var room: int64[138];
   var whole: uint8* = (uint8*)&room[0];
   var raw: uint8[1200];
-  var k: AlphPacket* = (AlphPacket*)&room[0];
   var ip: uint32 = 0;
   var port: int64 = 0;
-  var beat: Word = alph_now() - alph_ms(BEAT_MS);
-  var chase: Word = alph_now();
   var warm: Word = 0;  // when the last datagram came, in ns
   var warm_for: Word = WARM_NS;
   var empty: Word = 0;
   while (l->stopping == 0) {
     var got: int64 = 0;
-    var count: Word = 0;
-    var born: Word = 0;
     var slept: bool = false;
     if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
       alph_link_unpark(l);
@@ -1753,11 +1876,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
       }
     }
     if (hurry != 0) {
-      if (l->open == 0) {
-        got = l->wire.recv_now(whole, ALPH_DATAGRAM, &ip, &port);
-      } else {
-        got = l->wire.recv_now(&raw[0], 1200, &ip, &port);
-      }
+      got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
       if (got == 0) {
         alph_link_burst(l);
         var now_ns: Word = alph_link_ns();
@@ -1768,19 +1887,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
         if (l->parked_try > now_ns && (next == 0 || l->parked_try < next)) {
           next = l->parked_try;
         }
-        for i in 0..l->count {
-          var late: AlphPeer* = &l->peers[i];
-          var was: int32 = late->gate.enter();
-          if (late->hurry != 0 && now_ns >= late->hurry) {
-            late->hurry = 0;
-            if (late->alive != 0 && late->sent != late->acked) {
-              alph_link_again(l, late);
-            }
-          } else if (late->hurry != 0 && (next == 0 || late->hurry < next)) {
-            next = late->hurry;
-          }
-          late->gate.leave(was);
-        }
+        next = alph_link_late(l, now_ns, next);
         if (next != 0) {
           var wait: Word = next - now_ns;
           if (wait > HURRY_MOST) {
@@ -1788,18 +1895,12 @@ fn alph_link_main(arg: cstring) -> uint32 {
           }
           l->wire.wait((int64)wait);
         }
-        count = -1;
       }
     } else if ((Word)(alph_link_ns() - warm) < warm_for) {
       // a datagram came a moment ago and the next often follows at once:
       // looking costs less than sleeping and being woken.
-      if (l->open == 0) {
-        got = l->wire.recv_now(whole, ALPH_DATAGRAM, &ip, &port);
-      } else {
-        got = l->wire.recv_now(&raw[0], 1200, &ip, &port);
-      }
+      got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
       if (got == 0) {
-        count = -1;
         alph_link_burst(l);
         // a core thread that shares this cpu gets it every few microseconds
         empty = empty + 1;
@@ -1816,10 +1917,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
       if (soon && due > now_ns) {
         l->wire.wait((int64)(due - now_ns));
       }
-      if (soon && l->open == 0) {
-        got = l->wire.recv_now(whole, ALPH_DATAGRAM, &ip, &port);
-      } else if (soon) {
-        got = l->wire.recv_now(&raw[0], 1200, &ip, &port);
+      if (soon) {
+        got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
       } else if (l->open == 0) {
         got = l->wire.recv(whole, ALPH_DATAGRAM, &ip, &port);
       } else {
@@ -1835,73 +1934,133 @@ fn alph_link_main(arg: cstring) -> uint32 {
         warm_for = warm_for / 2;
       }
       warm = now;
-    }
-    if (l->open != 0) {
-      if (got > 0) {
-        var place: uint32 = 0;
-        l->from_ip = ip;
-        l->from_port = port;
-        got = l->open(l->sealer, whole, &raw[0], got, &place, &born, &count);
-        // the sender named outside the seal must be the one named inside.
-        if (got == -1) {
-          got = 0;
-          count = -1;
-        } else if (got < BEAT_BYTES || place != k->from_place ||
-                   (uint32)(born & 4294967295) != k->from_life) {
-          l->refused = l->refused + 1;
-          got = 0;
-          count = -1;
-        }
-      }
-    }
-    if (got > 0 && l->deaf == 0) {
-      // a datagram is one message, or several without bytes, all from one run of one machine to
-      // this run of ours. on a sealed link a replayed one is dropped whole.
-      var at: int64 = 0;
-      if (l->open != 0 && !alph_link_new(l, k, got, born, count)) {
-        at = got;
-      } else if (l->open != 0) {
-        l->moved((Word)(int64)k->from_place, ip, port);
-      }
-      while (at + BEAT_BYTES <= got) {
-        var one: AlphPacket* = (AlphPacket*)(whole + at);
-        var size: int64 = got - at;
-        if (at != 0 &&
-            (one->from_place != k->from_place || one->from_life != k->from_life ||
-             one->to_life != k->to_life)) {
-          break;
-        }
-        if (size > MAIL_BYTES && one->magic == MAGIC &&
-            (one->kind == MAIL || one->kind == LONG || one->kind == VOID)) {
-          size = MAIL_BYTES;
-        }
-        alph_link_heard(l, one, size);
-        if (l->early > 0) {
-          alph_link_drain(l, (Word)(int64)one->from_place);
-        }
-        at = at + size;
-      }
-      if (l->unsent != 0 && (Word)(alph_link_ns() - l->unsent_at) > 1000000) {
-        l->flush();
-      }
+      alph_link_take_in(l, whole, &raw[0], got, ip, port);
     } else if (l->unsent != 0) {
       l->flush();
     }
-    if ((got == 0 && count == 0) || (Word)(alph_now() - chase) >= alph_ms(5)) {
-      chase = alph_now();
-      for i in 0..l->count {
-        alph_link_chase(l, &l->peers[i]);
-      }
-    }
-    if ((Word)(alph_now() - beat) >= alph_ms(BEAT_MS)) {
-      beat = alph_now();
-      alph_link_beat(l);
-    }
-    if (l->beacon_port != 0) {
-      alph_link_beacons(l);
-    }
+    alph_link_timers(l, slept && got == 0);
   }
   return 0;
+}
+
+// one pass of a link that a core runs: the datagrams here, what is late and the timers, with no
+// wait. stop waits for turning to clear, so no pass runs once it returns.
+fn alph_link_round(l: AlphLink*) {
+  var room: int64[138];
+  var raw: uint8[1200];
+  var ip: uint32 = 0;
+  var port: int64 = 0;
+  alph_sys_publish(&l->turning, 1);
+  if (alph_sys_seen(&l->stopping) != 0) {
+    alph_sys_publish(&l->turning, 0);
+    return;
+  }
+  if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
+    alph_link_unpark(l);
+  }
+  var heard: Word = 0;
+  var got: int64 = alph_link_recv_now(l, (uint8*)&room[0], &raw[0], &ip, &port);
+  while (got > 0) {
+    alph_link_take_in(l, (uint8*)&room[0], &raw[0], got, ip, port);
+    heard = heard + 1;
+    got = 0;
+    if (heard < PASS_MOST) {
+      got = alph_link_recv_now(l, (uint8*)&room[0], &raw[0], &ip, &port);
+    }
+  }
+  if (heard == 0 && l->unsent != 0) {
+    l->flush();
+  }
+  alph_link_burst(l);
+  var now: Word = alph_link_ns();
+  alph_link_late(l, now, 0);
+  // a send again that is due is chased now: the nap would not wait for it
+  var due: Word = alph_link_due(l);
+  alph_link_timers(l, due != 0 && due <= now);
+  alph_sys_publish(&l->turning, 0);
+}
+
+// when a core that runs the link has work next, in ns: an ack or a send again, a hurry, the parked.
+fn alph_link_next(l: AlphLink*) -> Word {
+  var next: Word = alph_link_due(l);
+  if (l->parked_try != 0 && (next == 0 || l->parked_try < next)) {
+    next = l->parked_try;
+  }
+  for i in 0..l->count {
+    var hurry: Word = l->peers[i].hurry;
+    if (hurry != 0 && (next == 0 || hurry < next)) {
+      next = hurry;
+    }
+  }
+  return next;
+}
+
+// sleeps until a datagram or a rouse comes or the link has work, at most WIRE_MS, as the link's
+// thread would. a stopped link leaves the port alone.
+fn alph_link_doze(l: AlphLink*) {
+  // the kernel's pollfds: the descriptor, then what is asked and what is so
+  var fds: int32[4];
+  var most: int64[2];
+  var wait: Word = WIRE_MS * 1000000;
+  var now: Word = alph_link_ns();
+  var next: Word = alph_link_next(l);
+  if (next != 0 && next - now < wait) {
+    wait = if (next > now) next - now else 0;
+  }
+  most[0] = wait / 1000000000;
+  most[1] = wait % 1000000000;
+  fds[0] = (int32)l->rouser;
+  fds[1] = POLLIN;
+  fds[2] = (int32)l->wire.fd;
+  fds[3] = POLLIN;
+  if (alph_sys_seen(&l->stopping) != 0) {
+    syscall(ALPH_NR_PPOLL, (int64)&fds[0], 1, 0, 0, 0);
+  } else {
+    syscall(ALPH_NR_PPOLL, (int64)&fds[0], 2, (int64)&most[0], 0, 0);
+  }
+  if ((fds[1] >> 16) != 0) {
+    var drained: int64 = 0;
+    syscall(ALPH_NR_READ, l->rouser, (int64)&drained, 8);
+  }
+}
+
+// the nap of a node that runs the link (see the port's gate): 1 sleeps on the port, then all but 0
+// run a pass, a busy node's 2 at most each PEEK_NS.
+fn alph_link_nap(napper: rawptr, how: int32) -> bool {
+  var l: AlphLink* = (AlphLink*)napper;
+  if (how == 0) {
+    return false;
+  }
+  if (how == 2) {
+    var now: Word = alph_link_ns();
+    if (now - l->peeked < PEEK_NS) {
+      return false;
+    }
+    l->peeked = now;
+  }
+  if (how == 1) {
+    alph_link_doze(l);
+    // mail the pass hands this node needs no rouse
+    l->on->gate.rise();
+  }
+  alph_link_round(l);
+  return false;
+}
+
+// the core that ran the link sleeps as any other from here. only while the cores are stopped.
+fn alph_link_off(l: AlphLink*) {
+  if (l->on != 0) {
+    l->on->gate.nap = 0;
+    l->on->gate.rouse = 0;
+    l->on->gate.napper = 0;
+    l->on = 0;
+  }
+}
+
+fn alph_link_rouse(napper: rawptr) {
+  var l: AlphLink* = (AlphLink*)napper;
+  var one: int64 = 1;
+  syscall(ALPH_NR_WRITE, l->rouser, (int64)&one, 8);
 }
 
 // a machine whose datagram opened under its key sent it from ip and port: what
@@ -1995,6 +2154,12 @@ export fn AlphLink_init__ptr(
   l->parked_count = 0;
   l->parked_try = 0;
   l->parked_wait = HURRY_NS;
+  l->beat_at = 0;
+  l->chase_at = 0;
+  l->on = 0;
+  l->rouser = -1;
+  l->peeked = 0;
+  l->turning = 0;
   cores->join(first, &alph_link_far, (rawptr)l);
 }
 
@@ -2250,9 +2415,7 @@ export fn AlphLink_on_room__ptr(l: AlphLink*, pid: Word) {
   l->roomer = pid;
 }
 
-// listens on a port and starts telling the peers this machine is alive. add the
-// peers first. returns ALPH_GONE when the port cannot be had.
-export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
+fn alph_link_open(l: AlphLink*, port: int64) -> Word {
   if (l->port != port) {
     if (l->port != 0) {
       l->wire.close();
@@ -2270,6 +2433,8 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
   }
   l->life = (uint32)(l->born & 4294967295);
   l->stopping = 0;
+  l->beat_at = alph_now() - alph_ms(BEAT_MS);
+  l->chase_at = alph_now();
   for i in 0..l->cores->count {
     var g: AlphGate* = &l->cores->cores[i].node.gate;
     l->cores->cores[i].node.held = &l->unsent;
@@ -2278,8 +2443,49 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
     g->unsent_at = &l->unsent_at;
     g->send = &alph_link_pass;
   }
-  l->thread = alph_thread(&alph_link_main, (cstring)l);
   return ALPH_OK;
+}
+
+// listens on a port and starts telling the peers this machine is alive. add the peers first.
+// returns ALPH_GONE when the port cannot be had, or the link ran on a core and is not closed.
+export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
+  if (l->on != 0) {
+    return ALPH_GONE;
+  }
+  var out: Word = alph_link_open(l, port);
+  if (out == ALPH_OK) {
+    l->thread = alph_thread(&alph_link_main, (cstring)l);
+  }
+  return out;
+}
+
+// as start, but core runs the link between its actors, with no thread of its own. call it before
+// the cores run. ALPH_GONE: the port is taken, the link runs, or the core has a poll of its own.
+export fn AlphLink_start_on__ptr(l: AlphLink*, port: int64, core: Word) -> Word {
+  if (core < 0 || core >= l->cores->count || l->thread != 0 || (l->on != 0 && l->stopping == 0)) {
+    return ALPH_GONE;
+  }
+  var g: AlphGate* = &l->cores->cores[core].node.gate;
+  if (g->nap != 0 && g->napper != (rawptr)l) {
+    return ALPH_GONE;
+  }
+  alph_link_off(l);
+  if (l->rouser < 0) {
+    l->rouser = syscall(ALPH_NR_EVENTFD2, 0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (l->rouser < 0) {
+      l->rouser = -1;
+      return ALPH_GONE;
+    }
+  }
+  var out: Word = alph_link_open(l, port);
+  if (out == ALPH_OK) {
+    l->on = &l->cores->cores[core].node;
+    l->peeked = 0;
+    g->napper = (rawptr)l;
+    g->rouse = &alph_link_rouse;
+    g->nap = &alph_link_nap;
+  }
+  return out;
 }
 
 // the first place of the machine a place is on, this machine included, or -1
@@ -2322,17 +2528,24 @@ export fn AlphLink_reaches__ptr(l: AlphLink*, place: Word) -> bool {
 // goes quiet: peers see this machine down half a second later. the port stays
 // open, as an actor may be mid-send. start uses it again, close gives it up.
 export fn AlphLink_stop__ptr(l: AlphLink*) {
-  if (l->thread == 0) {
+  if (l->thread == 0 && (l->on == 0 || l->stopping != 0)) {
     return;
   }
   l->flush();
   for i in 0..l->count {
     l->peers[i].alive = 0;
   }
-  l->stopping = 1;
-  thread_join_infinite(l->thread);
-  thread_close(l->thread);
-  l->thread = 0;
+  if (l->on != 0) {
+    alph_sys_publish(&l->stopping, 1);
+    while (alph_sys_seen(&l->turning) != 0) {
+      alph_sys_relax();
+    }
+  } else {
+    l->stopping = 1;
+    thread_join_infinite(l->thread);
+    thread_close(l->thread);
+    l->thread = 0;
+  }
   for i in 0..l->parked_count {
     alph_link_unbytes(l, &l->parked[i]);
   }
@@ -2347,6 +2560,11 @@ export fn AlphLink_stop__ptr(l: AlphLink*) {
 
 // gives the port up. call it only after stop, with the cores stopped too.
 export fn AlphLink_close__ptr(l: AlphLink*) {
+  alph_link_off(l);
+  if (l->rouser >= 0) {
+    syscall(ALPH_NR_CLOSE, l->rouser);
+    l->rouser = -1;
+  }
   if (l->port != 0) {
     l->wire.close();
     l->port = 0;

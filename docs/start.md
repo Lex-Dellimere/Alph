@@ -308,6 +308,7 @@ fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
 after this, spawn your actors and call `link.start(port)`.
 
 - call `link.init` before the first spawn. the door must be the first actor spawned, after the link, names and lives are set up and before the link starts.
+- `link.start_on(port, core)` runs the link on one of the cores, with no thread of its own. that core sleeps on the port, so a message from another machine for an actor there wakes one thread, and a busy core looks at the port every 20 µs. a handler that runs long on that core holds the link up: acks wait, and other machines send again. call it before the cores run, on a core with no poll of its own. after `start_on`, `close` before `start`.
 - `link.watch(pid)` names the actor sent `ALPH_UP` and `ALPH_DOWN` with the machine's first place in `arg`. set it before `start`.
 - `link.on_room(pid)` names the actor sent `ALPH_ROOM` once a refused send would go: with a machine's first place in `arg` when that machine has room again after a send to it found too much waiting, and with -1 when parcels are free again after a send found none. the door sets it and keeps its answers until then.
 - messages between two machines that are both up arrive once and in order. a send to a machine that is down returns `ALPH_GONE`, and `ALPH_FULL` when too many messages wait for it.
