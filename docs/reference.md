@@ -1516,23 +1516,24 @@ round, so the receiver learns a letter is new from the letter alone.
 
 ```mettle
 export struct AlphLane {
+  before: int64[8];
   mail: AlphLetter*;
   room: int32;
-  unused: int32;
-  fixed: int64[6];
   tail: int32;
   head_seen: int32;
   lap: int32;
-  sender: int32[13];
+  between: int64[8];
+  box: AlphLetter*;
+  box_room: int32;
   head: int32;
   lap_taken: int32;
   start: int32;  // in a core's lane to itself: the lane its next gather takes first
-  receiver: int32[13];
+  after: int64[2];
 }
 ```
 
-three 64-byte parts: set once, written by the sender, written by the receiver. a lane from a
-core to itself carries nothing: its tail says that core sleeps, so a sender wakes it.
+the sender's words and the receiver's lie 64 bytes apart, and from the next lane's, wherever
+the array starts. a core's lane to itself carries none: its tail says the core sleeps.
 
 ### `AlphCores_lanes__ptr`
 

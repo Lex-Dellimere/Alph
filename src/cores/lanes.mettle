@@ -14,21 +14,22 @@ export struct AlphLetter {
   msg: AlphMsg;
 }
 
-// three 64-byte parts: set once, written by the sender, written by the receiver. a lane from a
-// core to itself carries nothing: its tail says that core sleeps, so a sender wakes it.
+// the sender's words and the receiver's lie 64 bytes apart, and from the next lane's, wherever
+// the array starts. a core's lane to itself carries none: its tail says the core sleeps.
 export struct AlphLane {
+  before: int64[8];
   mail: AlphLetter*;
   room: int32;
-  unused: int32;
-  fixed: int64[6];
   tail: int32;
   head_seen: int32;
   lap: int32;
-  sender: int32[13];
+  between: int64[8];
+  box: AlphLetter*;
+  box_room: int32;
   head: int32;
   lap_taken: int32;
   start: int32;  // in a core's lane to itself: the lane its next gather takes first
-  receiver: int32[13];
+  after: int64[2];
 }
 
 // a read the compiler must make each time: another core writes the value.
@@ -80,14 +81,14 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var head: int32 = l->head;
   var lap: int32 = l->lap_taken;
-  while (alph_sys_seen(&l->mail[head].lap) == lap) {
-    var w: volatile Word* = (volatile Word*)&l->mail[head];
+  while (alph_sys_seen(&l->box[head].lap) == lap) {
+    var w: volatile Word* = (volatile Word*)&l->box[head];
     var m: AlphMsg = { tag: (Word)w[2], from: (Word)w[3], arg: (Word)w[4], ref: (Word)w[5] };
     if (n->deliver((Word)w[1], &m) == ALPH_FULL) {
       break;
     }
     head = head + 1;
-    if (head == l->room) {
+    if (head == l->box_room) {
       head = 0;
       lap = 3 - lap;
     }
@@ -134,7 +135,7 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   var found: bool = false;
   for i in 0..c->count {
     var l: AlphLane* = alph_lane(c, (Word)i, core);
-    if ((Word)i != core && alph_look(&l->mail[l->head].lap) == l->lap_taken) {
+    if ((Word)i != core && alph_look(&l->box[l->head].lap) == l->lap_taken) {
       found = true;
     }
   }
@@ -156,6 +157,8 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
     lanes[i].start = 0;
     lanes[i].room = (int32)room;
     lanes[i].mail = &mail[(Word)i * room];
+    lanes[i].box_room = (int32)room;
+    lanes[i].box = lanes[i].mail;
   }
   for i in 0..c->count * c->count * room {
     mail[i].lap = 0;
