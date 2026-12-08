@@ -1,0 +1,293 @@
+// a link fed random, cut and altered datagrams from a machine it lists keeps talking to another.
+
+import "std/io";
+import "std/thread";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+import "alph/seal/seal";
+import "port/sys";
+
+const PING: Word = 1;
+const PONG: Word = 2;
+const GO: Word = 3;
+const ROUNDS: Word = 300;
+const SENDS: Word = 20000;
+
+// the wire format, as t_link writes it out.
+struct Forged {
+  magic: uint32;
+  kind: uint32;
+  from_place: uint32;
+  from_life: uint32;
+  to_life: uint32;
+  ack: uint32;
+  seq: uint32;
+  to_place: uint32;
+  to_gen: uint32;
+  to_index: uint32;
+  src_place: uint32;
+  src_gen: uint32;
+  src_index: uint32;
+  unused: uint32;
+  tag: int64;
+  arg: int64;
+  ref: int64;
+}
+
+// a machine of two places: A at 0, C at 4. the phantom at 2 is listed by A and never runs.
+struct Machine {
+  cores: AlphCores;
+  core: AlphCore[2];
+  actors: AlphActor[4];
+  mail: AlphMsg[32];
+  link: AlphLink;
+  peers: AlphPeer[2];
+  seal: AlphSeal;
+}
+
+var g_a: Machine;
+var g_c: Machine;
+var g_phantom: Machine;
+var g_c_thread: int64 = 0;
+var g_ponger: Word = 0;
+var g_port_a: int64 = 0;
+var g_sealed: bool = false;
+var g_rand: uint64 = 88172645463325252;
+var g_sent: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn next() -> uint64 {
+  g_rand = g_rand ^ (g_rand << 13);
+  g_rand = g_rand ^ (g_rand >> 7);
+  g_rand = g_rand ^ (g_rand << 17);
+  return g_rand;
+}
+
+fn below(n: Word) -> Word {
+  return (Word)(next() % (uint64)n);
+}
+
+fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == PING) {
+    a->reply(m, PONG, m->arg + 1);
+  }
+  return 0;
+}
+
+struct Driver {
+  want: Word;
+  rounds: Word;
+  ref: Word;
+  other: Word;  // mail that was neither a GO nor the pong asked for
+}
+
+fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
+  var d: Driver* = (Driver*)a->state;
+  if (m->tag == GO) {
+    d->ref = a->ask(g_ponger, PING, d->rounds);
+    return 0;
+  }
+  if (m->tag != PONG || m->ref != d->ref || m->from != g_ponger) {
+    d->other = d->other + 1;
+    return 0;
+  }
+  d->rounds = m->arg;
+  if (d->rounds >= d->want) {
+    a->cores()->stop();
+    return 0;
+  }
+  d->ref = a->ask(g_ponger, PING, d->rounds);
+  return 0;
+}
+
+fn c_main(arg: cstring) -> uint32 {
+  g_c.cores.run();
+  return 0;
+}
+
+// a header as the phantom's link would write it, its fields near the right values or anything.
+fn shaped(f: Forged*, life: uint32) -> int64 {
+  f->magic = 1095520328;
+  f->kind = (uint32)below(11);
+  f->from_place = if (below(8) == 0) (uint32)below(64) else 2;
+  f->from_life = if (below(4) == 0) (uint32)next() else life;
+  f->to_life = if (below(4) == 0) (uint32)next() else g_a.link.life;
+  f->ack = (uint32)below(70);
+  f->seq = if (below(2) == 0) (uint32)below(70) else (uint32)next();
+  f->to_place = if (below(2) == 0) 1 else (uint32)(6 + below(50));
+  f->to_gen = (uint32)below(4);
+  f->to_index = (uint32)below(8);
+  f->src_place = (uint32)below(8);
+  f->src_gen = (uint32)below(4);
+  f->src_index = (uint32)below(8);
+  f->unused = (uint32)below(1070);
+  f->tag = (int64)next();
+  f->arg = (int64)next();
+  f->ref = (int64)next();
+  var sizes: int64[6];
+  sizes[0] = 24;
+  sizes[1] = 40;
+  sizes[2] = 56;
+  sizes[3] = 80;
+  sizes[4] = 80 + (int64)f->unused;
+  sizes[5] = (int64)below(1150);
+  return sizes[below(6)];
+}
+
+// a datagram from the phantom: random bytes, a header, a header of many, or the last one changed.
+fn fuzz_one(bytes: uint8*, last: int64, life: uint32) -> int64 {
+  var how: Word = below(4);
+  var count: int64 = last;
+  if (how == 0 || last == 0) {
+    count = (int64)below(1150);
+    for i in 0..count {
+      bytes[i] = (uint8)next();
+    }
+    return count;
+  }
+  if (how == 1 || how == 2) {
+    for i in 0..1150 {
+      bytes[i] = (uint8)next();
+    }
+    count = shaped((Forged*)bytes, life);
+    if (how == 2) {
+      var f: Forged* = (Forged*)bytes;
+      f->kind = 9;
+      count = 32 + (int64)below(1118);
+    }
+    return count;
+  }
+  var flips: Word = 1 + below(4);
+  for i in 0..flips {
+    var at: Word = below((Word)count + 1);
+    if (at < (Word)count) {
+      bytes[at] = (uint8)next();
+    }
+  }
+  return count;
+}
+
+fn fuzz_main(arg: cstring) -> uint32 {
+  var wire: AlphWire;
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var bytes: uint8[1200];
+  var sealed: uint8[1300];
+  var count: int64 = 0;
+  if (!wire.open(g_port_a + 3, 10)) {
+    return 1;
+  }
+  for i in 0..SENDS {
+    var life: uint32 = g_phantom.link.life;
+    if (below(500) == 0) {
+      g_phantom.link.born = g_phantom.link.born + 1;
+      g_phantom.link.life = (uint32)(g_phantom.link.born & 4294967295);
+    }
+    count = fuzz_one(&bytes[0], count, life);
+    // in the clear, a datagram that names C's places in another life is taken for a new run of C
+    var f: Forged* = (Forged*)&bytes[0];
+    var names_c: bool = f->from_place == 4 || f->from_place == 5;
+    if (!g_sealed && count >= 12 && f->magic == 1095520328 && names_c) {
+      f->from_place = 2;
+    }
+    if (g_sealed && below(8) != 0) {
+      var n: int64 = g_phantom.seal.make(0, &sealed[0], &bytes[0], count);
+      if (n > 0) {
+        wire.send(here, g_port_a, &sealed[0], n);
+      }
+    } else {
+      wire.send(here, g_port_a, &bytes[0], count);
+    }
+    g_sent = g_sent + 1;
+  }
+  wire.close();
+  return 0;
+}
+
+// starts A and C, sealed or not, pings C while the phantom sends, then pings C again.
+fn round(sealed: bool, port: int64, key: uint8*) {
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var d: Driver;
+  d.want = ROUNDS;
+  d.rounds = 0;
+  d.other = 0;
+  g_sealed = sealed;
+  g_port_a = port;
+  g_sent = 0;
+
+  g_a.cores.init(&g_a.core[0], 2, &g_a.actors[0], 2, &g_a.mail[0], 8);
+  g_a.link.init(&g_a.cores, 0, &g_a.peers[0], 2);
+  g_a.link.peer(2, 2, here, port + 2);
+  g_a.link.peer(4, 2, here, port + 1);
+  var driver_pid: Word = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
+  g_c.cores.init(&g_c.core[0], 2, &g_c.actors[0], 2, &g_c.mail[0], 8);
+  g_c.link.init(&g_c.cores, 4, &g_c.peers[0], 1);
+  g_c.link.peer(0, 2, here, port);
+  g_ponger = g_c.cores.spawn_on(1, &ponger, 0);
+  g_phantom.cores.init(&g_phantom.core[0], 2, &g_phantom.actors[0], 2, &g_phantom.mail[0], 8);
+  g_phantom.link.init(&g_phantom.cores, 2, &g_phantom.peers[0], 1);
+  g_phantom.link.born = 1000000 + (Word)below(1000000);
+  g_phantom.link.life = (uint32)(g_phantom.link.born & 4294967295);
+  if (sealed) {
+    g_a.seal.init(&g_a.link, key);
+    g_c.seal.init(&g_c.link, key);
+    g_phantom.seal.init(&g_phantom.link, key);
+  }
+  expect(g_a.link.start(port) == ALPH_OK, "A listens");
+  expect(g_c.link.start(port + 1) == ALPH_OK, "C listens");
+  g_c_thread = CreateThread(0, 0, &c_main, 0, 0, 0);
+  var waited: Word = 0;
+  while (!g_a.link.reaches(4) && waited < 5000) {
+    thread_sleep_ms(1);
+    waited = waited + 1;
+  }
+  expect(g_a.link.reaches(4), "A hears C");
+
+  var fuzzer: int64 = CreateThread(0, 0, &fuzz_main, 0, 0, 0);
+  g_a.cores.send(driver_pid, GO, 0);
+  g_a.cores.run();
+  thread_join_infinite(fuzzer);
+  thread_close(fuzzer);
+  expect(g_sent == SENDS, "the phantom sent {SENDS} datagrams ({g_sent})");
+  expect(d.rounds == ROUNDS, "A and C talk while it does ({d.rounds} rounds)");
+  thread_sleep_ms(20);
+  d.want = 2 * ROUNDS;
+  g_a.cores.send(driver_pid, GO, 0);
+  g_a.cores.run();
+  expect(d.rounds == 2 * ROUNDS, "and after ({d.rounds} rounds)");
+  var what: string = if (sealed) "sealed" else "in the clear";
+  println("{what}: {SENDS} datagrams from the phantom, {d.other} other mail for the driver, " +
+          "{g_a.link.refused} refused");
+
+  g_c.link.stop();
+  g_c.cores.stop();
+  thread_join_infinite(g_c_thread);
+  thread_close(g_c_thread);
+  g_c.link.close();
+  g_a.link.stop();
+  g_a.link.close();
+}
+
+fn main() -> int32 {
+  var port: int64 = 14000 + (syscall(ALPH_NR_GETPID) % 1000) * 8;
+  var key: uint8[32];
+  for i in 0..32 {
+    key[i] = (uint8)(i * 13 + 5);
+  }
+  g_rand = g_rand ^ (uint64)syscall(ALPH_NR_GETPID);
+  println("seed {g_rand}");
+  round(false, port, &key[0]);
+  round(true, port + 4, &key[0]);
+  if (g_failures != 0) {
+    return 1;
+  }
+  return 0;
+}
