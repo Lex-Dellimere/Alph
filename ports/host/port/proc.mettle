@@ -12,6 +12,7 @@ const CLONE_VFORK: int64 = 16384;
 // the kernel puts back the plain handling of every handled signal in the child (linux 5.5)
 const CLONE_CLEAR_SIGHAND: int64 = 4294967296;
 const EINVAL: int64 = -22;
+const ENOSYS: int64 = -38;
 const SIGKILL: int64 = 9;
 const SIGSTOP: int64 = 19;
 // the child's stack, on the stack of the thread that starts it: that thread waits until the exec
@@ -150,6 +151,8 @@ struct AlphSpawn {
 
 // 0 once the kernel refused CLONE_CLEAR_SIGHAND
 var g_clear: int32 = 1;
+// 1 once clone3 was refused, as qemu and older seccomp profiles refuse it
+var g_old: int32 = 0;
 
 // the new process, which never returns: it puts back the signals' plain handling, sets its
 // descriptors, group and folder, then runs the program, or notes why it could not and exits.
@@ -195,6 +198,28 @@ fn alph_proc_child(arg: rawptr) {
   var put: volatile int64* = (volatile int64*)&s->error;
   *put = error;
   syscall(ALPH_NR_EXIT_GROUP, 127);
+}
+
+// clone3 with args, or clone where clone3 is refused. clone cannot reset the handlers, so asked to
+// this says EINVAL, as clone3 on a kernel before 5.5 does.
+fn alph_proc_clone(args: int64*, spawn: AlphSpawn*) -> int64 {
+  if (g_old == 0) {
+    var pid: int64 = alph_sys_clone_into(args, 64, &alph_proc_child, (rawptr)spawn);
+    if (pid != ENOSYS) {
+      return pid;
+    }
+    g_old = 1;
+  }
+  if ((args[0] & CLONE_CLEAR_SIGHAND) != 0) {
+    return EINVAL;
+  }
+  return alph_sys_clone_old(
+    args[0] | args[4],
+    args[5] + args[6],
+    (int32*)args[1],
+    &alph_proc_child,
+    (rawptr)spawn
+  );
 }
 
 fn alph_proc_drop(made: int64*, mine: int64*) {
@@ -277,13 +302,13 @@ export fn alph_proc_run(p: AlphProc*) -> int64 {
   args[4] = SIGCHLD;
   args[5] = base;
   args[6] = STACK - 16;
-  var pid: int64 = alph_sys_clone_into(&args[0], 64, &alph_proc_child, (rawptr)&spawn);
+  var pid: int64 = alph_proc_clone(&args[0], &spawn);
   if (pid == EINVAL && spawn.cleared) {
     g_clear = 0;
     spawn.cleared = false;
     syscall(ALPH_NR_RT_SIGPROCMASK, SIG_SETMASK, (int64)&all, (int64)&held, 8);
     args[0] = CLONE_VM | CLONE_VFORK | CLONE_PIDFD;
-    pid = alph_sys_clone_into(&args[0], 64, &alph_proc_child, (rawptr)&spawn);
+    pid = alph_proc_clone(&args[0], &spawn);
   }
   if (!spawn.cleared) {
     syscall(ALPH_NR_RT_SIGPROCMASK, SIG_SETMASK, (int64)&held, 0, 8);

@@ -25,6 +25,37 @@ fn expect(ok: bool, what: string) {
   }
 }
 
+// ALPH_FORKS=1 says the child copies this program's memory, as under qemu, so its exec's failure
+// shows only as its status 127.
+var g_forks: bool = false;
+
+fn forks(env: cstring*) -> bool {
+  var want: string = "ALPH_FORKS=1";
+  var i: int64 = 0;
+  while (env[i] != 0) {
+    var e: uint8* = (uint8*)env[i];
+    var k: int64 = 0;
+    while (k < 12 && e[k] == want[k]) {
+      k = k + 1;
+    }
+    if (k == 12 && e[12] == 0) {
+      return true;
+    }
+    i = i + 1;
+  }
+  return false;
+}
+
+// a program that could not be started is refused, or under a copy it ends with 127.
+fn refused(p: AlphProc*) -> bool {
+  if (!g_forks) {
+    return alph_proc_run(p) == ALPH_NO_PROGRAM;
+  }
+  var ok: bool = alph_proc_run(p) == 0 && alph_proc_wait(p->ended) == 127;
+  alph_proc_close(p);
+  return ok;
+}
+
 // starts the commands it is given and notes how each ended.
 struct Runner {
   commands: cstring[24];
@@ -174,11 +205,11 @@ fn direct() {
   words[0] = "no-such-program-anywhere";
   words[1] = 0;
   p.init(&words[0]);
-  expect(alph_proc_run(&p) == ALPH_NO_PROGRAM, "a program not found is not started");
+  expect(refused(&p), "a program not found is not started");
   words[0] = "true";
   p.init(&words[0]);
   p.dir = "/no/such/folder";
-  expect(alph_proc_run(&p) == ALPH_NO_PROGRAM, "nor one sent to a folder not there");
+  expect(refused(&p), "nor one sent to a folder not there");
 
   words[0] = "cat";
   p.init(&words[0]);
@@ -276,6 +307,7 @@ fn direct() {
 fn main(argc: int32, argv: cstring*) -> int32 {
   var r: Runner;
   alph_proc_env(argv + argc + 1);
+  g_forks = forks(argv + argc + 1);
   g_node.init(&g_actors[0], 4, &g_mail[0], 32);
   expect(g_poll.init(&g_node, &g_ears[0], 32) == ALPH_OK, "the poll starts");
   var pid: Word = g_node.spawn(&runner, (rawptr)&r);

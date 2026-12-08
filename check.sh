@@ -211,6 +211,15 @@ else
 fi
 qemu=0
 command -v qemu-system-riscv32 > /dev/null 2>&1 && qemu=1
+# with a cross gcc, qemu-aarch64 and the compiler's runtime sources, the arm64 step links and runs
+# each test under emulation.
+ARM64_SYSROOT="${ARM64_SYSROOT:-/usr/aarch64-linux-gnu}"
+ARM64_RT="$(dirname "$METTLE")/.."
+arm64_run=0
+command -v aarch64-linux-gnu-gcc > /dev/null 2>&1 && command -v qemu-aarch64 > /dev/null 2>&1 &&
+  [ -f "$ARM64_RT/src/runtime/freestanding.c" ] && arm64_run=1
+# tests that read out of bounds on purpose and need the guard to take the thread back
+ARM64_TRAPS=" t_batch t_life t_poll "
 
 fails=0
 if [ "$full" -ge 1 ]; then
@@ -297,6 +306,36 @@ find_rvsim() {
   [ -f "$src" ] && command -v gcc > /dev/null &&
     gcc -std=c99 -O2 -o "$OUT/rvsim" "$src" -lm && return 0
   [ -x "$OUT/rvsim" ]
+}
+
+# the compiler's hosted runtime for ARM64, made as its Makefile makes the host's, then each test
+# linked against it and the ARM C library.
+arm64_link() {
+  local flags=(-std=c99 -Os -ffreestanding -fno-builtin -fno-ident -fno-stack-protector
+    -fno-asynchronous-unwind-tables -fno-unwind-tables -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0
+    -ffunction-sections -fdata-sections -fno-jump-tables -DMT_HOSTED -fvisibility=hidden)
+  local log="$OUT/arm64_rt.log" src name
+  aarch64-linux-gnu-gcc "${flags[@]}" -c "$ARM64_RT/src/runtime/freestanding.c" \
+    -o "$OUT/arm64_core.o" > "$log" 2>&1 &&
+  aarch64-linux-gnu-gcc "${flags[@]}" -D_GNU_SOURCE -I "$ARM64_RT/src" \
+    -c "$ARM64_RT/src/runtime/hosted_posix.c" -o "$OUT/arm64_posix.o" >> "$log" 2>&1 &&
+  aarch64-linux-gnu-ld -r "$OUT/arm64_core.o" "$OUT/arm64_posix.o" -o "$OUT/arm64_rt.o" \
+    >> "$log" 2>&1 &&
+  sh "$ARM64_RT/tools/runtime_defaults.sh" aarch64-linux-gnu-nm aarch64-linux-gnu-objcopy \
+    "$OUT/arm64_rt.o" >> "$log" 2>&1 &&
+  "$METTLE" -s --release --target aarch64-linux "$ARM64_RT/src/runtime/string.mettle" \
+    -o "$OUT/arm64_string.o" >> "$log" 2>&1 &&
+  aarch64-linux-gnu-gcc "${flags[@]}" -D_GNU_SOURCE -I "$ARM64_RT/src" \
+    -c "$ARM64_RT/src/runtime/crash_handler.c" -o "$OUT/arm64_crash.o" >> "$log" 2>&1 ||
+    { echo "runtime" >> "$OUT/arm64.unbuilt"; return 1; }
+  for src in tests/t_*.mettle; do
+    name=$(basename "$src" .mettle)
+    [ -f "$OUT/arm64_$name.o" ] || continue
+    aarch64-linux-gnu-gcc "$OUT/arm64_rt.o" "$OUT/arm64_$name.o" "$OUT/arm64_string.o" \
+      "$OUT/arm64_crash.o" -o "$OUT/arm64_$name" -pthread -ldl >> "$OUT/arm64_$name.log" 2>&1 ||
+      echo "$name" >> "$OUT/arm64.unbuilt"
+  done
+  [ ! -s "$OUT/arm64.unbuilt" ]
 }
 
 build_board() {
@@ -423,7 +462,7 @@ build_board() {
         --emit-flat "$OUT/two_b.bin" -I ports/mcu >> "$log" 2>&1 || status=1
       ;;
     arm64)
-      # every test and example as an object for 64-bit ARM Linux; linking needs an ARM machine.
+      # every test and example as an object for 64-bit ARM Linux, and each test linked when it can.
       for src in tests/t_*.mettle examples/*.mettle examples/mcu/arm_host.mettle \
           examples/mcu/tether_host.mettle examples/mcu/relay_host.mettle \
           tests/mcu/arm_test.mettle; do
@@ -438,6 +477,9 @@ build_board() {
           status=1
         fi
       done
+      if [ "$arm64_run" -eq 1 ] && ! arm64_link; then
+        status=1
+      fi
       ;;
   esac
   echo "$status" > "$OUT/$step.built"
@@ -991,17 +1033,46 @@ step_sure() {
   done
 }
 
-# the same layers for 64-bit ARM Linux (a Raspberry Pi, a Jetson): built, not run here.
+# the same layers for 64-bit ARM Linux (a Raspberry Pi, a Jetson): built, and with arm64_run each
+# test run under qemu-aarch64.
 step_arm64() {
-  local name
-  if built arm64; then
-    echo "ok    arm64 [the new layers' tests and examples build for ARM Linux; not run here]"
-  else
+  local name src ran=0 bad=0
+  if ! built arm64; then
     while read -r name; do
       echo "FAIL  arm64/$name build (see $OUT/arm64_$name.log)"
-      fails=$((fails + 1))
     done < "$OUT/arm64.unbuilt"
+    return
   fi
+  if [ "$arm64_run" -eq 0 ]; then
+    echo "ok    arm64 [tests and examples build for ARM Linux; not run: needs" \
+      "aarch64-linux-gnu-gcc and qemu-aarch64]"
+    return
+  fi
+  # a compiler whose ARM64 checks end in puts and exit cannot give a guard its thread back
+  local traps=1 left=""
+  aarch64-linux-gnu-nm "$OUT/arm64_t_poll.o" 2> /dev/null | grep -q " U mettle_crash_trap_ex" ||
+    traps=0
+  for src in tests/t_*.mettle; do
+    name=$(basename "$src" .mettle)
+    [ -x "$OUT/arm64_$name" ] || continue
+    if [ "$traps" -eq 0 ] && [[ "$ARM64_TRAPS" == *" $name "* ]]; then
+      left="$left $name"
+      continue
+    fi
+    ran=$((ran + 1))
+    # qemu runs a vfork as a fork, so a child's memory is a copy
+    if ! ALPH_FORKS=1 timeout 240 qemu-aarch64 -L "$ARM64_SYSROOT" "$OUT/arm64_$name" \
+        > "$OUT/arm64_$name.run" 2>&1; then
+      bad=1
+      echo "FAIL  arm64/$name (see $OUT/arm64_$name.run)"
+      sed 's/^/      /' "$OUT/arm64_$name.run" | grep -m5 -v '^      $'
+    fi
+  done
+  if [ -n "$left" ]; then
+    left="; not run, as this compiler's failed checks skip the crash handler:$left"
+  fi
+  [ "$bad" -eq 0 ] &&
+    echo "ok    arm64 [built for ARM Linux; $ran tests run under qemu-aarch64$left]"
 }
 
 # the board steps run JOBS at a time, each on its own ports, except clock and irq, which time what

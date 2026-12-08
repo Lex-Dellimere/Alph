@@ -174,3 +174,34 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
     ret
   }
 }
+
+// clone, for a kernel or sandbox that refuses clone3. the new process runs child(arg) with its
+// stack ending at top, and parent gets what CLONE_PIDFD gives. here comes the pid or -errno.
+@naked export fn alph_sys_clone_old(
+  flags: int64,
+  top: int64,
+  parent: int32*,
+  child: fn(rawptr) -> void,
+  arg: rawptr
+) -> int64 {
+  asm {
+    sub rsi, 16
+    mov [rsi], rcx
+    mov [rsi + 8], r8
+    xor r10d, r10d
+    xor r8d, r8d
+    mov eax, 56
+    syscall
+    test rax, rax
+    jne back
+    mov rax, [rsp]
+    mov rdi, [rsp + 8]
+    add rsp, 16
+    call rax
+    mov edi, 127
+    mov eax, 231
+    syscall
+  back:
+    ret
+  }
+}
