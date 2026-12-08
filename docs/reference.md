@@ -1303,6 +1303,19 @@ Call it as `n->turn()`, or `n.turn()` on a value.
 runs the messages that are waiting and returns how many ran, for a program with a loop of its
 own. a stop ends the turn early and stays for the next run.
 
+## alph/actor/message
+
+typed messages: @alph_message on a struct of at most 8 bytes writes its tag and its calls.
+
+### `alph_message`
+
+```mettle
+@generate export fn alph_message(t: TypeInfo) -> Generated
+```
+
+for struct T: T__tag, T__word(v) the word it travels in, T__is(m), T__of(m) the value a message
+holds, and v.send(a, to), v.ask(a, to) and v.reply(a, m) from actor a.
+
 ## alph/cores/cores
 
 many nodes, one per core: a thread each on linux, a hart each on a chip with several.

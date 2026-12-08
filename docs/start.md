@@ -139,6 +139,35 @@ fn main() -> int32 {
 - a send returns `ALPH_OK` or a refusal. `ALPH_FULL` means the mailbox is full and the message was not delivered, so keep the work and send yourself a message to try again. `ALPH_GONE` means there is no such actor.
 - a handler that crashes ends its actor with `ALPH_CRASHED` and the node goes on. this works on Linux in a program built with `-s`.
 
+### typed messages
+
+`@alph_message` on a struct of at most 8 bytes, with no pointers, gives it a tag of its own and
+calls that need no cast. from [tests/t_message.mettle](../tests/t_message.mettle):
+
+```mettle
+import "alph/actor/message";
+
+@alph_message struct Move {
+  x: int32;
+  y: int32;
+}
+
+fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (Move__is(m)) {
+    var v: Move = Move__of(m);
+    var r: Moved = { steps: (uint16)(v.x + v.y), ok: v.x >= 0 };
+    r.reply(a, m);
+  }
+  return 0;
+}
+```
+
+- `v.send(a, to)`, `v.ask(a, to)` and `v.reply(a, m)` send from actor `a`.
+- `T__tag` is the tag, made from the struct's module and name, so it is the same on every
+  machine and lies above 2^40. `T__word(v)` is the word it travels in, for `node.send(pid,
+  T__tag, T__word(v))`.
+- a struct over 8 bytes or with a pointer stops the build and says why.
+
 ## several cores
 
 `AlphCores` runs one node per thread. an actor sends to a pid on another core the same way as to one on its own. from [examples/spread.mettle](../examples/spread.mettle):

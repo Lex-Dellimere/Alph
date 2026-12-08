@@ -1,0 +1,75 @@
+// typed messages: a struct marked @alph_message is sent, asked and answered without a cast.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/actor/message";
+
+@alph_message struct Move {
+  x: int32;
+  y: int32;
+}
+
+@alph_message struct Moved {
+  steps: uint16;
+  ok: bool;
+}
+
+var g_node: AlphNode;
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[32];
+var g_failures: int32 = 0;
+var g_answers: Word = 0;
+var g_walker: Word = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (Move__is(m)) {
+    var v: Move = Move__of(m);
+    var r: Moved = { steps: (uint16)(v.x + v.y), ok: v.x >= 0 };
+    r.reply(a, m);
+  }
+  return 0;
+}
+
+fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (Moved__is(m)) {
+    var r: Moved = Moved__of(m);
+    expect(r.ok == (g_answers == 0), "the answer says whether x was not negative");
+    expect((Word)r.steps == (if (g_answers == 0) 7 else 2), "and counts x and y ({r.steps})");
+    g_answers = g_answers + 1;
+    if (g_answers == 2) {
+      a->node->stop();
+    }
+    return 0;
+  }
+  var first: Move = { x: 3, y: 4 };
+  var second: Move = { x: -1, y: 3 };
+  expect(first.ask(a, g_walker) > 0, "a move is asked");
+  expect(second.send(a, g_walker) == ALPH_OK, "a move is sent");
+  return 0;
+}
+
+fn main() -> int32 {
+  expect(Move__tag != Moved__tag, "two structs get two tags");
+  expect(Move__tag > 1099511627775, "a tag sits above 2^40 ({Move__tag})");
+  var v: Move = { x: -5, y: 9 };
+  var m: AlphMsg = { tag: Move__tag, from: 0, arg: Move__word(v), ref: 0 };
+  var back: Move = Move__of(&m);
+  expect(back.x == -5 && back.y == 9, "a move comes back as it went ({back.x}, {back.y})");
+  g_node.init(&g_actors[0], 4, &g_mail[0], 8);
+  g_walker = g_node.spawn(&walker, 0);
+  var asker_pid: Word = g_node.spawn(&asker, 0);
+  g_node.send(asker_pid, 0, 0);
+  g_node.run();
+  expect(g_answers == 2, "both moves are answered ({g_answers})");
+  if (g_failures != 0) {
+    return 1;
+  }
+  return 0;
+}

@@ -27,6 +27,7 @@ MODULES=(
   src/board/asks.mettle
   src/board/irq.mettle
   src/actor/actor.mettle
+  src/actor/message.mettle
   src/cores/cores.mettle
   src/cores/lanes.mettle
   src/cores/spread.mettle
