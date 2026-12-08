@@ -198,6 +198,15 @@ fn main() -> int32 {
     "and nothing is refused ({g_a_link.refused} and {g_b_link.refused})"
   );
 
+  // A is told B sits at a port nobody hears on. B's next beat from its port moves it back.
+  g_a_link.moved(2, here, port_b + 9);
+  var back: int32 = 0;
+  while (g_a_peers[0].port != port_b && back < 1000) {
+    thread_sleep_ms(1);
+    back = back + 1;
+  }
+  expect(g_a_peers[0].port == port_b, "B's beat from its port moves it back ({back} ms)");
+
   var bytes: uint8[1024];
   var want: Word = 1024;
   for i in 0..1024 {

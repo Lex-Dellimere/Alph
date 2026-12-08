@@ -3420,7 +3420,8 @@ export struct AlphPeer {
   more_count: Word;
   ip: uint32;
   port: int64;
-  out: AlphWire;  // on an unsealed link, a socket aimed at it alone: fd -1 for none
+  out: AlphWire;  // a socket aimed at it alone: fd -1 for none
+  roams: Word;  // 1 once a sealed link learned it moved: sent to from the port
   life: uint32;  // which run of that machine this is, 0 before it is heard
   alive: Word;
   told: Word;
@@ -3622,8 +3623,8 @@ export fn AlphLink_moved__ptr(l: AlphLink*, place: Word, ip: uint32, port: int64
 
 Call it as `l->moved(place, ip, port)`, or `l.moved(place, ip, port)` on a value.
 
-a machine whose datagram opened under its key sent it from ip and port: what
-it sends next goes there. call it only on the link's own thread.
+a machine whose beat or handshake opened under its key sent it from ip and port: what it sends
+next goes there, on a sealed link from the port. call it only on the link's own thread.
 
 ### `AlphLink_beacon__ptr`
 
