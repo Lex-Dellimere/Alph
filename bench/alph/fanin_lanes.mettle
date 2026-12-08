@@ -1,0 +1,100 @@
+// P producers, one per core, each send M words to one consumer on core 0. a producer that finds
+// the consumer's mailbox full sends itself a word and tries again on its next turn.
+// LANES = 1 sends through the lock-free lanes between cores.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/cores/lanes";
+import "lib/stat";
+
+const CORES: Word = 8;
+const P: Word = 7;
+const M: Word = 200000;
+const ROOM: Word = 1024;
+const GO: Word = 1;
+const ITEM: Word = 2;
+const MORE: Word = 3;
+const LANES: Word = 1;
+
+// each producer's sent and the consumer's counts sit 128 bytes apart, as on the other sides'
+// stacks, so no core writes a line another reads
+struct Producer {
+  index: Word;
+  sent: Word;
+  apart: Word[14];
+}
+
+struct Tally {
+  apart: Word[16];
+  count: Word[7];
+  total: Word;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[8];
+var g_actors: AlphActor[16];
+var g_mail: AlphMsg[16384];
+var g_lanes: AlphLane[64];
+var g_letters: AlphLetter[65536];
+var g_producers: Producer[7];
+var g_consumer: Word;
+var g_tally: Tally;
+var g_wall: int64;
+var g_cpu: int64;
+
+fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Producer* = (Producer*)a->state;
+  while (p->sent < M) {
+    if (a->send(g_consumer, ITEM, p->index) != ALPH_OK) {
+      a->send(a->pid, MORE, 0);
+      return 0;
+    }
+    p->sent = p->sent + 1;
+  }
+  return 0;
+}
+
+fn consumer(a: AlphActor*, m: AlphMsg*) -> Word {
+  var t: Tally* = &g_tally;
+  t->count[m->arg] = t->count[m->arg] + 1;
+  t->total = t->total + 1;
+  if (t->total == P * M) {
+    g_wall = alph_ns() - g_wall;
+    g_cpu = bench_cpu_ns() - g_cpu;
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], ROOM);
+  if (LANES != 0) {
+    g_cores.lanes(&g_lanes[0], &g_letters[0], ROOM);
+  }
+  g_consumer = g_cores.spawn_on(0, &consumer, (rawptr)0);
+  var pids: Word[7];
+  for i in 0..P {
+    g_producers[i].index = (Word)i;
+    g_producers[i].sent = 0;
+    g_tally.count[i] = 0;
+    pids[i] = g_cores.spawn_on((Word)i + 1, &producer, (rawptr)&g_producers[i]);
+  }
+  g_tally.total = 0;
+  g_wall = alph_ns();
+  g_cpu = bench_cpu_ns();
+  for i in 0..P {
+    g_cores.send(pids[i], GO, 0);
+  }
+  g_cores.run();
+  for i in 0..P {
+    if (g_tally.count[i] != M) {
+      println("FAIL producer {i} delivered {g_tally.count[i]}, wanted {M}");
+      return 1;
+    }
+  }
+  println("RESULT fanin msgs_per_s={(int64)(P * M) * 1000000000 / g_wall} " +
+          "cpu_pct={g_cpu * 100 / g_wall}");
+  return 0;
+}

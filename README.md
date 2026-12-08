@@ -1,6 +1,8 @@
 # alph
 
-alph is an actor runtime for [Mettle](https://github.com/The-Mettle-Project/Mettle). it runs each job where it will finish first: on this core, another core, a GPU, another machine or a board on a serial line, and the same source builds for a microcontroller with no OS.
+alph is an Erlang-style actor runtime for [Mettle](https://github.com/The-Mettle-Project/Mettle) whose actors span cores, GPUs, machines and microcontrollers. it runs each job where it will finish first: on this core, another core, a GPU, another machine or a board on a serial line, and the same source builds for a microcontroller with no OS.
+
+on an AMD Ryzen 7 8845HS a round trip between two actors takes 60 ns on one core, 300 ns between two cores and 5.9 µs between two processes over UDP on loopback, and a link streams 2.0 million messages a second. [docs/bench.md](docs/bench.md) has every workload beside C, Go, Rust and Node, and `bench/` has the programs.
 
 ## install
 
@@ -62,6 +64,7 @@ fn main() -> int32 {
 - [docs/start.md](docs/start.md): guide
 - [docs/reference.md](docs/reference.md): API reference
 - [docs/hardware.md](docs/hardware.md): bringing alph up on a Pico 2
+- [docs/bench.md](docs/bench.md): benchmarks
 
 ## license
 

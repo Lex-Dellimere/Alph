@@ -1,0 +1,65 @@
+# workload | side | command, run in build/b. each prints one line: RESULT <name> key=value ...
+# pingpong_same: one core. pingpong_cross: CPUs 2 and 4, two physical cores.
+pingpong_same  | alph             | taskset -c 2 ./alph_pingpong_same
+pingpong_same  | go               | GOMAXPROCS=1 taskset -c 2 ./go_pingpong_cross
+pingpong_cross | c spin (floor)   | taskset -c 2,4 ./c_pingpong_cross
+pingpong_cross | alph             | taskset -c 2,4 ./alph_pingpong_cross
+pingpong_cross | alph lanes       | taskset -c 2,4 ./alph_pingpong_cross_lanes
+pingpong_cross | alph no spin     | taskset -c 2,4 ./alph_pingpong_cross_sleep
+pingpong_cross | go locked        | GOMAXPROCS=2 LOCK=1 taskset -c 2,4 ./go_pingpong_cross
+pingpong_cross | go placed        | GOMAXPROCS=2 taskset -c 2,4 ./go_pingpong_cross
+pingpong_cross | rust std mpsc    | taskset -c 2,4 ./rs_pingpong_cross
+# ring and spawn: one core.
+ring           | alph             | taskset -c 2 ./alph_ring
+ring           | go               | GOMAXPROCS=1 taskset -c 2 ./go_ring
+spawn          | alph             | taskset -c 2 ./alph_spawn
+spawn          | go               | GOMAXPROCS=1 taskset -c 2 ./go_spawn
+# fanin: 7 producers and a consumer on 8 physical cores, CPUs 0 2 4 ... 14.
+fanin          | c rings (floor)  | taskset -c 0,2,4,6,8,10,12,14 ./c_fanin
+fanin          | alph             | taskset -c 0,2,4,6,8,10,12,14 ./alph_fanin
+fanin          | alph lanes       | taskset -c 0,2,4,6,8,10,12,14 ./alph_fanin_lanes
+fanin          | go               | GOMAXPROCS=8 taskset -c 0,2,4,6,8,10,12,14 ./go_fanin
+fanin          | rust std mpsc    | taskset -c 0,2,4,6,8,10,12,14 ./rs_fanin
+# dist: two processes over loopback, CPUs 2 and 8 for the client, 4 and 6 for the server.
+dist           | c udp (floor)    | bash ../../bench/pair.sh "taskset -c 4,6 ./c_udp_echo s" "taskset -c 2,8 ./c_udp_echo c"
+dist           | alph link        | bash ../../bench/pair.sh "taskset -c 4,6 ./alph_dist s u" "taskset -c 2,8 ./alph_dist c u"
+dist           | alph link sealed | bash ../../bench/pair.sh "taskset -c 4,6 ./alph_dist s k" "taskset -c 2,8 ./alph_dist c k"
+dist           | go tcp           | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 4,6 ./go_dist s" "GOMAXPROCS=2 taskset -c 2,8 ./go_dist c"
+dist           | go tls 1.3       | bash ../../bench/pair.sh "TLS=1 GOMAXPROCS=2 taskset -c 4,6 ./go_dist s" "TLS=1 GOMAXPROCS=2 taskset -c 2,8 ./go_dist c"
+# procs: 2000 runs of /usr/bin/true, 16 at a time, on all 16 CPUs. timed from outside by timeit.
+procs          | c posix_spawn    | ./c_timeit 2000 ./c_procs
+procs          | alph proc        | ./c_timeit 2000 ./alph_procs
+procs          | alph proc x8     | ./c_timeit 2000 ./alph_procs_cores
+procs          | go os/exec       | ./c_timeit 2000 ./go_procs
+procs          | rust std         | ./c_timeit 2000 ./rs_procs
+procs          | xargs -P16       | ./c_timeit 2000 bash -c "seq 2000 | xargs -P16 -n1 /usr/bin/true"
+procs          | make -j16        | ./c_timeit 2000 make -s -j16 -C mk
+procs          | ninja -j16       | ./c_timeit 2000 bash -c "cd mk && rm -f .ninja_log .ninja_deps && ninja -j16 > /dev/null"
+# work: integer pieces on 8 physical cores. coarse: 4 096 pieces of 20 000 steps. fine: 409 600
+# pieces of 200 steps, where handing out a piece costs about what doing it does.
+work_coarse    | alph cores       | taskset -c 0,2,4,6,8,10,12,14 ./alph_work 20000 4096
+work_coarse    | alph spread      | taskset -c 0,2,4,6,8,10,12,14 ./alph_work_spread 20000 4096
+work_coarse    | c openmp         | OMP_NUM_THREADS=8 taskset -c 0,2,4,6,8,10,12,14 ./c_work 20000 4096
+work_coarse    | go               | GOMAXPROCS=8 taskset -c 0,2,4,6,8,10,12,14 ./go_work 20000 4096
+work_coarse    | rust threads     | taskset -c 0,2,4,6,8,10,12,14 ./rs_work 20000 4096 8
+work_fine      | alph cores       | taskset -c 0,2,4,6,8,10,12,14 ./alph_work 200 409600
+work_fine      | alph spread      | taskset -c 0,2,4,6,8,10,12,14 ./alph_work_spread 200 409600
+work_fine      | c openmp         | OMP_NUM_THREADS=8 taskset -c 0,2,4,6,8,10,12,14 ./c_work 200 409600
+work_fine      | go               | GOMAXPROCS=8 taskset -c 0,2,4,6,8,10,12,14 ./go_work 200 409600
+work_fine      | rust threads     | taskset -c 0,2,4,6,8,10,12,14 ./rs_work 200 409600 8
+# work_fine64: the fine pieces, 64 to a handoff on every side.
+work_fine64    | alph cores       | taskset -c 0,2,4,6,8,10,12,14 ./alph_work 200 409600 64
+work_fine64    | alph spread      | taskset -c 0,2,4,6,8,10,12,14 ./alph_work_spread 200 409600 64
+work_fine64    | c openmp         | OMP_NUM_THREADS=8 taskset -c 0,2,4,6,8,10,12,14 ./c_work 200 409600 64
+work_fine64    | go               | GOMAXPROCS=8 taskset -c 0,2,4,6,8,10,12,14 ./go_work 200 409600 64
+work_fine64    | rust threads     | taskset -c 0,2,4,6,8,10,12,14 ./rs_work 200 409600 8 64
+# http: the server on CPUs 0 and 2 (2 physical cores), the load on CPUs 8 to 15: 256 keep-alive
+# connections, one request in flight on each, 5 seconds after a second of warm-up.
+http           | c epoll (floor)  | bash ../../bench/pair.sh "taskset -c 0,2 ./c_http 18082 2" "taskset -c 8-15 ./c_load 18082 256 8 5"
+http           | alph             | bash ../../bench/pair.sh "taskset -c 0,2 ./alph_http 18081 2" "taskset -c 8-15 ./c_load 18081 256 8 5"
+http           | go raw           | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_httpraw 18084" "taskset -c 8-15 ./c_load 18084 256 8 5"
+http           | go net/http      | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_http 18083" "taskset -c 8-15 ./c_load 18083 256 8 5"
+http           | rust std threads | bash ../../bench/pair.sh "taskset -c 0,2 ./rs_http 18085" "taskset -c 8-15 ./c_load 18085 256 8 5"
+http           | node http x2     | bash ../../bench/pair.sh "WORKERS=2 taskset -c 0,2 node ../../bench/node/http.js 18086" "taskset -c 8-15 ./c_load 18086 256 8 5"
+# restart: a one for one supervisor starts a crashed child again 2 000 times, one CPU.
+restart        | alph sup         | taskset -c 2 ./alph_restart

@@ -1,0 +1,85 @@
+// a one for one supervisor with one permanent child. the child crashes dividing by zero, the
+// supervisor starts it again, and the new child reports when it begins. C times, each timed.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/life/life";
+import "alph/sup/sup";
+import "lib/stat";
+
+const C: Word = 2000;
+const GO: Word = 1;
+const UP: Word = 2;
+const CRASH: Word = 3;
+
+var g_cores: AlphCores;
+var g_core: AlphCore[1];
+var g_actors: AlphActor[8];
+var g_mail: AlphMsg[64];
+var g_life: AlphLife;
+var g_watches: AlphWatch[4];
+var g_keeps: AlphKeep[1];
+var g_sup: AlphSup;
+var g_children: AlphChild[1];
+var g_took: int64[2000];
+var g_driver: Word;
+var g_n: Word = 0;
+var g_at: int64 = 0;
+var g_last: Word = 0;
+var g_bad: Word = 0;
+
+fn child(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == ALPH_BEGIN) {
+    a->send(g_driver, UP, a->pid);
+    return 0;
+  }
+  if (m->tag == CRASH) {
+    return (Word)(100 / m->arg);
+  }
+  return 0;
+}
+
+fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == UP) {
+    if (m->arg == g_last) {
+      g_bad = g_bad + 1;
+    }
+    if (g_at != 0) {
+      g_took[g_n] = alph_ns() - g_at;
+      g_n = g_n + 1;
+    }
+    g_last = m->arg;
+    if (g_n == C) {
+      a->cores()->stop();
+      return 0;
+    }
+    g_at = alph_ns();
+    a->send(m->arg, CRASH, 0);
+  }
+  return 0;
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], 1, &g_actors[0], 8, &g_mail[0], 8);
+  g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 1);
+  g_driver = g_cores.spawn_on(0, &driver, (rawptr)0);
+  g_children[0].handle = &child;
+  g_children[0].state = (rawptr)0;
+  g_children[0].fresh = 0;
+  g_children[0].core = 0;
+  g_children[0].restart = ALPH_PERMANENT;
+  g_sup.init(&g_cores, &g_life, 0, &g_children[0], 1, ALPH_ONE_FOR_ONE);
+  g_sup.limit(16, 0);
+  g_sup.start(0);
+  g_cores.run();
+  if (g_bad != 0 || g_n != C) {
+    println("FAIL {g_bad} kept the old pid, {g_n} restarts");
+    return 1;
+  }
+  bench_sort(&g_took[0], C);
+  println("RESULT restart restart_p50_us={g_took[C / 2] / 1000} " +
+          "restart_p99_us={g_took[C * 99 / 100] / 1000} restart_p50_ns={g_took[C / 2]}");
+  return 0;
+}

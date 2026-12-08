@@ -1,0 +1,185 @@
+// two machines over loopback, a process each. the client times K round trips to an echo actor,
+// then streams N words to a sink that acks every ACK of them, with at most AHEAD acks owed.
+// argv: s (server) or c (client), then u (unsealed link) or k (sealed with a key per machine),
+// then t (the link's thread, the default) or o (the link on the core).
+
+import "std/io";
+import "port/clock";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+import "alph/seal/pairs";
+import "lib/stat";
+
+const K: Word = 50000;
+const WARM: Word = 1000;
+const N: Word = 500000;
+const ACK: Word = 1000;
+const AHEAD: Word = 10;
+const PORT_C: int64 = 17501;
+const PORT_S: int64 = 17502;
+const PING: Word = 1;
+const PONG: Word = 2;
+const WORD: Word = 3;
+const ACKED: Word = 4;
+
+struct Client {
+  echo: Word;
+  sink: Word;
+  n: Word;
+  at: int64;
+  sent: Word;
+  acked: Word;
+  bad: Word;
+  streaming: bool;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[1];
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[1024];
+var g_link: AlphLink;
+var g_peers: AlphPeer[1];
+var g_pairs: AlphSealPairs;
+var g_pair: AlphPair[1];
+var g_rtt: int64[50000];
+var g_c: Client;
+var g_sunk: Word;
+var g_wall: int64;
+var g_cpu: int64;
+
+fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->reply(m, PONG, m->arg + 1);
+  return 0;
+}
+
+fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_sunk = g_sunk + 1;
+  if (g_sunk % ACK == 0) {
+    a->send(m->from, ACKED, g_sunk);
+  }
+  return 0;
+}
+
+fn stream(a: AlphActor*, c: Client*) {
+  while (c->sent < N && c->sent - c->acked < AHEAD * ACK) {
+    if (a->send(c->sink, WORD, c->sent) != ALPH_OK) {
+      // the link says when it has room again
+      return;
+    }
+    c->sent = c->sent + 1;
+  }
+}
+
+fn client(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Client* = (Client*)a->state;
+  var now: int64 = alph_ns();
+  if (m->tag == ALPH_UP) {
+    c->at = alph_ns();
+    a->send(c->echo, PING, 0);
+    return 0;
+  }
+  if (m->tag == PONG) {
+    if (m->arg != c->n + 1) {
+      c->bad = c->bad + 1;
+    }
+    if (c->n >= WARM) {
+      g_rtt[c->n - WARM] = now - c->at;
+    }
+    c->n = c->n + 1;
+    if (c->n < WARM + K) {
+      c->at = alph_ns();
+      a->send(c->echo, PING, c->n);
+      return 0;
+    }
+    c->streaming = true;
+    g_wall = alph_ns();
+    g_cpu = bench_cpu_ns();
+  }
+  if (m->tag == ACKED) {
+    c->acked = m->arg;
+    if (c->acked == N) {
+      g_wall = alph_ns() - g_wall;
+      g_cpu = bench_cpu_ns() - g_cpu;
+      a->cores()->stop();
+      return 0;
+    }
+  }
+  if (c->streaming) {
+    stream(a, c);
+  }
+  return 0;
+}
+
+fn key(seed: Word, out: uint8*) {
+  for i in 0..32 {
+    out[i] = (uint8)(i * 7 + seed);
+  }
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  if (argc != 3 && argc != 4) {
+    println("usage: dist s|c u|k");
+    return 2;
+  }
+  var server: bool = argv[1][0] == 115;
+  var first: Word = 0;
+  var other: Word = 2;
+  var port: int64 = PORT_C;
+  var port_other: int64 = PORT_S;
+  if (server) {
+    first = 2;
+    other = 0;
+    port = PORT_S;
+    port_other = PORT_C;
+  }
+  g_cores.init(&g_core[0], 1, &g_actors[0], 4, &g_mail[0], 256);
+  g_link.init(&g_cores, first, &g_peers[0], 1);
+  g_link.peer(other, 1, alph_ip4(127, 0, 0, 1), port_other);
+  if (argv[2][0] == 107) {
+    var mine: uint8[32];
+    var theirs: uint8[32];
+    var public: uint8[32];
+    key(1 + first, &mine[0]);
+    key(1 + other, &theirs[0]);
+    alph_seal_public(&theirs[0], &public[0]);
+    if (g_pairs.init(&g_link, &mine[0], &g_pair[0], 1) != ALPH_OK ||
+        g_pairs.add(other, &public[0]) != ALPH_OK) {
+      println("FAIL no seal");
+      return 1;
+    }
+  }
+  if (server) {
+    g_cores.spawn_on(0, &echo, (rawptr)0);
+    g_cores.spawn_on(0, &sink, (rawptr)0);
+  } else {
+    var there: Word = (Word)(((Word)2 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+    g_c.echo = there;
+    g_c.sink = there + 1;
+    var pid: Word = g_cores.spawn_on(0, &client, (rawptr)&g_c);
+    g_link.watch(pid);
+    g_link.on_room(pid);
+  }
+  var on: bool = argc == 4 && argv[3][0] == 111;
+  if ((on && g_link.start_on(port, 0) != ALPH_OK) || (!on && g_link.start(port) != ALPH_OK)) {
+    println("FAIL port {port} is taken");
+    return 1;
+  }
+  g_cores.run();
+  g_link.stop();
+  g_link.close();
+  if (server) {
+    return 0;
+  }
+  if (g_c.bad != 0) {
+    println("FAIL {g_c.bad} wrong answers");
+    return 1;
+  }
+  var total: int64 = bench_sum(&g_rtt[0], K);
+  bench_sort(&g_rtt[0], K);
+  println("RESULT dist rtt_p50_ns={g_rtt[K / 2]} rtt_p99_ns={g_rtt[K * 99 / 100]} " +
+          "round_trips_per_s={(int64)K * 1000000000 / total} " +
+          "msgs_per_s={(int64)N * 1000000000 / g_wall} cpu_pct={g_cpu * 100 / g_wall}");
+  return 0;
+}

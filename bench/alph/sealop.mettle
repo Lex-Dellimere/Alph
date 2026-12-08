@@ -1,0 +1,123 @@
+// cycles for one seal and one open of an 80 byte datagram through pairs: aes-gcm, then chacha.
+
+import "std/io";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+import "alph/seal/pairs";
+import "port/sys";
+
+const ROUNDS: Word = 200000;
+
+var g_c: AlphCores;
+var g_c_core: AlphCore[1];
+var g_c_actors: AlphActor[2];
+var g_c_mail: AlphMsg[8];
+var g_c_link: AlphLink;
+var g_c_peers: AlphPeer[1];
+var g_c_pair: AlphPair[1];
+var g_c_pairs: AlphSealPairs;
+
+var g_d: AlphCores;
+var g_d_core: AlphCore[1];
+var g_d_actors: AlphActor[2];
+var g_d_mail: AlphMsg[8];
+var g_d_link: AlphLink;
+var g_d_peers: AlphPeer[1];
+var g_d_pair: AlphPair[1];
+var g_d_pairs: AlphSealPairs;
+
+var g_tap: AlphWire;
+var g_tap_port: int64 = 0;
+
+fn heard(bytes: uint8*) -> int64 {
+  var ip: uint32 = 0;
+  var port: int64 = 0;
+  return g_tap.recv(bytes, 1200, &ip, &port);
+}
+
+fn open(l: AlphLink*, bytes: uint8*, count: int64) -> int64 {
+  var out: uint8[1200];
+  var place: uint32 = 0;
+  var born: Word = 0;
+  var which: Word = 0;
+  return l->open(l->sealer, &out[0], bytes, count, &place, &born, &which);
+}
+
+fn seal(l: AlphLink*, to: Word, out: uint8*, plain: uint8*) -> int64 {
+  return l->seal(l->sealer, to, out, plain, 80);
+}
+
+fn time(what: string) {
+  var plain: uint8[80];
+  var sealed: uint8[1200];
+  for i in 0..80 {
+    plain[i] = (uint8)(i + 1);
+  }
+  var n: int64 = seal(&g_c_link, 2, &sealed[0], &plain[0]);
+  open(&g_d_link, &sealed[0], n);
+  n = seal(&g_d_link, 0, &sealed[0], &plain[0]);
+  open(&g_c_link, &sealed[0], n);
+  var began: int64 = alph_sys_stamp();
+  for i in 0..ROUNDS {
+    n = seal(&g_c_link, 2, &sealed[0], &plain[0]);
+  }
+  var sealing: int64 = alph_sys_stamp() - began;
+  var good: Word = 0;
+  began = alph_sys_stamp();
+  for i in 0..ROUNDS {
+    if (open(&g_d_link, &sealed[0], n) == 80) {
+      good = good + 1;
+    }
+  }
+  var opening: int64 = alph_sys_stamp() - began;
+  println("{what}: seal {sealing / (int64)ROUNDS} cycles, open {opening / (int64)ROUNDS} " +
+          "cycles, {good} of {ROUNDS} opened, {n} bytes, gcm {g_c_pair[0].gcm}");
+}
+
+fn main() -> int32 {
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  g_tap_port = 4000 + syscall(ALPH_NR_GETPID) % 1000;
+  var secret_c: uint8[32];
+  var secret_d: uint8[32];
+  var public_c: uint8[32];
+  var public_d: uint8[32];
+  for i in 0..32 {
+    secret_c[i] = (uint8)(i * 7 + 1);
+    secret_d[i] = (uint8)(i * 11 + 3);
+  }
+  alph_seal_public(&secret_c[0], &public_c[0]);
+  alph_seal_public(&secret_d[0], &public_d[0]);
+  g_tap.open(g_tap_port, 100);
+  g_c.init(&g_c_core[0], 1, &g_c_actors[0], 2, &g_c_mail[0], 8);
+  g_c_link.init(&g_c, 0, &g_c_peers[0], 1);
+  g_c_link.peer(2, 2, here, g_tap_port);
+  g_c_link.born = 1000;
+  g_c_link.wire.open(0, 10);
+  g_c_pairs.init(&g_c_link, &secret_c[0], &g_c_pair[0], 1);
+  g_c_pairs.add(2, &public_d[0]);
+  g_d.init(&g_d_core[0], 1, &g_d_actors[0], 2, &g_d_mail[0], 8);
+  g_d_link.init(&g_d, 2, &g_d_peers[0], 1);
+  g_d_link.peer(0, 2, here, g_tap_port);
+  g_d_link.born = 2000;
+  g_d_link.wire.open(0, 10);
+  g_d_pairs.init(&g_d_link, &secret_d[0], &g_d_pair[0], 1);
+  g_d_pairs.add(0, &public_c[0]);
+  var hello: uint8[1200];
+  var answer: uint8[1200];
+  var plain: uint8[80];
+  var sealed: uint8[1200];
+  seal(&g_c_link, 2, &sealed[0], &plain[0]);
+  var n: int64 = heard(&hello[0]);
+  open(&g_d_link, &hello[0], n);
+  n = heard(&answer[0]);
+  open(&g_c_link, &answer[0], n);
+  time("gcm");
+  time("gcm");
+  g_c_pairs.opens = 0;
+  g_d_pairs.opens = 0;
+  time("chacha");
+  time("chacha");
+  return 0;
+}

@@ -1,0 +1,132 @@
+// two machines over loopback, a process each: the client sends K pings G microseconds apart, and
+// the server says how much cpu it spent on them. argv: s or c, then G, then t (the link's thread)
+// or o (the link on the core).
+
+import "std/io";
+import "port/clock";
+import "port/wire";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/link/link";
+import "lib/stat";
+
+const K: Word = 2000;
+const WARM: Word = 100;
+const PORT_C: int64 = 17511;
+const PORT_S: int64 = 17512;
+const PING: Word = 1;
+const PONG: Word = 2;
+
+struct Client {
+  echo: Word;
+  n: Word;
+  at: int64;
+  gap: int64;
+  bad: Word;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[1];
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[256];
+var g_link: AlphLink;
+var g_peers: AlphPeer[1];
+var g_rtt: int64[2000];
+var g_c: Client;
+var g_pings: Word;
+var g_wall: int64;
+var g_cpu: int64;
+
+fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (g_pings == WARM) {
+    g_wall = alph_ns();
+    g_cpu = bench_cpu_ns();
+  }
+  g_pings = g_pings + 1;
+  a->reply(m, PONG, m->arg + 1);
+  if (g_pings == WARM + K) {
+    g_wall = alph_ns() - g_wall;
+    g_cpu = bench_cpu_ns() - g_cpu;
+    g_link.flush();
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn client(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Client* = (Client*)a->state;
+  var now: int64 = alph_ns();
+  if (m->tag == PONG) {
+    if (m->arg != c->n + 1) {
+      c->bad = c->bad + 1;
+    }
+    if (c->n >= WARM) {
+      g_rtt[c->n - WARM] = now - c->at;
+    }
+    c->n = c->n + 1;
+    if (c->n == WARM + K) {
+      a->cores()->stop();
+      return 0;
+    }
+    while (alph_ns() - c->at < c->gap) {
+    }
+  }
+  c->at = alph_ns();
+  a->send(c->echo, PING, c->n);
+  return 0;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  if (argc != 4) {
+    println("usage: dist_sparse s|c gap_us t|o");
+    return 2;
+  }
+  var server: bool = argv[1][0] == 115;
+  var gap: int64 = 0;
+  var i: Word = 0;
+  while (argv[2][i] != 0) {
+    gap = gap * 10 + (int64)(argv[2][i] - 48);
+    i = i + 1;
+  }
+  var first: Word = 0;
+  var other: Word = 2;
+  var port: int64 = PORT_C;
+  var port_other: int64 = PORT_S;
+  if (server) {
+    first = 2;
+    other = 0;
+    port = PORT_S;
+    port_other = PORT_C;
+  }
+  g_cores.init(&g_core[0], 1, &g_actors[0], 4, &g_mail[0], 64);
+  g_link.init(&g_cores, first, &g_peers[0], 1);
+  g_link.peer(other, 1, alph_ip4(127, 0, 0, 1), port_other);
+  if (server) {
+    g_cores.spawn_on(0, &echo, (rawptr)0);
+  } else {
+    g_c.echo = (Word)(((Word)2 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+    g_c.gap = gap * 1000;
+    var pid: Word = g_cores.spawn_on(0, &client, (rawptr)&g_c);
+    g_link.watch(pid);
+  }
+  var on: bool = argv[3][0] == 111;
+  if ((on && g_link.start_on(port, 0) != ALPH_OK) || (!on && g_link.start(port) != ALPH_OK)) {
+    println("FAIL port {port} is taken");
+    return 1;
+  }
+  g_cores.run();
+  g_link.stop();
+  g_link.close();
+  if (server) {
+    println("RESULT dist_sparse_server gap_us={gap} cpu_pct_x10={g_cpu * 1000 / g_wall}");
+    return 0;
+  }
+  if (g_c.bad != 0) {
+    println("FAIL {g_c.bad} wrong answers");
+    return 1;
+  }
+  bench_sort(&g_rtt[0], K);
+  println("RESULT dist_sparse gap_us={gap} rtt_p50_ns={g_rtt[K / 2]} " +
+          "rtt_p99_ns={g_rtt[K * 99 / 100]}");
+  return 0;
+}

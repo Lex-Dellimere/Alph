@@ -1,0 +1,41 @@
+// sorting and the RESULT numbers shared by the bench programs.
+
+import "std/io";
+
+// sorts n samples in place, smallest first (shell sort: the samples are untimed).
+export fn bench_sort(v: int64*, n: Word) {
+  var gap: Word = 1;
+  while (gap < n / 3) {
+    gap = gap * 3 + 1;
+  }
+  while (gap > 0) {
+    var i: Word = gap;
+    while (i < n) {
+      var x: int64 = v[i];
+      var j: Word = i;
+      while (j >= gap && v[j - gap] > x) {
+        v[j] = v[j - gap];
+        j = j - gap;
+      }
+      v[j] = x;
+      i = i + 1;
+    }
+    gap = gap / 3;
+  }
+}
+
+// the sum of n samples.
+export fn bench_sum(v: int64*, n: Word) -> int64 {
+  var s: int64 = 0;
+  for i in 0..n {
+    s = s + v[i];
+  }
+  return s;
+}
+
+// cpu time this process has used, user and system, in ns.
+export fn bench_cpu_ns() -> int64 {
+  var u: int64[18];
+  syscall(98, 0, (int64)&u[0]);
+  return (u[0] + u[2]) * 1000000000 + (u[1] + u[3]) * 1000;
+}

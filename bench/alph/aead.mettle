@@ -1,0 +1,58 @@
+// times one seal of 80 and 1,104 bytes with cryptex's XChaCha20-Poly1305, ChaCha20-Poly1305 and
+// AES-256-GCM.
+
+import "std/io";
+import "cryptex/cryptex";
+import "port/sys";
+
+const N: int64 = 20000;
+
+var g_buf: uint8[2048];
+var g_out: uint8[2048];
+
+fn main() -> int32 {
+  var key: CrKey32;
+  var n24: CrNonce24;
+  var n12: CrNonce12;
+  var gcm: CrAesGcm;
+  for i in 0..32 {
+    key.b[i] = (uint8)(i * 3 + 1);
+  }
+  cr_aes_gcm_init(&gcm, &key.b[0], 32);
+  var ad: uint8[24];
+  var sizes: int64[2];
+  sizes[0] = 80;
+  sizes[1] = 1104;
+  for s in 0..2 {
+    var size: int64 = sizes[s];
+    var len: int64 = 0;
+    for way in 0..4 {
+      var best: int64 = 0;
+      for round in 0..5 {
+        var t0: int64 = alph_sys_stamp();
+        for i in 0..N {
+          n24.b[0] = (uint8)i;
+          n12.b[0] = (uint8)i;
+          if (way == 0) {
+            cr_aead_encrypt(&g_out[0], 2048, &len, &g_buf[0], size, &ad[0], 24, &n24, &key);
+          } else if (way == 1) {
+            cr_chacha20poly1305_encrypt(&g_out[0], 2048, &len, &g_buf[0], size, &ad[0], 24, &n12,
+                                        &key);
+          } else if (way == 2) {
+            cr_aes_gcm_encrypt(&gcm, &g_out[0], 2048, &len, &g_buf[0], size, &ad[0], 24, &n12);
+          } else {
+            var fresh: CrAesGcm;
+            cr_aes_gcm_init(&fresh, &key.b[0], 32);
+            cr_aes_gcm_encrypt(&fresh, &g_out[0], 2048, &len, &g_buf[0], size, &ad[0], 24, &n12);
+          }
+        }
+        var took: int64 = (alph_sys_stamp() - t0) / N;
+        if (best == 0 || took < best) {
+          best = took;
+        }
+      }
+      println("RESULT aead way={way} bytes={size} cycles={best} hw={gcm.hw}");
+    }
+  }
+  return 0;
+}

@@ -1,0 +1,75 @@
+// a parent spawns N actors, at most WINDOW alive at once. each is started by a message, answers the
+// parent and ends. alph actors run only on a message, so each spawn costs one message more than
+// in Go.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "lib/stat";
+
+const N: Word = 200000;
+const WINDOW: Word = 256;
+const START: Word = 1;
+const GO: Word = 2;
+const HELLO: Word = 3;
+
+struct Parent {
+  spawned: Word;
+  back: Word;
+  bad: Word;
+}
+
+var g_node: AlphNode;
+var g_actors: AlphActor[260];
+// every slot has room for 512, so the parent always has room for the children's answers.
+var g_mail: AlphMsg[133120];
+var g_p: Parent;
+
+fn child(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (a->send(m->from, HELLO, 0) != ALPH_OK) {
+    g_p.bad = g_p.bad + 1;
+  }
+  return ALPH_END;
+}
+
+fn more(a: AlphActor*, p: Parent*) {
+  while (p->spawned < N && p->spawned - p->back < WINDOW) {
+    var pid: Word = a->node->spawn(&child, (rawptr)0);
+    if (pid == 0 || a->send(pid, GO, 0) != ALPH_OK) {
+      p->bad = p->bad + 1;
+      return;
+    }
+    p->spawned = p->spawned + 1;
+  }
+}
+
+fn parent(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Parent* = (Parent*)a->state;
+  if (m->tag == HELLO) {
+    p->back = p->back + 1;
+    if (p->back == N) {
+      a->node->stop();
+      return 0;
+    }
+  }
+  more(a, p);
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 260, &g_mail[0], 512);
+  var pid: Word = g_node.spawn(&parent, (rawptr)&g_p);
+  var cpu: int64 = bench_cpu_ns();
+  var at: int64 = alph_ns();
+  g_node.send(pid, START, 0);
+  g_node.run();
+  var wall: int64 = alph_ns() - at;
+  cpu = bench_cpu_ns() - cpu;
+  if (g_p.bad != 0 || g_p.back != N) {
+    println("FAIL {g_p.back} back, {g_p.bad} refused");
+    return 1;
+  }
+  println("RESULT spawn spawns_per_s={(int64)N * 1000000000 / wall} " +
+          "ns_per_spawn={wall / N} cpu_pct={cpu * 100 / wall}");
+  return 0;
+}

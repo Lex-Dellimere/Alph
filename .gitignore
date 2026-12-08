@@ -8,5 +8,7 @@ HANDOFF.md
 /bench/erl/
 /DESIGN.md
 /tools/noise_ref.py
-/bench/
+/bench/erl_old/
+/bench/list.local
+/bench/results-*
 /demos/

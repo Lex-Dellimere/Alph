@@ -1,0 +1,103 @@
+// starts N runs of /usr/bin/true from a launcher on each of CORES cores, JOBS at a time in all,
+// each launcher hearing of its own ends through its core's poll.
+
+import "std/io";
+import "port/proc";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/poll/poll";
+
+const N: Word = 2000;
+const CORES: Word = 8;
+const JOBS: Word = 16;
+const GO: Word = 1;
+const ENDED: Word = 2;
+const DONE: Word = 3;
+
+// each launcher's counts 128 bytes from the next one's
+struct Launcher {
+  started: Word;
+  ended: Word;
+  bad: Word;
+  share: Word;
+  told: Word;
+  apart: Word[11];
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[8];
+var g_actors: AlphActor[32];
+var g_mail: AlphMsg[512];
+var g_polls: AlphPoll[8];
+var g_ears: AlphEar[512];
+var g_argv: cstring[2];
+var g_l: Launcher[8];
+var g_done: Word = 0;
+var g_boss: Word = 0;
+
+fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
+  var l: Launcher* = (Launcher*)a->state;
+  var poll: AlphPoll* = &g_polls[a->node->place];
+  if (m->tag == ENDED) {
+    if (alph_proc_result((int64)m->arg) != 0) {
+      l->bad = l->bad + 1;
+    }
+    poll->forget((int64)m->arg);
+    syscall(ALPH_NR_CLOSE, (int64)m->arg);
+    l->ended = l->ended + 1;
+  }
+  while (l->started < l->share && l->started - l->ended < (Word)(JOBS / CORES)) {
+    var p: AlphProc;
+    p.init(&g_argv[0]);
+    if (alph_proc_run(&p) != 0 || poll->want(p.ended, ALPH_READ, a->pid, ENDED) != ALPH_OK) {
+      l->bad = l->bad + 1;
+      l->ended = l->ended + 1;
+    }
+    l->started = l->started + 1;
+  }
+  if (l->ended == l->share && l->told == 0) {
+    l->told = 1;
+    a->send(g_boss, DONE, 0);
+  }
+  return 0;
+}
+
+fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_done = g_done + 1;
+  if (g_done == CORES) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  alph_proc_env(argv + argc + 1);
+  g_argv[0] = "/usr/bin/true";
+  g_argv[1] = 0;
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 4, &g_mail[0], 16);
+  for i in 0..CORES {
+    if (g_polls[i].init_own(&g_core[i].node, &g_ears[i * 64], 64) != ALPH_OK) {
+      println("FAIL no poll");
+      return 1;
+    }
+  }
+  g_boss = g_cores.spawn_on(0, &boss, (rawptr)0);
+  for i in 0..CORES {
+    g_l[i].share = (Word)(N / CORES);
+    g_cores.send(g_cores.spawn_on((Word)i, &launcher, (rawptr)&g_l[i]), GO, 0);
+  }
+  g_cores.run();
+  var bad: Word = 0;
+  var ended: Word = 0;
+  for i in 0..CORES {
+    g_polls[i].stop();
+    bad = bad + g_l[i].bad;
+    ended = ended + g_l[i].ended;
+  }
+  if (bad != 0 || ended != N) {
+    println("FAIL {bad} bad, {ended} ended");
+    return 1;
+  }
+  return 0;
+}

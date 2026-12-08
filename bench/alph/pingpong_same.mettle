@@ -1,0 +1,82 @@
+// two actors on one core send a word back and forth K times, each round trip timed.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "lib/stat";
+
+const K: Word = 200000;
+const WARM: Word = 1000;
+const GO: Word = 1;
+const PING: Word = 2;
+const PONG: Word = 3;
+
+struct Pinger {
+  ponger: Word;
+  n: Word;
+  at: int64;
+  bad: Word;
+}
+
+var g_node: AlphNode;
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[32];
+var g_rtt: int64[200000];
+var g_p: Pinger;
+var g_wall: int64;
+var g_cpu: int64;
+
+fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (a->send(m->from, PONG, m->arg + 1) != ALPH_OK) {
+    g_p.bad = g_p.bad + 1;
+  }
+  return 0;
+}
+
+fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Pinger* = (Pinger*)a->state;
+  var now: int64 = alph_ns();
+  if (m->tag == PONG) {
+    if (m->arg != p->n + 1) {
+      p->bad = p->bad + 1;
+    }
+    if (p->n >= WARM) {
+      g_rtt[p->n - WARM] = now - p->at;
+    }
+    p->n = p->n + 1;
+    if (p->n == WARM) {
+      g_wall = alph_ns();
+      g_cpu = bench_cpu_ns();
+    }
+    if (p->n == WARM + K) {
+      g_wall = alph_ns() - g_wall;
+      g_cpu = bench_cpu_ns() - g_cpu;
+      a->node->stop();
+      return 0;
+    }
+  }
+  p->at = alph_ns();
+  if (a->send(p->ponger, PING, p->n) != ALPH_OK) {
+    p->bad = p->bad + 1;
+  }
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 4, &g_mail[0], 8);
+  g_p.n = 0;
+  g_p.bad = 0;
+  g_p.ponger = g_node.spawn(&ponger, (rawptr)0);
+  var pinger_pid: Word = g_node.spawn(&pinger, (rawptr)&g_p);
+  g_node.send(pinger_pid, GO, 0);
+  g_node.run();
+  if (g_p.bad != 0 || g_p.n != WARM + K) {
+    println("FAIL bad {g_p.bad} n {g_p.n}");
+    return 1;
+  }
+  var total: int64 = bench_sum(&g_rtt[0], K);
+  bench_sort(&g_rtt[0], K);
+  println("RESULT pingpong_same rtt_p50_ns={g_rtt[K / 2]} rtt_p99_ns={g_rtt[K * 99 / 100]} " +
+          "round_trips_per_s={(int64)K * 1000000000 / total} cpu_pct={g_cpu * 100 / g_wall}");
+  return 0;
+}

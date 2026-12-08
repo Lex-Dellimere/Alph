@@ -14,6 +14,29 @@ flowchart TD
   machine ==> board["board and tether: a microcontroller"]
 ```
 
+## words
+
+- **node**: one thread's actors, their mailboxes and the loop that runs them.
+- **cores**: a node on each core, a thread each on linux and a hart each on a chip with several.
+- **lane**: a ring from one core to another that carries mail between their nodes.
+- **gate**: a node's lock and its sleep. a sender leaves mail at the gate and wakes the node.
+- **place**: where a job can run: a core, the GPU, another machine or a board.
+- **batch**: one kind of work cut into pieces and spread over the places.
+- **piece**: one part of a batch. `@alph_piece` writes a function's GPU form at build time.
+- **machine**: the layers in one call: cores, link, places and door.
+- **door**: a machine's first actor, at a pid every machine can compute, which answers for it.
+- **link**: UDP to other machines that delivers each message once and in order. in Erlang a link
+  ties two processes so each ends with the other; alph has no such tie. an Erlang monitor is a
+  watch here.
+- **life**: two things. an actor's life is what happens when it ends: its watchers hear the
+  reason. a machine's life is the time its run began, so mail from an earlier run is refused.
+- **beat**: the datagram a link sends each peer every 50 ms, which says it is alive.
+- **parcel**: bytes that travel with a message.
+- **seal**: encryption on a link. `seal` takes one key for all machines, `pairs` a key per
+  machine with a Noise KK handshake.
+- **tether**: a node tied to one other machine by a line of bytes, such as a serial port.
+- **board**: a microcontroller running a node at the end of a tether.
+
 ## building
 
 each layer is one import, such as `alph/machine/machine`, `alph/cores/cores`, `alph/time/time` or `alph/link/link`. map alph in your program's `mettle.deps`, then pick a port with `-I`: `ports/host` for x86-64 Linux, `ports/mcu` for a board with no OS.

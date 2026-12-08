@@ -1,0 +1,107 @@
+// pieces of integer work on CORES cores: a boss keeps two handoffs out to each worker and hands
+// the next to whichever answers. argv: iterations per piece, pieces, pieces per handoff.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "lib/stat";
+
+const CORES: Word = 8;
+const GO: Word = 1;
+const PIECE: Word = 2;
+const DONE: Word = 3;
+const AHEAD: Word = 2;
+
+struct Boss {
+  next: Word;
+  back: Word;
+  pieces: Word;
+  sum: uint64;
+  workers: Word[8];
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[8];
+var g_actors: AlphActor[32];
+var g_mail: AlphMsg[1024];
+var g_iters: Word;
+var g_per: Word;
+var g_boss: Boss;
+var g_wall: int64;
+var g_cpu: int64;
+
+fn piece(x: uint64, iters: Word) -> uint64 {
+  for i in 0..iters {
+    x = x * 6364136223846793005 + 1442695040888963407;
+    x = x ^ (x >> 29);
+  }
+  return x;
+}
+
+fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
+  var sum: uint64 = 0;
+  for i in 0..g_per {
+    sum = sum + piece((uint64)(m->arg + (Word)i), g_iters);
+  }
+  a->reply(m, DONE, (Word)sum);
+  return 0;
+}
+
+fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
+  var b: Boss* = (Boss*)a->state;
+  if (m->tag == GO) {
+    for k in 0..AHEAD {
+      for i in 0..CORES {
+        if (b->next < b->pieces) {
+          a->send(b->workers[i], PIECE, b->next);
+          b->next = b->next + g_per;
+        }
+      }
+    }
+    return 0;
+  }
+  b->sum = b->sum + (uint64)m->arg;
+  b->back = b->back + g_per;
+  if (b->next < b->pieces) {
+    a->send(m->from, PIECE, b->next);
+    b->next = b->next + g_per;
+  }
+  if (b->back == b->pieces) {
+    g_wall = alph_ns() - g_wall;
+    g_cpu = bench_cpu_ns() - g_cpu;
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn number(s: cstring) -> Word {
+  var n: Word = 0;
+  var i: Word = 0;
+  while (s[i] != 0) {
+    n = n * 10 + (Word)s[i] - 48;
+    i = i + 1;
+  }
+  return n;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  g_iters = number(argv[1]);
+  g_boss.pieces = number(argv[2]);
+  g_per = 1;
+  if (argc > 3) {
+    g_per = number(argv[3]);
+  }
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 4, &g_mail[0], 32);
+  for i in 0..CORES {
+    g_boss.workers[i] = g_cores.spawn_on((Word)i, &worker, (rawptr)0);
+  }
+  var pid: Word = g_cores.spawn_on(0, &boss, (rawptr)&g_boss);
+  g_wall = alph_ns();
+  g_cpu = bench_cpu_ns();
+  g_cores.send(pid, GO, 0);
+  g_cores.run();
+  println("RESULT work pieces_per_s={(int64)g_boss.pieces * 1000000000 / g_wall} " +
+          "check={g_boss.sum % 1000000} cpu_pct={g_cpu * 100 / g_wall}");
+  return 0;
+}

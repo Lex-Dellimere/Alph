@@ -1,0 +1,71 @@
+// starts N runs of /usr/bin/true, JOBS at a time, from one actor that hears of each end through
+// the node's own poll.
+
+import "std/io";
+import "port/proc";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/poll/poll";
+
+const N: Word = 2000;
+const JOBS: Word = 16;
+const GO: Word = 1;
+const ENDED: Word = 2;
+
+struct Launcher {
+  started: Word;
+  ended: Word;
+  bad: Word;
+}
+
+var g_node: AlphNode;
+var g_actors: AlphActor[2];
+var g_mail: AlphMsg[128];
+var g_poll: AlphPoll;
+var g_ears: AlphEar[256];
+var g_argv: cstring[2];
+var g_l: Launcher;
+
+fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
+  var l: Launcher* = (Launcher*)a->state;
+  if (m->tag == ENDED) {
+    if (alph_proc_result((int64)m->arg) != 0) {
+      l->bad = l->bad + 1;
+    }
+    g_poll.close((int64)m->arg);
+    l->ended = l->ended + 1;
+    if (l->ended == N) {
+      a->node->stop();
+      return 0;
+    }
+  }
+  while (l->started < N && l->started - l->ended < JOBS) {
+    var p: AlphProc;
+    p.init(&g_argv[0]);
+    if (alph_proc_run(&p) != 0 || g_poll.want(p.ended, ALPH_READ, a->pid, ENDED) != ALPH_OK) {
+      l->bad = l->bad + 1;
+      l->ended = l->ended + 1;
+    }
+    l->started = l->started + 1;
+  }
+  return 0;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  alph_proc_env(argv + argc + 1);
+  g_argv[0] = "/usr/bin/true";
+  g_argv[1] = 0;
+  g_node.init(&g_actors[0], 2, &g_mail[0], 64);
+  if (g_poll.init_own(&g_node, &g_ears[0], 256) != ALPH_OK) {
+    println("FAIL no poll");
+    return 1;
+  }
+  g_node.send(g_node.spawn(&launcher, (rawptr)&g_l), GO, 0);
+  g_node.run();
+  g_poll.stop();
+  if (g_l.bad != 0 || g_l.ended != N) {
+    println("FAIL {g_l.bad} bad, {g_l.ended} ended");
+    return 1;
+  }
+  return 0;
+}

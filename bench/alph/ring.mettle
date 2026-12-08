@@ -1,0 +1,62 @@
+// R actors in a ring on one core pass one token round T times.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "lib/stat";
+
+const R: Word = 10000;
+const T: Word = 100;
+const TOKEN: Word = 1;
+
+struct Member {
+  next: Word;
+  laps: Word;
+}
+
+var g_node: AlphNode;
+var g_actors: AlphActor[10000];
+var g_mail: AlphMsg[20000];
+var g_members: Member[10000];
+var g_head: Word;
+var g_hops: Word;
+
+fn member(a: AlphActor*, m: AlphMsg*) -> Word {
+  var me: Member* = (Member*)a->state;
+  if (a->pid == g_head && m->arg > 0) {
+    me->laps = me->laps + 1;
+    if (me->laps == T) {
+      g_hops = m->arg;
+      a->node->stop();
+      return 0;
+    }
+  }
+  a->send(me->next, TOKEN, m->arg + 1);
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], R, &g_mail[0], 2);
+  var pids: Word[10000];
+  for i in 0..R {
+    g_members[i].laps = 0;
+    pids[i] = g_node.spawn(&member, (rawptr)&g_members[i]);
+  }
+  for i in 0..R {
+    g_members[i].next = pids[(i + 1) % R];
+  }
+  g_head = pids[0];
+  var cpu: int64 = bench_cpu_ns();
+  var at: int64 = alph_ns();
+  g_node.send(g_head, TOKEN, 0);
+  g_node.run();
+  var wall: int64 = alph_ns() - at;
+  cpu = bench_cpu_ns() - cpu;
+  if (g_hops != R * T) {
+    println("FAIL {g_hops} hops, wanted {R * T}");
+    return 1;
+  }
+  println("RESULT ring hops_per_s={(int64)g_hops * 1000000000 / wall} " +
+          "ns_per_hop={wall / g_hops} cpu_pct={cpu * 100 / wall}");
+  return 0;
+}
