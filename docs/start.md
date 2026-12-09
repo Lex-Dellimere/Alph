@@ -146,6 +146,10 @@ fn main() -> int32 {
 - `ask` sends a request and returns its ref, and `reply(m, tag, arg)` answers with the same ref.
 - a send returns `ALPH_OK` or a refusal. `ALPH_FULL` means the mailbox is full and the message was not delivered, so keep the work and send yourself a message to try again. `ALPH_GONE` means there is no such actor.
 - a handler that crashes ends its actor with `ALPH_CRASHED` and the node goes on. this works on Linux in a program built with `-s`.
+- `urgent(pid, true)` makes an actor run before every waiting actor that is not urgent, from the
+  next time it waits. urgent actors run in the order they came, and one that always has mail keeps
+  the others waiting. `g_cores.urgent(pid, on)` finds the actor's core. see
+  [tests/t_urgent.mettle](../tests/t_urgent.mettle).
 
 ### typed messages
 

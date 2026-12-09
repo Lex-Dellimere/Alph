@@ -1,0 +1,146 @@
+// urgent actors run before the others that wait, in the order they came, from their next wait on.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+const GO: Word = 1;
+const AGAIN: Word = 2;
+
+var g_node: AlphNode;
+var g_actors: AlphActor[8];
+var g_mail: AlphMsg[64];
+var g_ids: Word[8];
+var g_pids: Word[8];
+var g_order: Word[32];
+var g_ran: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (g_ran < 32) {
+    g_order[g_ran] = *(Word*)a->state;
+  }
+  g_ran = g_ran + 1;
+  if (m->tag == AGAIN && m->arg > 0) {
+    a->send(a->pid, AGAIN, m->arg - 1);
+  }
+  return 0;
+}
+
+fn check(sends: Word*, count: Word, want: Word*, wanted: Word, what: string) {
+  g_ran = 0;
+  for i in 0..count {
+    g_node.send(g_pids[sends[i]], GO, 0);
+  }
+  g_node.turn();
+  var same: bool = g_ran == wanted;
+  for i in 0..wanted {
+    if (same && g_order[i] != want[i]) {
+      same = false;
+    }
+  }
+  var got: string = "";
+  for i in 0..(if (g_ran < 32) g_ran else 32) {
+    got = got + " {g_order[i]}";
+  }
+  expect(same, "{what}: ran{got}");
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 8, &g_mail[0], 8);
+  for i in 0..6 {
+    g_ids[i] = (Word)i;
+    g_pids[i] = g_node.spawn(&worker, (rawptr)&g_ids[i]);
+  }
+  expect(g_node.urgent(g_pids[3], true) == ALPH_OK, "an actor here can be made urgent");
+  expect(g_node.urgent(g_pids[4], true) == ALPH_OK, "a second one too");
+
+  var sends: Word[8];
+  var want: Word[8];
+  sends[0] = 0;
+  sends[1] = 3;
+  sends[2] = 1;
+  sends[3] = 4;
+  sends[4] = 2;
+  want[0] = 3;
+  want[1] = 4;
+  want[2] = 0;
+  want[3] = 1;
+  want[4] = 2;
+  check(&sends[0], 5, &want[0], 5, "urgent actors run first, each kind in the order it came");
+
+  // the urgent actor goes again twice while 0 and 1 wait: they run after it
+  g_ran = 0;
+  g_node.send(g_pids[0], GO, 0);
+  g_node.send(g_pids[3], AGAIN, 2);
+  g_node.send(g_pids[1], GO, 0);
+  g_node.turn();
+  expect(g_ran == 5 && g_order[0] == 3 && g_order[1] == 3 && g_order[2] == 3 &&
+         g_order[3] == 0 && g_order[4] == 1,
+         "an urgent actor that sends itself mail runs again before those waiting");
+
+  expect(g_node.urgent(g_pids[3], false) == ALPH_OK, "an urgent actor can stop being one");
+  sends[0] = 0;
+  sends[1] = 3;
+  want[0] = 0;
+  want[1] = 3;
+  check(&sends[0], 2, &want[0], 2, "an actor no longer urgent waits its turn");
+
+  // made urgent while it waits: it keeps its place until its next wait
+  g_ran = 0;
+  g_node.send(g_pids[1], GO, 0);
+  g_node.send(g_pids[5], GO, 0);
+  expect(g_node.urgent(g_pids[5], true) == ALPH_OK, "an actor that waits can be made urgent");
+  g_node.turn();
+  expect(g_ran == 2 && g_order[0] == 1 && g_order[1] == 5,
+         "made urgent while it waits, it keeps its place");
+  sends[0] = 1;
+  sends[1] = 5;
+  want[0] = 5;
+  want[1] = 1;
+  check(&sends[0], 2, &want[0], 2, "from its next wait on it runs first");
+
+  // the last urgent one leaves the queue first, then a new one comes behind the others
+  sends[0] = 4;
+  sends[1] = 0;
+  want[0] = 4;
+  want[1] = 0;
+  check(&sends[0], 2, &want[0], 2, "the queue's last urgent actor leaves and the rest run");
+  sends[0] = 0;
+  sends[1] = 1;
+  sends[2] = 4;
+  want[0] = 4;
+  want[1] = 0;
+  want[2] = 1;
+  check(&sends[0], 3, &want[0], 3, "an urgent actor sent to last still runs first");
+
+  var gone: Word = g_pids[2];
+  g_node.end(gone, ALPH_STOPPED);
+  g_node.turn();
+  expect(g_node.urgent(gone, true) == ALPH_GONE, "an actor that ended cannot be made urgent");
+  expect(g_node.urgent(gone + ((Word)1 << ALPH_PLACE_SHIFT), true) == ALPH_GONE,
+         "a pid of another place is not here");
+
+  var cores: AlphCores;
+  var core: AlphCore[2];
+  var actors: AlphActor[4];
+  var mail: AlphMsg[16];
+  cores.init(&core[0], 2, &actors[0], 2, &mail[0], 4);
+  var far: Word = cores.spawn_on(1, &worker, (rawptr)&g_ids[0]);
+  expect(cores.urgent(far, true) == ALPH_OK, "cores find an actor's core to make it urgent");
+  expect(cores.urgent(far + ((Word)5 << ALPH_PLACE_SHIFT), true) == ALPH_GONE,
+         "cores refuse a pid on no core of theirs");
+
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("urgent ok: urgent actors run first, in order, from their next wait on");
+  return 0;
+}

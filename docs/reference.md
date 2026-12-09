@@ -990,6 +990,7 @@ export struct AlphActor {
   head: Word;
   count: Word;
   doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
+  urgent: Word;  // 1: it waits before every actor that is not urgent
 }
 ```
 
@@ -1031,6 +1032,8 @@ export struct AlphNode {
   free_last: AlphActor*;
   first: AlphActor*;
   last: AlphActor*;
+  // the last urgent actor waiting: the urgent ones wait from first to it, before the rest
+  urgent_last: AlphActor*;
   live: Word;
   stopped: Word;
   refs: Word;
@@ -1251,6 +1254,17 @@ export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word)
 Call it as `a->reply(m, tag, arg)`, or `a.reply(m, tag, arg)` on a value.
 
 answers m: the same ref goes back to its sender.
+
+### `AlphNode_urgent__ptr`
+
+```mettle
+export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word
+```
+
+Call it as `n->urgent(pid, on)`, or `n.urgent(pid, on)` on a value.
+
+on: from its next wait the actor runs before every waiting actor that is not urgent, and one that
+always has mail keeps them from running. ALPH_GONE when pid is not alive here.
 
 ### `AlphNode_end__ptr`
 
@@ -1481,6 +1495,16 @@ export fn AlphCores_end__ptr(c: AlphCores*, pid: Word, why: Word) -> Word
 Call it as `c->end(pid, why)`, or `c.end(pid, why)` on a value.
 
 ends actor pid at its next turn with reason why, as AlphNode_end does, on whichever core it is.
+
+### `AlphCores_urgent__ptr`
+
+```mettle
+export fn AlphCores_urgent__ptr(c: AlphCores*, pid: Word, on: bool) -> Word
+```
+
+Call it as `c->urgent(pid, on)`, or `c.urgent(pid, on)` on a value.
+
+calls AlphNode_urgent on the core that holds pid.
 
 ### `AlphCores_send__ptr`
 

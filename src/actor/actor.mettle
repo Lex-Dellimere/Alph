@@ -36,6 +36,7 @@ export struct AlphActor {
   head: Word;
   count: Word;
   doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
+  urgent: Word;  // 1: it waits before every actor that is not urgent
 }
 
 // a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
@@ -67,6 +68,8 @@ export struct AlphNode {
   free_last: AlphActor*;
   first: AlphActor*;
   last: AlphActor*;
+  // the last urgent actor waiting: the urgent ones wait from first to it, before the rest
+  urgent_last: AlphActor*;
   live: Word;
   stopped: Word;
   refs: Word;
@@ -108,6 +111,7 @@ export fn AlphNode_init__ptr(
   n->free_last = 0;
   n->first = 0;
   n->last = 0;
+  n->urgent_last = 0;
   n->live = 0;
   n->stopped = 0;
   n->refs = 0;
@@ -260,6 +264,7 @@ fn alph_spawn(
     a->count = 0;
     a->queued = 0;
     a->doom = 0;
+    a->urgent = 0;
     a->alive = alive;
     n->live = n->live + 1;
     pid = a->pid;
@@ -270,6 +275,21 @@ fn alph_spawn(
 
 fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
   a->next = 0;
+  if (a->urgent != 0) {
+    var after: AlphActor* = n->urgent_last;
+    n->urgent_last = a;
+    if (after == 0) {
+      a->next = n->first;
+      n->first = a;
+    } else {
+      a->next = after->next;
+      after->next = a;
+    }
+    if (a->next == 0) {
+      n->last = a;
+    }
+    return;
+  }
   if (n->last != 0) {
     n->last->next = a;
   } else {
@@ -408,6 +428,24 @@ export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word)
   return a->node->put(m->from, &r);
 }
 
+// on: from its next wait the actor runs before every waiting actor that is not urgent, and one that
+// always has mail keeps them from running. ALPH_GONE when pid is not alive here.
+export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word {
+  var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  if ((Word)(pid >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+    return ALPH_GONE;
+  }
+  var a: AlphActor* = &n->actors[i];
+  var out: Word = ALPH_GONE;
+  var was: int32 = n->gate.enter();
+  if (a->alive != 0 && a->pid == pid) {
+    a->urgent = if (on) 1 else 0;
+    out = ALPH_OK;
+  }
+  n->gate.leave(was);
+  return out;
+}
+
 // ends actor pid at its next turn with reason why, not 0: its mail is dropped and its watchers are
 // told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
 export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word {
@@ -490,6 +528,9 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
     }
     if (home->last == a) {
       home->last = before;
+    }
+    if (home->urgent_last == a) {
+      home->urgent_last = before;
     }
     a->next = 0;
     a->queued = 2;
@@ -640,6 +681,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     n->first = a->next;
     if (n->first == 0) {
       n->last = 0;
+    }
+    if (n->urgent_last == a) {
+      n->urgent_last = 0;
     }
     if (ALPH_ENDS != 0 && a->doom != 0) {
       was = alph_doom(n, a, was);

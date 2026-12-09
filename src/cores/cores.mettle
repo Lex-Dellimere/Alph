@@ -231,6 +231,15 @@ export fn AlphCores_end__ptr(c: AlphCores*, pid: Word, why: Word) -> Word {
   return c->cores[core].node.end(pid, why);
 }
 
+// calls AlphNode_urgent on the core that holds pid.
+export fn AlphCores_urgent__ptr(c: AlphCores*, pid: Word, on: bool) -> Word {
+  var core: Word = (Word)(pid >> ALPH_PLACE_SHIFT) - c->first;
+  if (core < 0 || core >= c->count) {
+    return ALPH_GONE;
+  }
+  return c->cores[core].node.urgent(pid, on);
+}
+
 // sends from outside an actor.
 export fn AlphCores_send__ptr(c: AlphCores*, to: Word, tag: Word, arg: Word) -> Word {
   return c->cores[0].node.send(to, tag, arg);
