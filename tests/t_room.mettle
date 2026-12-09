@@ -1,0 +1,242 @@
+// senders that meet a full mailbox wait for ALPH_ROOMY: on one node and from four cores to one.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+const CORES: Word = 5;
+const SLOTS: Word = 4;
+const ROOM: Word = 4;
+const SENDERS: Word = 8;
+const PER: Word = 5000;
+const ROOMS: Word = 16;
+
+const GO: Word = 1;
+const MORE: Word = 2;
+const NOTE: Word = 3;
+const QUIT: Word = 4;
+// DATA + the sender's number
+const DATA: Word = 100;
+
+struct Sender {
+  index: Word;
+  sink: Word;
+  sent: Word;
+  waits: Word;
+  woken: Word;
+  retries: Word;
+  wrong: Word;
+  apart: Word[9];
+}
+
+struct Sink {
+  next: Word[8];
+  got: Word;
+  bad: Word;
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[5];
+var g_actors: AlphActor[20];
+var g_mail: AlphMsg[80];
+var g_rooms: AlphRoom[80];
+var g_senders: Sender[8];
+var g_pids: Word[8];
+var g_sink: Sink;
+var g_failures: int32 = 0;
+
+var g_node: AlphNode;
+var g_node_actors: AlphActor[4];
+var g_node_mail: AlphMsg[8];
+var g_node_rooms: AlphRoom[1];
+var g_roomy_from: Word = 0;
+var g_roomy_count: Word = 0;
+var g_waits: Word = 0;
+var g_keep: Word = 0;
+var g_quit_waiter: Word = 0;
+var g_quit_wait: Word = 0;
+var g_retries: Word = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+// sends PER notes. a full mailbox is waited for with room, or tried again on the next turn.
+fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
+  var s: Sender* = (Sender*)a->state;
+  if (m->tag == ALPH_ROOMY) {
+    s->woken = s->woken + 1;
+    if (m->arg != s->sink) {
+      s->wrong = s->wrong + 1;
+    }
+  }
+  while (s->sent < PER) {
+    var out: Word = a->send(s->sink, DATA + s->index, s->sent);
+    if (out == ALPH_FULL) {
+      if (a->room(s->sink) == ALPH_OK) {
+        s->waits = s->waits + 1;
+      } else {
+        s->retries = s->retries + 1;
+        a->send(a->pid, MORE, 0);
+      }
+      return 0;
+    }
+    if (out != ALPH_OK) {
+      s->wrong = s->wrong + 1;
+    }
+    s->sent = s->sent + 1;
+  }
+  return 0;
+}
+
+fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
+  var k: Sink* = &g_sink;
+  var from: Word = m->tag - DATA;
+  if (from < 0 || from >= SENDERS || m->arg != k->next[from]) {
+    k->bad = k->bad + 1;
+  } else {
+    k->next[from] = k->next[from] + 1;
+  }
+  k->got = k->got + 1;
+  if (k->got == SENDERS * PER) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn many() {
+  g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
+  g_cores.rooms(&g_rooms[0], ROOMS);
+  for j in 0..SENDERS {
+    g_sink.next[j] = 0;
+  }
+  g_sink.got = 0;
+  g_sink.bad = 0;
+  var sink_pid: Word = g_cores.spawn_on(0, &sink, (rawptr)0);
+  for i in 0..SENDERS {
+    var s: Sender* = &g_senders[i];
+    s->index = (Word)i;
+    s->sink = sink_pid;
+    s->sent = 0;
+    s->waits = 0;
+    s->woken = 0;
+    s->retries = 0;
+    s->wrong = 0;
+    g_pids[i] = g_cores.spawn_on((Word)(1 + i % 4), &sender, (rawptr)s);
+  }
+  for i in 0..SENDERS {
+    g_cores.send(g_pids[i], GO, 0);
+  }
+  g_cores.run();
+  var waits: Word = 0;
+  var retries: Word = 0;
+  for i in 0..SENDERS {
+    var s: Sender* = &g_senders[i];
+    expect(s->sent == PER, "sender {i} sent {s->sent}");
+    expect(s->wrong == 0, "sender {i} got {s->wrong} wrong results");
+    expect(s->woken == s->waits, "sender {i} waited {s->waits} times and was woken {s->woken}");
+    waits = waits + s->waits;
+    retries = retries + s->retries;
+  }
+  expect(g_sink.bad == 0, "the sink got {g_sink.bad} notes out of order");
+  expect(g_sink.got == SENDERS * PER, "the sink got {g_sink.got}");
+  expect(waits > 0, "no sender waited for room");
+  g_waits = waits;
+  g_retries = retries;
+}
+
+fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
+  return 0;
+}
+
+// fills its own mailbox, has a sender wait for room in it, and ends
+fn quitter(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag != QUIT) {
+    return 0;
+  }
+  a->send(a->pid, NOTE, 0);
+  a->send(a->pid, NOTE, 1);
+  g_quit_wait = a->node->wait_room(a->pid, g_quit_waiter);
+  return ALPH_END;
+}
+
+fn keep(n: AlphNode*, a: AlphActor*, why: Word) -> Word {
+  return g_keep;
+}
+
+fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == ALPH_ROOMY) {
+    g_roomy_from = m->arg;
+    g_roomy_count = g_roomy_count + 1;
+  }
+  return 0;
+}
+
+// one node, a turn at a time: what room returns, the one entry, and a wake when the target ends.
+fn one() {
+  var n: AlphNode* = &g_node;
+  n->init(&g_node_actors[0], 4, &g_node_mail[0], 2);
+  n->rooms(&g_node_rooms[0], 1);
+  n->on_end(&keep, (rawptr)0);
+  var target: Word = n->spawn(&idle, (rawptr)0);
+  var w: Word = n->spawn(&waiter, (rawptr)0);
+  var other: Word = n->spawn(&waiter, (rawptr)0);
+  n->spawn(&idle, (rawptr)0);
+  expect(n->wait_room(target, w) == ALPH_ROOMY, "an empty mailbox has room now");
+  n->send(target, NOTE, 0);
+  n->send(target, NOTE, 1);
+  expect(n->send(target, NOTE, 2) == ALPH_FULL, "two notes fill the mailbox");
+  expect(n->wait_room(target, w) == ALPH_OK, "a sender waits for room");
+  expect(n->wait_room(target, w) == ALPH_OK, "the same sender asks twice");
+  expect(n->waiting == 1, "and holds one entry ({n->waiting})");
+  expect(n->wait_room(target, other) == ALPH_FULL, "a second sender finds no entry free");
+  var gone: Word = (Word)(target + ((Word)1 << ALPH_INDEX_BITS));
+  expect(n->wait_room(gone, w) == ALPH_GONE, "no actor has that pid");
+  n->turn();
+  expect(g_roomy_count == 1 && g_roomy_from == target, "the target's turn wakes the sender");
+  expect(n->waiting == 0, "and frees its entry");
+  n->send(target, NOTE, 3);
+  n->send(target, NOTE, 4);
+  expect(n->wait_room(target, w) == ALPH_OK, "the sender waits again");
+  g_keep = 1;
+  n->end(target, ALPH_STOPPED);
+  n->turn();
+  expect(g_roomy_count == 2, "an end that keeps the target wakes it ({g_roomy_count})");
+  expect(n->send(target, NOTE, 5) == ALPH_OK, "and the kept target takes mail");
+  n->send(target, NOTE, 6);
+  expect(n->wait_room(target, w) == ALPH_OK, "the sender waits a third time");
+  g_keep = 0;
+  n->end(target, ALPH_STOPPED);
+  n->turn();
+  expect(g_roomy_count == 3, "the target's end wakes it ({g_roomy_count})");
+  expect(n->send(target, NOTE, 7) == ALPH_GONE, "and its next send meets ALPH_GONE");
+  var again: Word = n->spawn(&quitter, (rawptr)0);
+  var low: Word = (Word)(((Word)1 << ALPH_INDEX_BITS) - 1);
+  expect(again != 0 && (again & low) == (target & low), "a new actor takes the target's slot");
+  n->send(again, NOTE, 8);
+  n->send(again, NOTE, 9);
+  expect(n->wait_room(target, w) == ALPH_GONE, "a wait for the old pid meets ALPH_GONE");
+  n->turn();
+  g_quit_waiter = w;
+  n->send(again, QUIT, 0);
+  n->turn();
+  expect(g_quit_wait == ALPH_OK, "a sender waits for an actor that fills its own mailbox");
+  expect(
+    g_roomy_count == 4 && g_roomy_from == again,
+    "and the handler that ends the actor wakes it ({g_roomy_count})"
+  );
+}
+
+fn main() -> int32 {
+  one();
+  many();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("room ok: one node's room waits, and {SENDERS} senders on 4 cores waited {g_waits} " +
+          "times for room in one mailbox and tried again {g_retries} times");
+  return 0;
+}

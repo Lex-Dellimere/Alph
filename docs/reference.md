@@ -962,6 +962,12 @@ the reason a supervisor gives an actor it ends from outside (AlphNode_end).
 export const ALPH_STOPPED: Word = -12;
 ```
 
+to a sender that asked with AlphActor_room: the actor in arg has room again, or has ended.
+
+```mettle
+export const ALPH_ROOMY: Word = -40;
+```
+
 ### `AlphMsg`
 
 ```mettle
@@ -1008,6 +1014,17 @@ export struct AlphClear {
 a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
 the actor, the reason and of, before on_end's hook decides whether the actor goes on.
 
+### `AlphRoom`
+
+```mettle
+export struct AlphRoom {
+  to: Word;
+  waiter: Word;  // its pid, 0 while the entry is free
+}
+```
+
+a sender waiting for room in the mailbox of the actor to (AlphNode_rooms).
+
 ### `AlphNode`
 
 ```mettle
@@ -1024,6 +1041,10 @@ export struct AlphNode {
   life: rawptr;
   clears: AlphClear[2];
   heaps: rawptr;  // the heaps of its slots, when src/heap gave them
+  // entries for senders waiting for room here, and far_room for actors on other places
+  rooms: AlphRoom*;
+  room_count: Word;
+  far_room: fn(AlphNode*, Word, Word) -> Word;
   // set by src/link: while *held is not 0, mail for other machines waits for this node to send it.
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
@@ -1035,6 +1056,7 @@ export struct AlphNode {
   // the last urgent actor waiting: the urgent ones wait from first to it, before the rest
   urgent_last: AlphActor*;
   live: Word;
+  waiting: Word;  // entries of rooms in use
   stopped: Word;
   refs: Word;
   guard: AlphGuard;
@@ -1212,6 +1234,38 @@ Call it as `n->deliver(to, m)`, or `n.deliver(to, m)` on a value.
 
 put for an actor here, by code already inside the node's gate. returns
 ALPH_OK, ALPH_FULL or ALPH_GONE.
+
+### `AlphNode_rooms__ptr`
+
+```mettle
+export fn AlphNode_rooms__ptr(n: AlphNode*, rooms: AlphRoom*, count: Word)
+```
+
+Call it as `n->rooms(rooms, count)`, or `n.rooms(rooms, count)` on a value.
+
+gives the node count entries for senders that wait for room here. call it before run.
+
+### `AlphNode_wait_room__ptr`
+
+```mettle
+export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word
+```
+
+Call it as `n->wait_room(to, waiter)`, or `n.wait_room(to, waiter)` on a value.
+
+notes that waiter waits for room in the mailbox of to, an actor here: ALPH_OK (then ALPH_ROOMY
+comes), ALPH_ROOMY when to has room now, ALPH_GONE, or ALPH_FULL with no entry free.
+
+### `AlphActor_room__ptr`
+
+```mettle
+export fn AlphActor_room__ptr(a: AlphActor*, to: Word) -> Word
+```
+
+Call it as `a->room(to)`, or `a.room(to)` on a value.
+
+after a send to `to` came back ALPH_FULL: a is sent ALPH_ROOMY once to's mailbox is half empty
+or to ends. returns as AlphNode_wait_room, and ALPH_FULL for an actor on another machine.
 
 ### `AlphNode_send__ptr`
 
@@ -1414,6 +1468,17 @@ export fn AlphCores_init__ptr(
 Call it as `c->init(cores, count, actors, slots, mail, room)`, or `c.init(cores, count, actors, slots, mail, room)` on a value.
 
 actors holds count * slots actors, mail holds count * slots * room messages.
+
+### `AlphCores_rooms__ptr`
+
+```mettle
+export fn AlphCores_rooms__ptr(c: AlphCores*, rooms: AlphRoom*, count: Word)
+```
+
+Call it as `c->rooms(rooms, count)`, or `c.rooms(rooms, count)` on a value.
+
+gives each core count entries for senders that wait for room there (AlphActor_room). rooms holds
+count times the number of cores. call it before run.
 
 ### `AlphCores_spawn_on__ptr`
 

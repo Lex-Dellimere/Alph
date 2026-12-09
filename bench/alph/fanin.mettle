@@ -1,6 +1,6 @@
 // P producers, one per core, each send M words to one consumer on core 0. a producer that finds
-// the consumer's mailbox full sends itself a word and tries again on its next turn.
-// LANES = 1 sends through the lock-free lanes between cores.
+// the consumer's mailbox full waits for ALPH_ROOMY, or with WAIT = 0 sends itself a word and tries
+// again on its next turn. LANES = 1 sends through the lock-free lanes between cores.
 
 import "std/io";
 import "port/clock";
@@ -17,6 +17,7 @@ const GO: Word = 1;
 const ITEM: Word = 2;
 const MORE: Word = 3;
 const LANES: Word = 0;
+const WAIT: Word = 1;
 
 // each producer's sent and the consumer's counts sit 128 bytes apart, as on the other sides'
 // stacks, so no core writes a line another reads
@@ -38,6 +39,7 @@ var g_actors: AlphActor[16];
 var g_mail: AlphMsg[16384];
 var g_lanes: AlphLane[64];
 var g_letters: AlphLetter[65536];
+var g_rooms: AlphRoom[64];
 var g_producers: Producer[7];
 var g_consumer: Word;
 var g_tally: Tally;
@@ -48,7 +50,9 @@ fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
   var p: Producer* = (Producer*)a->state;
   while (p->sent < M) {
     if (a->send(g_consumer, ITEM, p->index) != ALPH_OK) {
-      a->send(a->pid, MORE, 0);
+      if (WAIT == 0 || a->room(g_consumer) != ALPH_OK) {
+        a->send(a->pid, MORE, 0);
+      }
       return 0;
     }
     p->sent = p->sent + 1;
@@ -72,6 +76,9 @@ fn main() -> int32 {
   g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], ROOM);
   if (LANES != 0) {
     g_cores.lanes(&g_lanes[0], &g_letters[0], ROOM);
+  }
+  if (WAIT != 0) {
+    g_cores.rooms(&g_rooms[0], 8);
   }
   g_consumer = g_cores.spawn_on(0, &consumer, (rawptr)0);
   var pids: Word[7];

@@ -144,7 +144,8 @@ fn main() -> int32 {
 
 - `init(actors, slots, mail, room)`: `mail` holds `slots * room` messages. `spawn(handler, state)` returns 0 when every slot is taken.
 - `ask` sends a request and returns its ref, and `reply(m, tag, arg)` answers with the same ref.
-- a send returns `ALPH_OK` or a refusal. `ALPH_FULL` means the mailbox is full and the message was not delivered, so keep the work and send yourself a message to try again. `ALPH_GONE` means there is no such actor.
+- a send returns `ALPH_OK` or a refusal. `ALPH_FULL` means the mailbox is full and the message was not delivered, so keep the work and try again later. `ALPH_GONE` means there is no such actor.
+- after `ALPH_FULL`, `a->room(to)` returns `ALPH_OK` and `to`'s node sends `a` `ALPH_ROOMY`, with `to` in `arg`, once that mailbox is half empty or `to` ends. it returns `ALPH_ROOMY` when the mailbox has room already, and `ALPH_FULL` when the node keeps no entry free, when `to` is on another machine, and on a board (ports/mcu and ports/harts): then send yourself a message to try again. `g_node.rooms(&g_rooms[0], 16)` or `g_cores.rooms(&g_rooms[0], 16)` gives each node 16 entries before `run`. `ALPH_ROOMY` goes as any message does, so a waiter whose own mailbox is full then misses it. see [tests/t_room.mettle](../tests/t_room.mettle).
 - a handler that crashes ends its actor with `ALPH_CRASHED` and the node goes on. this works on Linux on x86 in a program built with `-s`, and on ARM64 with a compiler whose failed checks reach the crash handler.
 - `urgent(pid, true)` makes an actor run before every waiting actor that is not urgent, from the
   next time it waits. urgent actors run in the order they came, and one that always has mail keeps

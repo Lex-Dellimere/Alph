@@ -17,6 +17,8 @@ export const ALPH_ON_RUN: Word = 1;
 export const ALPH_LEND: Word = 1;
 // an actor can be ended from outside its handlers: see AlphNode_end
 export const ALPH_ENDS: Word = 1;
+// a sender can wait for room in a full mailbox: see AlphActor_room
+export const ALPH_ROOMS: Word = 1;
 
 const FUTEX_WAIT: int64 = 128;  // FUTEX_WAIT with FUTEX_PRIVATE_FLAG
 const FUTEX_WAKE: int64 = 129;

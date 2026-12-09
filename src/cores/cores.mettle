@@ -52,6 +52,16 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return c->far(c, to, m);
 }
 
+// a sender waits for room with the core that holds to.
+fn alph_cores_room(n: AlphNode*, to: Word, waiter: Word) -> Word {
+  var c: AlphCores* = (AlphCores*)n->world;
+  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+  if (core < 0 || core >= c->count) {
+    return ALPH_FULL;
+  }
+  return c->cores[core].node.wait_room(to, waiter);
+}
+
 // makes the cores some of the places of a wider world: theirs start at first,
 // and far takes the mail for the rest. call it before the first spawn.
 export fn AlphCores_join__ptr(
@@ -94,6 +104,15 @@ export fn AlphCores_init__ptr(
     if (ALPH_GATHER != 0) {
       cores[i].self = 0;
     }
+  }
+}
+
+// gives each core count entries for senders that wait for room there (AlphActor_room). rooms holds
+// count times the number of cores. call it before run.
+export fn AlphCores_rooms__ptr(c: AlphCores*, rooms: AlphRoom*, count: Word) {
+  for i in 0..c->count {
+    c->cores[i].node.rooms(&rooms[(Word)i * count], count);
+    c->cores[i].node.far_room = &alph_cores_room;
   }
 }
 

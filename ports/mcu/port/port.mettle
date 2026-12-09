@@ -14,6 +14,8 @@ export const ALPH_ON_RUN: Word = 0;
 export const ALPH_LEND: Word = 0;
 // an actor can be ended from outside its handlers: see AlphNode_end
 export const ALPH_ENDS: Word = 0;
+// a sender can wait for room in a full mailbox: see AlphActor_room
+export const ALPH_ROOMS: Word = 0;
 
 export struct AlphGate {
   unused: int32;
