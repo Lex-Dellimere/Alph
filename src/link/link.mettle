@@ -50,8 +50,9 @@ const SEALED_MOST: int64 = 1200;
 const BATCH_BYTES: int64 = 9600;
 // the wait to send again once a machine says a mailbox is full.
 const SOON_NS: Word = 5000000;
-// mail a node's thread may stage before it drains, and the stages a link has: one a core.
-const STAGE: int32 = 128;
+// mail a node's thread may stage before it drains, and the stages a link has: one a core. 512
+// leaves the draining to the link's thread between acks, where 128 filled and the node drained.
+const STAGE: int32 = 512;
 const STAGES: Word = 16;
 // messages without bytes that fit one datagram.
 const BUNDLE: uint32 = 22;
@@ -363,8 +364,8 @@ export struct AlphLink {
   skipped: Word;
   // short mail each core's thread sends waits here, to go several to a datagram.
   stages: AlphStage[16];
-  staged_to: Word[2048];
-  staged_m: AlphMsg[2048];
+  staged_to: Word[8192];
+  staged_m: AlphMsg[8192];
   shared: Word;
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;

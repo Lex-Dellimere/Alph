@@ -3943,8 +3943,8 @@ export struct AlphLink {
   skipped: Word;
   // short mail each core's thread sends waits here, to go several to a datagram.
   stages: AlphStage[16];
-  staged_to: Word[2048];
-  staged_m: AlphMsg[2048];
+  staged_to: Word[8192];
+  staged_m: AlphMsg[8192];
   shared: Word;
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;
