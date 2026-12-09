@@ -3,6 +3,7 @@
 import "std/meta";
 import "std/gpu";
 import "port/port";
+import "alph/gpu/lanes";
 
 // answers a generated gpu way has room for: the machine runs up to half of them at once
 export const ALPH_GPU_ROOM: Word = 65536;
@@ -154,12 +155,34 @@ fn alph_piece_gpu(t: Text*, f: FunctionInfo, shape: int32) {
   text_add(t, "    return 1;\n  }\n  return 0;\n}\n\n");
 }
 
-// the cores' way of a run: a direct call the compiler can inline, and vectorize when it can.
+// the cores' way of a run: a direct call the compiler can inline, and vectorize when it can. a
+// fn(n: Word) -> Word whose steps do not branch on n runs ALPH_LANES pieces at a time.
 fn alph_piece_rows(t: Text*, f: FunctionInfo, shape: int32, item: string) {
   var name: string = f.name;
+  var lanes: Generated = refuse("");
+  if (shape == WORD) {
+    lanes = alph_lanes(f, "{name}__lanes");
+  }
+  var ran: bool = lanes.refused.length == 0 && lanes.text.length > 2 && lanes.text[0] == 'f';
+  if (ran) {
+    text_add(t, lanes.text);
+    text_add(t, "\n");
+  }
   text_add(t, "fn {name}__rows(\n  first: Word,\n  bytes: uint8*,\n  each: Word,\n");
   text_add(t, "  count: Word,\n  outs: Word*\n) -> Word {{\n");
-  text_add(t, "  var i: Word = 0;\n  while (i < count) {{\n");
+  text_add(t, "  var i: Word = 0;\n");
+  if (ran) {
+    text_add(t, "  while (i + {ALPH_LANES} <= count) {{\n    {name}__lanes(");
+    for k in 0..ALPH_LANES {
+      text_add(t, "first + i + {k}, ");
+    }
+    for k in 0..ALPH_LANES {
+      text_add(t, "&outs[i + {k}]");
+      text_add(t, if (k + 1 < ALPH_LANES) ", " else ");\n");
+    }
+    text_add(t, "    i = i + {ALPH_LANES};\n  }\n");
+  }
+  text_add(t, "  while (i < count) {{\n");
   text_add(t, "    outs[i] = {alph_piece_call(f, shape, item)};\n");
   text_add(t, "    i = i + 1;\n  }\n  return 0;\n}\n\n");
 }
