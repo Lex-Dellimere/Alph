@@ -1,0 +1,203 @@
+// hand: mail for a node that looks for it keeps its fields, its order and its refusals.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+const CORES: Word = 2;
+const SLOTS: Word = 8;
+const ROOM: Word = 8;
+const ROUNDS: Word = 50000;
+const BURSTS: Word = 5000;
+const LATE: Word = 1000;
+
+const GO: Word = 1;
+const PING: Word = 2;
+const PONG: Word = 3;
+const ITEM: Word = 4;
+const DONE: Word = 5;
+const MORE: Word = 6;
+const KILL: Word = 7;
+
+var g_cores: AlphCores;
+var g_core: AlphCore[2];
+var g_actors: AlphActor[16];
+var g_mail: AlphMsg[128];
+var g_rooms: AlphRoom[8];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+// each answer must bring back the ref of its ask, the ponger's pid and an arg made from the round
+struct Pinger {
+  ponger: Word;
+  round: Word;
+  ref: Word;
+  bad: Word;
+}
+
+fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Pinger* = (Pinger*)a->state;
+  if (m->tag == PONG) {
+    if (m->ref != p->ref || m->from != p->ponger || m->arg != p->round * 3 + 1) {
+      p->bad = p->bad + 1;
+    }
+    p->round = p->round + 1;
+    if (p->round == ROUNDS) {
+      a->cores()->stop();
+      return 0;
+    }
+  }
+  p->ref = a->ask(p->ponger, PING, p->round);
+  if (p->ref <= 0) {
+    p->bad = p->bad + 1;
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->reply(m, PONG, m->arg * 3 + 1);
+  return 0;
+}
+
+// sends ROOM numbered items each time the counter took the last, so each burst finds the
+// counter's node looking for mail, and waits for room on ALPH_FULL
+struct Sender {
+  counter: Word;
+  next: Word;
+  end: Word;
+  bad: Word;
+}
+
+fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
+  var s: Sender* = (Sender*)a->state;
+  if (m->tag == DONE || m->tag == GO) {
+    if (s->next == BURSTS * ROOM) {
+      a->cores()->stop();
+      return 0;
+    }
+    s->end = s->next + ROOM;
+  }
+  while (s->next < s->end) {
+    var out: Word = a->send(s->counter, ITEM, s->next);
+    if (out == ALPH_FULL) {
+      var wait: Word = a->room(s->counter);
+      if (wait == ALPH_ROOMY) {
+        continue;
+      }
+      if (wait != ALPH_OK) {
+        a->send(a->pid, MORE, 0);
+      }
+      return 0;
+    }
+    if (out != ALPH_OK) {
+      s->bad = s->bad + 1;
+      a->cores()->stop();
+      return 0;
+    }
+    s->next = s->next + 1;
+  }
+  return 0;
+}
+
+struct Counter {
+  sender: Word;
+  expect: Word;
+  bad: Word;
+}
+
+fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Counter* = (Counter*)a->state;
+  if (m->arg != c->expect) {
+    c->bad = c->bad + 1;
+  }
+  c->expect = m->arg + 1;
+  if (c->expect % ROOM == 0) {
+    a->send(c->sender, DONE, 0);
+  }
+  return 0;
+}
+
+// sends KILL to the victim, then mail to it each turn until it is gone and LATE times after
+struct Prober {
+  victim: Word;
+  gone: Word;
+  bad: Word;
+}
+
+fn prober(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Prober* = (Prober*)a->state;
+  var tag: Word = if (m->tag == GO) KILL else ITEM;
+  var out: Word = a->send(p->victim, tag, 0);
+  if (out == ALPH_GONE) {
+    p->gone = p->gone + 1;
+  } else if (p->gone > 0 || out != ALPH_OK) {
+    p->bad = p->bad + 1;
+  }
+  if (p->gone == LATE) {
+    a->cores()->stop();
+    return 0;
+  }
+  a->send(a->pid, MORE, 0);
+  return 0;
+}
+
+var g_victim_ran: Word = 0;
+
+fn victim(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_victim_ran = g_victim_ran + 1;
+  return 1;
+}
+
+fn main() -> int32 {
+  g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
+  g_cores.rooms(&g_rooms[0], 8);
+
+  var p: Pinger;
+  p.round = 0;
+  p.bad = 0;
+  p.ponger = g_cores.spawn_on(0, &ponger, (rawptr)0);
+  var ping: Word = g_cores.spawn_on(1, &pinger, (rawptr)&p);
+  g_cores.send(ping, GO, 0);
+  g_cores.run();
+  expect(p.round == ROUNDS, "every ask was answered ({p.round} of {ROUNDS})");
+  expect(p.bad == 0, "each answer kept its ref, from and arg ({p.bad} did not)");
+
+  var s: Sender;
+  var c: Counter;
+  s.next = 0;
+  s.end = 0;
+  s.bad = 0;
+  c.expect = 0;
+  c.bad = 0;
+  s.counter = g_cores.spawn_on(0, &counter, (rawptr)&c);
+  c.sender = g_cores.spawn_on(1, &sender, (rawptr)&s);
+  g_cores.send(c.sender, GO, 0);
+  g_cores.run();
+  expect(s.bad == 0, "no send was refused but with ALPH_FULL ({s.bad} were)");
+  expect(c.expect == BURSTS * ROOM, "every item came ({c.expect} of {BURSTS * ROOM})");
+  expect(c.bad == 0, "each burst came in order ({c.bad} did not)");
+
+  var r: Prober;
+  r.gone = 0;
+  r.bad = 0;
+  r.victim = g_cores.spawn_on(0, &victim, (rawptr)0);
+  var probe: Word = g_cores.spawn_on(1, &prober, (rawptr)&r);
+  g_cores.send(probe, GO, 0);
+  g_cores.run();
+  expect(g_victim_ran == 1, "the victim ran once ({g_victim_ran})");
+  expect(r.gone == LATE, "an actor that ended is gone ({r.gone} of {LATE})");
+  expect(r.bad == 0, "and stays gone ({r.bad} sends were taken)");
+
+  if (g_failures == 0) {
+    println("PASS hand");
+    return 0;
+  }
+  return 1;
+}

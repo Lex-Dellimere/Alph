@@ -325,6 +325,13 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
   n->last = a;
 }
 
+// files mail a sender left in the gate's hand, ahead of any that comes after it. inside the gate.
+@noinline fn alph_hand_file(n: AlphNode*) {
+  var m: AlphMsg;
+  var to: Word = n->gate.take((Word*)(rawptr)&m);
+  n->deliver(to, &m);
+}
+
 // delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
 export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place) {
@@ -341,9 +348,15 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var out: Word = ALPH_GONE;
   var offer: bool = false;
   var was: int32 = n->gate.enter();
+  if (n->gate.handed() != 0) {
+    alph_hand_file(n);
+  }
   if (a->alive != 0 && a->pid == to) {
     out = ALPH_FULL;
-    if (a->count < n->room) {
+    if (a->count < n->room && a->queued == 0 &&
+        n->gate.give(to, m->tag, m->from, m->arg, m->ref)) {
+      out = ALPH_OK;
+    } else if (a->count < n->room) {
       var at: Word = a->head + a->count;
       if (at >= n->room) {
         at = at - n->room;
@@ -390,6 +403,9 @@ export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Wor
 // put for an actor here, by code already inside the node's gate. returns
 // ALPH_OK, ALPH_FULL or ALPH_GONE.
 export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+  if (n->gate.handed() != 0) {
+    alph_hand_file(n);
+  }
   var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if (i >= n->slots) {
     return ALPH_GONE;
@@ -778,6 +794,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
   var since: Word = 0;
   var was: int32 = n->gate.enter();
   while (n->stopped == 0) {
+    if (n->gate.handed() != 0) {
+      alph_hand_file(n);
+    }
     if (ALPH_GATHER != 0 && n->held != 0 && *n->held != 0) {
       was = n->gate.pass(was, n->first != 0 && since < ALPH_GATHER);
     }
@@ -806,11 +825,12 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       }
       // a stop or mail that came while a pass or a lend had the gate open found the node awake,
       // so it woke nothing
-      if (n->stopped != 0 || n->first != 0) {
+      if (n->stopped != 0 || n->first != 0 || n->gate.handed() != 0) {
         continue;
       }
       n->gate.sleep(was);
       was = n->gate.enter();
+      n->gate.up();
       lends = ALPH_LEND != 0 && n->gate.lends();
       continue;
     }

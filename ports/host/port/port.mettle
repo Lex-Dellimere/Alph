@@ -50,12 +50,18 @@ var g_taken: int32[64];
 var g_on: int32[64];
 var g_seats: int32 = 0;  // seats ever taken: a scan ends there
 
-// lock, state and owed are all a sender touches while the node is awake, and share 8 bytes, which
-// no cache line boundary can split.
-export struct AlphGate {
+// all a sender touches while the node is awake, in one cache line
+struct AlphHot {
   lock: int32;
   state: int16;
   owed: int16;  // a wake to make once the lock is free
+  // mail a sender left for a node that was looking: the pid, 0 when empty, then tag, from, arg
+  // and ref
+  hand: Word[5];
+}
+
+export struct AlphGate {
+  area: Word[13];  // holds the AlphHot at its first 64-byte boundary, wherever the gate starts
   wakes: int32;
   seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
   collect: fn(rawptr) -> void;
@@ -85,11 +91,17 @@ export struct AlphGate {
   lender: rawptr;
 }
 
+@inline fn alph_hot(g: AlphGate*) -> AlphHot* {
+  return (AlphHot*)(((int64)(rawptr)&g->area[0] + 63) & -64);
+}
+
 export fn AlphGate_init__ptr(g: AlphGate*) {
-  g->lock = 0;
+  var h: AlphHot* = alph_hot(g);
+  h->lock = 0;
   g->wakes = 0;
-  g->state = AWAKE;
-  g->owed = 0;
+  h->state = AWAKE;
+  h->owed = 0;
+  h->hand[0] = 0;
   g->collect = 0;
   g->look = 0;
   g->near = 0;
@@ -148,7 +160,7 @@ export fn AlphGate_offer__ptr(g: AlphGate*) {
 // wakes a node that sleeps or looks, and says whether it did. one awake looks again before it
 // sleeps. called outside any gate.
 export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
-  if (g->state == AWAKE) {
+  if (alph_hot(g)->state == AWAKE) {
     return false;
   }
   g->enter();
@@ -215,15 +227,16 @@ export fn AlphGate_peek__ptr(g: AlphGate*) {
 
 // what was written inside the gate is visible before the lock reads as free.
 fn alph_unlock(g: AlphGate*) {
-  alph_sys_release(&g->lock, 0);
+  alph_sys_release(&alph_hot(g)->lock, 0);
 }
 
 // waits reading the lock, so the holder keeps its line, and yields every SPINS reads: fewer waiters
 // swap at once when it comes free, and a holder that lost its cpu gets it back.
 @noinline fn alph_gate_wait(g: AlphGate*) {
   var tries: int32 = 0;
-  var lock: volatile int32* = (volatile int32*)&g->lock;
-  while (mettle_atomic_exchange_i32(&g->lock, 1) != 0) {
+  var h: AlphHot* = alph_hot(g);
+  var lock: volatile int32* = (volatile int32*)&h->lock;
+  while (mettle_atomic_exchange_i32(&h->lock, 1) != 0) {
     while (*lock != 0) {
       tries = tries + 1;
       if (tries == SPINS) {
@@ -236,15 +249,16 @@ fn alph_unlock(g: AlphGate*) {
 
 // the spin loop is in its own function, so taking a free lock saves only the register it uses.
 @inline export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
-  if (mettle_atomic_exchange_i32(&g->lock, 1) != 0) {
+  if (mettle_atomic_exchange_i32(&alph_hot(g)->lock, 1) != 0) {
     alph_gate_wait(g);
   }
   return 0;
 }
 
 @inline export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
-  var owed: int16 = g->owed;
-  g->owed = 0;
+  var h: AlphHot* = alph_hot(g);
+  var owed: int16 = h->owed;
+  h->owed = 0;
   alph_unlock(g);
   if (owed != 0) {
     if (g->rouse != 0) {
@@ -364,7 +378,8 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
     g->seat = alph_gate_in() + 1;
   }
   var seen: int32 = g->wakes;
-  g->state = LOOKING;
+  var h: AlphHot* = alph_hot(g);
+  h->state = LOOKING;
   alph_unlock(g);
   if (g_stamps_per_us == 0) {
     alph_gate_rate();
@@ -372,7 +387,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
   var now: int64 = alph_sys_stamp();
   var until: int64 = now + (int64)g->spins * g_stamps_per_us;
   var yield_at: int64 = now + YIELD_US * g_stamps_per_us;
-  var state: volatile int16* = (volatile int16*)&g->state;
+  var state: volatile int16* = (volatile int16*)&h->state;
   var looks: int32 = 0;
   while (g->most > 0) {
     if (*state != LOOKING) {
@@ -406,12 +421,12 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
     }
   }
   g->enter();
-  if (g->state != LOOKING || (g->look != 0 && g->look(g->near, true)) ||
+  if (h->state != LOOKING || (g->look != 0 && g->look(g->near, true)) ||
       (alph_gate_lending(g) && g->borrow(g->lender, false))) {
     g->leave(0);
     return;
   }
-  g->state = ASLEEP;
+  h->state = ASLEEP;
   alph_unlock(g);
   alph_gate_away(g->seat - 1);
   var began: int64 = alph_ns();
@@ -435,21 +450,69 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
 // a napping node's own thread is up: a wake from here needs no rouse. called outside the gate.
 export fn AlphGate_rise__ptr(g: AlphGate*) {
   g->enter();
-  if (g->state == ASLEEP) {
-    g->state = AWAKE;
+  var h: AlphHot* = alph_hot(g);
+  if (h->state == ASLEEP) {
+    h->state = AWAKE;
   }
   alph_unlock(g);
 }
 
 // called inside the gate.
 export fn AlphGate_wake__ptr(g: AlphGate*) {
-  if (g->state != AWAKE) {
-    if (g->state == ASLEEP) {
-      g->owed = 1;
+  var h: AlphHot* = alph_hot(g);
+  if (h->state != AWAKE) {
+    if (h->state == ASLEEP) {
+      h->owed = 1;
       mettle_atomic_exchange_i32(&g->wakes, g->wakes + 1);
     }
-    g->state = AWAKE;
+    h->state = AWAKE;
   }
+}
+
+// called inside the gate by a sender: when the node is looking and the hand is empty, leaves the
+// message there, so it crosses with the lock's line, and wakes the node. false changes nothing.
+@inline export fn AlphGate_give__ptr(
+  g: AlphGate*,
+  to: Word,
+  tag: Word,
+  from: Word,
+  arg: Word,
+  ref: Word
+) -> bool {
+  var h: AlphHot* = alph_hot(g);
+  if (h->state != LOOKING || h->hand[0] != 0) {
+    return false;
+  }
+  h->hand[1] = tag;
+  h->hand[2] = from;
+  h->hand[3] = arg;
+  h->hand[4] = ref;
+  h->hand[0] = to;
+  h->state = AWAKE;
+  return true;
+}
+
+// called inside the gate by the node's own thread back from sleep: a sleep may end on other work
+// while the node still looks, and mail handed then would wait for that work.
+@inline export fn AlphGate_up__ptr(g: AlphGate*) {
+  alph_hot(g)->state = AWAKE;
+}
+
+// the pid of the message in the hand, 0 when it is empty. called inside the gate.
+@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word {
+  return alph_hot(g)->hand[0];
+}
+
+// empties the hand: its tag, from, arg and ref go to out[0] to out[3]. returns its pid.
+export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> Word {
+  var h: AlphHot* = alph_hot(g);
+  var to: Word = h->hand[0];
+  out[0] = h->hand[1];
+  out[1] = h->hand[2];
+  out[2] = h->hand[3];
+  out[3] = h->hand[4];
+  h->hand[0] = 0;
+  return to;
 }
 
 // sets the most microseconds a node looks for mail before it sleeps.

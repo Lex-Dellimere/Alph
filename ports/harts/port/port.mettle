@@ -126,3 +126,26 @@ export fn AlphGate_offer__ptr(g: AlphGate*) {
 export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
   return false;
 }
+
+// harts take no mail in a hand: a sender files it.
+@inline export fn AlphGate_give__ptr(
+  g: AlphGate*,
+  to: Word,
+  tag: Word,
+  from: Word,
+  arg: Word,
+  ref: Word
+) -> bool {
+  return false;
+}
+
+@inline export fn AlphGate_up__ptr(g: AlphGate*) {
+}
+
+@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word {
+  return 0;
+}
+
+export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> Word {
+  return 0;
+}
