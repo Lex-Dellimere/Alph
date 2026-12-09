@@ -28,7 +28,7 @@ fn alph_message_tag(name: string) -> int64 {
   }
   var n: string = t.name;
   var o: Text;
-  text_add(&o, "import \"alph/actor/actor\";\n\n");
+  text_add(&o, "import \"std/meta\";\nimport \"alph/actor/actor\";\n\n");
   text_add(&o, "// a message carries {n} in one Word, which is 4 bytes on a 32-bit board\n");
   text_add(&o, "static_assert(sizeof({n}) <= sizeof(Word));\n\n");
   text_add(&o, "export const {n}__tag: Word = {alph_message_tag(t.qualified)};\n\n");
@@ -43,6 +43,14 @@ fn alph_message_tag(name: string) -> int64 {
   text_add(&o, "export fn {n}_ask__ptr(v: {n}*, a: AlphActor*, to: Word) -> Word {{\n");
   text_add(&o, "  return a->ask(to, {n}__tag, {n}__word(*v));\n}\n\n");
   text_add(&o, "export fn {n}_reply__ptr(v: {n}*, a: AlphActor*, m: AlphMsg*) -> Word {{\n");
-  text_add(&o, "  return a->reply(m, {n}__tag, {n}__word(*v));\n}\n");
+  text_add(&o, "  return a->reply(m, {n}__tag, {n}__word(*v));\n}\n\n");
+  text_add(&o, "@rule fn {n}__in_a_word(p: Program) -> Verdict {{\n");
+  text_add(&o, "  for f in p.functions {{\n");
+  text_add(&o, "    if (f.name == \"{n}__word\" || f.name == \"{n}__of\") {{\n");
+  text_add(&o, "      var why: string = purity_problem(p, f.name, \"\");\n");
+  text_add(&o, "      if (why.length > 0) {{\n");
+  text_add(&o, "        return verdict_fail(f.site, \"@alph_message: \" + f.name +\n");
+  text_add(&o, "                            \" does more than move the value: \" + why);\n");
+  text_add(&o, "      }\n    }\n  }\n  return verdict_pass();\n}\n");
   return generated(text_done(&o));
 }
