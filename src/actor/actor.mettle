@@ -56,6 +56,12 @@ export struct AlphClear {
   of: rawptr;
 }
 
+// an actor told tag once its node has nothing else to run (AlphActor_when_idle).
+export struct AlphIdle {
+  to: Word;
+  tag: Word;
+}
+
 // a sender waiting for room in the mailbox of the actor to (AlphNode_rooms).
 export struct AlphRoom {
   to: Word;
@@ -79,6 +85,9 @@ export struct AlphNode {
   // entries for senders waiting for room here, and far_room for actors on other places
   rooms: AlphRoom*;
   room_count: Word;
+  idles: AlphIdle*;
+  idle_room: Word;
+  idle_count: Word;
   far_room: fn(AlphNode*, Word, Word) -> Word;
   // set by src/link: while *held is not 0, mail for other machines waits for this node to send it.
   held: int32*;
@@ -148,6 +157,8 @@ export fn AlphNode_init__ptr(
   n->heaps = 0;
   n->rooms = 0;
   n->room_count = 0;
+  n->idle_room = 0;
+  n->idle_count = 0;
   n->far_room = 0;
   n->waiting = 0;
   n->held = 0;
@@ -481,6 +492,58 @@ export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
     n->gate.wake();
   }
   return ALPH_OK;
+}
+
+// gives the node count entries for actors that wait for it to run out of work. call it before run.
+export fn AlphNode_idles__ptr(n: AlphNode*, idles: AlphIdle*, count: Word) {
+  n->idles = idles;
+  n->idle_room = count;
+  n->idle_count = 0;
+}
+
+// a is told tag once its node has nothing else to run, as an output batch waits for: ALPH_OK, or
+// ALPH_FULL with no entry free. asked again before then, the first tag stays.
+export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word {
+  var n: AlphNode* = a->node;
+  var was: int32 = n->gate.enter();
+  var out: Word = ALPH_FULL;
+  for i in 0..n->idle_count {
+    if (n->idles[i].to == a->pid) {
+      out = ALPH_OK;
+    }
+  }
+  if (out != ALPH_OK && n->idle_count < n->idle_room) {
+    n->idles[n->idle_count].to = a->pid;
+    n->idles[n->idle_count].tag = tag;
+    n->idle_count = n->idle_count + 1;
+    n->gate.wake();
+    out = ALPH_OK;
+  }
+  n->gate.leave(was);
+  return out;
+}
+
+// tells the actors waiting for the node to run out of work, inside the gate. one with a full
+// mailbox has work and keeps its entry. returns how many were told.
+fn alph_idle_tell(n: AlphNode*) -> Word {
+  var told: Word = 0;
+  var kept: Word = 0;
+  var m: AlphMsg;
+  m.from = 0;
+  m.arg = 0;
+  m.ref = 0;
+  for i in 0..n->idle_count {
+    m.tag = n->idles[i].tag;
+    var out: Word = n->deliver(n->idles[i].to, &m);
+    if (out == ALPH_OK) {
+      told = told + 1;
+    } else if (out == ALPH_FULL) {
+      n->idles[kept] = n->idles[i];
+      kept = kept + 1;
+    }
+  }
+  n->idle_count = kept;
+  return told;
 }
 
 // gives the node count entries for senders that wait for room here. call it before run.
@@ -844,6 +907,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
   var lends: bool = ALPH_LEND != 0 && n->gate.lends();
   n->guard.open();
   var since: Word = 0;
+  // what ran stands at idle_mark right after the idle actors are told, so they are told again
+  // only once other work has run
+  var idle_mark: Word = -1;
   var was: int32 = n->gate.enter();
   while (n->stopped == 0) {
     if (n->gate.handed() != 0) {
@@ -862,6 +928,10 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       offer = lends && n->lendable();
     }
     if (a == 0) {
+      if (n->idle_count > 0 && ran > idle_mark) {
+        idle_mark = ran + alph_idle_tell(n);
+        continue;
+      }
       if (wait == 0) {
         break;
       }

@@ -1014,6 +1014,17 @@ export struct AlphClear {
 a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
 the actor, the reason and of, before on_end's hook decides whether the actor goes on.
 
+### `AlphIdle`
+
+```mettle
+export struct AlphIdle {
+  to: Word;
+  tag: Word;
+}
+```
+
+an actor told tag once its node has nothing else to run (AlphActor_when_idle).
+
 ### `AlphRoom`
 
 ```mettle
@@ -1044,6 +1055,9 @@ export struct AlphNode {
   // entries for senders waiting for room here, and far_room for actors on other places
   rooms: AlphRoom*;
   room_count: Word;
+  idles: AlphIdle*;
+  idle_room: Word;
+  idle_count: Word;
   far_room: fn(AlphNode*, Word, Word) -> Word;
   // set by src/link: while *held is not 0, mail for other machines waits for this node to send it.
   held: int32*;
@@ -1252,6 +1266,27 @@ Call it as `n->deliver(to, m)`, or `n.deliver(to, m)` on a value.
 
 put for an actor here, by code already inside the node's gate. returns
 ALPH_OK, ALPH_FULL or ALPH_GONE.
+
+### `AlphNode_idles__ptr`
+
+```mettle
+export fn AlphNode_idles__ptr(n: AlphNode*, idles: AlphIdle*, count: Word)
+```
+
+Call it as `n->idles(idles, count)`, or `n.idles(idles, count)` on a value.
+
+gives the node count entries for actors that wait for it to run out of work. call it before run.
+
+### `AlphActor_when_idle__ptr`
+
+```mettle
+export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word
+```
+
+Call it as `a->when_idle(tag)`, or `a.when_idle(tag)` on a value.
+
+a is told tag once its node has nothing else to run, as an output batch waits for: ALPH_OK, or
+ALPH_FULL with no entry free. asked again before then, the first tag stays.
 
 ### `AlphNode_rooms__ptr`
 

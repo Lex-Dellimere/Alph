@@ -9,6 +9,7 @@ const PONG: Word = 2;
 const GO: Word = 3;
 const NOTE: Word = 4;
 const QUIT: Word = 5;
+const FLUSH: Word = 6;
 const ROUNDS: Word = 100000;
 const FROM_THREAD: Word = 20000;
 
@@ -25,6 +26,11 @@ var g_notes: Word = 0;
 var g_out_of_order: Word = 0;
 var g_sink: Word = 0;
 var g_refused: int32 = 0;
+var g_idles: AlphIdle[2];
+var g_pending: Word = 0;
+var g_flushed: Word = 0;
+var g_flushes: Word = 0;
+var g_idle_full: Word = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -119,8 +125,31 @@ fn outside(arg: cstring) -> uint32 {
   return 0;
 }
 
+// gathers its notes and sends them as one batch once the node has nothing else to run.
+fn batcher(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == NOTE) {
+    g_pending = g_pending + 1;
+    a->when_idle(FLUSH);
+  } else if (m->tag == FLUSH) {
+    g_flushed = g_pending;
+    g_pending = 0;
+    g_flushes = g_flushes + 1;
+    // asked again with nothing new, it waits for other work, so a careless actor does not spin
+    if (g_flushes < 3) {
+      a->when_idle(FLUSH);
+    }
+  }
+  return 0;
+}
+
+fn crowded(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_idle_full = a->when_idle(FLUSH);
+  return 1;
+}
+
 fn main() -> int32 {
   g_node.init(&g_actors[0], 8, &g_mail[0], 8);
+  g_node.idles(&g_idles[0], 2);
 
   var quiet: Word = g_node.spawn(&idle, 0);
   for i in 0..8 {
@@ -150,6 +179,21 @@ fn main() -> int32 {
   expect(g_halted == 6 && g_halt_bad == 0,
          "and the actor's other mail runs at the next, in order ({g_halted} ran, " +
          "{g_halt_bad} out of order)");
+
+  var batching: Word = g_node.spawn(&batcher, 0);
+  for i in 0..5 {
+    g_node.send(batching, NOTE, 0);
+  }
+  var turned: Word = g_node.turn();
+  expect(g_flushes == 1 && g_flushed == 5 && turned == 6,
+         "an idle actor is told once, after its 5 notes ({g_flushes} told, {g_flushed} " +
+         "in the batch, {turned} ran)");
+  g_node.send(batching, NOTE, 0);
+  g_node.send(g_node.spawn(&crowded, 0), NOTE, 0);
+  g_node.send(g_node.spawn(&crowded, 0), NOTE, 0);
+  g_node.turn();
+  expect(g_flushes == 2 && g_flushed == 1, "and told again after other work ({g_flushes} told)");
+  expect(g_idle_full == ALPH_FULL, "an actor with no entry free is refused");
 
 // pids never reach 0 or go negative: the generation wraps to 1.
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);

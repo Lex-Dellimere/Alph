@@ -9,5 +9,5 @@ import "alph/actor/message";
 }
 
 fn main() -> int32 {
-  return (int32)Link__tag;
+  return 0;
 }

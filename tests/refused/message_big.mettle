@@ -11,5 +11,5 @@ import "alph/actor/message";
 }
 
 fn main() -> int32 {
-  return (int32)Three__tag;
+  return 0;
 }
