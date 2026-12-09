@@ -19,8 +19,9 @@ taking turns, and prints for every metric the median with the least and most bes
 - `peak_kb` is the largest resident set of any process of the run, which `c_peak` reads from the
   kernel when the run ends: the larger of the two processes in `dist`, and the program's whole
   runtime with its buffers on every side.
-- Sizes are the same on every side. Every run is pinned with `taskset` to the same CPUs for all
-  sides: one CPU per physical core, so two threads never share a core.
+- Sizes are the same on every side. Every run but `procs` is pinned with `taskset` to the same
+  CPUs for all sides: one CPU per physical core, so two threads never share a core. `procs` runs
+  each side through `c_timeit` on any CPU.
 - Where one side does less work than another, the table below says so and says which side it
   helps.
 

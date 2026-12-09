@@ -1,12 +1,12 @@
 # benchmarks
 
 `bash bench/build.sh` then `bash bench/run.sh` on a Metabox Alpha-VX V360ENE laptop on mains power:
-an AMD Ryzen 7 8845HS (8 cores, 16 threads, up to 5.14 GHz, 16 MB L3) with the performance
-governor, 32 GB of memory and an RTX 4070 Laptop GPU (8 GB) for the gpu workload, on Debian 13
-with Linux 6.12.118. Mettle v0.18.0, gcc 14.2.0, Go 1.24.4, Rust 1.100.0 and Node 22.23.4 built
-the programs, at commit 192f8a9 on 2026-12-10. each line is the median of 5 runs, with the least
-and most in brackets. [bench/README.md](../bench/README.md) says what each workload does and where
-the sides differ.
+an AMD Ryzen 7 8845HS (8 cores, 16 threads, up to 5.14 GHz, 16 MB L3) with the performance governor,
+32 GB of memory and an RTX 4070 Laptop GPU (8 GB) for the gpu workload, on Debian 13 with Linux
+6.12.118. Mettle's master at c9aa3615 (v0.18.0-316) with b47d23d9, gcc 14.2.0, Go 1.24.4, Rust
+1.100.0 and Node 22.23.4 built the programs, at commit 192f8a9 on 2026-12-10. each line is the
+median of 5 runs, with the least and most in brackets. [bench/README.md](../bench/README.md) says
+what each workload does and where the sides differ.
 
 ```text
 pingpong_same
@@ -291,3 +291,7 @@ restart
   alph sup               restart_p50_us                  1  (1-1)
   alph sup               restart_p99_us                  2  (1-2)
 ```
+
+C OpenMP's work_fine runs spread from 15.0M to 25.2M pieces a second while other work ran on the
+machine, and a rerun beside a compiler build gave 11.1M to 20.2M. Its runs at d5debd3 gave 27.9M
+to 28.5M.
