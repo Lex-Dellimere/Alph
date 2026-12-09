@@ -25,6 +25,14 @@ export struct AlphMsg {
   ref: Word;
 }
 
+// a copy of a whole message, word by word: a struct copy goes through the stack first.
+@inline export fn alph_msg_copy(to: AlphMsg*, from: AlphMsg*) {
+  to->tag = from->tag;
+  to->from = from->from;
+  to->arg = from->arg;
+  to->ref = from->ref;
+}
+
 // an actor: a state, a handler and a mailbox.
 export struct AlphActor {
   next: AlphActor*;
@@ -338,14 +346,16 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
       if (at >= n->room) {
         at = at - n->room;
       }
-      a->mail[at] = *m;
+      alph_msg_copy(&a->mail[at], m);
       a->count = a->count + 1;
       if (a->queued == 0) {
         a->queued = 1;
         alph_enqueue(n, a);
         n->gate.wake();
         // a free actor waits behind another: an idle core may take it
-        offer = ALPH_LEND != 0 && a->alive == 2 && n->first != a && n->lendable();
+        if (ALPH_LEND != 0 && n->first != a && a->alive == 2) {
+          offer = n->lendable();
+        }
       }
       out = ALPH_OK;
     }
@@ -393,7 +403,7 @@ export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (at >= n->room) {
     at = at - n->room;
   }
-  a->mail[at] = *m;
+  alph_msg_copy(&a->mail[at], m);
   a->count = a->count + 1;
   if (a->queued == 0) {
     a->queued = 1;
@@ -651,7 +661,7 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
       home->gate.leave(was);
       break;
     }
-    m = a->mail[a->head];
+    alph_msg_copy(&m, &a->mail[a->head]);
     a->head = a->head + 1;
     if (a->head == home->room) {
       a->head = 0;
@@ -817,7 +827,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       take = ALPH_DRAIN;
     }
     for i in 0..take {
-      batch[i] = a->mail[a->head];
+      alph_msg_copy(&batch[i], &a->mail[a->head]);
       a->head = a->head + 1;
       if (a->head == n->room) {
         a->head = 0;
@@ -841,7 +851,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     }
     var end: Word = 0;
     var done: Word = 0;
-    while (end == 0 && done < take) {
+    while (done < take) {
       if (done > 0 && n->stopped != 0 && alph_unrun(n, a, &batch[0], done, take)) {
         break;
       }
@@ -866,6 +876,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
         end = 0;
       }
       done = done + 1;
+      if (end != 0) {
+        break;
+      }
     }
     ran = ran + done;
 

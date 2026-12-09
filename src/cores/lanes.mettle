@@ -63,7 +63,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var at: AlphLetter* = &l->mail[l->tail];
   var lap: int32 = l->lap;
   at->to = to;
-  at->msg = *m;
+  alph_msg_copy(&at->msg, m);
   l->tail = next;
   if (next == 0) {
     l->lap = 3 - lap;
