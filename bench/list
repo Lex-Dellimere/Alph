@@ -14,6 +14,9 @@ ring           | alph             | taskset -c 2 ./alph_ring
 ring           | go               | GOMAXPROCS=1 taskset -c 2 ./go_ring
 spawn          | alph             | taskset -c 2 ./alph_spawn
 spawn          | go               | GOMAXPROCS=1 taskset -c 2 ./go_spawn
+# hold: 100 000 actors or goroutines waiting at once, one core.
+hold           | alph             | taskset -c 2 ./alph_hold
+hold           | go               | GOMAXPROCS=1 taskset -c 2 ./go_hold
 # fanin: 7 producers and a consumer on 8 physical cores, CPUs 0 2 4 ... 14.
 fanin          | c rings (floor)  | taskset -c 0,2,4,6,8,10,12,14 ./c_fanin
 fanin          | alph             | taskset -c 0,2,4,6,8,10,12,14 ./alph_fanin
@@ -53,6 +56,13 @@ work_fine64    | alph spread      | taskset -c 0,2,4,6,8,10,12,14 ./alph_work_sp
 work_fine64    | c openmp         | OMP_NUM_THREADS=8 taskset -c 0,2,4,6,8,10,12,14 ./c_work 200 409600 64
 work_fine64    | go               | GOMAXPROCS=8 taskset -c 0,2,4,6,8,10,12,14 ./go_work 200 409600 64
 work_fine64    | rust threads     | taskset -c 0,2,4,6,8,10,12,14 ./rs_work 200 409600 8 64
+# gpu: 20 000 000 pieces of the fine steps on 8 physical cores, alph's last one running the GPU,
+# against the cores alone and the twins taking 64 a handoff. the GPU must be free.
+gpu            | alph cores       | taskset -c 0,2,4,6,8,10,12,14 ./alph_gpu cpu 20000000
+gpu            | alph cores, gpu  | taskset -c 0,2,4,6,8,10,12,14 bash ../../bench/gpu_busy.sh ./alph_gpu gpu 20000000
+gpu            | c openmp         | OMP_NUM_THREADS=8 taskset -c 0,2,4,6,8,10,12,14 ./c_work 200 20000000 64
+gpu            | go               | GOMAXPROCS=8 taskset -c 0,2,4,6,8,10,12,14 ./go_work 200 20000000 64
+gpu            | rust threads     | taskset -c 0,2,4,6,8,10,12,14 ./rs_work 200 20000000 8 64
 # http: the server on CPUs 0 and 2 (2 physical cores), the load on CPUs 8 to 15: 256 keep-alive
 # connections, one request in flight on each, 5 seconds after a second of warm-up.
 http           | c epoll (floor)  | bash ../../bench/pair.sh "taskset -c 0,2 ./c_http 18082 2" "taskset -c 8-15 ./c_load 18082 256 8 5"

@@ -1,0 +1,68 @@
+// pieces of the work bench's 200 integer steps, from one function, on the cores alone (argv cpu)
+// or on the cores and the GPU (argv gpu). argv: cpu or gpu, then pieces.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/machine/machine";
+import "alph/gpu/gpu";
+import "lib/stat";
+
+const CORES: Word = 8;
+const MIX: Word = 0;
+// 2^35 - 1: x >> 29 on a signed word, cut to the bits a shift of the unsigned word keeps
+const LOW35: Word = 34359738367;
+
+var g_m: AlphMachine;
+var g_sum: uint64 = 0;
+
+@alph_piece fn mix(n: Word) -> Word {
+  var x: Word = n;
+  for i in 0..200 {
+    x = x * 6364136223846793005 + 1442695040888963407;
+    x = (Word)(x ^ ((x >> 29) & LOW35));
+  }
+  return x;
+}
+
+fn took(piece: Word, out: Word, ctx: rawptr) {
+  g_sum = g_sum + (uint64)out;
+}
+
+fn number(s: cstring) -> Word {
+  var n: Word = 0;
+  var i: Word = 0;
+  while (s[i] != 0) {
+    n = n * 10 + (Word)s[i] - 48;
+    i = i + 1;
+  }
+  return n;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  var gpu: bool = argc > 1 && argv[1][0] == 103;
+  var pieces: Word = 20000000;
+  if (argc > 2) {
+    pieces = number(argv[2]);
+  }
+  g_m.init(CORES, 0, gpu);
+  mix__on(&g_m, MIX);
+  // an untimed run first, so the GPU's context and kernel are loaded and both ways are timed
+  g_m.pieces(MIX, 100000, &took, 0);
+  g_sum = 0;
+  var wall: int64 = alph_ns();
+  var cpu: int64 = bench_cpu_ns();
+  var undone: Word = g_m.pieces(MIX, pieces, &took, 0);
+  wall = alph_ns() - wall;
+  cpu = bench_cpu_ns() - cpu;
+  var on_gpu: Word = g_m.rows_by[ALPH_GPU];
+  g_m.shut();
+  if (undone != 0) {
+    println("FAIL {undone} pieces undone");
+    return 1;
+  }
+  println("RESULT gpu pieces_per_s={(int64)pieces * 1000000000 / wall} " +
+          "check={g_sum % 1000000} on_gpu_pct={on_gpu * 100 / pieces} " +
+          "cpu_pct={cpu * 100 / wall}");
+  return 0;
+}

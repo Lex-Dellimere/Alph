@@ -1,0 +1,33 @@
+// N actors wait at once, each with one message in a mailbox of 4, and the program says how many
+// bytes of memory each takes.
+
+import "std/io";
+import "alph/actor/actor";
+import "lib/stat";
+
+const N: Word = 100000;
+const ROOM: Word = 4;
+const WAIT: Word = 1;
+
+var g_node: AlphNode;
+var g_actors: AlphActor[100000];
+var g_mail: AlphMsg[400000];
+
+fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
+  return 0;
+}
+
+fn main() -> int32 {
+  var before: int64 = bench_peak_kb();
+  g_node.init(&g_actors[0], N, &g_mail[0], ROOM);
+  for i in 0..N {
+    var pid: Word = g_node.spawn(&waiter, (rawptr)0);
+    if (pid == 0 || g_node.send(pid, WAIT, 0) != ALPH_OK) {
+      println("FAIL actor {i} did not start");
+      return 1;
+    }
+  }
+  var after: int64 = bench_peak_kb();
+  println("RESULT hold actors={N} bytes_per_actor={(after - before) * 1024 / (int64)N}");
+  return 0;
+}

@@ -39,3 +39,10 @@ export fn bench_cpu_ns() -> int64 {
   syscall(98, 0, (int64)&u[0]);
   return (u[0] + u[2]) * 1000000000 + (u[1] + u[3]) * 1000;
 }
+
+// the largest resident set this process has had, in KB.
+export fn bench_peak_kb() -> int64 {
+  var u: int64[18];
+  syscall(98, 0, (int64)&u[0]);
+  return u[4];
+}

@@ -1,5 +1,5 @@
 // ring: echo, a reader holding every buffer, peers that close, 12 sends of 64 KB in order, reads
-// moved to another actor and 100 short connections; then every descriptor, buffer and note is back.
+// moved to another actor and 100 short connections. then each fd, buffer and note must be back.
 
 import "std/io";
 import "port/cpu";

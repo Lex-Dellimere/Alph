@@ -1,0 +1,115 @@
+// where pieces run over time: machine a has 4 cores, machine b 4 cores and the GPU, and a hands out
+// rounds of pieces that either may take. bench/timeline.sh stops b part way through.
+// argv: a and the ms to run, or b.
+
+import "std/io";
+import "std/thread";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/machine/machine";
+import "alph/gpu/gpu";
+
+const MIX: Word = 0;
+// 2^35 - 1: x >> 29 on a signed word, cut to the bits a shift of the unsigned word keeps
+const LOW35: Word = 34359738367;
+const ROUND: Word = 2000000;
+const PORT_A: int64 = 17511;
+const PORT_B: int64 = 17512;
+
+var g_m: AlphMachine;
+var g_longs: uint8[1056000];
+var g_got: Word = 0;
+
+@alph_piece fn mix(n: Word) -> Word {
+  var x: Word = n;
+  for i in 0..200 {
+    x = x * 6364136223846793005 + 1442695040888963407;
+    x = (Word)(x ^ ((x >> 29) & LOW35));
+  }
+  return x;
+}
+
+fn took(piece: Word, out: Word, ctx: rawptr) {
+  g_got = g_got + 1;
+}
+
+// the worker of machine b for the kind, once a has heard of it.
+fn far_worker() -> Word {
+  for i in 0..g_m.places.count {
+    if (g_m.seats[i].way == ALPH_FAR && g_m.seats[i].workers[MIX] != 0) {
+      return g_m.seats[i].workers[MIX];
+    }
+  }
+  return 0;
+}
+
+fn number(s: cstring) -> Word {
+  var n: Word = 0;
+  var i: Word = 0;
+  while (s[i] != 0) {
+    n = n * 10 + (Word)s[i] - 48;
+    i = i + 1;
+  }
+  return n;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  var asker: bool = argc > 2 && argv[1][0] == 97;
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  if (asker) {
+    g_m.init(4, 0, false);
+    g_m.peer(8, 4, here, PORT_B);
+  } else {
+    g_m.init(4, 8, true);
+    g_m.peer(0, 4, here, PORT_A);
+  }
+  g_m.longs(&g_longs[0], 66000, 16);
+  mix__on(&g_m, MIX);
+  var port: int64 = PORT_B;
+  if (asker) {
+    port = PORT_A;
+  }
+  if (g_m.share(MIX) != ALPH_OK || g_m.start(port) != ALPH_OK) {
+    println("FAIL the machine does not start on port {port}");
+    return 1;
+  }
+  if (!asker) {
+    g_m.run();
+    return 0;
+  }
+  var waited: Word = 0;
+  while (far_worker() == 0 && waited < 5000) {
+    g_m.core[0].node.turn();
+    Sleep(1);
+    waited = waited + 1;
+  }
+  if (far_worker() == 0) {
+    println("FAIL machine b's worker was not found");
+    return 1;
+  }
+  var ms: int64 = (int64)number(argv[2]);
+  var began: int64 = alph_ns();
+  var rounds: Word = 0;
+  while (alph_ns() - began < ms * 1000000) {
+    var from: int64 = alph_wall_ns();
+    var at: int64 = alph_ns();
+    var undone: Word = g_m.pieces(MIX, ROUND, &took, 0);
+    var done: int64 = alph_ns();
+    if (undone != 0) {
+      println("FAIL {undone} pieces of round {rounds} undone");
+      return 1;
+    }
+    println("ROUND from_ms={from / 1000000} to_ms={alph_wall_ns() / 1000000} " +
+            "at_ms={(at - began) / 1000000} " +
+            "pieces_per_s={(int64)ROUND * 1000000000 / (done - at)} " +
+            "here={g_m.rows_by[ALPH_CPU]} far={g_m.rows_by[ALPH_FAR]}");
+    rounds = rounds + 1;
+  }
+  g_m.shut();
+  if (g_got != rounds * ROUND) {
+    println("FAIL {g_got} answers for {rounds * ROUND} pieces");
+    return 1;
+  }
+  println("RESULT timeline rounds={rounds}");
+  return 0;
+}
