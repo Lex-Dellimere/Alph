@@ -66,7 +66,7 @@ const PLACES_BYTES: int64 = 40;
 const MOST_PLACES: Word = 1024;
 const MAIL_BYTES: int64 = 80;
 // messages to one machine that may be waiting for its word.
-const WINDOW: uint32 = 64;
+const WINDOW: uint32 = 256;
 // of those, how many may be on the wire at first and at least.
 const FIRST_WIRE: Word = 16;
 const LEAST_WIRE: Word = 2;
@@ -247,10 +247,10 @@ export struct AlphPeer {
   sacked: uint64;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
-  window: AlphPacket[64];
-  held: AlphParcel*[64];
-  part: uint8*[64];
-  ends: AlphLong*[64];
+  window: AlphPacket[256];
+  held: AlphParcel*[256];
+  part: uint8*[256];
+  ends: AlphLong*[256];
   longs: AlphLong*;
   longs_last: AlphLong*;
   filling: AlphLong*;
@@ -258,8 +258,8 @@ export struct AlphPeer {
   skipping: Word;
   // messages from it that came before the next one to take, with their bytes, kept so only what is
   // missing is sent again. kind 0 for none. taking: the bytes of the one being taken.
-  early: AlphPacket[64];
-  early_bytes: AlphParcel*[64];
+  early: AlphPacket[256];
+  early_bytes: AlphParcel*[256];
   early_count: Word;
   taking: AlphParcel*;
 }
@@ -347,6 +347,9 @@ export struct AlphLink {
   rouser: int64;
   peeked: Word;
   turning: int32;
+  // with gathers, the kernel may join a sender's datagrams and a read takes them into joined.
+  gathers: bool;
+  joined: int64[8192];
 }
 
 fn alph_link_ns() -> Word {
@@ -806,7 +809,7 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   p->high = 0;
   p->recover = 0;
   p->sacked = 0;
-  for i in 0..64 {
+  for i in 0..WINDOW {
     alph_link_unhold(l, p, (uint32)i);
     if (p->held[i] != 0) {
       alph_link_give(l, p->held[i]);
@@ -1557,7 +1560,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
     }
     p->skipping = 1;
     // pieces kept early may be of a long message its sender gave up: they go too.
-    for i in 0..64 {
+    for i in 0..WINDOW {
       if (p->early[i].kind == PART || p->early[i].kind == LONG) {
         alph_link_unhold(l, p, (uint32)i);
       }
@@ -1859,7 +1862,7 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) {
     p->filling = 0;
     p->skipping = 1;
   }
-  for i in 0..64 {
+  for i in 0..WINDOW {
     alph_link_unhold(l, p, (uint32)i);
   }
 }
@@ -1968,9 +1971,24 @@ fn alph_link_recv_now(
   port: int64*
 ) -> int64 {
   if (l->open == 0) {
-    return l->wire.recv_now(whole, ALPH_DATAGRAM, ip, port);
+    return l->wire.recv_now(whole, alph_link_room(l), ip, port);
   }
   return l->wire.recv_now(raw, 1200, ip, port);
+}
+
+// where a datagram is read into and how many bytes fit, given room, the caller's own.
+fn alph_link_whole(l: AlphLink*, room: int64*) -> uint8* {
+  if (l->gathers) {
+    return (uint8*)&l->joined[0];
+  }
+  return (uint8*)room;
+}
+
+fn alph_link_room(l: AlphLink*) -> int64 {
+  if (l->gathers) {
+    return 65536;
+  }
+  return ALPH_DATAGRAM;
 }
 
 fn alph_link_unpack(k: AlphPacket*, one: AlphOne*, seq: uint32) {
@@ -1984,6 +2002,23 @@ fn alph_link_unpack(k: AlphPacket*, one: AlphOne*, seq: uint32) {
   k->tag = one->tag;
   k->arg = one->arg;
   k->ref = one->ref;
+}
+
+// the bytes of a datagram that begins at one, 0 for one whose kind does not say.
+fn alph_link_record(one: AlphPacket*) -> int64 {
+  if (one->magic != MAGIC) {
+    return 0;
+  }
+  if (one->kind == MAIL || one->kind == LONG || one->kind == VOID) {
+    return MAIL_BYTES;
+  }
+  if (one->kind == PARCEL || one->kind == PART) {
+    return MAIL_BYTES + (int64)one->unused;
+  }
+  if (one->kind == BEAT || one->kind == WAIT || one->kind == MISSED) {
+    return PLACES_BYTES;
+  }
+  return 0;
 }
 
 // delivers under one hold of a node's gate the MANY's messages from at on that need only a put:
@@ -2112,9 +2147,10 @@ fn alph_link_take_in(
          one->to_life != k->to_life)) {
       break;
     }
-    if (size > MAIL_BYTES && one->magic == MAGIC &&
-        (one->kind == MAIL || one->kind == LONG || one->kind == VOID)) {
-      size = MAIL_BYTES;
+    // each record says its own length, so datagrams the kernel joined read as one after another.
+    var own: int64 = alph_link_record(one);
+    if (own > 0 && size > own) {
+      size = own;
     }
     if (one->magic == MAGIC && one->kind == MANY && size >= MANY_HEAD) {
       var many: AlphMany* = (AlphMany*)one;
@@ -2178,7 +2214,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
   var l: AlphLink* = (AlphLink*)arg;
   // 1,104 bytes as int64s, so a packet's 8-byte words are aligned.
   var room: int64[138];
-  var whole: uint8* = (uint8*)&room[0];
+  var whole: uint8* = alph_link_whole(l, &room[0]);
   var raw: uint8[1200];
   var ip: uint32 = 0;
   var port: int64 = 0;
@@ -2248,7 +2284,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
       if (soon) {
         got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
       } else if (l->open == 0) {
-        got = l->wire.recv(whole, ALPH_DATAGRAM, &ip, &port);
+        got = l->wire.recv(whole, alph_link_room(l), &ip, &port);
       } else {
         got = l->wire.recv(&raw[0], 1200, &ip, &port);
       }
@@ -2289,9 +2325,10 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
     alph_link_unpark(l);
   }
   var heard: Word = 0;
-  var got: int64 = alph_link_recv_now(l, (uint8*)&room[0], &raw[0], &ip, &port);
+  var whole: uint8* = alph_link_whole(l, &room[0]);
+  var got: int64 = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
   while (got > 0) {
-    alph_link_take_in(l, (uint8*)&room[0], &raw[0], got, ip, port);
+    alph_link_take_in(l, whole, &raw[0], got, ip, port);
     heard = heard + 1;
     // an idle node runs its new mail first: acks and timers wait for the next round
     if (idle && l->on->first != 0) {
@@ -2300,7 +2337,7 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
     }
     got = 0;
     if (heard < most) {
-      got = alph_link_recv_now(l, (uint8*)&room[0], &raw[0], &ip, &port);
+      got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
     }
   }
   if (heard == 0 && l->unsent != 0) {
@@ -2537,7 +2574,7 @@ export fn AlphLink_peer__ptr(
   p->heard = 0;
   p->newest = 0;
   p->recent = 0;
-  for i in 0..64 {
+  for i in 0..WINDOW {
     p->held[i] = 0;
     p->ends[i] = 0;
     p->part[i] = 0;
@@ -2773,6 +2810,8 @@ fn alph_link_open(l: AlphLink*, port: int64) -> Word {
       return ALPH_GONE;
     }
     l->port = port;
+    // each sealed datagram is opened alone, so a sealed link reads them one at a time.
+    l->gathers = l->open == 0 && l->wire.gather();
   }
   for i in 0..l->count {
     alph_link_aim(l, &l->peers[i]);

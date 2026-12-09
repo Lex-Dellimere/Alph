@@ -1,0 +1,99 @@
+// wire: with gather, a send cut into datagrams comes back in one read, a read for each sender.
+
+import "std/io";
+import "port/net";
+import "port/sys";
+import "port/wire";
+
+var g_in: uint8[65536];
+var g_out: uint8[10000];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+// whether the count bytes read hold the parts of g_out in order.
+fn whole(count: int64) -> bool {
+  for i in 0..count {
+    if (g_in[i] != g_out[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn main() -> int32 {
+  var rx: AlphWire;
+  var cut: AlphWire;
+  var a: AlphWire;
+  var b: AlphWire;
+  var port: int64 = 1024 + syscall(ALPH_NR_GETPID) % 900;
+  var loop: uint32 = alph_ip4(127, 0, 0, 1);
+  expect(rx.open(port, 200) && cut.open(0, 200), "the wires open");
+  var other: int64 = alph_tcp_port(cut.fd);
+  if (!rx.gather() || !a.open_to(loop, port) || a.parts == 0) {
+    println("SKIP no UDP GRO or GSO");
+    println("PASS wire");
+    return 0;
+  }
+  b.open_to(loop, port);
+  for i in 0..10000 {
+    g_out[i] = (uint8)(i / 1000 + i % 7);
+  }
+  var ip: uint32 = 0;
+  var from: int64 = 0;
+  expect(a.send_parts(loop, port, &g_out[0], 9500, 1000), "nine parts and a short one go at once");
+  var got: int64 = rx.recv(&g_in[0], 65536, &ip, &from);
+  expect(got == 9500 && whole(got), "and come back whole in one read ({got} bytes)");
+  expect(from == alph_tcp_port(a.fd), "from their sender");
+  expect(rx.recv_now(&g_in[0], 65536, &ip, &from) == 0, "with nothing after");
+
+  expect(a.send_parts(loop, port, &g_out[0], 10000, 1000), "a sends again");
+  expect(b.send_parts(loop, port, &g_out[0], 10000, 1000), "b sends");
+  var reads: int64 = 0;
+  var froms: int64 = 0;
+  got = rx.recv(&g_in[0], 65536, &ip, &from);
+  while (got > 0 && reads < 2) {
+    if (got == 10000 && whole(got)) {
+      reads = reads + 1;
+      froms = froms + from;
+    }
+    if (reads < 2) {
+      got = rx.recv(&g_in[0], 65536, &ip, &from);
+    }
+  }
+  expect(
+    reads == 2 && froms == alph_tcp_port(a.fd) + alph_tcp_port(b.fd),
+    "two senders come back in a read each ({reads})"
+  );
+
+  expect(a.send(loop, port, &g_out[0], 1000), "one datagram goes alone");
+  expect(rx.recv(&g_in[0], 65536, &ip, &from) == 1000 && whole(1000), "and comes alone");
+
+  // a wire that does not gather gets each part on its own
+  expect(rx.send_parts(loop, other, &g_out[0], 10000, 1000), "ten parts go to the other wire");
+  reads = 0;
+  got = cut.recv(&g_in[0], 65536, &ip, &from);
+  while (got > 0 && reads < 10) {
+    if (got == 1000) {
+      reads = reads + 1;
+    }
+    if (reads < 10) {
+      got = cut.recv(&g_in[0], 65536, &ip, &from);
+    }
+  }
+  expect(reads == 10, "which reads them one at a time ({reads})");
+  rx.close();
+  cut.close();
+  a.close();
+  b.close();
+  if (g_failures == 0) {
+    println("PASS wire");
+    return 0;
+  }
+  return 1;
+}

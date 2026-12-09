@@ -306,7 +306,7 @@ var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
 ```
 
 - `join(group, pid)` returns `ALPH_FULL` when every member slot is in use. a pid joins a group once however often it asks.
-- `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there. one with a full mailbox misses that message, as does one on a machine that has yet to ack 64 messages from this one, so a group with many members on one other machine needs a receiver there that passes the message on.
+- `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there. one with a full mailbox misses that message, as does one on a machine that has yet to ack 256 messages from this one, so a group with many members on one other machine needs a receiver there that passes the message on.
 - `leave(group, pid)` and `leave_all(pid)` take a pid out. `members(group, pids, room)` copies up to `room` pids and returns how many the group has.
 - a member on another machine leaves when the link loses that machine. one whose actor there ended stays until it leaves, since the link takes the send without asking the actor.
 
@@ -415,7 +415,8 @@ after this, spawn your actors and call `link.start(port)`.
 - messages between two machines that are both up arrive once and in order. a send to a machine that is down returns `ALPH_GONE`, and `ALPH_FULL` when too many messages wait for it.
 - what is not acked in time is sent again. the wait is the timed round trip plus four times its spread, 2 ms at least, and doubles each time in a row.
 - a machine keeps what comes after a lost message, and each ack says what it holds, so the sender sends again only what was lost. bytes, of a parcel or a piece of a long message, are kept in a parcel while more than half the pool is free.
-- a link takes up to 64 messages for each machine and puts up to `cwnd` of them on the wire, as TCP does: 16 at first, more as acks come, half on a loss. a machine acks once it has read what came together and owes two acks or more, and within 1 ms a single message no answer carries.
+- a link takes up to 256 messages for each machine and puts up to `cwnd` of them on the wire, as TCP does: 16 at first, more as acks come, half on a loss. a machine acks once it has read what came together and owes two acks or more, and within 1 ms a single message no answer carries.
+- several messages to one machine go in one system call as datagrams the kernel cuts apart (UDP GSO), and an unsealed link asks the kernel to join a sender's datagrams (UDP GRO), so one read takes several.
 - a message for a full mailbox waits at the link, up to 32 of them, while the machine's other mail goes on. past that it is sent again for half a second at most, then dropped.
 - call `parcels(pool, room)` and `longs(array, room, memory, each)` before `start`.
 - `AlphSeal` encrypts and signs every datagram with one 32-byte key held by every machine. call `g_a_seal.init(&g_a_link, &key[0])` after the link's `init` and before `start`. it needs the cryptex package in `mettle.deps`.

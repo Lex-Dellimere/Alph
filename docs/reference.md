@@ -3776,10 +3776,10 @@ export struct AlphPeer {
   sacked: uint64;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
-  window: AlphPacket[64];
-  held: AlphParcel*[64];
-  part: uint8*[64];
-  ends: AlphLong*[64];
+  window: AlphPacket[256];
+  held: AlphParcel*[256];
+  part: uint8*[256];
+  ends: AlphLong*[256];
   longs: AlphLong*;
   longs_last: AlphLong*;
   filling: AlphLong*;
@@ -3787,8 +3787,8 @@ export struct AlphPeer {
   skipping: Word;
   // messages from it that came before the next one to take, with their bytes, kept so only what is
   // missing is sent again. kind 0 for none. taking: the bytes of the one being taken.
-  early: AlphPacket[64];
-  early_bytes: AlphParcel*[64];
+  early: AlphPacket[256];
+  early_bytes: AlphParcel*[256];
   early_count: Word;
   taking: AlphParcel*;
 }
@@ -3881,6 +3881,9 @@ export struct AlphLink {
   rouser: int64;
   peeked: Word;
   turning: int32;
+  // with gathers, the kernel may join a sender's datagrams and a read takes them into joined.
+  gathers: bool;
+  joined: int64[8192];
 }
 ```
 
@@ -5229,6 +5232,17 @@ export struct AlphWire {
 ```
 
 a udp socket.
+
+### `AlphWire_gather__ptr`
+
+```mettle
+export fn AlphWire_gather__ptr(w: AlphWire*) -> bool
+```
+
+Call it as `w->gather()`, or `w.gather()` on a value.
+
+asks the kernel to join datagrams of one sender, so that a read may bring several, back to back.
+false on a kernel without UDP GRO.
 
 ### `alph_ip4`
 

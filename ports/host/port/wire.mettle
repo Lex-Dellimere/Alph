@@ -11,6 +11,7 @@ const SO_REUSEADDR: int64 = 2;
 const SO_BROADCAST: int64 = 6;
 const SOL_UDP: int32 = 17;
 const UDP_SEGMENT: int32 = 103;
+const UDP_GRO: int32 = 104;
 
 // what sendmsg takes: the address, one buffer and one control word.
 struct AlphSendHead {
@@ -55,6 +56,15 @@ fn alph_wire_parts(w: AlphWire*) {
   if (asked == 0) {
     w->parts = 1;
   }
+}
+
+// asks the kernel to join datagrams of one sender, so that a read may bring several, back to back.
+// false on a kernel without UDP GRO.
+export fn AlphWire_gather__ptr(w: AlphWire*) -> bool {
+  var one: int32 = 1;
+  var asked: int64 =
+      syscall(ALPH_NR_SETSOCKOPT, w->fd, (int64)SOL_UDP, (int64)UDP_GRO, (int64)&one, 4);
+  return asked == 0;
 }
 
 // the address a.b.c.d as one number.
