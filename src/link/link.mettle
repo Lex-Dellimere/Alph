@@ -237,9 +237,8 @@ export struct AlphPeer {
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
   hurry_wait: Word;
-  // the message being refused because its actor has no room, and since when. shedding: the actor,
-  // plus 1, that refused that long with mail waiting here: its mail from here goes until it takes
-  // one. 0 for none.
+  // the message refused as its actor has no room, and since when. shedding: the actor, plus 1, that
+  // refused that long with mail parked here, its mail from here dropped until it takes one.
   stuck: uint32;
   stuck_at: Word;
   shedding: Word;
