@@ -217,7 +217,7 @@ fn alph_unlock(g: AlphGate*) {
 
 // waits reading the lock, so the holder keeps its line. it yields when alph's threads outnumber the
 // cpus: the holder may have lost its cpu to one.
-export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
+fn alph_gate_wait(g: AlphGate*) {
   var tries: int32 = 0;
   var lock: volatile int32* = (volatile int32*)&g->lock;
   while (mettle_atomic_exchange_i32(&g->lock, 1) != 0) {
@@ -230,6 +230,13 @@ export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
         }
       }
     }
+  }
+}
+
+// the spin loop is in its own function, so taking a free lock saves only the register it uses.
+export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
+  if (mettle_atomic_exchange_i32(&g->lock, 1) != 0) {
+    alph_gate_wait(g);
   }
   return 0;
 }
