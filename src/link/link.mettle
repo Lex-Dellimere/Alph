@@ -38,6 +38,9 @@ const VOID: uint32 = 8;
 const MANY: uint32 = 9;
 const MANY_HEAD: int64 = 32;
 const MANY_ONE: int64 = 48;
+// mail with one sender, actor, tag and ref: a MANY's head, the first as a ONE, then each next arg.
+const RUN: uint32 = 10;
+const RUN_ARG: int64 = 8;
 // the most bytes a sealed datagram takes, and a batch of eight of them.
 const SEALED_MOST: int64 = 1200;
 const BATCH_BYTES: int64 = 9600;
@@ -519,6 +522,14 @@ fn alph_link_begin(many: AlphMany*, k: AlphPacket*) {
   many->count = 0;
 }
 
+// whether k is mail like one's: the same sender, actor, tag and ref.
+fn alph_link_like(one: AlphOne*, k: AlphPacket*) -> bool {
+  return one->to_index == k->to_index && one->to_place == k->to_place &&
+      one->to_gen == k->to_gen && one->src_index == k->src_index &&
+      one->src_place == k->src_place && one->src_gen == k->src_gen && one->tag == k->tag &&
+      one->ref == k->ref;
+}
+
 fn alph_link_one(one: AlphOne*, k: AlphPacket*) {
   one->to_place = k->to_place;
   one->to_gen = k->to_gen;
@@ -603,8 +614,19 @@ fn alph_link_ready(
   return alph_link_spot(l, b, plain);
 }
 
-// messages without bytes go several to a datagram, mail in a MANY while each is the next one, and
-// one with bytes goes alone. called inside the peer's gate.
+// whether the mail after k, at seq, goes with it and is like it: a RUN can start at k.
+fn alph_link_repeats(p: AlphPeer*, k: AlphPacket*, seq: uint32, last: uint32, fresh: bool) -> bool {
+  if (seq == last || (!fresh && alph_link_sacked(p, seq + 1))) {
+    return false;
+  }
+  var next: AlphPacket* = &p->window[(seq + 1) % WINDOW];
+  var one: AlphOne;
+  alph_link_one(&one, k);
+  return next->kind == MAIL && alph_link_like(&one, next);
+}
+
+// short mail goes several to a datagram: in a MANY while each is the next, in a RUN while each is
+// also like the first. one with bytes goes alone. called inside the peer's gate.
 fn alph_link_wire_in(
   l: AlphLink*,
   p: AlphPeer*,
@@ -630,13 +652,25 @@ fn alph_link_wire_in(
       l->resent = l->resent + 1;
     }
     var joins: bool = false;
-    if (k->kind == MAIL && open >= 0) {
-      var before: AlphMany* = (AlphMany*)(whole + open);
-      joins = before->first + before->count == seq;
+    var adds: bool = false;
+    var starts: bool = false;
+    if (!skip && k->kind == MAIL) {
+      if (open >= 0) {
+        var before: AlphMany* = (AlphMany*)(whole + open);
+        joins = before->first + before->count == seq;
+        if (joins && before->kind == RUN) {
+          adds = alph_link_like((AlphOne*)(whole + open + MANY_HEAD), k);
+          joins = adds;
+        }
+      }
+      starts = !adds && alph_link_repeats(p, k, seq, last, fresh);
+      if (starts) {
+        joins = false;
+      }
     }
     var size: int64 = MAIL_BYTES;
     if (k->kind == MAIL) {
-      size = if (joins) MANY_ONE else MANY_HEAD + MANY_ONE;
+      size = if (adds) RUN_ARG else if (joins) MANY_ONE else MANY_HEAD + MANY_ONE;
     }
     if (!skip && filled > 0 &&
         (k->kind == PARCEL || k->kind == PART || filled + size > ALPH_DATAGRAM)) {
@@ -644,6 +678,8 @@ fn alph_link_wire_in(
       filled = 0;
       open = -1;
       joins = false;
+      adds = false;
+      starts = k->kind == MAIL && alph_link_repeats(p, k, seq, last, fresh);
     }
     if (!skip && filled > 0) {
       l->shared = l->shared + 1;
@@ -659,10 +695,18 @@ fn alph_link_wire_in(
       }
       filled = filled + MAIL_BYTES;
       open = -1;
+    } else if (!skip && adds) {
+      *(int64*)(whole + filled) = k->arg;
+      var run: AlphMany* = (AlphMany*)(whole + open);
+      run->count = run->count + 1;
+      filled = filled + RUN_ARG;
     } else if (!skip) {
       if (!joins) {
         open = filled;
         alph_link_begin((AlphMany*)(whole + open), k);
+        if (starts) {
+          ((AlphMany*)(whole + open))->kind = RUN;
+        }
         filled = filled + MANY_HEAD;
       }
       alph_link_one((AlphOne*)(whole + filled), k);
@@ -2004,6 +2048,20 @@ fn alph_link_room(l: AlphLink*) -> int64 {
   return ALPH_DATAGRAM;
 }
 
+// the message at i of a MANY, or of a RUN, which spare holds.
+fn alph_link_nth(many: AlphMany*, i: Word, spare: AlphOne*) -> AlphOne* {
+  var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
+  if (many->kind != RUN) {
+    return &ones[i];
+  }
+  *spare = ones[0];
+  if (i > 0) {
+    var args: int64* = (int64*)((uint8*)many + MANY_HEAD + MANY_ONE);
+    spare->arg = args[i - 1];
+  }
+  return spare;
+}
+
 fn alph_link_unpack(k: AlphPacket*, one: AlphOne*, seq: uint32) {
   k->seq = seq;
   k->to_place = one->to_place;
@@ -2040,14 +2098,14 @@ fn alph_link_run(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, many: AlphMany*, at
   if (l->parked_count != 0) {
     return 0;
   }
-  var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
+  var spare: AlphOne;
   var to: Word[BUNDLE];
   var m: AlphMsg[BUNDLE];
   var core: Word = -1;
   var n: Word = 0;
   while (at + n < (Word)many->count && n < (Word)BUNDLE) {
     var seq: uint32 = many->first + (uint32)(at + n);
-    alph_link_unpack(k, &ones[at + n], seq);
+    alph_link_unpack(k, alph_link_nth(many, at + n, &spare), seq);
     var c: Word = (Word)(int64)k->to_place - l->cores->first;
     if (seq != p->got + 1 + (uint32)n || !alph_link_sound(l, p, k) ||
         !alph_pid_fits(k->to_place, k->to_gen, k->to_index) ||
@@ -2098,12 +2156,12 @@ fn alph_link_many(l: AlphLink*, many: AlphMany*) {
   if (p == 0) {
     return;
   }
-  var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
+  var spare: AlphOne;
   var i: Word = 0;
   while (i < (Word)many->count) {
     i = i + alph_link_run(l, p, &k, many, i);
     if (i < (Word)many->count) {
-      alph_link_unpack(&k, &ones[i], many->first + (uint32)i);
+      alph_link_unpack(&k, alph_link_nth(many, i, &spare), many->first + (uint32)i);
       alph_link_mail(l, p, &k, MAIL_BYTES);
       i = i + 1;
     }
@@ -2172,6 +2230,15 @@ fn alph_link_take_in(
       }
       alph_link_many(l, many);
       at = at + MANY_HEAD + (int64)many->count * MANY_ONE;
+      continue;
+    }
+    if (one->magic == MAGIC && one->kind == RUN && size >= MANY_HEAD + MANY_ONE) {
+      var run: AlphMany* = (AlphMany*)one;
+      if (run->count == 0 || (int64)run->count - 1 > (size - MANY_HEAD - MANY_ONE) / RUN_ARG) {
+        break;
+      }
+      alph_link_many(l, run);
+      at = at + MANY_HEAD + MANY_ONE + ((int64)run->count - 1) * RUN_ARG;
       continue;
     }
     alph_link_heard(l, one, size);

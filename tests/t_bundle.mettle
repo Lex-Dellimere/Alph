@@ -15,6 +15,7 @@ const DONE: Word = 4;
 // sends one message, then works for 300 ms.
 const SLOW: Word = 5;
 const NOTE: Word = 6;
+const DATA_B: Word = 7;
 const BURST: Word = 20000;
 
 var g_a: AlphCores;
@@ -30,7 +31,7 @@ var g_b_mail: AlphMsg[128];
 var g_b_link: AlphLink;
 var g_b_peers: AlphPeer[1];
 
-var g_sink: Word = 0;
+var g_sinks: Word[2];
 var g_source: Word = 0;
 var g_failures: int32 = 0;
 
@@ -42,7 +43,9 @@ fn expect(ok: bool, what: string) {
 }
 
 struct Sink {
-  next: Word;
+  // the last message each sink took
+  last: Word[2];
+  got: Word;
   bad: Word;
   total: Word;
   // when the last note came, in ms
@@ -51,24 +54,10 @@ struct Sink {
 
 var g_s: Sink;
 
-fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  if (m->tag == NOTE) {
-    g_s.note_at = alph_now();
-    return 0;
-  }
-  if (m->arg != g_s.next) {
-    g_s.bad = g_s.bad + 1;
-  }
-  g_s.next = m->arg + 1;
-  if (g_s.next == g_s.total) {
-    a->send(g_source, DONE, 0);
-  }
-  return 0;
-}
-
 struct Source {
   sent: Word;
   total: Word;
+  mixed: Word;
   // with SLOW: send what is held back before working
   flush: Word;
   // when the note went, in ms
@@ -79,6 +68,61 @@ struct Source {
 
 var g_src: Source;
 
+// message i of a burst. a mixed one changes sink every 56, tag every 32, sender every 25 and asks
+// 4 in 40, so each changes alone and none keeps step with losing one message in 9.
+fn shaped(i: Word) -> AlphMsg {
+  var m: AlphMsg = { tag: DATA, from: g_source, arg: i, ref: 0 };
+  if (g_src.mixed == 0) {
+    return m;
+  }
+  if ((i / 32) % 2 == 1) {
+    m.tag = DATA_B;
+  }
+  if ((i / 25) % 3 == 0) {
+    m.from = 0;
+  }
+  if (i % 40 < 4) {
+    m.from = g_source;
+    m.ref = 1;
+  }
+  return m;
+}
+
+fn sink_of(i: Word) -> Word {
+  return if (g_src.mixed == 0) g_sinks[0] else g_sinks[(i / 56) % 2];
+}
+
+fn pass(a: AlphActor*, i: Word) -> bool {
+  var m: AlphMsg = shaped(i);
+  if (m.ref != 0) {
+    return a->ask(sink_of(i), m.tag, i) > 0;
+  }
+  if (m.from == 0) {
+    return g_a.send(sink_of(i), m.tag, i) == ALPH_OK;
+  }
+  return a->send(sink_of(i), m.tag, i) == ALPH_OK;
+}
+
+// each sink takes its messages in order, each as it was sent.
+fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == NOTE) {
+    g_s.note_at = alph_now();
+    return 0;
+  }
+  var own: Word = if (a->pid == g_sinks[0]) 0 else 1;
+  var want: AlphMsg = shaped(m->arg);
+  if (m->arg <= g_s.last[own] || m->arg >= g_s.total || sink_of(m->arg) != a->pid ||
+      m->tag != want.tag || m->from != want.from || (m->ref != 0) != (want.ref != 0)) {
+    g_s.bad = g_s.bad + 1;
+  }
+  g_s.last[own] = m->arg;
+  g_s.got = g_s.got + 1;
+  if (g_s.got == g_s.total) {
+    a->send(g_source, DONE, 0);
+  }
+  return 0;
+}
+
 fn source(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == DONE) {
     a->cores()->stop();
@@ -86,7 +130,7 @@ fn source(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (m->tag == SLOW) {
     g_src.sent_at = alph_now();
-    a->send(g_sink, NOTE, 0);
+    a->send(g_sinks[0], NOTE, 0);
     if (g_src.flush != 0) {
       g_a_link.flush();
     }
@@ -97,7 +141,7 @@ fn source(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   var burst: Word = 0;
   while (g_src.sent < g_src.total && burst < 256) {
-    if (a->send(g_sink, DATA, g_src.sent) != ALPH_OK) {
+    if (!pass(a, g_src.sent)) {
       break;
     }
     g_src.sent = g_src.sent + 1;
@@ -114,12 +158,15 @@ fn b_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-fn burst(total: Word) {
-  g_s.next = 0;
+fn burst(total: Word, mixed: Word) {
+  g_s.last[0] = -1;
+  g_s.last[1] = -1;
+  g_s.got = 0;
   g_s.bad = 0;
   g_s.total = total;
   g_src.sent = 0;
   g_src.total = total;
+  g_src.mixed = mixed;
   g_a.send(g_source, GO, 0);
   g_a.run();
 }
@@ -134,7 +181,8 @@ fn main() -> int32 {
   g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 32);
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
   g_b_link.peer(0, 2, here, port_a);
-  g_sink = g_b.spawn_on(1, &sink, 0);
+  g_sinks[0] = g_b.spawn_on(1, &sink, 0);
+  g_sinks[1] = g_b.spawn_on(1, &sink, 0);
   expect(
     g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK,
     "both machines listen"
@@ -147,21 +195,21 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
-  burst(BURST);
+  burst(BURST, 0);
   var shared: Word = g_a_link.shared;
-  expect(g_s.next == BURST && g_s.bad == 0,
-         "a burst of short messages arrives whole and in order ({g_s.next} of {BURST}, " +
+  expect(g_s.got == BURST && g_s.bad == 0,
+         "a burst of short messages arrives whole and in order ({g_s.got} of {BURST}, " +
          "{g_s.bad} out of place)");
   expect(shared > BURST / 2, "most of them sharing a datagram ({shared} of {BURST})");
 
   g_a_link.lose = 9;
   g_b_link.lose = 9;
-  burst(BURST);
+  burst(BURST, 1);
   g_a_link.lose = 0;
   g_b_link.lose = 0;
-  expect(g_s.next == BURST && g_s.bad == 0,
-         "and with messages lost on the way ({g_s.next} of {BURST}, {g_s.bad} out of place, " +
-         "{g_a_link.resent} sent again)");
+  expect(g_s.got == BURST && g_s.bad == 0,
+         "and with messages lost on the way, to two sinks with two tags from two senders " +
+         "({g_s.got} of {BURST}, {g_s.bad} out of place, {g_a_link.resent} sent again)");
 
 // without flush, the message waits for the node's next look, which is far off.
   g_src.flush = 0;
