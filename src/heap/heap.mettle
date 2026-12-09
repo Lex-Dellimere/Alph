@@ -85,15 +85,16 @@ export fn AlphHeaps_init__ptr(
     size = size * 2;
   }
   h->page = size;
-  // the links come first, then the pages, each on a 16-byte line.
-  var start: Word = ((Word)(int64)memory + 15) / 16 * 16;
+  // the links come first, then the pages, each on a 16-byte line. on a 32-bit board, memory above
+  // 2^31 is a negative Word, which a division by 16 rounds toward 0: the mask rounds it up.
+  var start: Word = (Word)(((Word)(int64)memory + 15) & -16);
   var end: Word = (Word)(int64)memory + bytes;
   var count: Word = 0;
   if (end > start + 16) {
     count = (Word)((end - start - 16) / (size + (Word)sizeof(Word)));
   }
   h->links = (Word*)(int64)start;
-  var pages: Word = (start + count * (Word)sizeof(Word) + 15) / 16 * 16;
+  var pages: Word = (Word)((start + count * (Word)sizeof(Word) + 15) & -16);
   h->base = (uint8*)(int64)pages;
   h->pages = count;
   h->left = count;
