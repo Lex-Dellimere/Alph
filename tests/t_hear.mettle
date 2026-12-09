@@ -94,7 +94,7 @@ fn server(a: AlphActor*, m: AlphMsg*) -> Word {
       if (fd < 64) {
         g_echo[fd].open = 1;
         g_echo[fd].held = 0;
-        g_poll.hear(fd, (Word)(ALPH_READ | ALPH_WRITE), a->pid, READY);
+        g_poll.hear(fd, ALPH_READ_WRITE, a->pid, READY);
       } else {
         alph_close(fd);
       }

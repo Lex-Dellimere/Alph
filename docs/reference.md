@@ -4386,11 +4386,12 @@ a public key for a secret key, both 32 bytes. ALPH_GONE when it fails.
 a socket or other descriptor sends a message when it is ready (epoll on linux).
 
 ready bits: ALPH_READ (or the other side closed), ALPH_WRITE, ALPH_ERROR (the
-descriptor failed).
+descriptor failed). ALPH_READ_WRITE asks for both: ALPH_READ | ALPH_WRITE is an int64.
 
 ```mettle
 export const ALPH_READ: Word = 1;
 export const ALPH_WRITE: Word = 2;
+export const ALPH_READ_WRITE: Word = 3;
 export const ALPH_ERROR: Word = 4;
 ```
 
