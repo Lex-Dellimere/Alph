@@ -966,11 +966,14 @@ fn alph_link_window(
   parcel: AlphParcel*,
   count: Word
 ) {
-  p->sent = p->sent + 1;
-  var k: AlphPacket* = &p->window[p->sent % WINDOW];
-  p->held[p->sent % WINDOW] = parcel;
-  p->part[p->sent % WINDOW] = 0;
-  p->ends[p->sent % WINDOW] = 0;
+  var sent: uint32 = p->sent + 1;
+  var at: uint32 = sent % WINDOW;
+  p->sent = sent;
+  var k: AlphPacket* = &p->window[at];
+  var before: AlphPacket* = &p->window[(sent - 1) % WINDOW];
+  p->held[at] = parcel;
+  p->part[at] = 0;
+  p->ends[at] = 0;
   k->magic = MAGIC;
   k->kind = MAIL;
   k->unused = 0;
@@ -982,7 +985,7 @@ fn alph_link_window(
   k->from_life = l->life;
   k->to_life = p->life;
   k->ack = p->got;
-  k->seq = p->sent;
+  k->seq = sent;
   k->to_place = alph_pid_place(to);
   k->to_gen = alph_pid_gen(to);
   k->to_index = alph_pid_index(to);
@@ -992,11 +995,10 @@ fn alph_link_window(
   k->tag = (int64)m->tag;
   k->arg = (int64)m->arg;
   k->ref = (int64)m->ref;
-  var before: AlphPacket* = &p->window[(p->sent - 1) % WINDOW];
   if (parcel == 0 && before->kind == MAIL && alph_link_like(before, k)) {
     k->unused = 1;
   }
-  if (p->sent - p->acked == 1) {
+  if (sent - p->acked == 1) {
     p->waiting_since = alph_link_ns();
   }
 }
@@ -1066,7 +1068,8 @@ fn alph_link_stage(l: AlphLink*, st: AlphStage*, to: Word, m: AlphMsg*) -> Word 
   var at: int32 = st->tail & (STAGE - 1);
   st->to[at] = to;
   st->m[at] = *m;
-  alph_sys_publish(&st->tail, (st->tail + 1) & (2 * STAGE - 1));
+  // only this node's thread writes tail and waiting, so a store in order is enough
+  alph_sys_release(&st->tail, (st->tail + 1) & (2 * STAGE - 1));
   if (st->waiting == 0) {
     st->waiting_at = alph_link_ns();
     st->waiting = 1;
@@ -1655,18 +1658,24 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* {
     } else {
       p->sacked = 0;
     }
-    while (p->acked != k->ack) {
-      p->acked = p->acked + 1;
-      if (p->held[p->acked % WINDOW] != 0) {
-        alph_link_give(l, p->held[p->acked % WINDOW]);
-        p->held[p->acked % WINDOW] = 0;
+    var held: AlphParcel** = &p->held[0];
+    var ends: AlphLong** = &p->ends[0];
+    var part: uint8** = &p->part[0];
+    var acked: uint32 = p->acked;
+    while (acked != k->ack) {
+      acked = acked + 1;
+      var at: uint32 = acked % WINDOW;
+      if (held[at] != 0) {
+        alph_link_give(l, held[at]);
+        held[at] = 0;
       }
-      if (p->ends[p->acked % WINDOW] != 0) {
-        l->free(p->ends[p->acked % WINDOW]);
-        p->ends[p->acked % WINDOW] = 0;
+      if (ends[at] != 0) {
+        l->free(ends[at]);
+        ends[at] = 0;
       }
-      p->part[p->acked % WINDOW] = 0;
+      part[at] = 0;
     }
+    p->acked = acked;
     if (p->recover != 0 && (int32)(p->acked - p->recover) >= 0) {
       p->recover = 0;
     }
