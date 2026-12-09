@@ -1,9 +1,12 @@
 # benchmarks
 
-`bash bench/build.sh` then `bash bench/run.sh` on an AMD Ryzen 7 8845HS (8 cores, 16 threads, 16
-MB L3) with the performance governor, at commit 192f8a9 on 2026-12-10. each line is the median of
-5 runs, with the least and most in brackets. [bench/README.md](../bench/README.md) says what each
-workload does and where the sides differ.
+`bash bench/build.sh` then `bash bench/run.sh` on a Metabox Alpha-VX V360ENE laptop on mains power:
+an AMD Ryzen 7 8845HS (8 cores, 16 threads, up to 5.14 GHz, 16 MB L3) with the performance
+governor, 32 GB of memory and an RTX 4070 Laptop GPU (8 GB) for the gpu workload, on Debian 13
+with Linux 6.12.118. Mettle v0.18.0, gcc 14.2.0, Go 1.24.4, Rust 1.100.0 and Node 22.23.4 built
+the programs, at commit 192f8a9 on 2026-12-10. each line is the median of 5 runs, with the least
+and most in brackets. [bench/README.md](../bench/README.md) says what each workload does and where
+the sides differ.
 
 ```text
 pingpong_same
