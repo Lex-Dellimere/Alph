@@ -124,8 +124,8 @@ export struct AlphMachine {
   gpu_room: Word[8];
   gpu_used: Word[2];
   gpu_run: Word;
-  // what each job of several pieces gives back: 512 bytes a slot.
-  outs: uint8[73728];
+  // what each job of several pieces gives back: 4096 bytes a slot.
+  outs: uint8[589824];
   timekeeper: Word;
   // what is added to this machine's own clock to give that time, in ns.
   time_off: Word;
@@ -494,7 +494,7 @@ export fn AlphMachine_pieces_into__ptr(
 Call it as `m->pieces_into(kind, total, outs)`, or `m.pieces_into(kind, total, outs)` on a value.
 
 as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
-time asks, where pieces stops at 64. the entries of undone pieces may hold anything.
+time asks, where pieces stops at 512. the entries of undone pieces may hold anything.
 
 ### `AlphMachine_pieces_of__ptr`
 

@@ -206,8 +206,8 @@ export struct AlphMachine {
   gpu_room: Word[8];
   gpu_used: Word[2];
   gpu_run: Word;
-  // what each job of several pieces gives back: 512 bytes a slot.
-  outs: uint8[73728];
+  // what each job of several pieces gives back: 4096 bytes a slot.
+  outs: uint8[589824];
   timekeeper: Word;
   // what is added to this machine's own clock to give that time, in ns.
   time_off: Word;
@@ -1290,8 +1290,9 @@ var g_piece: AlphPiece[8];
 
 // a job's in: the first piece below this bit, how many above it.
 const RUN_SHIFT: Word = 40;
-// the most pieces in one job: their answers are 8 bytes each.
-const RUN_MOST: Word = 64;
+// the bytes of answers a job's slot holds, and so the most pieces in one job.
+const OUT_ROOM: Word = 4096;
+const RUN_MOST: Word = OUT_ROOM / 8;
 // the work a job should hold, in ns, so that handing it out costs little.
 const RUN_NS: Word = 250000;
 const RUN_TRIED: Word = 32;
@@ -1611,7 +1612,11 @@ fn alph_machine_rows_gpu(m: AlphMachine*, job: AlphJob*, slot: Word) {
   if (m->gpu_outs[job->kind] == 0 || len > room || m->gpu_used[half] != 0) {
     return;
   }
+  // twice a core's job at least: a job for the GPU costs the same to start however long it is
   var want: Word = m->gpu_run;
+  if (want < m->run * 2) {
+    want = m->run * 2;
+  }
   if (want > room) {
     want = room;
   }
@@ -1687,8 +1692,9 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
       job->back_room = (Word)(len * 8);
     } else if (m->run > 1) {
       job->in = (Word)(from + (len << RUN_SHIFT));
-      job->back = &m->outs[slot * 512];
-      job->back_room = 512;
+      job->back = &m->outs[slot * OUT_ROOM];
+      // the answers' own bytes: another machine refused once learns the most it can bring back
+      job->back_room = (Word)(len * 8);
     }
     m->rows_from[slot] = from;
     m->rows_len[slot] = len;
@@ -1755,6 +1761,11 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
         for i in 0..count * 8 {
           mine[i] = job->back[i];
         }
+      }
+    } else if (((Word)(rawptr)job->back & 7) == 0) {
+      var words: Word* = (Word*)job->back;
+      for i in 0..count {
+        m->run_took(from + (Word)i, words[i], m->run_ctx);
       }
     } else {
       for i in 0..count {
@@ -1889,7 +1900,7 @@ export fn AlphMachine_pieces__ptr(
 }
 
 // as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
-// time asks, where pieces stops at 64. the entries of undone pieces may hold anything.
+// time asks, where pieces stops at 512. the entries of undone pieces may hold anything.
 export fn AlphMachine_pieces_into__ptr(
   m: AlphMachine*,
   kind: Word,
@@ -1985,7 +1996,7 @@ fn alph_machine_run_all(
     if (outs != 0 && m->run > share) {
       m->run = share;
     }
-    if (outs != 0 && m->peer_count > 0 && (Word)(m->run * 8) > ALPH_BACK_BYTES) {
+    if (m->peer_count > 0 && (Word)(m->run * 8) > ALPH_BACK_BYTES) {
       m->run = (Word)(ALPH_BACK_BYTES / 8);
     }
     if (m->run_each > 0 && m->peer_count > 0 && (Word)(m->run * m->run_each) > ALPH_PARCEL_BYTES) {
