@@ -2506,6 +2506,12 @@ to a watcher: from is the actor, arg the reason, ref the watch.
 export const ALPH_ENDED: Word = -7;
 ```
 
+the reason an actor ends with when an actor tied to it ended with any reason but ALPH_END.
+
+```mettle
+export const ALPH_TIED: Word = -35;
+```
+
 ### `AlphWatch`
 
 ```mettle
@@ -2516,6 +2522,7 @@ export struct AlphWatch {
   owed: Word;     // the target ended and the watcher's mailbox was full
   reason: Word;
   far: Word;      // made for a watcher on another machine, with its ref
+  tie: Word;      // 1: half of a tie, so the target's end ends the watcher
 }
 ```
 
@@ -2633,6 +2640,27 @@ export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool
 Call it as `l->holds(ref)`, or `l.holds(ref)` on a value.
 
 whether the watch ref, made here, still waits for its target.
+
+### `AlphLife_tie__ptr`
+
+```mettle
+export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word
+```
+
+Call it as `l->tie(a, b)`, or `l.tie(a, b)` on a value.
+
+ties a and b, two actors on these cores: when one ends with any reason but ALPH_END, the other
+ends with ALPH_TIED. ALPH_GONE: one is not alive here. ALPH_FULL: two watches are not free.
+
+### `AlphLife_untie__ptr`
+
+```mettle
+export fn AlphLife_untie__ptr(l: AlphLife*, a: Word, b: Word) -> Word
+```
+
+Call it as `l->untie(a, b)`, or `l.untie(a, b)` on a value.
+
+unties a and b. ALPH_GONE when they are not tied, or one has ended and the other is being told.
 
 ### `AlphLife_keep__ptr`
 

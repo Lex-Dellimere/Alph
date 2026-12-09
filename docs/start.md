@@ -261,11 +261,15 @@ var ref: Word = g_files.read(a, fd, &buf[0], 4096, 0, READ);
 g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 2);
 var ref: Word = g_life.watch(watcher, far);
 g_life.keep(kept, &mortal_reset, 2);
+g_life.tie(reader, parser);
 ```
 
 - `watch(watcher, target)` sends the watcher `ALPH_ENDED` when the target ends. `from` is the actor that ended, `arg` the reason and `ref` the ref `watch` returned. it returns `ALPH_GONE` when the target is already gone.
 - the reason is what the handler returned: `ALPH_END`, a failure value, `ALPH_CRASHED`, or `ALPH_LOST` when its machine was lost.
 - `keep(pid, reset, times)` restarts an actor that fails or crashes: alph calls `reset(state)` and the actor goes on with its pid and its mail. after `times` restarts it ends and its watchers are told. an actor that returns `ALPH_END` is not restarted.
+- `tie(a, b)` ties two actors on these cores: when one ends with any reason but `ALPH_END`, the
+  other ends with `ALPH_TIED`, so a chain of ties ends whole. a kept actor that fails and goes on
+  leaves its ties alone. `untie(a, b)` undoes a tie, and a tie takes two watches.
 - if a watcher's mailbox is full the news waits. call `g_life.settle()` now and then in a program that fills them.
 - `g_cores.end(pid, why)` ends an actor from outside at its next turn: its mail is dropped and its watchers are told `why`. a handler that is running is never cut short, so one that never returns cannot be ended. a kept actor ended with `ALPH_STOPPED` is not restarted.
 

@@ -6,6 +6,8 @@ import "alph/cores/cores";
 
 // to a watcher: from is the actor, arg the reason, ref the watch.
 export const ALPH_ENDED: Word = -7;
+// the reason an actor ends with when an actor tied to it ended with any reason but ALPH_END.
+export const ALPH_TIED: Word = -35;
 
 // one watch: who is told when which actor ends.
 export struct AlphWatch {
@@ -15,6 +17,7 @@ export struct AlphWatch {
   owed: Word;     // the target ended and the watcher's mailbox was full
   reason: Word;
   far: Word;      // made for a watcher on another machine, with its ref
+  tie: Word;      // 1: half of a tie, so the target's end ends the watcher
 }
 
 // one kept actor: how its state is set up again, and its restarts left.
@@ -67,8 +70,14 @@ fn alph_life_owe(l: AlphLife*, w: AlphWatch*, reason: Word) {
   l->owed = l->owed + 1;
 }
 
-// tells a watcher through node via. false when its mailbox is full.
-fn alph_life_tell(w: AlphWatch*, via: AlphNode*) -> bool {
+// tells a watcher through node via, or ends it for a tie. false when its mailbox is full.
+fn alph_life_tell(l: AlphLife*, w: AlphWatch*, via: AlphNode*) -> bool {
+  if (w->tie != 0) {
+    if (w->reason != ALPH_END) {
+      l->cores->end(w->watcher, ALPH_TIED);
+    }
+    return true;
+  }
   var m: AlphMsg = { tag: ALPH_ENDED, from: w->target, arg: w->reason, ref: w->ref };
   return via->put(w->watcher, &m) != ALPH_FULL;
 }
@@ -78,7 +87,7 @@ fn alph_life_settle_via(l: AlphLife*, via: AlphNode*) {
   var i: Word = 0;
   while (l->owed != 0 && i < l->watch_room) {
     var w: AlphWatch* = &l->watches[i];
-    if (w->ref != 0 && w->owed != 0 && alph_life_tell(w, via)) {
+    if (w->ref != 0 && w->owed != 0 && alph_life_tell(l, w, via)) {
       alph_life_drop(l, w);
     }
     i = i + 1;
@@ -201,6 +210,7 @@ export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word
         w->owed = 0;
         w->reason = 0;
         w->far = 0;
+        w->tie = 0;
         w->ref = l->refs;
         alph_life_mark(l, w, 1);
         out = w->ref;
@@ -229,6 +239,7 @@ export fn AlphLife_watch_as__ptr(l: AlphLife*, watcher: Word, target: Word, ref:
         w->owed = 0;
         w->reason = 0;
         w->far = 1;
+        w->tie = 0;
         w->ref = ref;
         alph_life_mark(l, w, 1);
         out = ALPH_OK;
@@ -261,8 +272,9 @@ export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word {
   }
   var was: int32 = l->gate.enter();
   for i in 0..l->watch_room {
-    if (l->watches[i].ref == ref && l->watches[i].owed == 0 && l->watches[i].far == 0) {
-      alph_life_drop(l, &l->watches[i]);
+    var w: AlphWatch* = &l->watches[i];
+    if (w->ref == ref && w->owed == 0 && w->far == 0 && w->tie == 0) {
+      alph_life_drop(l, w);
       out = ALPH_OK;
       break;
     }
@@ -279,10 +291,83 @@ export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool {
   }
   var was: int32 = l->gate.enter();
   for i in 0..l->watch_room {
-    if (l->watches[i].ref == ref && l->watches[i].owed == 0 && l->watches[i].far == 0) {
+    var w: AlphWatch* = &l->watches[i];
+    if (w->ref == ref && w->owed == 0 && w->far == 0 && w->tie == 0) {
       out = true;
       break;
     }
+  }
+  l->gate.leave(was);
+  return out;
+}
+
+// the half of a tie that ends watcher when target ends, 0 for none. called inside the gate.
+fn alph_life_half(l: AlphLife*, watcher: Word, target: Word) -> AlphWatch* {
+  for i in 0..l->watch_room {
+    var w: AlphWatch* = &l->watches[i];
+    if (w->ref != 0 && w->tie != 0 && w->watcher == watcher && w->target == target) {
+      return w;
+    }
+  }
+  return 0;
+}
+
+fn alph_life_set_half(l: AlphLife*, w: AlphWatch*, watcher: Word, target: Word) {
+  l->refs = l->refs + 1;
+  if (l->refs <= 0) {
+    l->refs = 1;
+  }
+  w->watcher = watcher;
+  w->target = target;
+  w->owed = 0;
+  w->reason = 0;
+  w->far = 0;
+  w->tie = 1;
+  w->ref = l->refs;
+  alph_life_mark(l, w, 1);
+}
+
+// ties a and b, two actors on these cores: when one ends with any reason but ALPH_END, the other
+// ends with ALPH_TIED. ALPH_GONE: one is not alive here. ALPH_FULL: two watches are not free.
+export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word {
+  var out: Word = ALPH_OK;
+  var was: int32 = l->gate.enter();
+  if (!l->cores->alive(a) || !l->cores->alive(b)) {
+    out = ALPH_GONE;
+  } else if (a != b && alph_life_half(l, a, b) == 0) {
+    var one: AlphWatch* = 0;
+    var two: AlphWatch* = 0;
+    for i in 0..l->watch_room {
+      if (l->watches[i].ref == 0) {
+        if (one == 0) {
+          one = &l->watches[i];
+        } else {
+          two = &l->watches[i];
+          break;
+        }
+      }
+    }
+    if (two == 0) {
+      out = ALPH_FULL;
+    } else {
+      alph_life_set_half(l, one, a, b);
+      alph_life_set_half(l, two, b, a);
+    }
+  }
+  l->gate.leave(was);
+  return out;
+}
+
+// unties a and b. ALPH_GONE when they are not tied, or one has ended and the other is being told.
+export fn AlphLife_untie__ptr(l: AlphLife*, a: Word, b: Word) -> Word {
+  var out: Word = ALPH_GONE;
+  var was: int32 = l->gate.enter();
+  var one: AlphWatch* = alph_life_half(l, a, b);
+  var two: AlphWatch* = alph_life_half(l, b, a);
+  if (one != 0 && two != 0 && one->owed == 0 && two->owed == 0) {
+    alph_life_drop(l, one);
+    alph_life_drop(l, two);
+    out = ALPH_OK;
   }
   l->gate.leave(was);
   return out;

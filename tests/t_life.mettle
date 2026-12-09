@@ -154,6 +154,136 @@ fn in_lanes() {
          "({g_early} of {g_rounds} early)");
 }
 
+var g_tied: AlphCores;
+var g_tied_core: AlphCore[2];
+var g_tied_actors: AlphActor[16];
+var g_tied_mail: AlphMsg[128];
+var g_tied_life: AlphLife;
+var g_tied_watches: AlphWatch[8];
+var g_tied_keeps: AlphKeep[2];
+
+fn free_watches() -> Word {
+  var free: Word = 0;
+  for i in 0..8 {
+    if (g_tied_watches[i].ref == 0) {
+      free = free + 1;
+    }
+  }
+  return free;
+}
+
+// runs core 1 from this thread until s has taken a note, 100 turns at most.
+fn noted(s: Mortal*) -> bool {
+  for i in 0..100 {
+    if (s->notes > 0) {
+      return true;
+    }
+    g_tied_core[1].node.turn();
+  }
+  return s->notes > 0;
+}
+
+fn ties() {
+  g_tied.init(&g_tied_core[0], 2, &g_tied_actors[0], 8, &g_tied_mail[0], 8);
+  g_tied_life.init(&g_tied, &g_tied_watches[0], 8, &g_tied_keeps[0], 2);
+  var p: Probe;
+  p.want = 1;
+  p.ended = 0;
+  p.notes = 0;
+  var watcher: Word = g_tied.spawn_on(0, &probe, (rawptr)&p);
+  var s: Mortal[8];
+  for i in 0..8 {
+    s[i].notes = 0;
+    s[i].resets = 0;
+  }
+
+  var a: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var b: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[1]);
+  expect(g_tied_life.tie(a, b) == ALPH_OK && free_watches() == 6, "a tie takes two watches");
+  expect(
+    g_tied_life.tie(b, a) == ALPH_OK && g_tied_life.tie(a, a) == ALPH_OK && free_watches() == 6,
+    "tying them again, or an actor to itself, takes none"
+  );
+  var ref: Word = g_tied_life.watch(watcher, b);
+  g_tied.send(a, DIE, 5);
+  g_tied.run();
+  expect(
+    p.ended == 1 && p.from == b && p.reason == ALPH_TIED && p.ref == ref,
+    "when one fails the other ends with ALPH_TIED ({p.reason})"
+  );
+  expect(!g_tied.alive(a) && !g_tied.alive(b) && free_watches() == 8, "both are gone, and the tie");
+
+  var c: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[2]);
+  var d: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[3]);
+  g_tied_life.tie(c, d);
+  ref = g_tied_life.watch(watcher, c);
+  g_tied.send(c, DIE, ALPH_END);
+  p.want = 2;
+  g_tied.run();
+  g_tied.send(d, NOTE, 0);
+  expect(
+    p.from == c && p.reason == ALPH_END && noted(&s[3]) && free_watches() == 8,
+    "one that ends with ALPH_END undoes the tie and leaves the other running"
+  );
+
+  var e: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[4]);
+  g_tied_life.tie(e, d);
+  expect(
+    g_tied_life.untie(d, e) == ALPH_OK && free_watches() == 8,
+    "a tie is undone from either side"
+  );
+  expect(g_tied_life.untie(e, d) == ALPH_GONE, "once");
+  s[3].notes = 0;
+  g_tied.send(e, DIE, 5);
+  g_tied.send(d, NOTE, 0);
+  ref = g_tied_life.watch(watcher, e);
+  p.want = 3;
+  g_tied.run();
+  expect(p.from == e && p.reason == 5 && noted(&s[3]), "untied, the other goes on");
+
+  var f: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[5]);
+  var g: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[6]);
+  g_tied_life.tie(d, f);
+  g_tied_life.tie(f, g);
+  ref = g_tied_life.watch(watcher, g);
+  g_tied.send(d, CRASH, 1);
+  p.want = 4;
+  g_tied.run();
+  expect(
+    p.from == g && p.reason == ALPH_TIED && !g_tied.alive(d) && !g_tied.alive(f),
+    "a crash ends a chain of ties"
+  );
+  expect(free_watches() == 8, "and frees its watches ({free_watches()} free)");
+
+  var h: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[7]);
+  expect(g_tied_life.tie(h, g) == ALPH_GONE, "an actor that is gone cannot be tied");
+  var k: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
+  for i in 0..7 {
+    g_tied_life.watch(watcher, k);
+  }
+  expect(
+    g_tied_life.tie(h, k) == ALPH_FULL && free_watches() == 1,
+    "with one watch free a tie is refused whole"
+  );
+  g_tied.send(k, DIE, 4);
+  p.want = 11;
+  g_tied.run();
+
+  s[0].notes = 0;
+  s[7].notes = 0;
+  expect(g_tied_life.keep(k, &mortal_reset, 1) == ALPH_GONE, "k is gone");
+  var kept: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
+  g_tied_life.keep(kept, &mortal_reset, 1);
+  g_tied_life.tie(kept, h);
+  g_tied.send(kept, DIE, 9);
+  g_tied.send(kept, NOTE, 0);
+  g_tied.send(h, NOTE, 0);
+  expect(
+    noted(&s[0]) && noted(&s[7]) && s[0].resets == 1 && g_tied.alive(kept) && g_tied.alive(h),
+    "a kept actor that fails and goes on leaves its tie alone"
+  );
+}
+
 fn main() -> int32 {
   g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 4);
   g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 2);
@@ -309,6 +439,7 @@ fn main() -> int32 {
     "a lost machine ends the actors watched on it"
   );
 
+  ties();
   in_lanes();
   if (g_failures != 0) {
     return 1;
