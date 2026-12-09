@@ -141,6 +141,15 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
   }
 }
 
+// sets *at to value when it holds old, as one step, and returns what it held.
+@naked export fn alph_sys_cas64(at: int64*, old: int64, value: int64) -> int64 {
+  asm {
+    mov rax, rsi
+    lock cmpxchg qword [rdi], rdx
+    ret
+  }
+}
+
 // writes a word for other cores after every access before it, as freeing a lock does.
 @naked export fn alph_sys_release(at: int32*, value: int32) {
   asm {

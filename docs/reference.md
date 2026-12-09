@@ -1678,28 +1678,40 @@ letters, a lane holds room minus 1. mail for a gone actor drops, for a full mail
 
 ## alph/cores/spread
 
-a range of indices spread over the cores: each core takes its next chunk with one atomic add.
+a range of indices spread over the cores. each runner takes chunks from a part of its own with
+a swap no other core touches, and one that runs out takes the back half of the fullest part.
+
+### `AlphPart`
+
+```mettle
+export struct AlphPart {
+  span: int64;
+  after: int64[ALPH_APART];
+}
+```
+
+the chunks from next to end - 1 as next << 32 | end, on a line of its own.
 
 ### `AlphSpread`
 
 ```mettle
 export struct AlphSpread {
   before: int64[ALPH_APART];
-  taken: int32;  // chunks handed out
-  left: int32;   // runners not yet done
+  left: int32;  // runners not yet done
   apart: int64[ALPH_APART];
   count: Word;
   chunk: Word;
   chunks: Word;
+  parts: Word;
   work: fn(rawptr, Word, Word, Word) -> void;
   ctx: rawptr;
   to: Word;
   tag: Word;
-  after: int64[ALPH_APART];
+  part: AlphPart[32];
 }
 ```
 
-one spread. every core writes taken and left, so they sit apart from the rest.
+one spread. runners past the parts own none and take one chunk at a time from the fullest.
 
 ### `AlphCores_spread__ptr`
 

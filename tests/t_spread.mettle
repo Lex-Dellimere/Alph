@@ -1,4 +1,5 @@
-// spreads: every index done once, runners numbered from 0, one end message, two spreads at once.
+// spreads: every index done once, runners numbered from 0, one end message, two spreads at once,
+// and slow work in one runner's part taken over by the others.
 
 import "std/io";
 import "alph/actor/actor";
@@ -48,6 +49,23 @@ fn mark(ctx: rawptr, from: Word, to: Word, runner: Word) {
   for i in from..to {
     t->hits[i] = t->hits[i] + 1;
   }
+}
+
+var g_slow_below: Word = 0;
+var g_spun: uint64 = 0;
+
+// as mark, with indices below g_slow_below taking far longer.
+fn mark_slow(ctx: rawptr, from: Word, to: Word, runner: Word) {
+  for i in from..to {
+    if (i < g_slow_below) {
+      var x: uint64 = (uint64)i;
+      for k in 0..20000 {
+        x = x * 6364136223846793005 + 1;
+      }
+      g_spun = g_spun + (x & 1);
+    }
+  }
+  mark(ctx, from, to, runner);
 }
 
 fn watcher(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -122,6 +140,16 @@ fn main() -> int32 {
     "a negative count starts nothing"
   );
 
+  // the first runner's part is the slow quarter: the others take most of it
+  clear(&g_a);
+  g_dones = 0;
+  g_waiting = 1;
+  g_slow_below = 2000;
+  g_cores.spread(&g_sa, 8000, 1, &mark_slow, (rawptr)&g_a, watch, DONE);
+  g_cores.run();
+  expect(g_dones == 1 && each_once(&g_a, 8000), "slow work in one part is done once");
+  expect(g_a.runs[0] < 1500, "and mostly by the other runners ({g_a.runs[0]} by the first)");
+
   clear(&g_a);
   clear(&g_b);
   g_dones = 0;
@@ -137,6 +165,6 @@ fn main() -> int32 {
     return 1;
   }
   println("spread ok: {N} indices once each on {CORES} cores, in chunks of 7, 1 and more than " +
-          "the range, an empty range, and two spreads at once");
+          "the range, an empty range, slow work taken over, and two spreads at once");
   return 0;
 }

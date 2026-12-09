@@ -1,5 +1,5 @@
-// pieces of integer work spread over CORES cores, each core taking its next chunk with one atomic
-// add. argv: iterations per piece, pieces, pieces per chunk.
+// pieces of integer work spread over CORES cores with alph/cores/spread. argv: iterations per piece,
+// pieces, pieces per chunk.
 
 import "std/io";
 import "port/clock";

@@ -140,6 +140,20 @@ export fn alph_sys_cpu() -> int64 {
   }
 }
 
+// sets *at to value when it holds old, as one step, and returns what it held.
+@naked export fn alph_sys_cas64(at: int64*, old: int64, value: int64) -> int64 {
+  asm {
+  again:
+    .word 0x160532af  // lr.d.aqrl t0, (a0)
+    bne t0, a1, seen
+    .word 0x1ac5332f  // sc.d.rl t1, a2, (a0)
+    bnez t1, again
+  seen:
+    mv a0, t0
+    ret
+  }
+}
+
 // writes a word for other cores after every access before it, as freeing a lock does.
 @naked export fn alph_sys_release(at: int32*, value: int32) {
   asm {

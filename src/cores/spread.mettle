@@ -1,11 +1,12 @@
-// a range of indices spread over the cores: each core takes its next chunk with one atomic add.
+// a range of indices spread over the cores. each runner takes chunks from a part of its own with
+// a swap no other core touches, and one that runs out takes the back half of the fullest part.
 
 import "port/port";
 import "port/cpu";
+import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
-extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 extern fn mettle_atomic_dec_i32(target: int32*) -> int32 with none = "mettle_atomic_dec_i32";
 
 const GO: Word = -36;
@@ -13,21 +14,86 @@ const TELL: Word = -37;
 // chunks a core does in one turn before its other actors run
 const TURN: Word = 64;
 const MOST: Word = 2000000000;  // the most indices: chunks are counted in 32 bits
+const PARTS: Word = 32;
+const LOW: Word = 4294967295;
 
-// one spread. every core writes taken and left, so they sit apart from the rest.
+// the chunks from next to end - 1 as next << 32 | end, on a line of its own.
+export struct AlphPart {
+  span: int64;
+  after: int64[ALPH_APART];
+}
+
+// one spread. runners past the parts own none and take one chunk at a time from the fullest.
 export struct AlphSpread {
   before: int64[ALPH_APART];
-  taken: int32;  // chunks handed out
-  left: int32;   // runners not yet done
+  left: int32;  // runners not yet done
   apart: int64[ALPH_APART];
   count: Word;
   chunk: Word;
   chunks: Word;
+  parts: Word;
   work: fn(rawptr, Word, Word, Word) -> void;
   ctx: rawptr;
   to: Word;
   tag: Word;
-  after: int64[ALPH_APART];
+  part: AlphPart[32];
+}
+
+fn alph_spread_left(span: int64) -> Word {
+  return (Word)(span & LOW) - (Word)(span >> 32);
+}
+
+// the next chunk for runner me, or -1 once every part is empty.
+fn alph_spread_take(s: AlphSpread*, me: Word) -> Word {
+  var own: int64* = (int64*)0;
+  if (me < s->parts) {
+    own = &s->part[me].span;
+  }
+  while (true) {
+    if (own != (int64*)0) {
+      var w: int64 = *(volatile int64*)own;
+      if (alph_spread_left(w) > 0) {
+        if (alph_sys_cas64(own, w, w + ((int64)1 << 32)) == w) {
+          return (Word)(w >> 32);
+        }
+        continue;
+      }
+    }
+    var best: Word = -1;
+    var most: Word = 0;
+    for i in 0..s->parts {
+      var have: Word = alph_spread_left(*(volatile int64*)&s->part[i].span);
+      if (have > most) {
+        most = have;
+        best = (Word)i;
+      }
+    }
+    if (best < 0) {
+      return -1;
+    }
+    var at: int64* = &s->part[best].span;
+    var v: int64 = *(volatile int64*)at;
+    var have: Word = alph_spread_left(v);
+    if (have <= 0) {
+      continue;
+    }
+    var next: Word = (Word)(v >> 32);
+    var end: Word = (Word)(v & LOW);
+    if (have == 1 || own == (int64*)0) {
+      if (alph_sys_cas64(at, v, v + ((int64)1 << 32)) == v) {
+        return next;
+      }
+      continue;
+    }
+    // the thief does mid and keeps the rest of the back half as its own part
+    var mid: Word = next + have / 2;
+    if (alph_sys_cas64(at, v, (int64)((next << 32) | mid)) == v) {
+      var empty: int64 = *(volatile int64*)own;
+      alph_sys_cas64(own, empty, (int64)(((mid + 1) << 32) | end));
+      return mid;
+    }
+  }
+  return -1;
 }
 
 fn alph_spread_done(a: AlphActor*, s: AlphSpread*) -> Word {
@@ -44,8 +110,8 @@ fn alph_spread_run(a: AlphActor*, m: AlphMsg*) -> Word {
     return alph_spread_done(a, s);
   }
   for t in 0..TURN {
-    var k: Word = (Word)mettle_atomic_inc_i32(&s->taken) - 1;
-    if (k >= s->chunks) {
+    var k: Word = alph_spread_take(s, m->arg);
+    if (k < 0) {
       if (mettle_atomic_dec_i32(&s->left) == 0) {
         return alph_spread_done(a, s);
       }
@@ -80,11 +146,16 @@ export fn AlphCores_spread__ptr(
   if (count < 0 || count > MOST) {
     return 0;
   }
-  s->taken = 0;
   s->left = (int32)c->count;
   s->count = count;
   s->chunk = chunk;
   s->chunks = (Word)((count + chunk - 1) / chunk);
+  s->parts = if (c->count < PARTS) c->count else PARTS;
+  for i in 0..s->parts {
+    var from: Word = (Word)(s->chunks * (Word)i / s->parts);
+    var to_part: Word = (Word)(s->chunks * ((Word)i + 1) / s->parts);
+    s->part[i].span = (int64)((from << 32) | to_part);
+  }
   s->work = work;
   s->ctx = ctx;
   s->to = to;
