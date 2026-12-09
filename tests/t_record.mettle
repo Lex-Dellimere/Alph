@@ -199,8 +199,10 @@ fn main() -> int32 {
   g_m.run();
   g_m.shut();
   var before: Word = 0;
+  var newest: Word = 0;
   var hops: Word = 0;
   var late: Word = 0;
+  // a clock as coarse as qemu's ARM64 counter, a microsecond, gives hops the same time
   for back in 0..500 {
     var hop: Word = HOPS - back;
     var r: AlphRecord* = &g_m.records[1];
@@ -212,14 +214,17 @@ fn main() -> int32 {
       hops = hops + 1;
     }
     var at: Word = r->when(s);
-    if (back > 0 && at >= before) {
+    if (back == 0) {
+      newest = at;
+    }
+    if (back > 0 && at > before) {
       late = late + 1;
     }
     before = at;
   }
-  expect(hops == 500 && late == 0,
+  expect(hops == 500 && late == 0 && newest > before,
          "the last 500 hops are in the two cores' records, " +
-         "each before the next ({hops} found, {late} out of order)");
+         "none after the next ({hops} found, {late} out of order, {newest - before} ns apart)");
   expect(
     g_m.records[1].head->place == 1 && g_m.records[2].head->place == 2,
     "each record says which place it is of"

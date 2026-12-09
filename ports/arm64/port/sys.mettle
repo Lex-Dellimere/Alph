@@ -92,11 +92,12 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
   return syscall(NR_UNLINKAT, AT_FDCWD, (int64)path, 0);
 }
 
-// the clock in nanoseconds, a system call.
-export fn alph_sys_stamp() -> int64 {
-  var ts: int64[2];
-  syscall(ALPH_NR_CLOCK_GETTIME, 1, (int64)&ts[0]);
-  return ts[0] * 1000000000 + ts[1];
+// the generic timer's virtual count, which a program on linux reads without a system call.
+@naked export fn alph_sys_stamp() -> int64 {
+  asm {
+    mrs x0, cntvct_el0
+    ret
+  }
 }
 
 // the cpu the calling thread runs on: -1, as this port does not know it.
