@@ -27,6 +27,7 @@ fanin          | rust std mpsc    | taskset -c 0,2,4,6,8,10,12,14 ./rs_fanin
 dist           | c udp (floor)    | bash ../../bench/pair.sh "taskset -c 4,6 ./c_udp_echo s" "taskset -c 2,8 ./c_udp_echo c"
 dist           | alph link        | bash ../../bench/pair.sh "taskset -c 4,6 ./alph_dist s u" "taskset -c 2,8 ./alph_dist c u"
 dist           | alph link sealed | bash ../../bench/pair.sh "taskset -c 4,6 ./alph_dist s k" "taskset -c 2,8 ./alph_dist c k"
+dist           | alph link, core  | bash ../../bench/pair.sh "taskset -c 4,6 ./alph_dist s u o" "taskset -c 2,8 ./alph_dist c u o"
 dist           | go tcp           | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 4,6 ./go_dist s" "GOMAXPROCS=2 taskset -c 2,8 ./go_dist c"
 dist           | go tls 1.3       | bash ../../bench/pair.sh "TLS=1 GOMAXPROCS=2 taskset -c 4,6 ./go_dist s" "TLS=1 GOMAXPROCS=2 taskset -c 2,8 ./go_dist c"
 # procs: 2000 runs of /usr/bin/true, 16 at a time, on all 16 CPUs. timed from outside by timeit.

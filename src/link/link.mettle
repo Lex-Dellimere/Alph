@@ -88,8 +88,9 @@ const EFD_CLOEXEC: int64 = 524288;
 const ACK_EVERY: Word = 32;
 // an ack waits this long at most for an answer to carry it: less than the least wait to resend.
 const ACK_DELAY_NS: Word = 1000000;
-// messages held here for actors whose mailbox was full.
-const PARKED: Word = 32;
+// messages held here for actors whose mailbox was full: more than one read brings, eight full
+// datagrams.
+const PARKED: Word = 256;
 // the most bytes one message can carry.
 export const ALPH_PARCEL_BYTES: Word = 1024;
 // the most a datagram holds before it is sealed.
@@ -315,9 +316,10 @@ export struct AlphLink {
   waited: Word;
   shed: Word;
   // what waits here for room, oldest first, and when it is next tried.
-  parked: AlphParked[32];
+  parked: AlphParked[256];
   parked_count: Word;
   parked_try: Word;
+  parked_since: Word;  // when the oldest parked message came, in ns
   parked_wait: Word;
   // mail for a place that is neither on these cores nor a peer's goes to beyond
   // if it is set (a board on a serial line).
@@ -1337,6 +1339,9 @@ fn alph_link_park(l: AlphLink*, core: Word, to: Word, m: AlphMsg*, bytes: Word) 
     return false;
   }
   var q: AlphParked* = &l->parked[l->parked_count];
+  if (l->parked_count == 0) {
+    l->parked_since = alph_link_ns();
+  }
   q->to = to;
   q->core = core;
   q->bytes = bytes;
@@ -1359,17 +1364,17 @@ fn alph_link_unbytes(l: AlphLink*, q: AlphParked*) {
 }
 
 // gives what waits here to actors with room now, each actor's in the order it came. the next try
-// is sooner after one that gave something.
-fn alph_link_unpark(l: AlphLink*) {
+// is sooner after one that gave something, and later after a due one that gave nothing.
+fn alph_link_unpark(l: AlphLink*, due: bool) {
   var kept: Word = 0;
   var gave: bool = false;
   for i in 0..l->parked_count {
     var q: AlphParked* = &l->parked[i];
-    var behind: bool = false;
-    for j in 0..kept {
-      if (l->parked[j].to == q->to) {
-        behind = true;
-      }
+    var behind: bool = kept > 0 && l->parked[kept - 1].to == q->to;
+    var j: Word = 0;
+    while (!behind && j < kept) {
+      behind = l->parked[j].to == q->to;
+      j = j + 1;
     }
     var put: Word = ALPH_FULL;
     if (!behind) {
@@ -1394,10 +1399,18 @@ fn alph_link_unpark(l: AlphLink*) {
   }
   if (gave) {
     l->parked_wait = HURRY_NS;
+  } else if (!due) {
+    return;
   } else if (l->parked_wait < HURRY_MOST) {
     l->parked_wait = (Word)(l->parked_wait * 2);
   }
   l->parked_try = alph_link_ns() + l->parked_wait;
+}
+
+// whether mail was parked less than HURRY_NS ago. while it was, a core that ran its actors may
+// take it at once.
+fn alph_link_young(l: AlphLink*) -> bool {
+  return l->parked_count != 0 && alph_link_ns() - l->parked_since < HURRY_NS;
 }
 
 // hears what k's head says: who sent it, its ack and what a beat holds. returns its sender when k
@@ -2226,7 +2239,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
     var got: int64 = 0;
     var slept: bool = false;
     if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
-      alph_link_unpark(l);
+      alph_link_unpark(l, true);
     }
     // with a message to be sent again or given soon, the link waits for a datagram no longer than
     // until then.
@@ -2322,14 +2335,26 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
     return;
   }
   if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
-    alph_link_unpark(l);
+    alph_link_unpark(l, true);
+  } else if (alph_link_young(l)) {
+    alph_link_unpark(l, false);
   }
   var heard: Word = 0;
   var whole: uint8* = alph_link_whole(l, &room[0]);
-  var got: int64 = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
+  var got: int64 = 0;
+  // while a mailbox stays full a short time, datagrams wait in the kernel and the sender's window
+  // holds back the rest, which would find it full too and be sent again.
+  if (!alph_link_young(l)) {
+    got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
+  }
   while (got > 0) {
+    var parked: Word = l->parked_count;
     alph_link_take_in(l, whole, &raw[0], got, ip, port);
     heard = heard + 1;
+    // a mailbox filled: the core runs its actors before more is read
+    if (l->parked_count > parked) {
+      break;
+    }
     // an idle node runs its new mail first: acks and timers wait for the next round
     if (idle && l->on->first != 0) {
       alph_sys_publish(&l->turning, 0);

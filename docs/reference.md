@@ -3850,9 +3850,10 @@ export struct AlphLink {
   waited: Word;
   shed: Word;
   // what waits here for room, oldest first, and when it is next tried.
-  parked: AlphParked[32];
+  parked: AlphParked[256];
   parked_count: Word;
   parked_try: Word;
+  parked_since: Word;  // when the oldest parked message came, in ns
   parked_wait: Word;
   // mail for a place that is neither on these cores nor a peer's goes to beyond
   // if it is set (a board on a serial line).

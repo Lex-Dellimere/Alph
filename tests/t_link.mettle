@@ -370,8 +370,8 @@ fn main() -> int32 {
          "and the one that did not read gets all of its own in order ({g_slow_got} of 20, " +
          "{g_slow_bad} out of order, {g_b_link.shed - shed} dropped)");
 
-  // an actor stuck on its first note: its mailbox and the link hold 40 more, the rest is dropped
-  // after half a second, and mail for the other actors of its machine crosses again.
+  // an actor stuck on its first note: its mailbox holds 8 more and the link 256, the rest is
+  // dropped after half a second, and mail for the other actors of its machine crosses again.
   g_slow_in = 0;
   g_slow_stuck = 1;
   while (g_a.send(g_slow, NOTE, 100) != ALPH_OK) {
@@ -384,7 +384,7 @@ fn main() -> int32 {
   }
   sent = 1;
   tries = 0;
-  while (sent < 43 && tries < 20000) {
+  while (sent < 268 && tries < 20000) {
     if (g_a.send(g_slow, NOTE, 100 + sent) == ALPH_OK) {
       sent = sent + 1;
     } else {
