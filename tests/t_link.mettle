@@ -23,6 +23,7 @@ var g_a_peers: AlphPeer[2];
 var g_b: AlphCores;
 var g_b_core: AlphCore[2];
 var g_b_actors: AlphActor[4];
+const ROOM: Word = 8;  // each actor's mailbox
 var g_b_mail: AlphMsg[32];
 var g_b_link: AlphLink;
 var g_b_peers: AlphPeer[2];
@@ -142,6 +143,8 @@ var g_slow_got: Word = 0;
 var g_slow_bad: Word = 0;
 var g_slow_stuck: int32 = 0;
 var g_slow_in: int32 = 0;  // set while it is stuck in its handler
+var g_slow_seen: Word = 0;  // notes it took
+var g_slow_drag: int32 = 0;  // set, it takes a millisecond over the notes it does not count
 
 // on machine b: takes two milliseconds over each NOTE,
 // and checks they come in the order they were numbered.
@@ -150,6 +153,12 @@ fn slow(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_slow_stuck != 0) {
     g_slow_in = 1;
     Sleep(5);
+  }
+  if (m->tag == NOTE) {
+    g_slow_seen = g_slow_seen + 1;
+  }
+  if (m->tag == NOTE && m->arg >= 100 && g_slow_drag != 0) {
+    Sleep(1);
   }
   if (m->tag == NOTE && m->arg < 100) {
     if (m->arg != g_slow_got) {
@@ -182,7 +191,7 @@ fn b_main(arg: cstring) -> uint32 {
 }
 
 fn start_b(port_a: int64, port_b: int64) {
-  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
+  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], ROOM);
   g_b_link.init(&g_b, 2, &g_b_peers[0], 2);
   g_b_link.peer(0, 2, alph_ip4(127, 0, 0, 1), port_a);
   g_ponger = g_b.spawn_on(1, &ponger, 0);
@@ -212,7 +221,7 @@ fn main() -> int32 {
   d.ups = 0;
   d.downs = 0;
 
-  g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
+  g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], ROOM);
   g_a_link.init(&g_a, 0, &g_a_peers[0], 2);
   g_a_link.peer(2, 2, alph_ip4(127, 0, 0, 1), port_b);
   g_a_link.watch(g_a.spawn_on(0, &driver, (rawptr)&d));
@@ -371,7 +380,7 @@ fn main() -> int32 {
          "{g_slow_bad} out of order, {g_b_link.shed - shed} dropped)");
 
   // an actor stuck on its first note: A sends until B's link, its park full, refuses one. that is
-  // dropped after half a second, and mail for the other actors of its machine crosses again.
+  // dropped after half a second, the rest of its mail from A at once, and other mail crosses again.
   g_slow_in = 0;
   g_slow_stuck = 1;
   while (g_a.send(g_slow, NOTE, 100) != ALPH_OK) {
@@ -395,17 +404,51 @@ fn main() -> int32 {
   }
   d.rounds = 0;
   d.want = 20;
+  crossed = now_ms();
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
   g_a.run();
+  crossed = now_ms() - crossed;
   expect(
-    d.rounds == 20 && d.bad == 0,
-    "mail still crosses behind an actor that does not read ({d.rounds} of 20 rounds)"
+    d.rounds == 20 && d.bad == 0 && crossed < 4 * 500,
+    "mail still crosses behind an actor that does not read ({d.rounds} of 20 rounds in " +
+    "{crossed} ms, where one drop waits half a second)"
   );
   expect(
     g_b_link.shed > 0,
     "because what it would not take was dropped after half a second ({g_b_link.shed})"
   );
+  // once it takes mail again, from its mailbox and then what waits for it at the link, what comes
+  // for it waits for room as before and none is dropped.
+  var seen: Word = g_slow_seen;
+  g_slow_drag = 1;
   g_slow_stuck = 0;
+  waited = 0;
+  while (g_slow_seen <= seen + ROOM && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_slow_got = 0;
+  g_slow_bad = 0;
+  shed = g_b_link.shed;
+  sent = 0;
+  tries = 0;
+  while (sent < 40 && tries < 20000) {
+    if (g_a.send(g_slow, NOTE, sent) == ALPH_OK) {
+      sent = sent + 1;
+    } else {
+      Sleep(1);
+    }
+    tries = tries + 1;
+  }
+  waited = 0;
+  while (g_slow_got < 40 && waited < 8000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_slow_drag = 0;
+  expect(g_slow_got == 40 && g_slow_bad == 0 && g_b_link.shed == shed,
+         "once it reads again, forty notes for it all arrive ({g_slow_got} of {sent}, " +
+         "{g_b_link.shed - shed} dropped)");
 
   // of 40 notes for a machine that does not answer, A puts cwnd on the wire and holds the rest.
   // the silence halves cwnd, once, and each ack after it sends more.

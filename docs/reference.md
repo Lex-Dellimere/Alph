@@ -3806,9 +3806,12 @@ export struct AlphPeer {
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
   hurry_wait: Word;
-  // the message being refused because its actor has no room, and since when.
+  // the message being refused because its actor has no room, and since when. shedding: the actor,
+  // plus 1, that refused that long with mail waiting here: its mail from here goes until it takes
+  // one. 0 for none.
   stuck: uint32;
   stuck_at: Word;
+  shedding: Word;
   refused: Word;  // a send found too much waiting: on_room's actor is told when there is room
   again_ns: Word;
   // the round trip, smoothed, and its spread, in ns: 0 until one is timed. rto is what again_ns
@@ -3922,6 +3925,7 @@ export struct AlphLink {
   full: Word;
   waited: Word;
   shed: Word;
+  shedding: Word;  // 1 while a peer sheds an actor's mail
   // what waits here for room, oldest first, and when it is next tried.
   parked: AlphParked[256];
   parked_count: Word;

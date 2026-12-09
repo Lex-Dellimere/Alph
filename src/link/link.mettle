@@ -237,9 +237,12 @@ export struct AlphPeer {
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
   hurry_wait: Word;
-  // the message being refused because its actor has no room, and since when.
+  // the message being refused because its actor has no room, and since when. shedding: the actor,
+  // plus 1, that refused that long with mail waiting here: its mail from here goes until it takes
+  // one. 0 for none.
   stuck: uint32;
   stuck_at: Word;
+  shedding: Word;
   refused: Word;  // a send found too much waiting: on_room's actor is told when there is room
   again_ns: Word;
   // the round trip, smoothed, and its spread, in ns: 0 until one is timed. rto is what again_ns
@@ -343,6 +346,7 @@ export struct AlphLink {
   full: Word;
   waited: Word;
   shed: Word;
+  shedding: Word;  // 1 while a peer sheds an actor's mail
   // what waits here for room, oldest first, and when it is next tried.
   parked: AlphParked[256];
   parked_count: Word;
@@ -889,6 +893,7 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) {
   p->refused = 0;
   p->stuck = 0;
   p->stuck_at = 0;
+  p->shedding = 0;
   p->cwnd = FIRST_WIRE;
   p->ssthresh = (Word)WINDOW;
   p->grown = 0;
@@ -1562,6 +1567,23 @@ fn alph_link_unbytes(l: AlphLink*, q: AlphParked*) {
   }
 }
 
+// puts m for an actor on a core here. one that takes it is shed by no peer.
+fn alph_link_put(l: AlphLink*, core: Word, to: Word, m: AlphMsg*) -> Word {
+  var put: Word = l->cores->cores[core].node.put(to, m);
+  if (put == ALPH_OK && l->shedding != 0) {
+    l->shedding = 0;
+    for i in 0..l->count {
+      if (l->peers[i].shedding == to + 1) {
+        l->peers[i].shedding = 0;
+      }
+      if (l->peers[i].shedding != 0) {
+        l->shedding = 1;
+      }
+    }
+  }
+  return put;
+}
+
 // gives what waits here to actors with room now, each actor's in the order it came. the next try
 // is sooner after one that gave something, and later after a due one that gave nothing.
 fn alph_link_unpark(l: AlphLink*, due: bool) {
@@ -1577,7 +1599,7 @@ fn alph_link_unpark(l: AlphLink*, due: bool) {
     }
     var put: Word = ALPH_FULL;
     if (!behind) {
-      put = l->cores->cores[q->core].node.put(q->to, &q->m);
+      put = alph_link_put(l, q->core, q->to, &q->m);
     }
     if (put == ALPH_FULL) {
       if (kept != (Word)i) {
@@ -1874,6 +1896,8 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
   // taken unless the actor has no room: then it waits here, or with no room here it is left to be
   // sent again with what is behind it. one that cannot be delivered at all is taken and dropped.
   var full: bool = false;
+  var shed: bool = false;
+  var shed_to: Word = 0;
   var sound: bool = alph_link_sound(l, p, k);
   if (!sound) {
     l->refused = l->refused + 1;
@@ -1896,7 +1920,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
     if (core >= 0 && core < l->cores->count) {
       var put: Word = ALPH_FULL;
       if (!alph_link_waits_for(l, to)) {
-        put = l->cores->cores[core].node.put(to, &m);
+        put = alph_link_put(l, core, to, &m);
       }
       var bytes: Word = 0;
       if (parcel != 0) {
@@ -1904,7 +1928,8 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
       } else if (whole_long != 0) {
         bytes = 2;
       }
-      if (put == ALPH_FULL && alph_link_park(l, core, to, &m, bytes)) {
+      shed = put == ALPH_FULL && p->shedding == to + 1;
+      if (put == ALPH_FULL && !shed && alph_link_park(l, core, to, &m, bytes)) {
         put = ALPH_OK;
       }
       if (put == ALPH_OK) {
@@ -1915,6 +1940,9 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
         }
       }
       full = put == ALPH_FULL;
+      if (alph_link_waits_for(l, to)) {
+        shed_to = to + 1;
+      }
     } else if (parcel == 0 && l->beyond != 0 && alph_link_peer(l, (Word)(int64)k->to_place) == 0) {
       // if the board's queue is full the message is dropped: a stopped board
       // must not hold up this machine's mail.
@@ -1932,7 +1960,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
       p->stuck = k->seq;
       p->stuck_at = alph_now();
     }
-    if ((Word)(alph_now() - p->stuck_at) <= alph_ms(DOWN_MS)) {
+    if (!shed && (Word)(alph_now() - p->stuck_at) <= alph_ms(DOWN_MS)) {
       l->full = l->full + 1;
       // the messages behind it reached this machine: WAIT tells the sender so and keeps its cwnd,
       // which MISSED would cut.
@@ -1940,6 +1968,11 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) {
       p->gate.leave(was);
       alph_link_say_as(l, p, WAIT, false);
       return;
+    }
+    // its mail waits here, so it takes no more but through alph_link_put
+    if (shed_to != 0) {
+      p->shedding = shed_to;
+      l->shedding = 1;
     }
     l->shed = l->shed + 1;
   }
@@ -2844,6 +2877,7 @@ export fn AlphLink_init__ptr(
   l->full = 0;
   l->waited = 0;
   l->shed = 0;
+  l->shedding = 0;
   l->parked_count = 0;
   l->parked_try = 0;
   l->parked_wait = HURRY_NS;
