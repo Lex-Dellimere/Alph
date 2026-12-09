@@ -400,6 +400,58 @@ export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Wor
   return took;
 }
 
+// as put_run for count messages to one actor that differ only in arg: m with args[i]. returns how
+// many it delivered, in order up to the first its mailbox has no room for.
+export fn AlphNode_put_args__ptr(
+  n: AlphNode*,
+  to: Word,
+  m: AlphMsg*,
+  args: int64*,
+  count: Word
+) -> Word {
+  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+    return 0;
+  }
+  var took: Word = 0;
+  var was: int32 = n->gate.enter();
+  if (n->gate.handed() != 0) {
+    alph_hand_file(n);
+  }
+  var a: AlphActor* = &n->actors[i];
+  if (a->alive != 0 && a->pid == to) {
+    var at: Word = a->head + a->count;
+    if (at >= n->room) {
+      at = at - n->room;
+    }
+    var most: Word = n->room - a->count;
+    while (took < count && took < most) {
+      var into: AlphMsg* = &a->mail[at];
+      into->tag = m->tag;
+      into->from = m->from;
+      into->arg = (Word)args[took];
+      into->ref = m->ref;
+      at = at + 1;
+      if (at == n->room) {
+        at = 0;
+      }
+      took = took + 1;
+    }
+    a->count = a->count + took;
+    if (took > 0 && a->queued == 0) {
+      a->queued = 1;
+      alph_enqueue(n, a);
+      n->gate.wake();
+    }
+  }
+  var offer: bool = ALPH_LEND != 0 && took > 0 && n->lendable();
+  n->gate.leave(was);
+  if (offer) {
+    n->gate.offer();
+  }
+  return took;
+}
+
 // put for an actor here, by code already inside the node's gate. returns
 // ALPH_OK, ALPH_FULL or ALPH_GONE.
 export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {

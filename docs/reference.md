@@ -1225,6 +1225,23 @@ Call it as `n->put_run(to, m, count)`, or `n.put_run(to, m, count)` on a value.
 as put for count messages under one hold of the gate, m[i] for to[i]. returns how many it
 delivered, in order up to the first that is refused or for another node.
 
+### `AlphNode_put_args__ptr`
+
+```mettle
+export fn AlphNode_put_args__ptr(
+  n: AlphNode*,
+  to: Word,
+  m: AlphMsg*,
+  args: int64*,
+  count: Word
+) -> Word
+```
+
+Call it as `n->put_args(to, m, args, count)`, or `n.put_args(to, m, args, count)` on a value.
+
+as put_run for count messages to one actor that differ only in arg: m with args[i]. returns how
+many it delivered, in order up to the first its mailbox has no room for.
+
 ### `AlphNode_deliver__ptr`
 
 ```mettle

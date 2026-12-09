@@ -163,7 +163,8 @@ struct AlphMany {
   count: uint32;
 }
 
-// a message in a MANY datagram: the packet's fields from to_place to ref, without unused.
+// a message in a MANY datagram: the packet's fields from to_place to ref, without unused. arg comes
+// last, so a RUN's args follow on from its first message's as one array.
 struct AlphOne {
   to_place: uint32;
   to_gen: uint32;
@@ -172,8 +173,8 @@ struct AlphOne {
   src_gen: uint32;
   src_index: uint32;
   tag: int64;
-  arg: int64;
   ref: int64;
+  arg: int64;
 }
 
 // a beat: the ack, and which of the 63 messages after the next one its sender holds, a bit each.
@@ -2178,6 +2179,11 @@ fn alph_link_room(l: AlphLink*) -> int64 {
   return ALPH_DATAGRAM;
 }
 
+// a RUN's args, the first message's among them.
+fn alph_link_args(run: AlphMany*) -> int64* {
+  return (int64*)((uint8*)run + MANY_HEAD + MANY_ONE - RUN_ARG);
+}
+
 // the message at i of a MANY, or of a RUN, which spare holds.
 fn alph_link_nth(many: AlphMany*, i: Word, spare: AlphOne*) -> AlphOne* {
   var ones: AlphOne* = (AlphOne*)((uint8*)many + MANY_HEAD);
@@ -2185,10 +2191,7 @@ fn alph_link_nth(many: AlphMany*, i: Word, spare: AlphOne*) -> AlphOne* {
     return &ones[i];
   }
   *spare = ones[0];
-  if (i > 0) {
-    var args: int64* = (int64*)((uint8*)many + MANY_HEAD + MANY_ONE);
-    spare->arg = args[i - 1];
-  }
+  spare->arg = alph_link_args(many)[i];
   return spare;
 }
 
@@ -2228,6 +2231,9 @@ fn alph_link_run(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, many: AlphMany*, at
   if (l->parked_count != 0) {
     return 0;
   }
+  if (many->kind == RUN) {
+    return alph_link_same(l, p, k, many, at);
+  }
   var spare: AlphOne;
   var to: Word[BUNDLE];
   var m: AlphMsg[BUNDLE];
@@ -2252,7 +2258,33 @@ fn alph_link_run(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, many: AlphMany*, at
   if (n == 0) {
     return 0;
   }
-  var took: Word = l->cores->cores[core].node.put_run(&to[0], &m[0], n);
+  return alph_link_took(l, p, l->cores->cores[core].node.put_run(&to[0], &m[0], n));
+}
+
+// a RUN's messages from at on, checked once, as they differ only in arg.
+fn alph_link_same(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, run: AlphMany*, at: Word) -> Word {
+  var seq: uint32 = run->first + (uint32)at;
+  alph_link_unpack(k, (AlphOne*)((uint8*)run + MANY_HEAD), seq);
+  var c: Word = (Word)(int64)k->to_place - l->cores->first;
+  if (seq != p->got + 1 || !alph_link_sound(l, p, k) ||
+      !alph_pid_fits(k->to_place, k->to_gen, k->to_index) ||
+      !alph_pid_fits(k->src_place, k->src_gen, k->src_index) || c < 0 ||
+      c >= l->cores->count) {
+    return 0;
+  }
+  var m: AlphMsg = { tag: (Word)k->tag, from: alph_pid_of(k->src_place, k->src_gen, k->src_index),
+    arg: 0, ref: (Word)k->ref };
+  var args: int64* = alph_link_args(run);
+  var to: Word = alph_pid_of(k->to_place, k->to_gen, k->to_index);
+  return alph_link_took(
+    l,
+    p,
+    l->cores->cores[c].node.put_args(to, &m, &args[at], (Word)run->count - at)
+  );
+}
+
+// counts took messages from p as had, and acks when enough are owed. returns took.
+fn alph_link_took(l: AlphLink*, p: AlphPeer*, took: Word) -> Word {
   if (took == 0) {
     return 0;
   }
