@@ -287,8 +287,8 @@ export struct AlphStage {
   link: AlphLink*;
   place: Word;       // where the last mail went, and its peer
   peer: AlphPeer*;
-  to: Word[128];
-  m: AlphMsg[128];
+  to: Word*;         // STAGE of each, in the link
+  m: AlphMsg*;
 }
 
 // this machine's link to the others. a peer quiet for half a second is down:
@@ -307,6 +307,7 @@ export struct AlphLink {
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
   resent: Word;
+  garbled: Word;  // datagrams heard with bytes that read as no record of a link's
   // for tests: one in so many messages is not sent the first time.
   lose: Word;
   lost: Word;
@@ -362,6 +363,8 @@ export struct AlphLink {
   skipped: Word;
   // short mail each core's thread sends waits here, to go several to a datagram.
   stages: AlphStage[16];
+  staged_to: Word[2048];
+  staged_m: AlphMsg[2048];
   shared: Word;
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;
@@ -716,9 +719,26 @@ fn alph_link_wire_in(
       open = -1;
     } else if (!skip && adds) {
       *(int64*)(whole + filled) = k->arg;
-      var run: AlphMany* = (AlphMany*)(whole + open);
-      run->count = run->count + 1;
       filled = filled + RUN_ARG;
+      var took: uint32 = 1;
+      // the rest of the run as far as it fits: new mail, with no loss to make, needs only its arg
+      if (fresh && l->lose == 0) {
+        var window: AlphPacket* = &p->window[0];
+        while (seq != last && filled + RUN_ARG <= ALPH_DATAGRAM) {
+          var next: AlphPacket* = &window[(seq + 1) % WINDOW];
+          if (next->kind != MAIL || next->unused == 0) {
+            break;
+          }
+          seq = seq + 1;
+          *(int64*)(whole + filled) = next->arg;
+          filled = filled + RUN_ARG;
+          took = took + 1;
+        }
+        l->lost = l->lost + (Word)(took - 1);
+        l->shared = l->shared + (Word)(took - 1);
+      }
+      var run: AlphMany* = (AlphMany*)(whole + open);
+      run->count = run->count + took;
     } else if (!skip) {
       if (!joins) {
         open = filled;
@@ -2401,11 +2421,17 @@ fn alph_link_take_in(
       at = at + MANY_HEAD + MANY_ONE + ((int64)run->count - 1) * RUN_ARG;
       continue;
     }
+    if (one->magic != MAGIC) {
+      break;
+    }
     alph_link_heard(l, one, size);
     if (l->early > 0) {
       alph_link_drain(l, (Word)(int64)one->from_place);
     }
     at = at + size;
+  }
+  if (at < got) {
+    l->garbled = l->garbled + 1;
   }
   alph_link_late_stages(l);
 }
@@ -2787,6 +2813,8 @@ export fn AlphLink_init__ptr(
     st->link = l;
     st->place = -1;
     st->peer = 0;
+    st->to = &l->staged_to[i * (Word)STAGE];
+    st->m = &l->staged_m[i * (Word)STAGE];
   }
   l->shared = 0;
   l->early = 0;

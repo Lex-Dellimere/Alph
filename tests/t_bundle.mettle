@@ -204,14 +204,19 @@ fn main() -> int32 {
          "{g_s.bad} out of place)");
   expect(shared > BURST / 2, "most of them sharing a datagram ({shared} of {BURST})");
 
+  burst(BURST, 1);
+  expect(g_s.got == BURST && g_s.bad == 0 && g_b_link.garbled == 0,
+         "and to two sinks with two tags from two senders, each datagram read whole " +
+         "({g_s.got} of {BURST}, {g_s.bad} out of place, {g_b_link.garbled} not)");
+
   g_a_link.lose = 9;
   g_b_link.lose = 9;
   burst(BURST, 1);
   g_a_link.lose = 0;
   g_b_link.lose = 0;
   expect(g_s.got == BURST && g_s.bad == 0,
-         "and with messages lost on the way, to two sinks with two tags from two senders " +
-         "({g_s.got} of {BURST}, {g_s.bad} out of place, {g_a_link.resent} sent again)");
+         "and with messages lost on the way ({g_s.got} of {BURST}, {g_s.bad} out of place, " +
+         "{g_a_link.resent} sent again)");
 
 // without flush, the message waits for the node's next look, which is far off.
   g_src.flush = 0;

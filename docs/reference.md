@@ -3827,8 +3827,8 @@ export struct AlphStage {
   link: AlphLink*;
   place: Word;       // where the last mail went, and its peer
   peer: AlphPeer*;
-  to: Word[128];
-  m: AlphMsg[128];
+  to: Word*;         // STAGE of each, in the link
+  m: AlphMsg*;
 }
 ```
 
@@ -3852,6 +3852,7 @@ export struct AlphLink {
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
   resent: Word;
+  garbled: Word;  // datagrams heard with bytes that read as no record of a link's
   // for tests: one in so many messages is not sent the first time.
   lose: Word;
   lost: Word;
@@ -3907,6 +3908,8 @@ export struct AlphLink {
   skipped: Word;
   // short mail each core's thread sends waits here, to go several to a datagram.
   stages: AlphStage[16];
+  staged_to: Word[2048];
+  staged_m: AlphMsg[2048];
   shared: Word;
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;
