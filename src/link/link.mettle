@@ -940,8 +940,8 @@ fn alph_link_send(
     p->waiting_since = now;
   }
   // a short message from an actor is held until its node next looks for mail, so what it sends goes
-  // in few datagrams. two full go at once in one system call. the rest goes in the gate, in order.
-  if (parcel == 0 && p->sent - p->wired < 2 * BUNDLE && alph_link_runs(l)) {
+  // in few datagrams. eight full go in one system call. the rest goes in the gate, in order.
+  if (parcel == 0 && p->sent - p->wired < 8 * BUNDLE && alph_link_runs(l)) {
     if (l->unsent == 0) {
       l->unsent_at = if (now != 0) now else alph_link_ns();
       l->unsent = 1;
