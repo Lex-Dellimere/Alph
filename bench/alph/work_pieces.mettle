@@ -1,0 +1,78 @@
+// the work bench's pieces through a machine's pieces on 8 cores. argv: steps (200 or 20000), then
+// pieces.
+
+import "std/io";
+import "port/clock";
+import "alph/actor/actor";
+import "alph/machine/machine";
+import "alph/gpu/gpu";
+import "lib/stat";
+
+const CORES: Word = 8;
+const FINE: Word = 0;
+const COARSE: Word = 1;
+
+var g_m: AlphMachine;
+var g_sum: uint64 = 0;
+
+@alph_piece fn fine(n: Word) -> Word {
+  var x: uint64 = (uint64)n;
+  for i in 0..200 {
+    x = x * 6364136223846793005 + 1442695040888963407;
+    x = x ^ (x >> 29);
+  }
+  return (Word)x;
+}
+
+@alph_piece fn coarse(n: Word) -> Word {
+  var x: uint64 = (uint64)n;
+  for i in 0..20000 {
+    x = x * 6364136223846793005 + 1442695040888963407;
+    x = x ^ (x >> 29);
+  }
+  return (Word)x;
+}
+
+fn took(piece: Word, out: Word, ctx: rawptr) {
+  g_sum = g_sum + (uint64)out;
+}
+
+fn number(s: cstring) -> Word {
+  var n: Word = 0;
+  var i: Word = 0;
+  while (s[i] != 0) {
+    n = n * 10 + (Word)s[i] - 48;
+    i = i + 1;
+  }
+  return n;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  if (argc != 3) {
+    println("usage: work_pieces 200|20000 pieces");
+    return 2;
+  }
+  var steps: Word = number(argv[1]);
+  var pieces: Word = number(argv[2]);
+  var kind: Word = if (steps == 200) FINE else COARSE;
+  if (steps != 200 && steps != 20000) {
+    println("FAIL steps must be 200 or 20000");
+    return 2;
+  }
+  var wall: int64 = alph_ns();
+  var cpu: int64 = bench_cpu_ns();
+  g_m.init(CORES, 0, false);
+  fine__on(&g_m, FINE);
+  coarse__on(&g_m, COARSE);
+  var undone: Word = g_m.pieces(kind, pieces, &took, 0);
+  wall = alph_ns() - wall;
+  cpu = bench_cpu_ns() - cpu;
+  g_m.shut();
+  if (undone != 0) {
+    println("FAIL {undone} pieces undone");
+    return 1;
+  }
+  println("RESULT work pieces_per_s={(int64)pieces * 1000000000 / wall} " +
+          "check={g_sum % 1000000} cpu_pct={cpu * 100 / wall}");
+  return 0;
+}
