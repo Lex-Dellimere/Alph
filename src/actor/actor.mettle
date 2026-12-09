@@ -673,6 +673,11 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
           continue;
         }
       }
+      // a stop or mail that came while a pass or a lend had the gate open found the node awake,
+      // so it woke nothing
+      if (n->stopped != 0 || n->first != 0) {
+        continue;
+      }
       n->gate.sleep(was);
       was = n->gate.enter();
       lends = ALPH_LEND != 0 && n->gate.lends();

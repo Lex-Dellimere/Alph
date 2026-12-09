@@ -15,6 +15,7 @@ const NEXT: Word = 1;
 const WORKERS: Word = 8;
 const STEPS: Word = 400;
 const CRASH_AT: Word = 100;
+const STOPS: Word = 2000;
 
 struct Worker {
   last: Word;
@@ -37,6 +38,8 @@ var g_sink: Word = 0;
 var g_failures: int32 = 0;
 var g_hog_busy: int32 = 0;
 var g_during: Word[4];   // by core: ran a free actor while core 0 was in one long handler
+var g_stopper: Word = 0;
+var g_stopped: Word = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -125,6 +128,19 @@ fn late(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
+// on core 1: tells the stopper, and its core goes idle at once.
+fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->send(g_stopper, NEXT, m->arg);
+  return 0;
+}
+
+// on core 0: stops the cores, often while core 1 looks for an actor to borrow.
+fn stopper(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_stopped = m->arg;
+  a->cores()->stop();
+  return 0;
+}
+
 fn run(free: bool) -> Word {
   g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
   g_finished = 0;
@@ -198,11 +214,21 @@ fn main() -> int32 {
     helped >= 2,
     "and two or more idle cores run them while their core is in a long handler ({helped})"
   );
+  // a run that missed its stop never returns, and the test times out
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.spawn_free_on(2, &worker, (rawptr)&g_workers[0]);
+  g_stopper = g_cores.spawn_on(0, &stopper, 0);
+  var passer_pid: Word = g_cores.spawn_on(1, &passer, 0);
+  for i in 0..STOPS {
+    g_cores.send(passer_pid, NEXT, (Word)i);
+    g_cores.run();
+  }
+  expect(g_stopped == STOPS - 1, "every run ends at its stop ({g_stopped})");
   if (g_failures != 0) {
     return 1;
   }
   println("lend ok: {WORKERS} free actors on one of 4 cores, {away} of their messages run by " +
           "the others; {bound} ms bound, {free} ms free; {helped} cores ran them beside a long " +
-          "handler");
+          "handler; {STOPS} runs stopped while a core looked for work");
   return 0;
 }
