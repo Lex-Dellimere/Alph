@@ -70,6 +70,27 @@ fn alph_life_owe(l: AlphLife*, w: AlphWatch*, reason: Word) {
   l->owed = l->owed + 1;
 }
 
+// the first free watch from i on, or watch_room. called inside the gate.
+fn alph_life_free(l: AlphLife*, i: Word) -> Word {
+  var at: Word = i;
+  while (at < l->watch_room && l->watches[at].ref != 0) {
+    at = at + 1;
+  }
+  return at;
+}
+
+// a watch kept for a watcher on another machine, under the ref it chose. called inside the gate.
+fn alph_life_set_far(l: AlphLife*, w: AlphWatch*, watcher: Word, target: Word, ref: Word) {
+  w->watcher = watcher;
+  w->target = target;
+  w->owed = 0;
+  w->reason = 0;
+  w->far = 1;
+  w->tie = 0;
+  w->ref = ref;
+  alph_life_mark(l, w, 1);
+}
+
 // tells a watcher through node via, or ends it for a tie. false when its mailbox is full.
 fn alph_life_tell(l: AlphLife*, w: AlphWatch*, via: AlphNode*) -> bool {
   if (w->tie != 0) {
@@ -228,24 +249,12 @@ export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word
 export fn AlphLife_watch_as__ptr(l: AlphLife*, watcher: Word, target: Word, ref: Word) -> Word {
   var out: Word = ALPH_FULL;
   var was: int32 = l->gate.enter();
+  var i: Word = alph_life_free(l, 0);
   if (!l->cores->alive(target)) {
     out = ALPH_GONE;
-  } else {
-    for i in 0..l->watch_room {
-      var w: AlphWatch* = &l->watches[i];
-      if (w->ref == 0) {
-        w->watcher = watcher;
-        w->target = target;
-        w->owed = 0;
-        w->reason = 0;
-        w->far = 1;
-        w->tie = 0;
-        w->ref = ref;
-        alph_life_mark(l, w, 1);
-        out = ALPH_OK;
-        break;
-      }
-    }
+  } else if (i < l->watch_room) {
+    alph_life_set_far(l, &l->watches[i], watcher, target, ref);
+    out = ALPH_OK;
   }
   l->gate.leave(was);
   return out;
@@ -335,23 +344,70 @@ export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word {
   if (!l->cores->alive(a) || !l->cores->alive(b)) {
     out = ALPH_GONE;
   } else if (a != b && alph_life_half(l, a, b) == 0) {
-    var one: AlphWatch* = 0;
-    var two: AlphWatch* = 0;
-    for i in 0..l->watch_room {
-      if (l->watches[i].ref == 0) {
-        if (one == 0) {
-          one = &l->watches[i];
-        } else {
-          two = &l->watches[i];
-          break;
-        }
-      }
-    }
-    if (two == 0) {
+    var one: Word = alph_life_free(l, 0);
+    var two: Word = alph_life_free(l, one + 1);
+    if (two >= l->watch_room) {
       out = ALPH_FULL;
     } else {
-      alph_life_set_half(l, one, a, b);
-      alph_life_set_half(l, two, b, a);
+      alph_life_set_half(l, &l->watches[one], a, b);
+      alph_life_set_half(l, &l->watches[two], b, a);
+    }
+  }
+  l->gate.leave(was);
+  return out;
+}
+
+// the half of a tie that ends a, alive here, when b on another machine ends. returns its ref for
+// b's door, ALPH_OK when a is tied to b already, ALPH_GONE when a is not alive here, or ALPH_FULL.
+export fn AlphLife_tie_near__ptr(l: AlphLife*, a: Word, b: Word) -> Word {
+  var out: Word = ALPH_OK;
+  var was: int32 = l->gate.enter();
+  var i: Word = alph_life_free(l, 0);
+  if (!l->cores->alive(a)) {
+    out = ALPH_GONE;
+  } else if (alph_life_half(l, a, b) == 0) {
+    out = ALPH_FULL;
+    if (i < l->watch_room) {
+      alph_life_set_half(l, &l->watches[i], a, b);
+      out = l->watches[i].ref;
+    }
+  }
+  l->gate.leave(was);
+  return out;
+}
+
+// drops a half from AlphLife_tie_near whose ask could not go, unless b's end is on its way.
+export fn AlphLife_untie_near__ptr(l: AlphLife*, a: Word, b: Word) {
+  var was: int32 = l->gate.enter();
+  var w: AlphWatch* = alph_life_half(l, a, b);
+  if (w != 0 && w->owed == 0) {
+    alph_life_drop(l, w);
+  }
+  l->gate.leave(was);
+}
+
+// the half of a tie that ends near, alive here, when far on another machine ends, with a watch of
+// near for door under ref. returns the half's ref, made now or before, or ALPH_GONE or ALPH_FULL.
+export fn AlphLife_tie_far__ptr(
+  l: AlphLife*,
+  near: Word,
+  far: Word,
+  door: Word,
+  ref: Word
+) -> Word {
+  var out: Word = ALPH_GONE;
+  var was: int32 = l->gate.enter();
+  var w: AlphWatch* = alph_life_half(l, near, far);
+  var one: Word = alph_life_free(l, 0);
+  var two: Word = alph_life_free(l, one + 1);
+  if (w != 0) {
+    out = w->ref;
+  } else if (l->cores->alive(near)) {
+    out = ALPH_FULL;
+    if (two < l->watch_room) {
+      alph_life_set_half(l, &l->watches[one], near, far);
+      alph_life_set_far(l, &l->watches[two], door, near, ref);
+      out = l->watches[one].ref;
     }
   }
   l->gate.leave(was);

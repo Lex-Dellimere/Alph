@@ -2652,6 +2652,44 @@ Call it as `l->tie(a, b)`, or `l.tie(a, b)` on a value.
 ties a and b, two actors on these cores: when one ends with any reason but ALPH_END, the other
 ends with ALPH_TIED. ALPH_GONE: one is not alive here. ALPH_FULL: two watches are not free.
 
+### `AlphLife_tie_near__ptr`
+
+```mettle
+export fn AlphLife_tie_near__ptr(l: AlphLife*, a: Word, b: Word) -> Word
+```
+
+Call it as `l->tie_near(a, b)`, or `l.tie_near(a, b)` on a value.
+
+the half of a tie that ends a, alive here, when b on another machine ends. returns its ref for
+b's door, ALPH_OK when a is tied to b already, ALPH_GONE when a is not alive here, or ALPH_FULL.
+
+### `AlphLife_untie_near__ptr`
+
+```mettle
+export fn AlphLife_untie_near__ptr(l: AlphLife*, a: Word, b: Word)
+```
+
+Call it as `l->untie_near(a, b)`, or `l.untie_near(a, b)` on a value.
+
+drops a half from AlphLife_tie_near whose ask could not go, unless b's end is on its way.
+
+### `AlphLife_tie_far__ptr`
+
+```mettle
+export fn AlphLife_tie_far__ptr(
+  l: AlphLife*,
+  near: Word,
+  far: Word,
+  door: Word,
+  ref: Word
+) -> Word
+```
+
+Call it as `l->tie_far(near, far, door, ref)`, or `l.tie_far(near, far, door, ref)` on a value.
+
+the half of a tie that ends near, alive here, when far on another machine ends, with a watch of
+near for door under ref. returns the half's ref, made now or before, or ALPH_GONE or ALPH_FULL.
+
 ### `AlphLife_untie__ptr`
 
 ```mettle
@@ -3473,6 +3511,17 @@ Call it as `d->find(a, place, name)`, or `d.find(a, place, name)` on a value.
 
 asks the machine holding place for the pid behind name. ALPH_HERE answers under the returned
 ref, arg 0 for no such name. returns ALPH_GONE when the place is unreachable.
+
+### `AlphDoor_tie__ptr`
+
+```mettle
+export fn AlphDoor_tie__ptr(d: AlphDoor*, a: Word, b: Word) -> Word
+```
+
+Call it as `d->tie(a, b)`, or `d.tie(a, b)` on a value.
+
+ties a, an actor here, to b on any machine, as AlphLife_tie does. a tie across machines also ends
+either actor with ALPH_TIED when the other's machine is lost or cannot keep the tie.
 
 ### `AlphDoor_watch__ptr`
 

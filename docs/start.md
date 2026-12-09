@@ -420,6 +420,7 @@ after this, spawn your actors and call `link.start(port)`.
 - `AlphSealPairs` gives each machine a secret key of its own. two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. call `pairs.init(&link, &secret[0], &pair[0], room)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. when one side's keys stop opening the other's datagrams, the two agree new keys within 200 ms. a datagram that opens under a machine's key moves that machine's address to where it came from. see [tests/t_pairs.mettle](../tests/t_pairs.mettle).
 - `door.find(a, place, name)` answers `ALPH_HERE` with the pid in `arg`, or 0 when there is no such name.
 - `door.watch(watcher, target)` works for an actor on any machine. if that machine is lost, the target ended with `ALPH_LOST`.
+- `door.tie(a, b)` ties `a`, an actor here, to `b` on any machine, as `tie` does. across machines either one also ends with `ALPH_TIED` when the other's machine is lost or has no room for its half.
 
 ### jobs on other machines
 
@@ -551,7 +552,7 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - a board's jobs are one word in and one word out, one at a time.
 - a machine has room for 512 pieces out over all its batches and takes 32 jobs for others at once.
 - beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a beacon whose places overlap this machine's or a known machine's is ignored, and a machine's own beats set how many places it has. a machine finds at most 32 others.
-- a watch cannot be dropped across machines.
+- a watch or a tie cannot be dropped across machines.
 - an actor's block is at most a page less 16 bytes. a block it frees is kept for its own next block of that size, and its pages go back only when it ends.
 - a crash in a handler ends only its actor on Linux on x86, in a program built with `-s`, and on ARM64 with a compiler whose failed checks reach the crash handler. on 64-bit RISC-V Linux it ends the program, and on a microcontroller it is the board's trap.
 - alph predicts a job's time from its size, so work whose time depends on something else is placed less well.

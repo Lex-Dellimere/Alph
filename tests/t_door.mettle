@@ -107,6 +107,49 @@ fn count_door(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
   }
 }
 
+// how many watches m keeps of watcher on target, halves of ties when tie is 1.
+fn kept(m: Machine*, watcher: Word, target: Word, tie: Word) -> Word {
+  var count: Word = 0;
+  for i in 0..4 {
+    var w: AlphWatch* = &m->watches[i];
+    if (w->ref != 0 && w->watcher == watcher && w->target == target && w->tie == tie) {
+      count = count + 1;
+    }
+  }
+  return count;
+}
+
+// waits up to two seconds for m to keep count such watches, turning A's first core when m is A.
+fn keeps(m: Machine*, watcher: Word, target: Word, tie: Word, count: Word) -> bool {
+  var from: Word = now_ms();
+  while (kept(m, watcher, target, tie) != count && (Word)(now_ms() - from) < 2000) {
+    if (m == &g_a) {
+      m->core[0].node.turn();
+    }
+    Sleep(1);
+  }
+  return kept(m, watcher, target, tie) == count;
+}
+
+// waits up to two seconds for count of m's watches to be free.
+fn frees(m: Machine*, count: Word) -> bool {
+  var from: Word = now_ms();
+  var free: Word = 0;
+  while (true) {
+    free = 0;
+    for i in 0..4 {
+      if (m->watches[i].ref == 0) {
+        free = free + 1;
+      }
+    }
+    if (free == count || (Word)(now_ms() - from) >= 2000) {
+      break;
+    }
+    Sleep(1);
+  }
+  return free == count;
+}
+
 fn b_main(arg: cstring) -> uint32 {
   g_b.cores.run();
   return 0;
@@ -216,6 +259,58 @@ fn main() -> int32 {
     "watching one already gone on its machine is told as an end"
   );
 
+  var near_one: Word = g_a.cores.spawn_on(1, &ponger, 0);
+  var far_one: Word = g_b.cores.spawn_on(1, &ponger, 0);
+  expect(g_a.door.tie(near_one, far_one) == ALPH_OK, "an actor is tied to one on another machine");
+  expect(
+    g_a.door.tie(near_one, far_one) == ALPH_OK && kept(&g_a, near_one, far_one, 1) == 1,
+    "tying them again keeps one half on A"
+  );
+  expect(
+    keeps(&g_b, far_one, near_one, 1, 1) && keeps(&g_b, alph_door_of(0), far_one, 0, 1),
+    "B keeps the other half and watches the far one for A's door"
+  );
+  expect(keeps(&g_a, alph_door_of(2), near_one, 0, 1), "A watches the near one for B's door");
+  ref = g_a.door.watch(driver_pid, near_one);
+  g_b.cores.send(far_one, DIE, 7);
+  g_a.cores.run();
+  expect(
+    d.from == near_one && d.arg == ALPH_TIED && d.ref == ref,
+    "when the far one fails the near one ends with ALPH_TIED"
+  );
+
+  var near_two: Word = g_a.cores.spawn_on(1, &ponger, 0);
+  var far_two: Word = g_b.cores.spawn_on(1, &ponger, 0);
+  g_a.door.tie(near_two, far_two);
+  expect(keeps(&g_a, alph_door_of(2), near_two, 0, 1), "a second tie is made on both machines");
+  ref = g_a.door.watch(driver_pid, far_two);
+  expect(keeps(&g_b, alph_door_of(0), far_two, 0, 2), "and A watches the far one too");
+  g_a.cores.send(near_two, DIE, 5);
+  g_a.cores.run();
+  expect(
+    d.from == far_two && d.arg == ALPH_TIED && d.ref == ref,
+    "when the near one fails the far one ends with ALPH_TIED"
+  );
+
+  // three fillers leave B one watch free, and the far half of a tie takes two.
+  expect(frees(&g_b, 4), "B keeps no watch from the ties that ended");
+  var fillers: Word[3];
+  for i in 0..3 {
+    fillers[i] = g_b.life.watch(service, service);
+  }
+  var near_three: Word = g_a.cores.spawn_on(1, &ponger, 0);
+  ref = g_a.door.watch(driver_pid, near_three);
+  expect(g_a.door.tie(near_three, service) == ALPH_OK, "a tie to a machine with one watch free");
+  g_a.cores.run();
+  expect(
+    d.from == near_three && d.arg == ALPH_TIED && d.ref == ref,
+    "ends the near one when that machine cannot keep it"
+  );
+  expect(frees(&g_b, 1) && g_b.cores.alive(service), "and B keeps nothing of it");
+  for i in 0..3 {
+    g_b.life.unwatch(fillers[i]);
+  }
+
   // a door is a machine's first actor or nothing.
   var late: AlphDoor;
   expect(
@@ -227,6 +322,12 @@ fn main() -> int32 {
     "and spawns nothing ({g_a.core[0].node.live} actors on A's first core)"
   );
 
+  var near_four: Word = g_a.cores.spawn_on(1, &ponger, 0);
+  g_a.door.tie(near_four, second_one);
+  expect(
+    keeps(&g_a, alph_door_of(2), near_four, 0, 1) && keeps(&g_b, second_one, near_four, 1, 1),
+    "an actor is tied to one on the machine about to be lost"
+  );
   ref = g_a.door.watch(driver_pid, second_one);
   var quiet: Word = now_ms();
   g_b.link.stop();
@@ -241,6 +342,12 @@ fn main() -> int32 {
     "when its machine is lost a watched actor has ended"
   );
   expect(took < 1000, "within a second ({took} ms)");
+  var lost_at: Word = now_ms();
+  while (g_a.cores.alive(near_four) && (Word)(now_ms() - lost_at) < 2000) {
+    g_a.core[1].node.turn();
+    Sleep(1);
+  }
+  expect(!g_a.cores.alive(near_four), "and the actor tied to one there ended");
   g_a.core[0].node.turn();
   expect(d.downs == 1, "and the door passes on that B is down");
   expect(
@@ -266,7 +373,7 @@ fn main() -> int32 {
   if (g_failures != 0) {
     return 1;
   }
-  println("door ok: found by name, watched across machines, a lost machine ended its " +
+  println("door ok: found by name, watched and tied across machines, a lost machine ended its " +
           "actors in {took} ms");
   return 0;
 }

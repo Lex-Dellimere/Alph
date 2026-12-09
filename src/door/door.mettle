@@ -10,6 +10,9 @@ import "alph/door/words";
 
 // door to door: arg is the actor to watch, under this ref.
 const ALPH_WATCH: Word = -12;
+// to a door, as from an actor on another machine: tie arg, an actor here, to it. ref is the ref of
+// the half there, and the answer is ALPH_WATCH for the half here, or ALPH_ENDED.
+const ALPH_TIE: Word = -39;
 
 // a machine's door and the layers it answers from.
 export struct AlphDoor {
@@ -77,6 +80,24 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
         a->node->put(a->pid, m);
       }
     }
+  } else if (m->tag == ALPH_TIE) {
+    var first: Word = d->link->first_of((Word)(m->from >> ALPH_PLACE_SHIFT));
+    var to: Word = alph_door_of(first);
+    var ref: Word = ALPH_GONE;
+    if (first >= 0) {
+      ref = d->life->tie_far(m->arg, m->from, to, m->ref);
+    }
+    // a tie this machine cannot keep ends the actor that asked for it, as an end of arg would
+    var answer: AlphMsg = { tag: ALPH_ENDED, from: m->arg, arg: ref, ref: m->ref };
+    if (ref > 0) {
+      answer.tag = ALPH_WATCH;
+      answer.from = d->pid;
+      answer.arg = m->from;
+      answer.ref = ref;
+    }
+    if (first >= 0 && a->node->put(to, &answer) == ALPH_FULL && !alph_door_owe(d, to, &answer)) {
+      a->node->put(a->pid, m);
+    }
   } else if (m->tag == ALPH_ENDED) {
     // only another machine's door speaks for an actor that ended there.
     if (d->link->first_of((Word)(m->from >> ALPH_PLACE_SHIFT)) != d->cores->first) {
@@ -136,6 +157,28 @@ export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Wor
     return ALPH_GONE;
   }
   return a->ask(alph_door_of(first), ALPH_WHERE, name);
+}
+
+// ties a, an actor here, to b on any machine, as AlphLife_tie does. a tie across machines also ends
+// either actor with ALPH_TIED when the other's machine is lost or cannot keep the tie.
+export fn AlphDoor_tie__ptr(d: AlphDoor*, a: Word, b: Word) -> Word {
+  var first: Word = d->link->first_of((Word)(b >> ALPH_PLACE_SHIFT));
+  if (first == d->cores->first) {
+    return d->life->tie(a, b);
+  }
+  if (first < 0) {
+    return ALPH_GONE;
+  }
+  var ref: Word = d->life->tie_near(a, b);
+  if (ref <= 0) {
+    return ref;
+  }
+  var ask: AlphMsg = { tag: ALPH_TIE, from: a, arg: b, ref: ref };
+  var out: Word = d->cores->cores[0].node.put(alph_door_of(first), &ask);
+  if (out != ALPH_OK) {
+    d->life->untie_near(a, b);
+  }
+  return out;
 }
 
 // sends watcher ALPH_ENDED when target ends, on any machine. returns the ref, ALPH_FULL when no
