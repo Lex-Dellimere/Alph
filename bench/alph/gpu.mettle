@@ -10,19 +10,17 @@ import "lib/stat";
 
 const CORES: Word = 8;
 const MIX: Word = 0;
-// 2^35 - 1: x >> 29 on a signed word, cut to the bits a shift of the unsigned word keeps
-const LOW35: Word = 34359738367;
 
 var g_m: AlphMachine;
 var g_sum: uint64 = 0;
 
 @alph_piece fn mix(n: Word) -> Word {
-  var x: Word = n;
+  var x: uint64 = (uint64)n;
   for i in 0..200 {
     x = x * 6364136223846793005 + 1442695040888963407;
-    x = (Word)(x ^ ((x >> 29) & LOW35));
+    x = x ^ (x >> 29);
   }
-  return x;
+  return (Word)x;
 }
 
 fn took(piece: Word, out: Word, ctx: rawptr) {
