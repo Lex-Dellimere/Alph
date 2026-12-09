@@ -93,6 +93,7 @@ export struct AlphNode {
   live: Word;
   waiting: Word;  // entries of rooms in use
   stopped: Word;
+  away: Word;  // 1 while its thread runs a free actor of another node
   refs: Word;
   guard: AlphGuard;
   running: AlphActor*;
@@ -135,6 +136,7 @@ export fn AlphNode_init__ptr(
   n->urgent_last = 0;
   n->live = 0;
   n->stopped = 0;
+  n->away = 0;
   n->refs = 0;
   n->place = 0;
   n->far = 0;
@@ -352,8 +354,8 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
         a->queued = 1;
         alph_enqueue(n, a);
         n->gate.wake();
-        // a free actor waits behind another: an idle core may take it
-        if (ALPH_LEND != 0 && n->first != a && a->alive == 2) {
+        // a free actor waits behind another, or for a node away: an idle core may take it
+        if (ALPH_LEND != 0 && (n->first != a || n->away != 0) && a->alive == 2) {
           offer = n->lendable();
         }
       }
@@ -600,11 +602,11 @@ fn alph_next_pid(pid: Word) -> Word {
   return pid + step;
 }
 
-// whether home has a free actor among the first few waiting, behind another, so lending it keeps
-// both cores busy. outside home's gate this is a guess.
+// whether home has a free actor among the first few waiting, behind another or while home's thread
+// runs another node's, so lending it keeps both cores busy. outside home's gate this is a guess.
 export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool {
   var at: AlphActor* = home->first;
-  if (at == 0 || at->next == 0) {
+  if (at == 0 || (at->next == 0 && home->away == 0)) {
     return false;
   }
   for i in 0..4 {
@@ -793,9 +795,11 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
         break;
       }
       if (lends) {
+        n->away = 1;
         n->gate.leave(was);
         var lent: bool = n->gate.lend(true);
         was = n->gate.enter();
+        n->away = 0;
         if (lent) {
           continue;
         }

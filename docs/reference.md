@@ -1058,6 +1058,7 @@ export struct AlphNode {
   live: Word;
   waiting: Word;  // entries of rooms in use
   stopped: Word;
+  away: Word;  // 1 while its thread runs a free actor of another node
   refs: Word;
   guard: AlphGuard;
   running: AlphActor*;
@@ -1350,8 +1351,8 @@ export fn AlphNode_lendable__ptr(home: AlphNode*) -> bool
 
 Call it as `home->lendable()`, or `home.lendable()` on a value.
 
-whether home has a free actor among the first few waiting, behind another, so lending it keeps
-both cores busy. outside home's gate this is a guess.
+whether home has a free actor among the first few waiting, behind another or while home's thread
+runs another node's, so lending it keeps both cores busy. outside home's gate this is a guess.
 
 ### `AlphNode_lend__ptr`
 

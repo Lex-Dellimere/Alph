@@ -16,6 +16,7 @@ const WORKERS: Word = 8;
 const STEPS: Word = 400;
 const CRASH_AT: Word = 100;
 const STOPS: Word = 2000;
+const TRIALS: Word = 40;
 
 struct Worker {
   last: Word;
@@ -40,6 +41,11 @@ var g_hog_busy: int32 = 0;
 var g_during: Word[4];   // by core: ran a free actor while core 0 was in one long handler
 var g_stopper: Word = 0;
 var g_stopped: Word = 0;
+var g_long_began: int32 = 0;
+var g_short_ran: int32 = 0;
+var g_long_done: int32 = 0;
+var g_waited: Word = 0;
+var g_trials: Word = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -167,6 +173,70 @@ fn run(free: bool) -> Word {
   return (Word)((alph_now() - began) / alph_ms(1));
 }
 
+fn flag(at: int32*) -> bool {
+  var seen: volatile int32* = (volatile int32*)at;
+  return *seen != 0;
+}
+
+// on core 1 until the free actor behind it runs on another core
+fn blocker(a: AlphActor*, m: AlphMsg*) -> Word {
+  var began: Word = alph_now();
+  while (!flag(&g_long_began) && alph_now() - began < alph_ms(50)) {
+    g_sink = g_sink + 1;
+  }
+  return 0;
+}
+
+// a free actor of core 1 that runs long wherever it is taken, unless the short one runs meanwhile
+fn long_free(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_long_began, 1);
+  var began: Word = alph_now();
+  while (!flag(&g_short_ran) && alph_now() - began < alph_ms(50)) {
+    g_sink = g_sink + 1;
+  }
+  if (!flag(&g_short_ran)) {
+    g_waited = g_waited + 1;
+  }
+  mettle_atomic_exchange_i32(&g_long_done, 1);
+  return 0;
+}
+
+fn short_free(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_short_ran, 1);
+  return 0;
+}
+
+// on core 3, which it keeps busy: gives the blocker and the long one work, then the short one, a
+// free actor of core 0, its mail while the long one runs on core 0 or 2
+struct Conductor {
+  blocker: Word;
+  long: Word;
+  short: Word;
+}
+
+fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Conductor* = (Conductor*)a->state;
+  mettle_atomic_exchange_i32(&g_long_began, 0);
+  mettle_atomic_exchange_i32(&g_short_ran, 0);
+  mettle_atomic_exchange_i32(&g_long_done, 0);
+  a->send(c->blocker, NEXT, 0);
+  a->send(c->long, NEXT, 0);
+  while (!flag(&g_long_began)) {
+    g_sink = g_sink + 1;
+  }
+  a->send(c->short, NEXT, 0);
+  while (!flag(&g_long_done)) {
+    g_sink = g_sink + 1;
+  }
+  g_trials = g_trials + 1;
+  if (g_trials == TRIALS) {
+    a->cores()->stop();
+    return 0;
+  }
+  a->send(a->pid, NEXT, 0);
+  return 0;
+}
+
 fn main() -> int32 {
   var bound: Word = run(false);
   var away: Word = 0;
@@ -224,6 +294,18 @@ fn main() -> int32 {
     g_cores.run();
   }
   expect(g_stopped == STOPS - 1, "every run ends at its stop ({g_stopped})");
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  var d: Conductor;
+  d.blocker = g_cores.spawn_on(1, &blocker, 0);
+  d.long = g_cores.spawn_free_on(1, &long_free, 0);
+  d.short = g_cores.spawn_free_on(0, &short_free, 0);
+  g_cores.send(g_cores.spawn_on(3, &conductor, (rawptr)&d), NEXT, 0);
+  g_cores.run();
+  expect(g_trials == TRIALS, "every trial ran ({g_trials} of {TRIALS})");
+  expect(
+    g_waited == 0,
+    "a free actor first in line on a core away with another's is lent too ({g_waited} waited)"
+  );
   if (g_failures != 0) {
     return 1;
   }
