@@ -57,7 +57,7 @@ on 64-bit ARM Linux put `-I ports/arm64` before `-I ports/host`, and link the ob
 mettle --build -s examples/count.mettle --target riscv64-linux -I ports/riscv64 -I ports/host -o count
 ```
 
-no guard takes a thread back from a crash on RISC-V Linux yet, so a crash there ends the program.
+no guard takes a thread back from a crash on RISC-V Linux, so a crash there ends the program.
 
 ## machines and batches
 
@@ -145,7 +145,7 @@ fn main() -> int32 {
 - `init(actors, slots, mail, room)`: `mail` holds `slots * room` messages. `spawn(handler, state)` returns 0 when every slot is taken.
 - `ask` sends a request and returns its ref, and `reply(m, tag, arg)` answers with the same ref.
 - a send returns `ALPH_OK` or a refusal. `ALPH_FULL` means the mailbox is full and the message was not delivered, so keep the work and send yourself a message to try again. `ALPH_GONE` means there is no such actor.
-- a handler that crashes ends its actor with `ALPH_CRASHED` and the node goes on. this works on Linux in a program built with `-s`.
+- a handler that crashes ends its actor with `ALPH_CRASHED` and the node goes on. this works on Linux on x86 in a program built with `-s`, and on ARM64 with a compiler whose failed checks reach the crash handler.
 - `urgent(pid, true)` makes an actor run before every waiting actor that is not urgent, from the
   next time it waits. urgent actors run in the order they came, and one that always has mail keeps
   the others waiting. `g_cores.urgent(pid, on)` finds the actor's core. see
@@ -553,5 +553,5 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a beacon whose places overlap this machine's or a known machine's is ignored, and a machine's own beats set how many places it has. a machine finds at most 32 others.
 - a watch cannot be dropped across machines.
 - an actor's block is at most a page less 16 bytes. a block it frees is kept for its own next block of that size, and its pages go back only when it ends.
-- a crash in a handler ends only its actor on Linux, in a program built with `-s`. on a microcontroller it is the board's trap.
+- a crash in a handler ends only its actor on Linux on x86, in a program built with `-s`, and on ARM64 with a compiler whose failed checks reach the crash handler. on 64-bit RISC-V Linux it ends the program, and on a microcontroller it is the board's trap.
 - alph predicts a job's time from its size, so work whose time depends on something else is placed less well.
