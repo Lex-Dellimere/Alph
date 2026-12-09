@@ -1,0 +1,48 @@
+// a typed message on a board: a 4-byte struct travels in a 32-bit Word and comes back whole.
+
+import "port/board";
+import "alph/actor/actor";
+import "alph/actor/message";
+
+const GO: Word = 1;
+
+@alph_message struct Step {
+  x: int16;
+  y: int16;
+}
+
+var g_node: AlphNode;
+var g_actors: AlphActor[2];
+var g_mail: AlphMsg[8];
+var g_walker: Word = 0;
+var g_ok: Word = 0;
+
+fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (Step__is(m)) {
+    var v: Step = Step__of(m);
+    if (v.x == -3 && v.y == 700) {
+      g_ok = 1;
+    }
+  }
+  return 0;
+}
+
+fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
+  var v: Step = { x: -3, y: 700 };
+  v.send(a, g_walker);
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_walker = g_node.spawn(&walker, 0);
+  var pid: Word = g_node.spawn(&sender, 0);
+  g_node.send(pid, GO, 0);
+  g_node.turn();
+  g_node.turn();
+  if (g_ok == 1 && Step__tag >= 1073741824) {
+    mettle_board_exit(0);
+  }
+  mettle_board_exit(1);
+  return 0;
+}

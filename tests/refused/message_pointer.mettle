@@ -1,0 +1,13 @@
+// refused: is a pointer, which another machine cannot follow
+// a typed message holding a pointer stops the build.
+
+import "alph/actor/actor";
+import "alph/actor/message";
+
+@alph_message struct Link {
+  at: uint8*;
+}
+
+fn main() -> int32 {
+  return (int32)Link__tag;
+}

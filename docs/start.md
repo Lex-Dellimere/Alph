@@ -149,8 +149,9 @@ fn main() -> int32 {
 
 ### typed messages
 
-`@alph_message` on a struct of at most 8 bytes, with no pointers, gives it a tag of its own and
-calls that need no cast. from [tests/t_message.mettle](../tests/t_message.mettle):
+`@alph_message` on a struct with no pointers that fits a Word, 8 bytes on a host and 4 on a 32-bit
+board, gives it a tag of its own and calls that need no cast. from
+[tests/t_message.mettle](../tests/t_message.mettle):
 
 ```mettle
 import "alph/actor/message";
@@ -172,9 +173,10 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
 
 - `v.send(a, to)`, `v.ask(a, to)` and `v.reply(a, m)` send from actor `a`.
 - `T__tag` is the tag, made from the struct's module and name, so it is the same on every
-  machine and lies above 2^40. `T__word(v)` is the word it travels in, for `node.send(pid,
-  T__tag, T__word(v))`.
-- a struct over 8 bytes or with a pointer stops the build and says why.
+  machine. it lies from 2^30 to 2^31 - 1, which a board's Word and a tether's 32 bits hold.
+  `T__word(v)` is the word it travels in, for `node.send(pid, T__tag, T__word(v))`.
+- a struct larger than the machine's Word or with a pointer stops the build and says why. a
+  tether carries 32 bits of a message's arg, so a message that crosses one fits 4 bytes.
 
 ## several cores
 

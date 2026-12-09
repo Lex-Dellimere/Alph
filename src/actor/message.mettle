@@ -1,16 +1,17 @@
-// typed messages: @alph_message on a struct of at most 8 bytes writes its tag and its calls.
+// typed messages: @alph_message on a struct that fits a Word writes its tag and its calls.
 
 import "std/meta";
 import "std/rule";
 
-// a tag from the struct's name: the same on every machine, above 2^40, so no small tag takes it.
+// a tag from the struct's name, from 2^30 to 2^31 - 1: a board's 32-bit Word holds the same tag
+// as a host's, and no small tag takes it.
 fn alph_message_tag(name: string) -> int64 {
   var h: int64 = 1469598103934665603;
   for i in 0..name.length {
     h = h ^ (int64)name[i];
     h = h * 1099511628211;
   }
-  return 1099511627776 + (h & 1099511627775);
+  return 1073741824 + (h & 1073741823);
 }
 
 // for struct T: T__tag, T__word(v) the word it travels in, T__is(m), T__of(m) the value a message
@@ -28,6 +29,8 @@ fn alph_message_tag(name: string) -> int64 {
   var n: string = t.name;
   var o: Text;
   text_add(&o, "import \"alph/actor/actor\";\n\n");
+  text_add(&o, "// a message carries {n} in one Word, which is 4 bytes on a 32-bit board\n");
+  text_add(&o, "static_assert(sizeof({n}) <= sizeof(Word));\n\n");
   text_add(&o, "export const {n}__tag: Word = {alph_message_tag(t.qualified)};\n\n");
   text_add(&o, "export fn {n}__word(v: {n}) -> Word {{\n");
   text_add(&o, "  var w: Word = 0;\n  *({n}*)&w = v;\n  return w;\n}\n\n");

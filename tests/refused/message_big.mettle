@@ -1,0 +1,15 @@
+// refused: it is 12 bytes, and a message holds 8
+// a typed message larger than any Word stops the build.
+
+import "alph/actor/actor";
+import "alph/actor/message";
+
+@alph_message struct Three {
+  x: int32;
+  y: int32;
+  z: int32;
+}
+
+fn main() -> int32 {
+  return (int32)Three__tag;
+}

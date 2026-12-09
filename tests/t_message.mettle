@@ -57,7 +57,8 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   expect(Move__tag != Moved__tag, "two structs get two tags");
-  expect(Move__tag > 1099511627775, "a tag sits above 2^40 ({Move__tag})");
+  expect(Move__tag >= 1073741824 && Move__tag < 2147483648,
+         "a tag lies from 2^30 to 2^31 - 1, which a board's Word holds ({Move__tag})");
   var v: Move = { x: -5, y: 9 };
   var m: AlphMsg = { tag: Move__tag, from: 0, arg: Move__word(v), ref: 0 };
   var back: Move = Move__of(&m);

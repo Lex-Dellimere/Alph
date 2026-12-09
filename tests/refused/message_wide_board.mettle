@@ -1,0 +1,17 @@
+// refused: static_assert failed
+// an 8-byte typed message stops a board's build, as a board's Word holds 4 bytes.
+
+import "port/board";
+import "alph/actor/actor";
+import "alph/actor/message";
+
+@alph_message struct Pair {
+  x: int32;
+  y: int32;
+}
+
+fn main() -> int32 {
+  var v: Pair = { x: 1, y: 2 };
+  mettle_board_exit((int32)Pair__word(v));
+  return 0;
+}

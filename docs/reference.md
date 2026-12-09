@@ -1320,7 +1320,7 @@ own. a stop ends the turn early and stays for the next run.
 
 ## alph/actor/message
 
-typed messages: @alph_message on a struct of at most 8 bytes writes its tag and its calls.
+typed messages: @alph_message on a struct that fits a Word writes its tag and its calls.
 
 ### `alph_message`
 

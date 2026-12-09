@@ -446,6 +446,30 @@ build_board() {
       "$METTLE" --release tests/mcu/heap_board.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/heap_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
       ;;
+    message)
+      log="$OUT/message.log"
+      "$METTLE" --release tests/mcu/message_board.mettle --target riscv32-none --board qemu-virt \
+        --emit-flat "$OUT/message_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
+      ;;
+    refused)
+      # each must stop the build with the text after "refused:" on its first line
+      for src in tests/refused/*.mettle; do
+        name=$(basename "$src" .mettle)
+        log="$OUT/refused_$name.log"
+        if [[ "$name" == *_board ]]; then
+          "$METTLE" --release "$src" --target riscv32-none --board qemu-virt \
+            --emit-flat "$OUT/refused_$name.bin" -I ports/mcu > "$log" 2>&1
+        else
+          "$METTLE" --build -s "$src" -I ports/host -o "$OUT/refused_$name" > "$log" 2>&1
+        fi
+        code=$?
+        want=$(sed -n '1s|^// refused: ||p' "$src")
+        if [ "$code" -eq 0 ] || [ -z "$want" ] || ! grep -qF "$want" "$log"; then
+          echo "$name" >> "$OUT/refused.wrong"
+          status=1
+        fi
+      done
+      ;;
     once)
       # the asking board also as a Pico 2 image, for the board's own source of fresh numbers: built,
       # not run.
@@ -524,10 +548,11 @@ fi
 
 board_steps=()
 if [ "$boards" -eq 1 ]; then
-  board_steps=(pico2 arm64 riscv64)
-  [ "$qemu" -eq 1 ] && board_steps+=(blink tether relay arm harts pair two once clock sure irq heap)
+  board_steps=(pico2 arm64 riscv64 refused)
+  [ "$qemu" -eq 1 ] &&
+    board_steps+=(blink tether relay arm harts pair two once clock sure irq heap message)
   rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt" \
-    "$OUT/riscv64.unbuilt"
+    "$OUT/riscv64.unbuilt" "$OUT/refused.wrong"
 fi
 
 echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_steps[@]} board" \
@@ -1005,6 +1030,38 @@ step_heap() {
   fi
 }
 
+# a typed message on a board: its tag and its value fit the board's 32-bit Word.
+step_message() {
+  local log="$OUT/message.log" code size
+  if ! built message; then
+    echo "FAIL  mcu/message build (see $log)"
+    return
+  fi
+  timeout 20 qemu-system-riscv32 -M virt -bios none -display none -monitor none -serial null \
+    -device loader,file="$OUT/message_board.bin",addr=0x80000000,force-raw=on >> "$log" 2>&1
+  code=$?
+  if [ "$code" -eq 0 ]; then
+    size=$(stat -c %s "$OUT/message_board.bin")
+    echo "ok    mcu/message [$size bytes: a typed message travels in a 32-bit Word]"
+  else
+    echo "FAIL  mcu/message: board exit $code (see $log)"
+  fi
+}
+
+# programs that must not build, each with the text its error holds on its first line.
+step_refused() {
+  local name count
+  count=$(find tests/refused -name '*.mettle' | wc -l)
+  if built refused; then
+    echo "ok    refused [$count programs stop the build, each with the error it names]"
+    return
+  fi
+  while read -r name; do
+    echo "FAIL  refused/$name builds, or its error lacks the text on its first line" \
+      "(see $OUT/refused_$name.log)"
+  done < "$OUT/refused.wrong"
+}
+
 # a sure line that loses about a quarter of the frames each way and damages some: 300 requests and
 # replies arrive once each and in order.
 # then the machine on the line leaves mid questions and returns as a new run, and then a machine
@@ -1147,16 +1204,16 @@ board_step() {
 }
 if [ "$boards" -eq 1 ]; then
   echo "..    board steps ($((SECONDS - started))s so far)"
-  together=(pico2 arm64 riscv64)
+  together=(pico2 arm64 riscv64 refused)
   alone=()
   if [ "$qemu" -eq 1 ]; then
-    together+=(blink tether relay arm device lines harts pair two once sure heap)
+    together+=(blink tether relay arm device lines harts pair two once sure heap message)
     alone=(clock irq)
   fi
   pool board_step "${together[@]}"
   JOBS=1 pool board_step "${alone[@]}"
   for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq heap \
-      arm64 riscv64; do
+      message arm64 riscv64 refused; do
     [ -f "$OUT/$step.out" ] || continue
     cat "$OUT/$step.out"
     fails=$((fails + $(grep -c '^FAIL' "$OUT/$step.out")))
