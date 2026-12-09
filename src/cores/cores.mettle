@@ -23,7 +23,7 @@ export struct AlphCores {
   cores: AlphCore*;
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
-  far: fn(AlphCores*, Word, AlphMsg*) -> Word;
+  far: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
@@ -49,7 +49,7 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (c->far == 0) {
     return ALPH_GONE;
   }
-  return c->far(c, to, m);
+  return c->far(c, n, to, m);
 }
 
 // a sender waits for room with the core that holds to.
@@ -67,7 +67,7 @@ fn alph_cores_room(n: AlphNode*, to: Word, waiter: Word) -> Word {
 export fn AlphCores_join__ptr(
   c: AlphCores*,
   first: Word,
-  far: fn(AlphCores*, Word, AlphMsg*) -> Word,
+  far: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word,
   world: rawptr
 ) {
   c->first = first;

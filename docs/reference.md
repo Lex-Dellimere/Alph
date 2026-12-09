@@ -1425,7 +1425,7 @@ export struct AlphCores {
   cores: AlphCore*;
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
-  far: fn(AlphCores*, Word, AlphMsg*) -> Word;
+  far: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
@@ -1442,7 +1442,7 @@ the cores of one machine, a node on each.
 export fn AlphCores_join__ptr(
   c: AlphCores*,
   first: Word,
-  far: fn(AlphCores*, Word, AlphMsg*) -> Word,
+  far: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word,
   world: rawptr
 )
 ```
@@ -3798,6 +3798,26 @@ export struct AlphPeer {
 another machine: its places, its address, and how far messages to and from it
 have got.
 
+### `AlphStage`
+
+```mettle
+export struct AlphStage {
+  tail: int32;
+  head: int32;
+  took: int32;
+  waiting: int32;    // not 0 while the node owes a drain: its gate reads it
+  waiting_at: Word;  // when the first of them came, in ns
+  link: AlphLink*;
+  place: Word;       // where the last mail went, and its peer
+  peer: AlphPeer*;
+  to: Word[128];
+  m: AlphMsg[128];
+}
+```
+
+mail a node's own thread sent to other machines, kept until the node next looks for mail. the
+node writes at tail, a drain takes from head while it holds took. both run 0 to 2 * STAGE.
+
 ### `AlphLink`
 
 ```mettle
@@ -3868,9 +3888,8 @@ export struct AlphLink {
   longs: AlphLong*;
   long_room: Word;
   skipped: Word;
-  // not 0: short messages are held back, to go several to a datagram.
-  unsent: int32;
-  unsent_at: Word;
+  // short mail each core's thread sends waits here, to go several to a datagram.
+  stages: AlphStage[16];
   shared: Word;
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;

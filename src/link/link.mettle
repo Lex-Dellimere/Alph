@@ -10,6 +10,9 @@ import "port/wire";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
+extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
+    "mettle_atomic_exchange_i32";
+
 // to the watcher: arg is the first place of a machine that is reachable.
 export const ALPH_UP: Word = -4;
 // to the watcher: arg is the first place of a machine that is lost.
@@ -47,6 +50,9 @@ const SEALED_MOST: int64 = 1200;
 const BATCH_BYTES: int64 = 9600;
 // the wait to send again once a machine says a mailbox is full.
 const SOON_NS: Word = 5000000;
+// mail a node's thread may stage before it drains, and the stages a link has: one a core.
+const STAGE: int32 = 128;
+const STAGES: Word = 16;
 // messages without bytes that fit one datagram.
 const BUNDLE: uint32 = 22;
 // how long after a datagram the next is looked for without sleeping, at most and at least. a sleep
@@ -269,6 +275,21 @@ export struct AlphPeer {
   taking: AlphParcel*;
 }
 
+// mail a node's own thread sent to other machines, kept until the node next looks for mail. the
+// node writes at tail, a drain takes from head while it holds took. both run 0 to 2 * STAGE.
+export struct AlphStage {
+  tail: int32;
+  head: int32;
+  took: int32;
+  waiting: int32;    // not 0 while the node owes a drain: its gate reads it
+  waiting_at: Word;  // when the first of them came, in ns
+  link: AlphLink*;
+  place: Word;       // where the last mail went, and its peer
+  peer: AlphPeer*;
+  to: Word[128];
+  m: AlphMsg[128];
+}
+
 // this machine's link to the others. a peer quiet for half a second is down:
 // sends to it return ALPH_GONE and the watcher is told.
 export struct AlphLink {
@@ -338,9 +359,8 @@ export struct AlphLink {
   longs: AlphLong*;
   long_room: Word;
   skipped: Word;
-  // not 0: short messages are held back, to go several to a datagram.
-  unsent: int32;
-  unsent_at: Word;
+  // short mail each core's thread sends waits here, to go several to a datagram.
+  stages: AlphStage[16];
   shared: Word;
   // messages kept here that came early, and how many were taken from there in all.
   early: Word;
@@ -916,42 +936,15 @@ fn alph_pid_fits(place: uint32, gen: uint32, index: uint32) -> bool {
       && (int64)index < ((int64)1 << (int64)ALPH_INDEX_BITS);
 }
 
-// ALPH_FULL when too many messages to that machine wait for its word, or no
-// parcel is left for its bytes.
-fn alph_link_send(
+// puts a message in the peer's window, which has room. called inside its gate.
+fn alph_link_window(
   l: AlphLink*,
   p: AlphPeer*,
   to: Word,
   m: AlphMsg*,
-  bytes: uint8*,
+  parcel: AlphParcel*,
   count: Word
-) -> Word {
-  var parcel: AlphParcel* = 0;
-  if (count > 0) {
-    parcel = alph_link_parcel(l, (Word)(l->parcel_room / 2));
-    if (parcel == 0) {
-      return ALPH_FULL;
-    }
-    parcel->count = count;
-    for i in 0..count {
-      parcel->bytes[i] = bytes[i];
-    }
-  }
-  var was: int32 = p->gate.enter();
-  var out: Word = ALPH_OK;
-  if (p->alive == 0) {
-    out = ALPH_GONE;
-  } else if (p->sent - p->acked >= WINDOW) {
-    out = ALPH_FULL;
-    p->refused = 1;
-  }
-  if (out != ALPH_OK) {
-    p->gate.leave(was);
-    if (parcel != 0) {
-      l->release(parcel);
-    }
-    return out;
-  }
+) {
   p->sent = p->sent + 1;
   var k: AlphPacket* = &p->window[p->sent % WINDOW];
   p->held[p->sent % WINDOW] = parcel;
@@ -982,40 +975,161 @@ fn alph_link_send(
   if (parcel == 0 && before->kind == MAIL && alph_link_like(before, k)) {
     k->unused = 1;
   }
-  var now: Word = 0;
   if (p->sent - p->acked == 1) {
-    now = alph_link_ns();
-    p->waiting_since = now;
+    p->waiting_since = alph_link_ns();
   }
-  // a short message from an actor is held until its node next looks for mail, so what it sends goes
-  // in few datagrams. eight full go in one system call. the rest goes in the gate, in order.
-  if (parcel == 0 && p->sent - p->wired < 8 * BUNDLE && alph_link_runs(l)) {
-    if (l->unsent == 0) {
-      l->unsent_at = if (now != 0) now else alph_link_ns();
-      l->unsent = 1;
+}
+
+// ALPH_FULL when too many messages to that machine wait for its word, or no
+// parcel is left for its bytes.
+fn alph_link_send(
+  l: AlphLink*,
+  p: AlphPeer*,
+  to: Word,
+  m: AlphMsg*,
+  bytes: uint8*,
+  count: Word
+) -> Word {
+  alph_link_settle(l);
+  var parcel: AlphParcel* = 0;
+  if (count > 0) {
+    parcel = alph_link_parcel(l, (Word)(l->parcel_room / 2));
+    if (parcel == 0) {
+      return ALPH_FULL;
     }
-  } else {
-    alph_link_pump(l, p);
+    parcel->count = count;
+    for i in 0..count {
+      parcel->bytes[i] = bytes[i];
+    }
   }
+  var was: int32 = p->gate.enter();
+  var out: Word = ALPH_OK;
+  if (p->alive == 0) {
+    out = ALPH_GONE;
+  } else if (p->sent - p->acked >= WINDOW) {
+    out = ALPH_FULL;
+    p->refused = 1;
+  }
+  if (out != ALPH_OK) {
+    p->gate.leave(was);
+    if (parcel != 0) {
+      l->release(parcel);
+    }
+    return out;
+  }
+  alph_link_window(l, p, to, m, parcel, count);
+  alph_link_pump(l, p);
   p->gate.leave(was);
   return ALPH_OK;
 }
 
-// whether the calling thread runs one of this machine's nodes: it sends what is
-// held back when it looks for mail.
-fn alph_link_runs(l: AlphLink*) -> bool {
-  for i in 0..l->cores->count {
-    if (l->cores->cores[i].node.gate.mine()) {
-      return true;
+// puts m in a node's stage, from that node's thread. 1 when no peer has to's place.
+fn alph_link_stage(l: AlphLink*, st: AlphStage*, to: Word, m: AlphMsg*) -> Word {
+  var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
+  if (place != st->place || st->peer == 0) {
+    st->peer = alph_link_peer(l, place);
+    st->place = place;
+    if (st->peer == 0) {
+      return 1;
     }
   }
-  return false;
+  if (st->peer->alive == 0) {
+    return ALPH_GONE;
+  }
+  if (((st->tail - alph_sys_seen(&st->head)) & (2 * STAGE - 1)) >= STAGE) {
+    alph_link_unstage(l, st, true);
+    if (((st->tail - st->head) & (2 * STAGE - 1)) >= STAGE) {
+      return ALPH_FULL;
+    }
+  }
+  var at: int32 = st->tail & (STAGE - 1);
+  st->to[at] = to;
+  st->m[at] = *m;
+  alph_sys_publish(&st->tail, (st->tail + 1) & (2 * STAGE - 1));
+  if (st->waiting == 0) {
+    st->waiting_at = alph_link_ns();
+    st->waiting = 1;
+  }
+  return ALPH_OK;
+}
+
+// moves a stage's mail into its peers' windows and sends it. a window that is full keeps the rest
+// in the stage. without wait it gives way to a drain that runs.
+fn alph_link_unstage(l: AlphLink*, st: AlphStage*, wait: bool) {
+  if (mettle_atomic_exchange_i32(&st->took, 1) != 0) {
+    if (!wait) {
+      return;
+    }
+    while (mettle_atomic_exchange_i32(&st->took, 1) != 0) {
+      syscall(ALPH_NR_SCHED_YIELD);
+    }
+  }
+  var head: int32 = st->head;
+  var tail: int32 = alph_sys_seen(&st->tail);
+  var p: AlphPeer* = 0;
+  var place: Word = -1;
+  var was: int32 = 0;
+  while (head != tail) {
+    var at: int32 = head & (STAGE - 1);
+    var to: Word = st->to[at];
+    if ((Word)(to >> ALPH_PLACE_SHIFT) != place) {
+      place = (Word)(to >> ALPH_PLACE_SHIFT);
+      var q: AlphPeer* = alph_link_peer(l, place);
+      if (q != p) {
+        if (p != 0) {
+          alph_link_pump(l, p);
+          p->gate.leave(was);
+        }
+        p = q;
+        if (p != 0) {
+          was = p->gate.enter();
+        }
+      }
+    }
+    if (p != 0 && p->alive != 0) {
+      if (p->sent - p->acked >= WINDOW) {
+        // marked inside the gate, so the ack that makes room tells on_room's actor
+        p->refused = 1;
+        break;
+      }
+      alph_link_window(l, p, to, &st->m[at], 0, 0);
+    }
+    head = (head + 1) & (2 * STAGE - 1);
+  }
+  if (p != 0) {
+    alph_link_pump(l, p);
+    p->gate.leave(was);
+  }
+  alph_sys_publish(&st->head, head);
+  alph_sys_release(&st->took, 0);
+}
+
+// drains the stages that hold mail. those of the calling thread's own nodes are waited for.
+fn alph_link_unstages(l: AlphLink*, wait: bool) {
+  var count: Word = if (l->cores->count < STAGES) l->cores->count else STAGES;
+  for i in 0..count {
+    var st: AlphStage* = &l->stages[i];
+    if (((alph_sys_seen(&st->tail) - st->head) & (2 * STAGE - 1)) != 0) {
+      alph_link_unstage(l, st, wait && l->cores->cores[i].node.gate.mine());
+    }
+  }
+}
+
+// drains the stages of the calling thread's nodes, so mail it sends another way keeps its order.
+fn alph_link_settle(l: AlphLink*) {
+  var count: Word = if (l->cores->count < STAGES) l->cores->count else STAGES;
+  for i in 0..count {
+    var st: AlphStage* = &l->stages[i];
+    if (st->tail != st->head && l->cores->cores[i].node.gate.mine()) {
+      alph_link_unstage(l, st, true);
+    }
+  }
 }
 
 // sends what is held back for every peer. a node calls it when it next looks for mail, the link's
 // thread within a few ms. a handler that runs long calls it to get its sends out before it returns.
 export fn AlphLink_flush__ptr(l: AlphLink*) {
-  alph_sys_publish(&l->unsent, 0);
+  alph_link_unstages(l, true);
   for i in 0..l->count {
     var p: AlphPeer* = &l->peers[i];
     var was: int32 = p->gate.enter();
@@ -1026,13 +1140,27 @@ export fn AlphLink_flush__ptr(l: AlphLink*) {
   }
 }
 
+// a node's gate calls it from the node's thread when it looks for mail.
 fn alph_link_pass(near: rawptr) {
-  var l: AlphLink* = (AlphLink*)near;
-  l->flush();
+  var st: AlphStage* = (AlphStage*)near;
+  alph_link_unstage(st->link, st, false);
+  if (st->head == st->tail) {
+    st->waiting = 0;
+  }
 }
 
-fn alph_link_far(c: AlphCores*, to: Word, m: AlphMsg*) -> Word {
+// mail from a node's own thread waits in its stage. a free actor's does not: it may run on another
+// core's thread next, and its later mail must not pass this one.
+fn alph_link_far(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var l: AlphLink* = (AlphLink*)c->world;
+  var core: Word = n->place - c->first;
+  if (core >= 0 && core < STAGES && n->gate.mine() &&
+      (ALPH_LEND == 0 || n->running == 0 || n->running->alive != 2)) {
+    var staged: Word = alph_link_stage(l, &l->stages[core], to, m);
+    if (staged != 1) {
+      return staged;
+    }
+  }
   var p: AlphPeer* = alph_link_peer(l, (Word)(to >> ALPH_PLACE_SHIFT));
   if (p == 0 && l->beyond != 0) {
     return l->beyond(l, to, m);
@@ -2199,9 +2327,7 @@ fn alph_link_take_in(
     }
   }
   if (got <= 0 || l->deaf != 0) {
-    if (l->unsent != 0) {
-      l->flush();
-    }
+    alph_link_unstages(l, false);
     return;
   }
   // a datagram is one message, or several without bytes, all from one run of one machine to
@@ -2249,8 +2375,23 @@ fn alph_link_take_in(
     }
     at = at + size;
   }
-  if (l->unsent != 0 && (Word)(alph_link_ns() - l->unsent_at) > 1000000) {
-    l->flush();
+  alph_link_late_stages(l);
+}
+
+// drains a stage whose oldest mail waited over a millisecond, as its node runs a long handler.
+fn alph_link_late_stages(l: AlphLink*) {
+  var count: Word = if (l->cores->count < STAGES) l->cores->count else STAGES;
+  var now: Word = 0;
+  for i in 0..count {
+    var st: AlphStage* = &l->stages[i];
+    if (((alph_sys_seen(&st->tail) - st->head) & (2 * STAGE - 1)) != 0) {
+      if (now == 0) {
+        now = alph_link_ns();
+      }
+      if ((Word)(now - st->waiting_at) > 1000000) {
+        alph_link_unstage(l, st, false);
+      }
+    }
   }
 }
 
@@ -2382,8 +2523,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
       }
       warm = now;
       alph_link_take_in(l, whole, &raw[0], got, ip, port);
-    } else if (l->unsent != 0) {
-      l->flush();
+    } else {
+      alph_link_unstages(l, false);
     }
     alph_link_timers(l, slept && got == 0);
   }
@@ -2434,8 +2575,8 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
       got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
     }
   }
-  if (heard == 0 && l->unsent != 0) {
-    l->flush();
+  if (heard == 0) {
+    alph_link_unstages(l, false);
   }
   alph_link_burst(l);
   var now: Word = alph_link_ns();
@@ -2605,8 +2746,16 @@ export fn AlphLink_init__ptr(
   l->longs = 0;
   l->long_room = 0;
   l->skipped = 0;
-  l->unsent = 0;
-  l->unsent_at = 0;
+  for i in 0..STAGES {
+    var st: AlphStage* = &l->stages[i];
+    st->tail = 0;
+    st->head = 0;
+    st->took = 0;
+    st->waiting = 0;
+    st->link = l;
+    st->place = -1;
+    st->peer = 0;
+  }
   l->shared = 0;
   l->early = 0;
   l->kept = 0;
@@ -2920,12 +3069,14 @@ fn alph_link_open(l: AlphLink*, port: int64) -> Word {
   l->stopping = 0;
   l->beat_at = alph_now() - alph_ms(BEAT_MS);
   l->chase_at = alph_now();
-  for i in 0..l->cores->count {
+  var staged: Word = if (l->cores->count < STAGES) l->cores->count else STAGES;
+  for i in 0..staged {
+    var st: AlphStage* = &l->stages[i];
     var g: AlphGate* = &l->cores->cores[i].node.gate;
-    l->cores->cores[i].node.held = &l->unsent;
-    g->sender = (rawptr)l;
-    g->unsent = &l->unsent;
-    g->unsent_at = &l->unsent_at;
+    l->cores->cores[i].node.held = &st->waiting;
+    g->sender = (rawptr)st;
+    g->unsent = &st->waiting;
+    g->unsent_at = &st->waiting_at;
     g->send = &alph_link_pass;
   }
   return ALPH_OK;

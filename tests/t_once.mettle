@@ -59,7 +59,7 @@ fn lost_on_the_way() -> bool {
   return ((g_seed >> 16) % 5) == 0;
 }
 
-fn to_worker(c: AlphCores*, to: Word, m: AlphMsg*) -> Word {
+fn to_worker(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (lost_on_the_way()) {
     return ALPH_OK;
   }

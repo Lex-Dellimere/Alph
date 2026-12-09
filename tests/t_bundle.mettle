@@ -141,8 +141,9 @@ fn source(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   var burst: Word = 0;
   while (g_src.sent < g_src.total && burst < 256) {
+    // a send the link refused for room brings ALPH_ROOM once there is room
     if (!pass(a, g_src.sent)) {
-      break;
+      return 0;
     }
     g_src.sent = g_src.sent + 1;
     burst = burst + 1;
@@ -178,6 +179,7 @@ fn main() -> int32 {
   g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
   g_a_link.peer(2, 2, here, port_a + 1);
   g_source = g_a.spawn_on(0, &source, 0);
+  g_a_link.on_room(g_source);
   g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 32);
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
   g_b_link.peer(0, 2, here, port_a);
