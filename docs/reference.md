@@ -4272,6 +4272,8 @@ export struct AlphFileAsk {
   tag: Word;
   ref: Word;
   next: Word;
+  held: int32;  // a hold's turn: 1 when it leads its helper's asks, 2 when its rename is done
+  unused: int32;
 }
 ```
 
@@ -4437,7 +4439,8 @@ export fn AlphFiles_rename__ptr(
 
 Call it as `f->rename(a, from, to, tag)`, or `f.rename(a, from, to, tag)` on a value.
 
-replaces `to` if it is there.
+replaces `to` if it is there, after the asks on either name made before it and before those after
+it. it takes two asks when the names go to two helpers.
 
 ### `AlphFiles_remove__ptr`
 
