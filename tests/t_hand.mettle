@@ -137,7 +137,8 @@ fn prober(a: AlphActor*, m: AlphMsg*) -> Word {
   var out: Word = a->send(p->victim, tag, 0);
   if (out == ALPH_GONE) {
     p->gone = p->gone + 1;
-  } else if (p->gone > 0 || out != ALPH_OK) {
+  } else if (p->gone > 0 || (out != ALPH_OK && out != ALPH_FULL)) {
+    // the victim's node may wake after its mailbox filled: only a send after the end is wrong
     p->bad = p->bad + 1;
   }
   if (p->gone == LATE) {
