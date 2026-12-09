@@ -1,0 +1,355 @@
+// tables: random puts and takes against a model, gone slots made empty again, and readers on three
+// threads that never see a value under the wrong key or miss a key that stays, even one moved.
+
+import "std/io";
+import "std/thread";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/table/table";
+
+const KEYS: Word = 600;
+const OPS: Word = 400000;
+const READERS: Word = 3;
+const STAYING: Word = 40;
+const COMING: Word = 160;
+const WRITES: Word = 300000;
+
+var g_failures: int32 = 0;
+var g_seed: uint64 = 88172645463325252;
+
+var g_table: AlphTable;
+var g_groups: AlphTableGroup[64];
+var g_model: Word[600];
+var g_in: bool[600];
+
+var g_shared: AlphTable;
+var g_shared_groups: AlphTableGroup[16];
+var g_done: volatile int32 = 0;
+var g_reads: Word[3];
+var g_wrong: Word[3];
+var g_missed: Word[3];
+
+const ROUNDS: Word = 500;
+var g_rounds: AlphTable[500];
+var g_round_groups: AlphTableGroup[1000];
+var g_hot: Word[500];
+var g_round: int32 = -1;
+var g_lost: Word[3];
+var g_chased: Word[3];
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn next() -> uint64 {
+  g_seed = g_seed ^ (g_seed << 13);
+  g_seed = g_seed ^ (g_seed >> 7);
+  g_seed = g_seed ^ (g_seed << 17);
+  return g_seed;
+}
+
+// keys far apart and near, negative and 0, so the hash meets more than small counts.
+fn key_of(i: Word) -> Word {
+  if (i % 3 == 0) {
+    return (Word)(i * 4096);
+  }
+  if (i % 3 == 1) {
+    return -i;
+  }
+  return i;
+}
+
+fn matches() -> bool {
+  var live: Word = 0;
+  for i in 0..KEYS {
+    var v: Word = -1;
+    var there: bool = g_table.get(key_of((Word)i), &v);
+    if (there != g_in[i] || (there && v != g_model[i])) {
+      println("key {key_of((Word)i)}: table {there} {v}, model {g_in[i]} {g_model[i]}");
+      return false;
+    }
+    if (g_in[i]) {
+      live = live + 1;
+    }
+  }
+  return live == g_table.count();
+}
+
+fn model() {
+  g_table.init(&g_groups[0], 64);
+  for i in 0..KEYS {
+    g_in[i] = false;
+  }
+  var live: Word = 0;
+  var full: Word = 0;
+  var wrong_full: Word = 0;
+  var same: bool = true;
+  for n in 0..OPS {
+    var r: uint64 = next();
+    var i: Word = (Word)(r % (uint64)KEYS);
+    // phases that fill toward the limit and drain, so gone slots pile up and are tidied
+    var filling: bool = (n / 20000) % 2 == 0;
+    var putting: bool = if (filling) (r >> 32) % 4 != 0 else (r >> 32) % 4 == 0;
+    if (putting) {
+      var v: Word = (Word)(r >> 20);
+      var got: Word = g_table.put(key_of(i), v);
+      if (got == ALPH_OK) {
+        if (!g_in[i]) {
+          live = live + 1;
+        }
+        g_in[i] = true;
+        g_model[i] = v;
+      } else {
+        full = full + 1;
+        if (g_in[i] || live < 64 * 7 / 2) {
+          wrong_full = wrong_full + 1;
+        }
+      }
+    } else {
+      var took: bool = g_table.take(key_of(i));
+      if (took != g_in[i]) {
+        same = false;
+      }
+      if (g_in[i]) {
+        live = live - 1;
+      }
+      g_in[i] = false;
+    }
+    if (n % 5000 == 0 && same) {
+      same = matches();
+    }
+  }
+  expect(same && matches(), "the table holds what the model holds after {OPS} puts and takes");
+  expect(full > 0 && wrong_full == 0,
+         "a table refuses a new key only near its limit ({full} refused, {wrong_full} early)");
+}
+
+fn tidy() {
+  var t: AlphTable;
+  var groups: AlphTableGroup[4];
+  t.init(&groups[0], 4);
+  var put: Word = 0;
+  var k: Word = 1;
+  while (t.put(k, k) == ALPH_OK) {
+    put = put + 1;
+    k = k + 1;
+  }
+  expect(put == 28 && t.count() == 28, "4 groups take 28 keys, 7 in 8 slots ({put})");
+  for i in 1..k {
+    expect(t.take((Word)i), "each key put is taken");
+  }
+  expect(t.count() == 0 && !t.take(1), "a taken key is gone");
+  var again: Word = 0;
+  for i in 0..28 {
+    if (t.put((Word)(1000 + i), (Word)i) == ALPH_OK) {
+      again = again + 1;
+    }
+  }
+  expect(again == 28, "the slots of taken keys hold 28 new ones ({again})");
+  var v: Word = 0;
+  var all: bool = true;
+  for i in 0..28 {
+    if (!t.get((Word)(1000 + i), &v) || v != (Word)i) {
+      all = false;
+    }
+  }
+  expect(all, "each new key reads back its value");
+  expect(t.put(1005, 77) == ALPH_OK && t.get(1005, &v) && v == 77 && t.count() == 28,
+         "a put on a key there replaces its value");
+  expect(!t.get(1, &v), "a key taken stays gone after its slot is reused");
+}
+
+fn value_for(key: Word, at: Word) -> Word {
+  return key * 16 + (at & 15);
+}
+
+fn reader(arg: cstring) -> uint32 {
+  var me: Word = (Word)(int64)arg;
+  var seed: uint64 = (uint64)(me + 1) * 2654435761;
+  var reads: Word = 0;
+  var wrong: Word = 0;
+  var missed: Word = 0;
+  var v: Word = 0;
+  while (g_done == 0) {
+    seed = seed ^ (seed << 13);
+    seed = seed ^ (seed >> 7);
+    seed = seed ^ (seed << 17);
+    var i: Word = (Word)(seed % (uint64)(STAYING + COMING));
+    var key: Word = key_of(i);
+    if (g_shared.get(key, &v)) {
+      if ((v >> 4) != key) {
+        wrong = wrong + 1;
+      }
+    } else if (i < STAYING) {
+      missed = missed + 1;
+    }
+    reads = reads + 1;
+  }
+  g_reads[me] = reads;
+  g_wrong[me] = wrong;
+  g_missed[me] = missed;
+  return 0;
+}
+
+fn shared() {
+  g_shared.init(&g_shared_groups[0], 16);
+  for i in 0..STAYING {
+    g_shared.put(key_of((Word)i), value_for(key_of((Word)i), 0));
+  }
+  var threads: int64[3];
+  for i in 0..READERS {
+    threads[i] = CreateThread(0, 0, &reader, (cstring)(int64)i, 0, 0);
+  }
+  var coming: bool[160];
+  for i in 0..COMING {
+    coming[i] = false;
+  }
+  var live: Word = 0;
+  var refused: Word = 0;
+  for n in 0..WRITES {
+    var r: uint64 = next();
+    if (n % 7 == 0) {
+      var i: Word = (Word)(r % (uint64)STAYING);
+      g_shared.put(key_of(i), value_for(key_of(i), (Word)n));
+      continue;
+    }
+    var c: Word = (Word)(r % (uint64)COMING);
+    var key: Word = key_of(STAYING + c);
+    if (coming[c]) {
+      g_shared.take(key);
+      coming[c] = false;
+      live = live - 1;
+    } else if (live < 60) {
+      if (g_shared.put(key, value_for(key, (Word)n)) == ALPH_OK) {
+        coming[c] = true;
+        live = live + 1;
+      } else {
+        refused = refused + 1;
+      }
+    }
+  }
+  g_done = 1;
+  for i in 0..READERS {
+    thread_join_infinite(threads[i]);
+    thread_close(threads[i]);
+  }
+  var reads: Word = 0;
+  var wrong: Word = 0;
+  var missed: Word = 0;
+  for i in 0..READERS {
+    reads = reads + g_reads[i];
+    wrong = wrong + g_wrong[i];
+    missed = missed + g_missed[i];
+  }
+  expect(refused == 0 && g_shared.count() == STAYING + live,
+         "100 keys at most fit 128 slots ({refused} refused)");
+  expect(wrong == 0 && missed == 0 && reads > 0,
+         "{READERS} readers saw no value under the wrong key and missed no key that stays " +
+         "({reads} reads, {wrong} wrong, {missed} missed)");
+}
+
+// reads the round's key, which is always there, while a tidy moves it.
+fn chaser(arg: cstring) -> uint32 {
+  var me: Word = (Word)(int64)arg;
+  var lost: Word = 0;
+  var reads: Word = 0;
+  var v: Word = 0;
+  while (g_done == 0) {
+    var r: int32 = alph_sys_seen(&g_round);
+    if (r < 0) {
+      continue;
+    }
+    if (!g_rounds[r].get(g_hot[r], &v) || v != g_hot[r]) {
+      lost = lost + 1;
+    }
+    reads = reads + 1;
+  }
+  g_lost[me] = lost;
+  g_chased[me] = reads;
+  return 0;
+}
+
+// a key whose probe starts in the first of two groups waits in the second, as the first is full.
+// a key taken from the first and a put that tidies move it there while three threads read it.
+fn moves() {
+  var homes: Word[2];
+  var firsts: Word[9];
+  var seconds: Word[6];
+  var probe: AlphTable;
+  var probe_groups: AlphTableGroup[2];
+  homes[0] = 0;
+  homes[1] = 0;
+  var key: Word = 1;
+  while (homes[0] < 9 || homes[1] < 6) {
+    probe.init(&probe_groups[0], 2);
+    probe.put(key, key);
+    if (probe_groups[0].ctrl != ~(uint64)0 && homes[0] < 9) {
+      firsts[homes[0]] = key;
+      homes[0] = homes[0] + 1;
+    } else if (probe_groups[1].ctrl != ~(uint64)0 && homes[1] < 6) {
+      seconds[homes[1]] = key;
+      homes[1] = homes[1] + 1;
+    }
+    key = key + 1;
+  }
+  g_done = 0;
+  var threads: int64[3];
+  for i in 0..READERS {
+    threads[i] = CreateThread(0, 0, &chaser, (cstring)(int64)i, 0, 0);
+  }
+  var moved: Word = 0;
+  for r in 0..ROUNDS {
+    var t: AlphTable* = &g_rounds[r];
+    t.init(&g_round_groups[r * 2], 2);
+    for i in 0..8 {
+      t.put(firsts[i], firsts[i]);
+    }
+    t.put(firsts[8], firsts[8]);
+    for i in 0..5 {
+      t.put(seconds[i], seconds[i]);
+    }
+    g_hot[r] = firsts[8];
+    alph_sys_release(&g_round, (int32)r);
+    for i in 0..2000 {
+      alph_sys_relax();
+    }
+    t.take(firsts[0]);
+    t.put(seconds[5], seconds[5]);
+    if (t->moves == 2) {
+      moved = moved + 1;
+    }
+    for i in 0..2000 {
+      alph_sys_relax();
+    }
+  }
+  g_done = 1;
+  for i in 0..READERS {
+    thread_join_infinite(threads[i]);
+    thread_close(threads[i]);
+  }
+  var lost: Word = 0;
+  var reads: Word = 0;
+  for i in 0..READERS {
+    lost = lost + g_lost[i];
+    reads = reads + g_chased[i];
+  }
+  expect(moved == ROUNDS, "each round's tidy moved its key once ({moved} of {ROUNDS})");
+  expect(lost == 0 && reads > 0,
+         "{READERS} threads never missed a key while a tidy moved it ({reads} reads, {lost} lost)");
+}
+
+fn main() -> int32 {
+  model();
+  tidy();
+  shared();
+  moves();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("table ok: {OPS} puts and takes match a model, gone slots come back, and " +
+          "{READERS} threads read while one writes and moves keys");
+  return 0;
+}

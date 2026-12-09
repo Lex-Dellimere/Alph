@@ -3286,6 +3286,105 @@ Call it as `g->send(a, group, tag, arg)`, or `g.send(a, group, tag, arg)` on a v
 sends from a to each member of group and returns how many took it. a member found gone leaves
 the group, and one that joins or leaves during the send may miss it.
 
+## alph/table/table
+
+a table of words to words in the caller's groups: any thread reads it without a lock.
+
+### `AlphTablePair`
+
+```mettle
+export struct AlphTablePair {
+  key: Word;
+  value: Word;
+}
+```
+
+a key and its value, in one slot.
+
+### `AlphTableGroup`
+
+```mettle
+export struct AlphTableGroup {
+  seq: int32;  // odd while a writer changes the group
+  unused: int32;
+  ctrl: uint64;
+  pairs: AlphTablePair[8];
+}
+```
+
+a group of eight slots: ctrl holds a byte for each, the first slot's in its lowest byte.
+
+### `AlphTable`
+
+```mettle
+export struct AlphTable {
+  groups: AlphTableGroup*;
+  mask: Word;    // the count of groups, a power of two, less 1
+  moves: int32;  // odd while a writer moves a key nearer its start, and 2 more after each move
+  unused: int32;
+  apart: Word[8];  // puts the gate writers take on another cache line than what readers read
+  gate: AlphGate;
+  used: Word;    // slots that hold a key or are GONE
+  most: Word;
+  live: Word;
+}
+```
+
+a table over the caller's groups.
+
+### `AlphTable_init__ptr`
+
+```mettle
+export fn AlphTable_init__ptr(t: AlphTable*, groups: AlphTableGroup*, count: Word)
+```
+
+Call it as `t->init(groups, count)`, or `t.init(groups, count)` on a value.
+
+groups holds count groups of 8 slots, count at least 1. 7 slots in 8 may hold keys. a count that
+is not a power of two is cut to one.
+
+### `AlphTable_get__ptr`
+
+```mettle
+export fn AlphTable_get__ptr(t: AlphTable*, key: Word, value: Word*) -> bool
+```
+
+Call it as `t->get(key, value)`, or `t.get(key, value)` on a value.
+
+reads the value under key into value, or returns false when key is not there. a value a writer
+changes meanwhile is read whole, before the change or after it.
+
+### `AlphTable_put__ptr`
+
+```mettle
+export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word
+```
+
+Call it as `t->put(key, value)`, or `t.put(key, value)` on a value.
+
+puts value under key, in place of the value there. ALPH_FULL when keys fill 7 slots in 8, or 27
+in 32 when the slots of keys taken fill the rest.
+
+### `AlphTable_take__ptr`
+
+```mettle
+export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool
+```
+
+Call it as `t->take(key)`, or `t.take(key)` on a value.
+
+takes key and its value out. false when key was not there.
+
+### `AlphTable_count__ptr`
+
+```mettle
+export fn AlphTable_count__ptr(t: AlphTable*) -> Word
+```
+
+Call it as `t->count()`, or `t.count()` on a value.
+
+how many keys the table holds.
+
 ## alph/door/door
 
 the door: a machine's first actor, at a pid every machine can compute.

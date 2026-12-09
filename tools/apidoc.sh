@@ -44,6 +44,7 @@ MODULES=(
   src/record/show.mettle
   src/name/name.mettle
   src/group/group.mettle
+  src/table/table.mettle
   src/door/door.mettle
   src/door/words.mettle
   src/link/link.mettle

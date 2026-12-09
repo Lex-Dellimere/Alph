@@ -306,6 +306,33 @@ var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
 
 see [tests/t_group.mettle](../tests/t_group.mettle).
 
+## tables
+
+`AlphTable` maps words to words in an array of `AlphTableGroup` the program hands it, 8 slots a
+group. any thread or actor reads it without a lock, and writers take turns:
+
+```mettle
+import "alph/table/table";
+
+g_sessions.init(&g_groups[0], 1024);  // 8,192 slots, 7,168 keys at most
+g_sessions.put(id, (Word)(int64)session);
+var at: Word = 0;
+if (g_sessions.get(id, &at)) {
+  var s: Session* = (Session*)(int64)at;
+}
+```
+
+- `put(key, value)` puts or replaces and returns `ALPH_OK`, or `ALPH_FULL` when keys fill 7 slots
+  in 8, or 27 in 32 while the slots of taken keys fill the rest. `take(key)` returns whether the
+  key was there. `count()` is how many keys it holds.
+- `get` reads a value whole, from before a change or after it. a reader that meets a writer in the
+  same group of 8 reads again.
+- a take marks its slot GONE, and later puts reuse it. when GONE slots fill 1 in 32, a put moves
+  keys nearer where their search starts and makes the GONE slots EMPTY. a reader that misses a key
+  during a move searches again.
+- it runs on linux on x86, ARM64 and 64-bit RISC-V, whose ports give it atomic loads. see
+  [tests/t_table.mettle](../tests/t_table.mettle).
+
 ## actor memory
 
 `AlphHeaps` gives each actor blocks from pages of its own and takes all the pages back when the actor ends, fails or crashes. the program hands it the memory and one `AlphHeap` for each actor slot, then adds each node before it runs. it works on a board too.
