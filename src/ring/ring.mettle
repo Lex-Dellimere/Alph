@@ -32,6 +32,8 @@ const ACCEPT_MULTISHOT: uint16 = 1;
 const RECV_MULTISHOT: uint16 = 2;
 const CANCEL_ALL: uint32 = 1;
 const CANCEL_FD: uint32 = 2;
+const CANCEL_ANY: uint32 = 4;
+const REGISTER_SYNC_CANCEL: int64 = 24;
 const CQE_F_BUFFER: uint32 = 1;
 const CQE_F_MORE: uint32 = 2;
 const MSG_NOSIGNAL: uint32 = 16384;
@@ -190,6 +192,18 @@ export struct AlphRing {
   dropped: Word;     // notes a close took off their descriptor, told at the next turn
   slot_bytes: uint8*;
   slot_size: Word;
+}
+
+// io_uring_sync_cancel_reg
+struct AlphSyncCancel {
+  addr: uint64;
+  fd: int32;
+  flags: uint32;
+  sec: int64;
+  nsec: int64;
+  opcode: uint8;
+  pad: uint8[7];
+  pad2: uint64[3];
 }
 
 // a ring set up disabled takes the thread that enables it as its only submitter.
@@ -506,9 +520,13 @@ fn alph_ring_reap(r: AlphRing*) -> bool {
 }
 
 // the node's nap (see the port's gate): 1 waits for a completion or a rouse, 0 tells the actors,
-// 2 looks when a busy node asked, 3 looks for an idle one. true when something came.
+// 2 looks when a busy node asked, 3 for an idle one, 4 cancels all. true when something came.
 fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
   var r: AlphRing* = (AlphRing*)napper;
+  if (how == 4) {
+    alph_ring_cancel_all(r);
+    return false;
+  }
   var head: uint32 = (uint32)*r->cq_head;
   if (how == 1) {
     if ((uint32)alph_sys_seen(r->cq_tail) == head && r->held_count == 0 && r->dropped < 0) {
@@ -528,6 +546,24 @@ fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
   return alph_ring_reap(r);
 }
 
+// on the submitter's thread, the only one allowed. a closed ring holds its requests' descriptors
+// until the kernel tears it down after exit. the enter ends the cancelled requests.
+fn alph_ring_cancel_all(r: AlphRing*) {
+  if (r->enabled == 0) {
+    return;
+  }
+  var c: AlphSyncCancel;
+  var z: AlphSyncCancel;
+  c = z;
+  c.fd = -1;
+  c.flags = CANCEL_ALL | CANCEL_ANY;
+  c.sec = -1;
+  c.nsec = -1;
+  var at: rawptr = (rawptr)&c;
+  syscall(NR_REGISTER, r->fd, REGISTER_SYNC_CANCEL, (int64)(Word)at, 1);
+  alph_ring_enter(r, 0);
+}
+
 // whether pid is an actor's of the ring's node, the only ones it tells.
 fn alph_ring_here(r: AlphRing*, pid: Word) -> bool {
   return (Word)(pid >> ALPH_PLACE_SHIFT) == r->node->place;
@@ -539,8 +575,8 @@ fn alph_ring_rouse(napper: rawptr) {
   syscall(ALPH_NR_WRITE, r->rouser, (int64)&one, 8);
 }
 
-// node's ring: entries requests at once, room descriptors, held_room held messages and count
-// buffers (a power of 2 up to 32768) of size bytes. ALPH_GONE without io_uring. call before run.
+// node's ring: entries requests, room descriptors, held_room held messages, count buffers of size
+// bytes (a power of 2 to 32768). call before run. ALPH_GONE without io_uring or beside a poll.
 export fn AlphRing_init__ptr(
   r: AlphRing*,
   node: AlphNode*,
@@ -553,6 +589,10 @@ export fn AlphRing_init__ptr(
   count: Word,
   size: Word
 ) -> Word {
+  if (node->gate.nap != 0) {
+    r->fd = -1;
+    return ALPH_GONE;
+  }
   var p: AlphUringParams;
   var z: AlphUringParams;
   p = z;
@@ -801,8 +841,8 @@ export fn AlphRing_submit__ptr(r: AlphRing*) {
   alph_ring_enter(r, 0);
 }
 
-// closes the ring and the descriptors that close asked for in a turn the node never sent out.
-// sends still queued are dropped. call it after the node stops.
+// closes the ring and the descriptors that close asked for in a turn the node never sent out, once
+// the node stops, whose stop cancelled every request. sends still queued are dropped.
 export fn AlphRing_stop__ptr(r: AlphRing*) {
   if (r->fd >= 0) {
     var head: uint32 = (uint32)alph_sys_seen(r->sq_head);
@@ -816,5 +856,7 @@ export fn AlphRing_stop__ptr(r: AlphRing*) {
     syscall(ALPH_NR_CLOSE, r->fd);
     syscall(ALPH_NR_CLOSE, r->rouser);
     r->fd = -1;
+    r->node->gate.nap = 0;
+    r->node->gate.rouse = 0;
   }
 }

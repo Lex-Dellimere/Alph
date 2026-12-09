@@ -4519,8 +4519,8 @@ export fn AlphPoll_init_own__ptr(
 
 Call it as `p->init_own(node, ears, room)`, or `p.init_own(node, ears, room)` on a value.
 
-as init_wide, but the node sleeps on the descriptors itself. only its own actors can be told, and
-want and forget are for its handlers. call it before the node runs, stop after it stops.
+as init_wide, but the node sleeps on the descriptors itself: only its actors are told, want and
+forget are for its handlers. call before run, stop after. ALPH_GONE beside a ring or own poll.
 
 ### `AlphPoll_want__ptr`
 
@@ -4689,8 +4689,8 @@ export fn AlphRing_init__ptr(
 
 Call it as `r->init(node, entries, fds, room, held, held_room, bufs, count, size)`, or `r.init(node, entries, fds, room, held, held_room, bufs, count, size)` on a value.
 
-node's ring: entries requests at once, room descriptors, held_room held messages and count
-buffers (a power of 2 up to 32768) of size bytes. ALPH_GONE without io_uring. call before run.
+node's ring: entries requests, room descriptors, held_room held messages, count buffers of size
+bytes (a power of 2 to 32768). call before run. ALPH_GONE without io_uring or beside a poll.
 
 ### `AlphRing_accept__ptr`
 
@@ -4809,8 +4809,8 @@ export fn AlphRing_stop__ptr(r: AlphRing*)
 
 Call it as `r->stop()`, or `r.stop()` on a value.
 
-closes the ring and the descriptors that close asked for in a turn the node never sent out.
-sends still queued are dropped. call it after the node stops.
+closes the ring and the descriptors that close asked for in a turn the node never sent out, once
+the node stops, whose stop cancelled every request. sends still queued are dropped.
 
 ## alph/file/file
 

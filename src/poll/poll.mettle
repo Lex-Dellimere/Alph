@@ -224,7 +224,7 @@ fn alph_poll_main(arg: cstring) -> uint32 {
 // 2 looks when a busy node asked, 3 looks for an idle one. true when something is ready.
 fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
   var p: AlphPoll* = (AlphPoll*)napper;
-  if (p->epoll < 0) {
+  if (p->epoll < 0 || how == 4) {
     return false;
   }
   if (how == 1) {
@@ -299,8 +299,8 @@ export fn AlphPoll_init_wide__ptr(
   return ALPH_OK;
 }
 
-// as init_wide, but the node sleeps on the descriptors itself. only its own actors can be told, and
-// want and forget are for its handlers. call it before the node runs, stop after it stops.
+// as init_wide, but the node sleeps on the descriptors itself: only its actors are told, want and
+// forget are for its handlers. call before run, stop after. ALPH_GONE beside a ring or own poll.
 export fn AlphPoll_init_own__ptr(
   p: AlphPoll*,
   node: AlphNode*,
@@ -308,6 +308,10 @@ export fn AlphPoll_init_own__ptr(
   room: Word
 ) -> Word {
   var event: AlphEpollEvent;
+  if (node->gate.nap != 0) {
+    p->epoll = -1;
+    return ALPH_GONE;
+  }
   p->gate.init();
   p->node = node;
   p->ears = ears;

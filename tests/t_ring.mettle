@@ -9,6 +9,7 @@ import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/ring/ring";
+import "alph/poll/poll";
 
 const ACCEPTED: Word = 1;
 const GOT: Word = 2;
@@ -43,6 +44,7 @@ var g_held: AlphRingHeld[64];
 var g_bufs: uint8[128];
 var g_slot_bytes: uint8[2048];
 var g_notes: AlphRingNote[16];
+var g_ears: AlphEar[4];
 var g_pattern: uint8[786432];
 var g_stream_back: uint8[786432];
 var g_sent: Word = 0;
@@ -329,6 +331,12 @@ fn main() -> int32 {
     println("PASS ring");
     return 0;
   }
+  var other: AlphRing;
+  var node: AlphNode* = &g_core[0].node;
+  var ring_again: Word = other.init(node, 8, &g_fds[0], 4, &g_held[0], 4, &g_bufs[0], 1, 8);
+  expect(ring_again == ALPH_GONE, "a node naps on one ring");
+  var own: AlphPoll;
+  expect(own.init_own(node, &g_ears[0], 4) == ALPH_GONE, "or one poll of its own");
   var before: Word = open_fds();
   g_ring.outs(&g_notes[0], 16, &g_slot_bytes[0], 128);
   for i in 0..STREAM * PIECE {
@@ -352,8 +360,14 @@ fn main() -> int32 {
   expect(g_ring.lent == 0, "every buffer came back ({g_ring.lent} out)");
   expect(g_ring.notes_left == 16, "every note came back ({g_ring.notes_left} free)");
   g_ring.stop();
+  expect(own.init_own(node, &g_ears[0], 4) == ALPH_OK, "a stopped ring leaves the node");
+  own.stop();
   // the ring and its rouser are closed, and the listener is open
   expect(open_fds() == before - 1, "no descriptor is left open ({open_fds() - before + 1} more)");
+  alph_close(g_listen);
+  var again: int64 = alph_tcp_listen_on(0, g_port, 4);
+  expect(again >= 0, "the listener's port is free once it closes");
+  alph_close(again);
   if (g_failures == 0) {
     println("PASS ring");
     return 0;

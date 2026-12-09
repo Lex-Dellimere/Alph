@@ -986,6 +986,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     n->gate.done();
   }
   n->gate.leave(was);
+  if (wait != 0) {
+    n->gate.halt();
+  }
   n->guard.close();
   return ran;
 }

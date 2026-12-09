@@ -79,8 +79,8 @@ export struct AlphGate {
   spins: int32;
   most: int32;
   slept: int64;
-  // a node waiting on descriptors (src/poll) naps there: 1 sleeps and 2 or 3 look outside the
-  // gate, 0 tells inside it, and 3 says whether one is ready. rouse ends a nap.
+  // a node waiting on descriptors (src/poll) naps there: 1 sleeps, 2 or 3 look outside the gate,
+  // 0 tells inside it, 3 says if one is ready, 4 ends its requests as the node stops. rouse wakes.
   nap: fn(rawptr, int32) -> bool;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
@@ -183,6 +183,13 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   g->leave(was);
   g->send(g->sender);
   return g->enter();
+}
+
+// the node's thread ends a run that a stop ended, outside the gate.
+export fn AlphGate_halt__ptr(g: AlphGate*) {
+  if (g->nap != 0) {
+    g->nap(g->napper, 4);
+  }
 }
 
 // the node's thread stops running the node: its stack note is cleared and its seat given up.

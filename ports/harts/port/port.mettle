@@ -90,6 +90,9 @@ export fn AlphGate_peek__ptr(g: AlphGate*) {
 export fn AlphGate_done__ptr(g: AlphGate*) {
 }
 
+export fn AlphGate_halt__ptr(g: AlphGate*) {
+}
+
 // nothing is held back on a board.
 export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   return was;
