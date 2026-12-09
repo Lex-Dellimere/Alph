@@ -19,6 +19,7 @@ export const ALPH_DOWN: Word = -5;
 export const ALPH_ROOM: Word = -30;
 const MAGIC: uint32 = 1095520328;   // "ALPH"
 const BEAT: uint32 = 1;
+// in the window, `unused` is 1 when it has the sender, actor, tag and ref of the one before it.
 const MAIL: uint32 = 2;
 // mail with bytes after it: `unused` says how many.
 const PARCEL: uint32 = 3;
@@ -522,12 +523,11 @@ fn alph_link_begin(many: AlphMany*, k: AlphPacket*) {
   many->count = 0;
 }
 
-// whether k is mail like one's: the same sender, actor, tag and ref.
-fn alph_link_like(one: AlphOne*, k: AlphPacket*) -> bool {
-  return one->to_index == k->to_index && one->to_place == k->to_place &&
-      one->to_gen == k->to_gen && one->src_index == k->src_index &&
-      one->src_place == k->src_place && one->src_gen == k->src_gen && one->tag == k->tag &&
-      one->ref == k->ref;
+// whether two messages have the same sender, actor, tag and ref.
+fn alph_link_like(a: AlphPacket*, b: AlphPacket*) -> bool {
+  return a->to_index == b->to_index && a->to_place == b->to_place && a->to_gen == b->to_gen &&
+      a->src_index == b->src_index && a->src_place == b->src_place &&
+      a->src_gen == b->src_gen && a->tag == b->tag && a->ref == b->ref;
 }
 
 fn alph_link_one(one: AlphOne*, k: AlphPacket*) {
@@ -614,15 +614,13 @@ fn alph_link_ready(
   return alph_link_spot(l, b, plain);
 }
 
-// whether the mail after k, at seq, goes with it and is like it: a RUN can start at k.
-fn alph_link_repeats(p: AlphPeer*, k: AlphPacket*, seq: uint32, last: uint32, fresh: bool) -> bool {
+// whether the mail after seq goes with it and is like it: a RUN can start at seq.
+fn alph_link_repeats(p: AlphPeer*, seq: uint32, last: uint32, fresh: bool) -> bool {
   if (seq == last || (!fresh && alph_link_sacked(p, seq + 1))) {
     return false;
   }
   var next: AlphPacket* = &p->window[(seq + 1) % WINDOW];
-  var one: AlphOne;
-  alph_link_one(&one, k);
-  return next->kind == MAIL && alph_link_like(&one, next);
+  return next->kind == MAIL && next->unused != 0;
 }
 
 // short mail goes several to a datagram: in a MANY while each is the next, in a RUN while each is
@@ -659,11 +657,11 @@ fn alph_link_wire_in(
         var before: AlphMany* = (AlphMany*)(whole + open);
         joins = before->first + before->count == seq;
         if (joins && before->kind == RUN) {
-          adds = alph_link_like((AlphOne*)(whole + open + MANY_HEAD), k);
+          adds = k->unused != 0;
           joins = adds;
         }
       }
-      starts = !adds && alph_link_repeats(p, k, seq, last, fresh);
+      starts = !adds && alph_link_repeats(p, seq, last, fresh);
       if (starts) {
         joins = false;
       }
@@ -679,7 +677,7 @@ fn alph_link_wire_in(
       open = -1;
       joins = false;
       adds = false;
-      starts = k->kind == MAIL && alph_link_repeats(p, k, seq, last, fresh);
+      starts = k->kind == MAIL && alph_link_repeats(p, seq, last, fresh);
     }
     if (!skip && filled > 0) {
       l->shared = l->shared + 1;
@@ -980,6 +978,10 @@ fn alph_link_send(
   k->tag = (int64)m->tag;
   k->arg = (int64)m->arg;
   k->ref = (int64)m->ref;
+  var before: AlphPacket* = &p->window[(p->sent - 1) % WINDOW];
+  if (parcel == 0 && before->kind == MAIL && alph_link_like(before, k)) {
+    k->unused = 1;
+  }
   var now: Word = 0;
   if (p->sent - p->acked == 1) {
     now = alph_link_ns();
