@@ -588,6 +588,17 @@ for src in "${tests[@]}"; do
   done
 done
 
+# t_heaps crashes three handlers: a guard reports the first with its stack, and the rest nothing.
+for mode in "${MODES[@]}"; do
+  log="$OUT/t_heaps.${mode//[- ]/}.log"
+  grep -q '^ok' "$OUT/t_heaps.${mode//[- ]/}.result" || continue
+  got="$(grep -c '^Stack trace:' "$log") $(grep -c '^alph: that handler ended' "$log")"
+  if [ "$got" != "1 1" ]; then
+    echo "FAIL  t_heaps [$mode] printed $got stacks and notes of its crashes, where 1 1 (see $log)"
+    fails=$((fails + 1))
+  fi
+done
+
 # the board steps run one after another: each takes ports worked out from this script's pid, and
 # some of those ranges overlap.
 
