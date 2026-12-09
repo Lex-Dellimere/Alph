@@ -1,0 +1,23 @@
+// no guard on 64-bit risc-v linux yet: the compiler's runtime there cannot take a thread back from
+// a crash, so a crash ends the program.
+
+export struct AlphGuard {
+  unused: int32;
+}
+
+export fn AlphGuard_open__ptr(g: AlphGuard*) -> bool {
+  return false;
+}
+
+export fn AlphGuard_close__ptr(g: AlphGuard*) {
+}
+
+export fn AlphGuard_arm__ptr(g: AlphGuard*) {
+}
+
+export fn AlphGuard_disarm__ptr(g: AlphGuard*) {
+}
+
+export fn AlphGuard_save__ptr(g: AlphGuard*) -> int64 {
+  return 0;
+}

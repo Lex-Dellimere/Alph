@@ -39,7 +39,7 @@ flowchart TD
 
 ## building
 
-each layer is one import, such as `alph/machine/machine`, `alph/cores/cores`, `alph/time/time` or `alph/link/link`. map alph in your program's `mettle.deps`, then pick a port with `-I`: `ports/host` for x86-64 Linux, `ports/mcu` for a board with no OS.
+each layer is one import, such as `alph/machine/machine`, `alph/cores/cores`, `alph/time/time` or `alph/link/link`. map alph in your program's `mettle.deps`, then pick a port with `-I`: `ports/host` for x86-64 Linux, `ports/arm64` or `ports/riscv64` before it for 64-bit ARM or RISC-V Linux, `ports/mcu` for a board with no OS.
 
 ```text
 alph=<path to alph>/src
@@ -50,6 +50,14 @@ mettle --build -s --release examples/count.mettle -I ports/host -o count
 ```
 
 build with `-s`. without it the compiler turns a failed check (a bad index, a division by zero) into an exit that alph cannot catch.
+
+on 64-bit ARM Linux put `-I ports/arm64` before `-I ports/host`, and link the object with the compiler's hosted runtime as `check.sh` does. on 64-bit RISC-V Linux the compiler builds the program by itself:
+
+```bash
+mettle --build -s examples/count.mettle --target riscv64-linux -I ports/riscv64 -I ports/host -o count
+```
+
+no guard takes a thread back from a crash on RISC-V Linux yet, so a crash there ends the program.
 
 ## machines and batches
 

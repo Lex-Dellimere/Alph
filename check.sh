@@ -220,6 +220,17 @@ command -v aarch64-linux-gnu-gcc > /dev/null 2>&1 && command -v qemu-aarch64 > /
   [ -f "$ARM64_RT/src/runtime/freestanding.c" ] && arm64_run=1
 # tests that read out of bounds on purpose and need the guard to take the thread back
 ARM64_TRAPS=" t_batch t_life t_poll "
+# the compiler builds static programs for 64-bit RISC-V Linux by itself; qemu-riscv64 runs them.
+rv64_run=0
+command -v qemu-riscv64 > /dev/null 2>&1 && rv64_run=1
+# tests that crash on purpose: no guard on this port takes the thread back
+RV64_TRAPS=" t_batch t_heaps t_lend t_life t_poll t_record t_sup "
+# a static program cannot load the gpu's driver
+RV64_LEFT=" t_piece_gpu "
+# tests of the seal, built once cryptex builds for riscv64
+RV64_SEAL=" t_fuzz t_pairs t_rekey t_seal "
+rv64_seal=0
+[ -f "$(sed -n 's/^cryptex=//p' mettle.deps 2> /dev/null)/core/sys_generic.mettle" ] && rv64_seal=1
 
 fails=0
 if [ "$full" -ge 1 ]; then
@@ -481,6 +492,22 @@ build_board() {
         status=1
       fi
       ;;
+    riscv64)
+      # every test as a static program for 64-bit RISC-V Linux.
+      for src in tests/t_*.mettle; do
+        name=$(basename "$src" .mettle)
+        [[ "$RV64_LEFT" == *" $name "* ]] && continue
+        [ "$rv64_seal" -eq 0 ] && [[ "$RV64_SEAL" == *" $name "* ]] && continue
+        faults=""
+        [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
+        # shellcheck disable=SC2086
+        if ! "$METTLE" --build -s $faults "$src" --target riscv64-linux -I ports/riscv64 \
+            -I ports/host -o "$OUT/rv64_$name" > "$OUT/rv64_$name.log" 2>&1; then
+          echo "$name" >> "$OUT/riscv64.unbuilt"
+          status=1
+        fi
+      done
+      ;;
   esac
   echo "$status" > "$OUT/$step.built"
 }
@@ -497,9 +524,10 @@ fi
 
 board_steps=()
 if [ "$boards" -eq 1 ]; then
-  board_steps=(pico2 arm64)
+  board_steps=(pico2 arm64 riscv64)
   [ "$qemu" -eq 1 ] && board_steps+=(blink tether relay arm harts pair two once clock sure irq heap)
-  rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt"
+  rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt" \
+    "$OUT/riscv64.unbuilt"
 fi
 
 echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_steps[@]} board" \
@@ -1075,6 +1103,41 @@ step_arm64() {
     echo "ok    arm64 [built for ARM Linux; $ran tests run under qemu-aarch64$left]"
 }
 
+# the layers for 64-bit RISC-V Linux: built, and with qemu-riscv64 each test run.
+step_riscv64() {
+  local name src ran=0 bad=0 left=""
+  if ! built riscv64; then
+    while read -r name; do
+      echo "FAIL  riscv64/$name build (see $OUT/rv64_$name.log)"
+    done < "$OUT/riscv64.unbuilt"
+    return
+  fi
+  if [ "$rv64_run" -eq 0 ]; then
+    echo "ok    riscv64 [tests build for RISC-V Linux; not run: needs qemu-riscv64]"
+    return
+  fi
+  for src in tests/t_*.mettle; do
+    name=$(basename "$src" .mettle)
+    [ -x "$OUT/rv64_$name" ] || continue
+    if [[ "$RV64_TRAPS" == *" $name "* ]]; then
+      left="$left $name"
+      continue
+    fi
+    ran=$((ran + 1))
+    if ! ALPH_FORKS=1 timeout 240 qemu-riscv64 "$OUT/rv64_$name" > "$OUT/rv64_$name.run" 2>&1; then
+      bad=1
+      echo "FAIL  riscv64/$name (see $OUT/rv64_$name.run)"
+      sed 's/^/      /' "$OUT/rv64_$name.run" | grep -m5 -v '^      $'
+    fi
+  done
+  left="; not run, as no guard takes a thread back on this port:$left"
+  if [ "$rv64_seal" -eq 0 ]; then
+    left="$left; not built, as cryptex does not build for riscv64:${RV64_SEAL% }"
+  fi
+  [ "$bad" -eq 0 ] &&
+    echo "ok    riscv64 [built for RISC-V Linux; $ran tests run under qemu-riscv64$left]"
+}
+
 # the board steps run JOBS at a time, each on its own ports, except clock and irq, which time what
 # they see and run alone afterwards.
 board_step() {
@@ -1084,7 +1147,7 @@ board_step() {
 }
 if [ "$boards" -eq 1 ]; then
   echo "..    board steps ($((SECONDS - started))s so far)"
-  together=(pico2 arm64)
+  together=(pico2 arm64 riscv64)
   alone=()
   if [ "$qemu" -eq 1 ]; then
     together+=(blink tether relay arm device lines harts pair two once sure heap)
@@ -1093,7 +1156,7 @@ if [ "$boards" -eq 1 ]; then
   pool board_step "${together[@]}"
   JOBS=1 pool board_step "${alone[@]}"
   for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq heap \
-      arm64; do
+      arm64 riscv64; do
     [ -f "$OUT/$step.out" ] || continue
     cat "$OUT/$step.out"
     fails=$((fails + $(grep -c '^FAIL' "$OUT/$step.out")))
