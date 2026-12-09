@@ -34,10 +34,10 @@ var g_b_peers: AlphPeer[1];
 var g_b_seal: AlphSeal;
 var g_a_parcels: AlphParcel[2];
 var g_b_parcels: AlphParcel[2];
-var g_other_seal: AlphSeal;  // seals as B would, with another key,
-var g_other_link: AlphLink;  // through a link that only stands in for B's
+var g_other_seal: AlphSeal;  // seals as B would, with another key
+var g_other_link: AlphLink;  // the link g_other_seal seals for, in place of B's
 
-// seals with the right key, as a run of B long over
+// seals with the right key, as a past run of B would
 var g_old_seal: AlphSeal;
 var g_old_link: AlphLink;
 
@@ -159,7 +159,7 @@ fn main() -> int32 {
   expect(g_b_seal.init(&g_b_link, &key[0]) == ALPH_OK, "B's link is sealed with the same key");
   expect(g_b_seal.init(&g_b_link, &key[0]) == ALPH_GONE, "a link is sealed once");
 
-  // before B starts: beats recorded from a long-over run of B are played to A.
+  // before B starts: beats recorded from a past run of B are played to A.
   // they carry the right key but name an earlier run of A, so B does not count as alive.
   expect(g_a_link.start(port_a) == ALPH_OK, "A listens");
   var third: AlphWire;
@@ -282,8 +282,8 @@ fn main() -> int32 {
          "arrives ({d.notes})");
   expect(g_a_link.refused == 5, "the other five are refused ({g_a_link.refused})");
 
-  // the old run's beat again, after the real B is known: refused, since it
-  // is from before the latest run heard.
+  // the old run's beat again, once B's own run is known: refused, since it is from before the
+  // latest run heard.
   k.kind = 1;
   k.from_life = g_old_link.life;
   n = g_old_seal.make(0, &sealed[0], (uint8*)&k, 24);

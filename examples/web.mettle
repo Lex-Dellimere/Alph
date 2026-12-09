@@ -73,7 +73,6 @@ fn same(bytes: uint8*, t: Text*, count: int64) -> bool {
   return true;
 }
 
-// the length of the first request in c, 0 while it has not all come.
 fn request(c: Conn*) -> int64 {
   for i in 3..c->have {
     if (c->bytes[i - 3] == 13 && c->bytes[i - 2] == 10 && c->bytes[i - 1] == 13 &&
@@ -153,7 +152,6 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
   return ALPH_END;
 }
 
-// every tenth request asks for a page that is not there.
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   var c: Client* = (Client*)a->state;
   var poll: AlphPoll* = &g_polls[a->node->place];

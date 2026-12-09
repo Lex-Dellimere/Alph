@@ -582,7 +582,7 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
       HEAD,
       &n12
     ) == CR_OK;
-    // a handshake that set other keys up meanwhile spoils it: it is sealed again under key
+    // a handshake that set other keys up meanwhile makes this seal stale: it is sealed again
     alph_sys_loads_done();
     if (done && alph_sys_seen(&x->gen) == gen) {
       return HEAD + sealed;
@@ -632,8 +632,8 @@ fn alph_pairs_gcm_open(
   return got == CR_OK;
 }
 
-// opens a datagram sealed under key, with aes-gcm when its life says so: under aes, or for none a
-// context set up here.
+// opens a datagram sealed under key, with aes-gcm when its life says so: under aes when it is
+// given, else under a context set up here from key.
 fn alph_pairs_unseal(
   out: uint8*,
   plain: int64*,

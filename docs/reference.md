@@ -760,8 +760,8 @@ export fn AlphBoard_ask__ptr(b: AlphBoard*, a: AlphActor*, kind: Word, in: Word)
 
 Call it as `b->ask(a, kind, in)`, or `b.ask(a, kind, in)` on a value.
 
-asks the other machine for a job of a kind it shares. ALPH_WORKED or ALPH_REFUSED answers `a`
-with the out in arg and the returned ref. ALPH_FULL (worker unknown, ask again), ALPH_GONE (bad).
+asks the other machine for a job of a shared kind. ALPH_WORKED or ALPH_REFUSED answers `a` with
+the out in arg and the ref returned. ALPH_FULL: ask again later. ALPH_GONE: no kind or worker.
 
 ### `AlphBoard_run__ptr`
 
@@ -798,8 +798,8 @@ export struct AlphBoardOnce {
 }
 ```
 
-one such kind. a job sent again is answered from memory (alph/place/once).
-one from an asker the board does not know is refused as lost.
+one kind done at most once. a job sent again is answered from memory (alph/place/once), and one
+from an asker the board does not know is refused as lost.
 
 ### `AlphBoard_share_once__ptr`
 
@@ -973,7 +973,7 @@ export struct AlphMsg {
 }
 ```
 
-a message: four words.
+a message is four words.
 
 ### `AlphActor`
 
@@ -1024,7 +1024,7 @@ export struct AlphNode {
   life: rawptr;
   clears: AlphClear[2];
   heaps: rawptr;  // the heaps of its slots, when src/heap gave them
-  // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
+  // set by src/link: while *held is not 0, mail for other machines waits for this node to send it.
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
@@ -1373,7 +1373,7 @@ export struct AlphCores {
   far: fn(AlphCores*, Word, AlphMsg*) -> Word;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
-  // (src/cores/lanes). ALPH_GATHER is 0 on a board, so it folds away.
+  // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   ways: rawptr;
 }
@@ -1545,8 +1545,8 @@ export fn AlphCores_look__ptr(c: AlphCores*, microseconds: Word)
 
 Call it as `c->look(microseconds)`, or `c.look(microseconds)` on a value.
 
-the most microseconds an idle core looks for mail before it sleeps (default 32. 0 sleeps at once:
-least cpu, but a message to a sleeping core waits for its wake). linux only. call it before run.
+the most microseconds an idle core looks for mail before it sleeps, 32 at first. 0 uses the least
+cpu, and a message then waits for its core to wake. linux only. call it before run.
 
 ### `AlphCores_stop__ptr`
 
@@ -2299,8 +2299,8 @@ out.
 export const ALPH_WORKED_BYTES: Word = -20;
 ```
 
-a worker's answer when it cannot take the job: arg is ALPH_FULL for a while,
-ALPH_GONE for never.
+a worker's answer when it cannot take the job: arg is ALPH_FULL when it may take it later,
+ALPH_GONE when it never will.
 
 ```mettle
 export const ALPH_REFUSED: Word = -18;
@@ -2393,7 +2393,7 @@ export struct AlphOnceRow {
   last: Word;
   ref: Word[4];
   out: Word[4];
-  busy: Word[4];  // 1 while it runs, 2 once spoilt
+  busy: Word[4];  // 1 while it runs, 2 once it ended with no result
 }
 ```
 
@@ -2732,7 +2732,7 @@ export struct AlphSup {
   strategy: Word;
   most: Word;       // at most 16
   period_ms: Word;
-  stop_ms: Word;    // a child that is a supervisor is waited for
+  stop_ms: Word;    // ms a child gets after ALPH_QUIT, except a supervisor, which is waited for
   self: Word;
   phase: Word;
   low: Word;        // the first child stopping and starting again
@@ -3586,7 +3586,7 @@ export struct AlphPeer {
   // ever heard began, so nothing recorded can be replayed.
   heard: Word;
   newest: Word;
-  recent: uint64;  // bit n: the datagram counted heard - n was taken, so one out of order still is
+  recent: uint64;  // bit n: datagram heard - n was taken, so one out of order is taken once
   got: uint32;
   owed: Word;
   owed_at: Word;  // when the oldest message owed an ack came, in ns
@@ -4673,8 +4673,8 @@ fewer than count, ALPH_LATER when none can be taken yet, or ALPH_BROKEN.
 export fn alph_quiet_pipes()
 ```
 
-a write to a pipe whose reader has gone then fails with ALPH_BROKEN, where it would end the
-process. programs started by port/proc get the signal back.
+ignores SIGPIPE: a write to a pipe whose reader has gone then fails with ALPH_BROKEN, where it
+would end the process. programs started by port/proc get the signal back.
 
 ### `alph_close`
 
@@ -4866,8 +4866,8 @@ export fn AlphWire_open_to__ptr(w: AlphWire*, ip: uint32, port: int64) -> bool
 
 Call it as `w->open_to(ip, port)`, or `w.open_to(ip, port)` on a value.
 
-opens a socket on a port the kernel picks, for sending to ip and port alone: no route lookup for
-each datagram. false when it cannot.
+opens a socket on a port the kernel picks, for sending to ip and port alone, so the kernel looks
+up no route for each datagram. false when it cannot.
 
 ### `AlphWire_aim__ptr`
 

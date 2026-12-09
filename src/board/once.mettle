@@ -6,8 +6,8 @@ import "alph/board/board";
 import "alph/place/words";
 import "alph/place/once";
 
-// one such kind. a job sent again is answered from memory (alph/place/once).
-// one from an asker the board does not know is refused as lost.
+// one kind done at most once. a job sent again is answered from memory (alph/place/once), and one
+// from an asker the board does not know is refused as lost.
 export struct AlphBoardOnce {
   board: AlphBoard*;
   run: fn(Word) -> Word;

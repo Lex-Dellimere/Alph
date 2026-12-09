@@ -134,7 +134,8 @@ fn main() -> int32 {
   n = seal(&g_d_link, 0, &sealed[0]);
   expect(open(&g_c_link, &sealed[0], n) == 32, "a datagram of D's under them opens");
 
-  // C takes its keys for lost and asks again. D answers and keeps its keys until C uses the new.
+  // C takes its keys for lost and asks again. D answers and keeps its keys until C uses the new
+  // ones.
   g_c_pair[0].ready = 0;
   seal(&g_c_link, 2, &sealed[0]);
   var n2: int64 = heard(&hello2[0]);

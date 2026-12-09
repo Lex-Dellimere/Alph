@@ -305,8 +305,7 @@ fn main() -> int32 {
   g_g.piece_gpu(ROWS, &rows_gpu, &g_gpu_outs[0], 4096);
   g_g.piece(SQUARE, &square);
   g_g.piece_gpu(SQUARE, &rows_gpu, &g_gpu_outs[0], 4096);
-  // the table of pieces is the process's: a kind the other machines have no
-  // way for
+  // the table of pieces is the process's, and NONE is a kind the other machines have no way for
   g_g.piece(NONE, &square);
   g_g.piece_gpu(NONE, &no_gpu, &g_gpu_outs[0], 4096);
   for again in 0..2 {

@@ -31,11 +31,11 @@ const ROOM: Word = 16;
 const ALPH_ROUND: Word = -19;  // the steward's timer: ask the boards again
 const WORK_BEGIN: Word = 1;
 const FOUND: Word = -30;
-// one machine's timekeeper to another's: what time is it?
+// one machine's timekeeper asks another's for the time.
 const ALPH_TIME: Word = -26;
 const ALPH_TIME_IS: Word = -27;  // the answer: the time in arg
 const TIME_TICK: Word = 1;
-// between askings while the time is being found, and once it is.
+// the wait between askings while the time is being found, and after it is found.
 const TIME_FIRST_MS: Word = 20;
 const TIME_MS: Word = 250;
 const ROUND_MS: Word = 500;
@@ -89,7 +89,7 @@ struct AlphServing {
   owed: Word;  // jobs of the kind with owed set
 }
 
-// one machine: its layers, what it shares, and the memory they work in.
+// a machine heard by its beacon: where its places start, how many it has, and its address.
 struct AlphFound {
   first: Word;
   count: Word;
@@ -230,8 +230,8 @@ export struct AlphMachine {
   kinds: AlphKind[8];
 }
 
-// its place stops taking the kind and is told the worker ended, so the jobs out
-// to it go elsewhere.
+// a board's worker of kind is gone: its place stops taking the kind and is told the worker ended,
+// so the jobs out to it go elsewhere.
 fn alph_machine_board_shut(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*, kind: Word) {
   var gone: AlphMsg = { tag: ALPH_ENDED, from: b->workers[kind], arg: ALPH_LOST, ref: 0 };
   m->places.far_at(b->place, kind, 0);
@@ -239,7 +239,8 @@ fn alph_machine_board_shut(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*, kind:
   a->node->put(b->place, &gone);
 }
 
-// with none shared it is still asked about one, so it is known to be there.
+// a board's round: it is lost after QUIET rounds with no answer, and asked again for its workers.
+// with no kind shared it is still asked about one, so it is known to be there.
 fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
   if (b->heard == 0) {
     b->quiet = b->quiet + 1;
@@ -1970,7 +1971,7 @@ fn alph_machine_run_all(
   // a board takes one piece at a time, and a job done at most once gives
   // no bytes back: with either, a job stays one piece.
   if (m->run_least == 0) {
-    // no way here: timed with the way to another machine.
+    // this machine has no way to do the kind: a piece's time is taken from another machine's.
     m->run_least = m->run_least_far;
   }
   if (m->run_least > 0 && m->board_count == 0 && kind >= 0 && kind < 8 &&

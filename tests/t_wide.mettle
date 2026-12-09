@@ -89,8 +89,7 @@ fn main() -> int32 {
     expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
-  // room for two pieces for each of the seventeen cores at work, and sixteen
-  // answers
+  // room for two pieces for each of the seventeen cores at work, and sixteen answers
   g_m[0].batch(&g_batch);
   var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper1: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[1], 0, 0);

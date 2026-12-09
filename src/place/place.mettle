@@ -654,8 +654,8 @@ fn alph_place_guess(est: Word*, mine: Word) -> Word {
   return (Word)(int64)y;
 }
 
-// returns 0 when none can: the job's status is then ALPH_GONE, or ALPH_FULL
-// when a place is at its limit.
+// the place where the job would finish first, or 0 when none can take it: the job's status is
+// then ALPH_GONE, or ALPH_FULL when a place is at its limit.
 fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
   var k: AlphKind* = &p->kinds[job->kind];
   var best: AlphPlace* = 0;
@@ -716,8 +716,8 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
       }
     }
     if (est != 0 && pace != 0) {
-      // answered after the ones waiting and itself each take a pace, and never
-      // sooner than one job.
+      // it is answered once the jobs waiting and it have each taken a pace, and no sooner than
+      // one job's time.
       cost = (Word)((x->waiting + 1) * pace);
       if (cost < est) {
         cost = est;
@@ -947,8 +947,8 @@ fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   p->gate.leave(was);
 }
 
-// runs a way under a guard of its own, so a crash in it fails its job and not the place. returns
-// what the way returned, with *crashed set when it crashed.
+// runs a way under a guard of its own, so a crash in it fails its job while the place goes on.
+// returns what the way returned, with *crashed set when it crashed.
 fn alph_place_way(n: AlphNode*, way: fn(AlphJob*) -> Word, job: AlphJob*, crashed: bool*) -> Word {
   var outer: AlphGuard = n->guard;
   var failed: Word = 0;
@@ -1049,7 +1049,7 @@ fn alph_place_send_once(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
   return a->node->put(job->far_to, &ask);
 }
 
-// 0 when the job cannot go out yet.
+// the ref for a job done at most once, or 0 when the job cannot go out yet.
 fn alph_place_once_ref(a: AlphActor*, x: AlphPlace*, job: AlphJob*) -> Word {
   var kind: Word = job->kind;
   var least: Word = 0;
@@ -1242,7 +1242,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       job = 0;
     }
     if (job == 0 && m->tag != ALPH_REFUSED) {
-      // a job given up on was slow, not lost: the next job out is given time.
+      // a job given up on that answers was only slow: the next job out is given time.
       for g in 0..4 {
         if (x->gave_ref[g] == m->ref && m->ref != 0) {
           var slow: Word = (Word)(x->gave_at[g] / 192);
@@ -1320,7 +1320,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
         job->next = x->unsent;
         x->unsent = job;
       } else if (m->arg == ALPH_CRASHED) {
-        // the job's own fault, there as it would be here: answered as it is, not tried again
+        // the job's own fault, which it would meet here too: it is answered as it is and never
+        // tried again
         alph_place_forget(p, x, job);
         job->status = ALPH_CRASHED;
         job->next = x->unsent;
@@ -1423,7 +1424,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_LOOK) {
     // a late answer is ignored: the job has another ref by then or is done.
     if (m->arg == 0) {
-      x->looking = 0;  // the timer's own word, not one from AlphPlaces_look
+      x->looking = 0;  // arg 0 comes from the timer, and AlphPlaces_look's words carry another
     }
     var now: Word = alph_place_ns();
     var job: AlphJob* = x->open;
@@ -1553,7 +1554,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       alph_place_too_big(x, job);
       alph_place_elsewhere(a, p, x, job);
     } else {
-      // a machine down or a worker gone, not a refusal: the next round asks for it at once
+      // a machine down or a worker gone: the next round asks for the worker at once, where a
+      // refused kind waits eight rounds
       alph_place_shut_far(p, x, job->kind, false);
       alph_place_elsewhere(a, p, x, job);
     }

@@ -54,7 +54,7 @@ export struct AlphSup {
   strategy: Word;
   most: Word;       // at most 16
   period_ms: Word;
-  stop_ms: Word;    // a child that is a supervisor is waited for
+  stop_ms: Word;    // ms a child gets after ALPH_QUIT, except a supervisor, which is waited for
   self: Word;
   phase: Word;
   low: Word;        // the first child stopping and starting again
@@ -229,7 +229,7 @@ fn alph_sup_ended(a: AlphActor*, s: AlphSup*, i: Word, reason: Word) -> Word {
       (c->restart == ALPH_TRANSIENT && reason != ALPH_END);
   if (s->phase != RUNNING) {
     if (i == s->at) {
-      // stopped here: started again with the rest, unless it never is
+      // it ended while being stopped: it starts again with the rest unless it is temporary
       if (c->restart == ALPH_TEMPORARY) {
         c->over = 1;
       }

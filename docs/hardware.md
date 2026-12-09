@@ -1,6 +1,6 @@
 # running alph on a pico 2
 
-alph has run in QEMU and on rvsim's model of the Pico 2's chip, with the computer's side played by a script over the chip's UART. it has not run on a real board. this page gives the order to try a real Pico 2 in, what each step proves and where to look when one fails. each step relies only on what the steps before it proved.
+alph has run in QEMU and on rvsim's model of the Pico 2's chip, with the computer's side played by a script over the chip's UART. it has not run on a physical board. this page gives the order to try a physical Pico 2 in, what each step proves and where to look when one fails. each step relies only on what the steps before it proved.
 
 ## what you need
 
@@ -59,7 +59,7 @@ mettle --build -s --release examples/mcu/arm_host.mettle -I ports/host -o arm_ho
 
 the computer asks for six joint angles, five moves and 200 chunks of primes, and never says where to do any of them. only the board can do the angles and the moves. this proves the board is found, takes work, and does a move at most once.
 
-the computer prints how many of each the board did. in QEMU the board counts about 7 of the 200 chunks of primes and the computer does the rest. a real board at 115200 baud should get fewer or none, since alph times both places and the line is slow.
+the computer prints how many of each the board did. in QEMU the board counts about 7 of the 200 chunks of primes and the computer does the rest. a physical board at 115200 baud should get fewer or none, since alph times both places and the line is slow.
 
 ## two boards
 
@@ -70,9 +70,9 @@ mettle --release examples/mcu/two_b.mettle --target riscv32-none --board ../hal/
 
 wire the boards ground to ground and each board's GP0 to the other's GP1. load `two_a.uf2` on one and `two_b.uf2` on the other. each does one kind of work for the other and asks for the kind it cannot do. no computer sits between them, so to watch, put the adapter's RX on one board's GP0 too and read the bytes that pass.
 
-## where a real board differs from the emulators
+## where a physical board differs from the emulators
 
-- timing: QEMU's serial line is instant and loses nothing. a real UART at 115200 baud carries about 11 bytes a millisecond and a message is 12 to 15 bytes, so a round trip takes at least 2.5 ms. the examples' timers allow for this, but check it first when answers come late.
+- timing: QEMU's serial line is instant and loses nothing. a physical UART at 115200 baud carries about 11 bytes a millisecond and a message is 12 to 15 bytes, so a round trip takes at least 2.5 ms. the examples' timers allow for this, but check it first when answers come late.
 - lost bytes: the board takes each byte in an interrupt as it arrives, even while a job runs. a plain line repairs nothing: it drops a damaged frame, and a message for a full mailbox (a board's mailbox holds 8). a sure line sends again what was lost.
 - randomness: the bits a board uses to number work done at most once (`alph_board_fresh`) come from the chip's ring oscillator, which the model does not have.
 

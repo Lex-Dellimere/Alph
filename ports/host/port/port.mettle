@@ -18,7 +18,7 @@ export const ALPH_LEND: Word = 1;
 // an actor can be ended from outside its handlers: see AlphNode_end
 export const ALPH_ENDS: Word = 1;
 
-const FUTEX_WAIT: int64 = 128;  // private
+const FUTEX_WAIT: int64 = 128;  // FUTEX_WAIT with FUTEX_PRIVATE_FLAG
 const FUTEX_WAKE: int64 = 129;
 const SPINS: int32 = 100;
 // look times in microseconds
@@ -56,13 +56,14 @@ export struct AlphGate {
   owed: int16;  // a wake to make once the lock is free
   wakes: int32;
   collect: fn(rawptr) -> void;
-  // whether such mail is waiting. with true, before a sleep
+  // whether mail the gate does not see is waiting, such as in lanes. sleeping is true right before
+  // a sleep.
   look: fn(rawptr, bool) -> bool;
   near: rawptr;
   send: fn(rawptr) -> void;
   sender: rawptr;
-  unsent: int32*;    // not 0: something is held back,
-  unsent_at: Word*;  // since this many ns
+  unsent: int32*;    // *unsent not 0: mail for other machines is held back
+  unsent_at: Word*;  // when the oldest held mail was held, in ns
   stack: int64;
   // microseconds this node looks for mail before it sleeps, and the most ever:
   // 0 sleeps at once (AlphCores_look)
@@ -170,7 +171,7 @@ export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
   return g->enter();
 }
 
-// the node's thread has stopped running it.
+// the node's thread stops running the node: its stack note is cleared and its seat given up.
 export fn AlphGate_done__ptr(g: AlphGate*) {
   g->stack = 0;
   if (g->seat != 0) {

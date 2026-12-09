@@ -172,8 +172,8 @@ export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64 {
   return put;
 }
 
-// a write to a pipe whose reader has gone then fails with ALPH_BROKEN, where it would end the
-// process. programs started by port/proc get the signal back.
+// ignores SIGPIPE: a write to a pipe whose reader has gone then fails with ALPH_BROKEN, where it
+// would end the process. programs started by port/proc get the signal back.
 export fn alph_quiet_pipes() {
   if (g_pipes_quiet) {
     return;

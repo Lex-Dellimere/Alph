@@ -233,8 +233,7 @@ fn main() -> int32 {
   expect(b.count == 5, "five beats ({b.count})");
   expect(took >= 10, "2 ms apart: at least 10 ms in all ({took})");
 
-  // what a set and a cancel cost with ten thousand waiting: measured, not
-  // checked.
+  // what a set and a cancel cost with ten thousand waiting, printed with no bound to meet.
   g_wheel.stop();
   g_wheel.init(&g_node, &g_timers[0], MANY, &g_spokes[0], SPOKES);
   var wheel_ns: Word = cost_wheel(100000, log);

@@ -30,8 +30,7 @@ var g_jobs: AlphJob[16];
 var g_failures: int32 = 0;
 var g_gpu_tries: int32 = 0;
 var g_brings: int32 = 0;
-// times a place held more than one job, counted while both have a limit of
-// one
+// times a place held more than one job, counted while both have a limit of one
 var g_over: int32 = 0;
 var g_cpu_saw_gpu_data: int32 = 0;
 
@@ -309,8 +308,8 @@ fn main() -> int32 {
     "every answer arrives, the late ones too ({g_boss.back} of 12)"
   );
 
-  // work travels, data stays. with its data on the host a job takes 20 us on
-  // a core and 500 us on the gpu, sending the data up included.
+  // the job goes to its data: with its data on the host a job takes 20 us on a core and 500 us on
+  // the gpu, sending the data up included.
   run_at(ALPH_CPU, HOMED, SMALL, 200, 2);
   var stayed_cpu: Word = g_boss.by_way[ALPH_CPU];
   expect(

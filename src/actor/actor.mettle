@@ -15,7 +15,7 @@ export const ALPH_LOST: Word = -8;
 // the reason a supervisor gives an actor it ends from outside (AlphNode_end).
 export const ALPH_STOPPED: Word = -12;
 
-// a message: four words.
+// a message is four words.
 export struct AlphMsg {
   tag: Word;
   from: Word;
@@ -60,7 +60,7 @@ export struct AlphNode {
   life: rawptr;
   clears: AlphClear[2];
   heaps: rawptr;  // the heaps of its slots, when src/heap gave them
-  // not 0 and not at 0: mail for other machines waits for this node to send it (src/link).
+  // set by src/link: while *held is not 0, mail for other machines waits for this node to send it.
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;

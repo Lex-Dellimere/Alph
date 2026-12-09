@@ -43,7 +43,7 @@ taking turns, and prints for every metric the median with the least and most bes
 | Workload | Difference | Helps |
 |---|---|---|
 | all | an alph message is four words copied into a bounded ring: no allocation, no garbage collector, no preemption. Go hands a value through a channel. | alph |
-| pingpong_cross | alph's idle core spins up to 32 µs before it sleeps, so it never sleeps here and uses two cores. `alph no spin` turns that off. Go's `locked` row ties each goroutine to a thread, `placed` lets the runtime run both on one thread. The C row spins on two cache lines and is the floor. | alph (spin) |
+| pingpong_cross | alph's idle core spins up to 32 µs before it sleeps, so it never sleeps here and uses two cores. `alph no spin` turns that off. Go's `locked` row ties each goroutine to a thread, `placed` has the runtime run both on one thread. The C row spins on two cache lines and is the floor. | alph (spin) |
 | spawn | an alph actor runs only on a message, so each spawn sends one message more than Go. | the others |
 | fanin | an alph producer that finds the mailbox full sends itself a word and tries again. Go and Rust block on a channel holding 1 024. Each side keeps the counters of its producers and consumer on lines of their own: Go and Rust on their stacks, alph 128 bytes apart. The C row gives each producer a ring with no lock and is the floor. | Go, Rust |
 | dist | the Go rows write 9-byte frames into a TCP stream and read them in a loop: no addressing and no actor behind each one. alph delivers each message to an actor, and alph's link numbers, acks and resends each one over UDP. `alph link sealed` and `go tls 1.3` encrypt, the rest do not. | Go |

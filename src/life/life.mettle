@@ -142,7 +142,7 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word {
   if (kept != 0) {
     reset(a->state);
   } else {
-    // through the ended actor's own node, so the news goes after its last letters in a lane
+    // through the ended actor's own node, so it goes after the actor's last messages in a lane
     alph_life_settle_via(l, n);
   }
   return kept;

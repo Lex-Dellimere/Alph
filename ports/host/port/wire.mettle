@@ -98,8 +98,8 @@ export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool 
   return true;
 }
 
-// opens a socket on a port the kernel picks, for sending to ip and port alone: no route lookup for
-// each datagram. false when it cannot.
+// opens a socket on a port the kernel picks, for sending to ip and port alone, so the kernel looks
+// up no route for each datagram. false when it cannot.
 export fn AlphWire_open_to__ptr(w: AlphWire*, ip: uint32, port: int64) -> bool {
   w->aimed = 0;
   w->fd = syscall(ALPH_NR_SOCKET, AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
@@ -251,7 +251,7 @@ export fn AlphWire_recv_now__ptr(
 ) -> int64 {
   var address: uint8[16];
   var size: int32 = 16;
-  // 64: do not wait
+  // MSG_DONTWAIT
   var got: int64 = syscall(
     ALPH_NR_RECVFROM,
     w->fd,
@@ -271,7 +271,7 @@ export fn AlphWire_recv_now__ptr(
 
 // waits until a datagram is here or `ns` nanoseconds pass.
 export fn AlphWire_wait__ptr(w: AlphWire*, ns: int64) {
-  // the kernel's pollfd: the descriptor, then what is asked and what is so
+  // the kernel's pollfd: the descriptor, the events asked for and the events returned
   var fd: int32[2];
   var most: int64[2];
   fd[0] = (int32)w->fd;

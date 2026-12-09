@@ -65,7 +65,7 @@ struct Driver {
   ups: Word;
   downs: Word;
   down_at: Word;
-  // us on the clock when half the rounds were done
+  // the clock in microseconds when half the rounds were done
   half_at: Word;
 }
 

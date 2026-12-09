@@ -280,7 +280,7 @@ export fn alph_proc_run(p: AlphProc*) -> int64 {
     env = &g_plain[0];
   }
   // the child runs on this stack, sharing memory, until its exec. no handler may run in it: the
-  // kernel resets them, or signals are held off until the child has.
+  // kernel resets the handlers, or signals are held off until the child has reset them.
   var stack: uint8[32768];
   var spawn: AlphSpawn = { p: p, give: &give[0], env: env, error: 0, cleared: g_clear != 0 };
   var all: int64 = -1;

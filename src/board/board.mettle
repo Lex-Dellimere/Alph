@@ -101,8 +101,8 @@ export fn AlphBoard_share__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word)
   return ALPH_OK;
 }
 
-// asks the other machine for a job of a kind it shares. ALPH_WORKED or ALPH_REFUSED answers `a`
-// with the out in arg and the returned ref. ALPH_FULL (worker unknown, ask again), ALPH_GONE (bad).
+// asks the other machine for a job of a shared kind. ALPH_WORKED or ALPH_REFUSED answers `a` with
+// the out in arg and the ref returned. ALPH_FULL: ask again later. ALPH_GONE: no kind or worker.
 export fn AlphBoard_ask__ptr(b: AlphBoard*, a: AlphActor*, kind: Word, in: Word) -> Word {
   if (kind < 0 || kind >= 8) {
     return ALPH_GONE;

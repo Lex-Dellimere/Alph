@@ -48,7 +48,7 @@ fn alph_piece_float(name: string) -> bool {
       name[3] == 'a' && name[4] == 't';
 }
 
-// whether f or anything it calls holds a float, which a gpu may round otherwise than the cores.
+// whether f or anything it calls holds a float, which a gpu may round differently from the cores.
 fn alph_piece_floats(f: FunctionInfo) -> bool {
   if (alph_piece_float(f.return_type)) {
     return true;

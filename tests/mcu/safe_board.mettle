@@ -31,7 +31,7 @@ fn watch(a: AlphActor*, m: AlphMsg*) -> Word {
     g_still = 0;
   }
   if (g_seen > 4 && g_still >= 15) {
-    g_safe = 1;  // here a real board stops its motors
+    g_safe = 1;  // here a board that drives motors stops them
     a->node->stop();
     return 0;
   }

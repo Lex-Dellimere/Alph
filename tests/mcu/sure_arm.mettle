@@ -54,8 +54,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     g_late = 1;
     a->cores()->stop();
   } else if (m->tag == DONE) {
-    // the word to stop is kept until the board says it has it, three seconds at
-    // most.
+    // the word to stop is kept until the board says it has it, three seconds at most.
     g_waited = g_waited + 1;
     if (g_sure.held == 0 || g_waited > 60) {
       a->cores()->stop();

@@ -1,4 +1,4 @@
-// no guard on 64-bit risc-v linux yet: the compiler's runtime there cannot take a thread back from
+// no guard on 64-bit risc-v linux: the compiler's runtime there cannot take a thread back from
 // a crash, so a crash ends the program.
 
 export struct AlphGuard {

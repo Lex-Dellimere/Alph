@@ -23,7 +23,7 @@ export struct AlphOnceRow {
   last: Word;
   ref: Word[4];
   out: Word[4];
-  busy: Word[4];  // 1 while it runs, 2 once spoilt
+  busy: Word[4];  // 1 while it runs, 2 once it ended with no result
 }
 
 // what one worker remembers. a ref is a run in the high bits and a number in the

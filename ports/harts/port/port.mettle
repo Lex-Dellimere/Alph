@@ -4,7 +4,7 @@ export type Word = int32;
 export const ALPH_INDEX_BITS: Word = 10;
 // 13 bits of generation, then 8 of place
 export const ALPH_PLACE_SHIFT: Word = 23;
-export const ALPH_GATHER: Word = 0;  // no mail comes but through put
+export const ALPH_GATHER: Word = 0;  // mail comes only through put
 // messages of one actor a node takes at once and runs in one turn
 export const ALPH_DRAIN: Word = 1;
 // no on_run: it would cost every image 64 bytes

@@ -150,7 +150,7 @@ export fn alph_sys_cpu() -> int64 {
 }
 
 // clone3 with the size bytes at args. the new process runs child(arg) on the stack args names, and
-// child must not return. here comes the pid or -errno.
+// child must not return. the caller gets the pid or -errno.
 @naked export fn alph_sys_clone_into(
   args: int64*,
   size: int64,
@@ -174,7 +174,7 @@ export fn alph_sys_cpu() -> int64 {
 }
 
 // clone, for a kernel or sandbox that refuses clone3. the new process runs child(arg) with its
-// stack ending at top, and parent gets what CLONE_PIDFD gives. here comes the pid or -errno.
+// stack ending at top, and parent gets what CLONE_PIDFD gives. the caller gets the pid or -errno.
 @naked export fn alph_sys_clone_old(
   flags: int64,
   top: int64,

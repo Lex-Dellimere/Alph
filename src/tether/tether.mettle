@@ -110,8 +110,8 @@ export struct AlphSure {
   return 0;
 }
 
-// folds a number so one near 0 is small: twice it, and for one below 0 every
-// bit of that turned.
+// maps a number near 0 to a small one: twice it, with every bit of that flipped when it is below
+// 0.
 @noinline fn alph_tether_fold(value: Word) -> Word {
   var z: Word = (Word)(value << 1);
   if ((Word)((value >> 31) & 1) != 0) {
@@ -185,8 +185,8 @@ export fn AlphTether_send__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word {
   var sum: Word = alph_sure_sum(&out[0], n);
   out[n] = (uint8)(sum & 255);
   out[n + 1] = (uint8)(sum >> 8);
-  // one message at a time on the line, under the line's own lock and not the node's gate: a slow
-  // line must not stop the node, and both machines must keep reading while they write.
+  // one message at a time on the line, under the line's own lock while the node's gate stays open:
+  // a slow line must not stop the node, and both machines must keep reading while they write.
   alph_line_use(t->line);
   for i in 0..(n + 2) {
     alph_tether_byte((int32)out[i]);
@@ -341,8 +341,8 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word {
     var sum: Word = alph_sure_sum(&out[0], 5);
     out[5] = (uint8)(sum & 127);
     out[6] = (uint8)(sum >> 7);
-    // a cheap random number, so what the knobs drop cannot keep step with what
-    // is sent again.
+    // a cheap random number, so the frames the test fields lose or damage do not repeat in step
+    // with the frames sent again.
     s->frames = (Word)(s->frames * 1103515245 + 12345);
     var n: Word = (Word)((s->frames >> 16) & 32767);
     if (s->damage != 0 && (Word)(n % s->damage) == 0) {

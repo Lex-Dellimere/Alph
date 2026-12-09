@@ -149,8 +149,8 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
 // turns on lock-free lanes before run: lanes holds count * count lanes, mail count * count * room
 // letters, a lane holds room minus 1. mail for a gone actor drops, for a full mailbox waits.
 export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word) {
-  // letters begin on a 64-byte line. the last lane is a core's own and carries none, so its room
-  // takes the shift
+  // letters begin on a 64-byte line. the bytes skipped come out of the last lane's room, which is a
+  // core's own and carries none
   var at: AlphLetter* = (AlphLetter*)(((Word)mail + 63) & ~(Word)63);
   for i in 0..c->count * c->count {
     lanes[i].tail = 0;

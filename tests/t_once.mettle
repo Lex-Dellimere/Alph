@@ -159,7 +159,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     job->in = id;
     g_state[id] = 1;
     if (g_places.ask(a, job) < 0) {
-      g_state[id] = 0;  // no place, or not yet: at the next tick
+      g_state[id] = 0;  // no place takes it yet: it is asked for again at the next tick
       job->kind = -1;
       break;
     }

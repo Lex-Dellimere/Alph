@@ -9,7 +9,7 @@ const TCSETS2: int64 = 1076646955;
 const CS8: uint32 = 48;
 const CREAD: uint32 = 128;
 const CLOCAL: uint32 = 2048;
-// the speed is the number given, not one from a table
+// the speed is the number given, where the other speed flags pick one from a table
 const BOTHER: uint32 = 4096;
 const VTIME: int32 = 5;
 const VMIN: int32 = 6;

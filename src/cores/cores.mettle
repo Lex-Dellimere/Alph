@@ -26,7 +26,7 @@ export struct AlphCores {
   far: fn(AlphCores*, Word, AlphMsg*) -> Word;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
-  // (src/cores/lanes). ALPH_GATHER is 0 on a board, so it folds away.
+  // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   ways: rawptr;
 }
@@ -276,8 +276,8 @@ export fn AlphCores_run__ptr(c: AlphCores*) {
   }
 }
 
-// the most microseconds an idle core looks for mail before it sleeps (default 32. 0 sleeps at once:
-// least cpu, but a message to a sleeping core waits for its wake). linux only. call it before run.
+// the most microseconds an idle core looks for mail before it sleeps, 32 at first. 0 uses the least
+// cpu, and a message then waits for its core to wake. linux only. call it before run.
 export fn AlphCores_look__ptr(c: AlphCores*, microseconds: Word) {
   if (ALPH_GATHER != 0) {
     for i in 0..c->count {

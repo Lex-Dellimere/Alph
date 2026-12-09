@@ -459,7 +459,7 @@ g_node.run();
 mettle --release examples/mcu/blink.mettle --target riscv32-none --board qemu-virt --emit-flat blink.bin -I ports/mcu
 ```
 
-for a Raspberry Pi Pico 2, build with `--board ../hal/src/board/pico2.mettle --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu`, with the hal package beside alph and `hal=../hal/src` in `mettle.deps`. hold BOOTSEL while plugging the board in and copy `blink.uf2` onto the `RP2350` drive. UART0 is TX on GP0 and RX on GP1 at 115200 baud. [hardware.md](hardware.md) gives the order to try a real board in.
+for a Raspberry Pi Pico 2, build with `--board ../hal/src/board/pico2.mettle --emit-flat blink.uf2 -I ports/pico2 -I ports/mcu`, with the hal package beside alph and `hal=../hal/src` in `mettle.deps`. hold BOOTSEL while plugging the board in and copy `blink.uf2` onto the `RP2350` drive. UART0 is TX on GP0 and RX on GP1 at 115200 baud. [hardware.md](hardware.md) gives the order to try a physical board in.
 
 for both harts of a chip, build with `-I ports/harts -I ports/mcu` and use `AlphCores`: core i runs on hart i. it needs `--isa rv32imac`, and only `qemu-virt` can start a second hart. timers and the tether belong to the first core's node. see [examples/mcu/harts.mettle](../examples/mcu/harts.mettle).
 
@@ -548,7 +548,6 @@ alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each ti
 - a machine has room for 512 pieces out over all its batches and takes 32 jobs for others at once.
 - beacons are not signed. without `AlphSealPairs`, any machine that sends one on the port joins; with it, a beacon from a machine with no listed key is ignored. a beacon whose places overlap this machine's or a known machine's is ignored, and a machine's own beats set how many places it has. a machine finds at most 32 others.
 - a watch cannot be dropped across machines.
-- restart limits are counted in all, not over time, and there are no groups that restart together.
 - an actor's block is at most a page less 16 bytes. a block it frees is kept for its own next block of that size, and its pages go back only when it ends.
 - a crash in a handler ends only its actor on Linux, in a program built with `-s`. on a microcontroller it is the board's trap.
 - alph predicts a job's time from its size, so work whose time depends on something else is placed less well.

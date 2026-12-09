@@ -70,7 +70,7 @@ fn main() -> int32 {
   sent[2] = 3;    // interrupt
   sent[3] = 4;    // end of input
   sent[4] = 17;   // flow control on
-  sent[5] = 19;   // and off
+  sent[5] = 19;   // flow control off
   sent[6] = 192;  // the tether's end mark
   sent[7] = 255;
   var got: uint8[16];

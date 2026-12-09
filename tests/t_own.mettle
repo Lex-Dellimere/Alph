@@ -32,7 +32,7 @@ fn now_ns() -> Word {
 }
 
 fn work(job: AlphJob*, ns: Word) -> Word {
-  // sleeps where real work would compute: a busy machine cannot stretch it.
+  // sleeps in place of computing, so a busy machine cannot stretch the time.
   var rest: int64[2];
   rest[0] = (int64)ns / 1000000000;
   rest[1] = (int64)ns % 1000000000;
