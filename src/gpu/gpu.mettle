@@ -154,6 +154,16 @@ fn alph_piece_gpu(t: Text*, f: FunctionInfo, shape: int32) {
   text_add(t, "    return 1;\n  }\n  return 0;\n}\n\n");
 }
 
+// the cores' way of a run: a direct call the compiler can inline, and vectorize when it can.
+fn alph_piece_rows(t: Text*, f: FunctionInfo, shape: int32, item: string) {
+  var name: string = f.name;
+  text_add(t, "fn {name}__rows(\n  first: Word,\n  bytes: uint8*,\n  each: Word,\n");
+  text_add(t, "  count: Word,\n  outs: Word*\n) -> Word {{\n");
+  text_add(t, "  var i: Word = 0;\n  while (i < count) {{\n");
+  text_add(t, "    outs[i] = {alph_piece_call(f, shape, item)};\n");
+  text_add(t, "    i = i + 1;\n  }\n  return 0;\n}\n\n");
+}
+
 fn alph_piece_cores(t: Text*, f: FunctionInfo, shape: int32) {
   if (shape == WORD) {
     text_add(t, "  m->piece(kind, &{f.name});\n");
@@ -162,6 +172,7 @@ fn alph_piece_cores(t: Text*, f: FunctionInfo, shape: int32) {
   } else {
     text_add(t, "  m->piece_of(kind, &{f.name}__of);\n");
   }
+  text_add(t, "  m->piece_rows(kind, &{f.name}__rows);\n");
 }
 
 fn alph_piece_setup(t: Text*, f: FunctionInfo, shape: int32, item: string) {
@@ -187,8 +198,8 @@ fn alph_piece_setup(t: Text*, f: FunctionInfo, shape: int32, item: string) {
   text_add(t, "}\n\n");
 }
 
-// writes f as a gpu kernel, f__on(m, kind) for both ways, f__on_exact for the cores alone if f
-// holds a float, and f__all(m, kind, items, count, outs) for fn(n: Word, x: T*). f must be pure.
+// writes f as a gpu kernel and a run for the cores, f__on(m, kind) for both, f__on_exact for the
+// cores alone if f holds a float, f__all(m, kind, items, count, outs) for fn(n, x: T*). f is pure.
 @generate export fn alph_piece(f: FunctionInfo) -> Generated {
   var shape: int32 = alph_piece_shape(f);
   if (shape < 0) {
@@ -206,6 +217,7 @@ fn alph_piece_setup(t: Text*, f: FunctionInfo, shape: int32, item: string) {
   text_add(&t, "  return {f.inner_name}({arguments_text(f)});\n}\n\n");
   alph_piece_kernel(&t, f, shape, item);
   alph_piece_gpu(&t, f, shape);
+  alph_piece_rows(&t, f, shape, item);
   alph_piece_setup(&t, f, shape, item);
   text_add(&t, "@rule fn {f.name}__pure(p: Program) -> Verdict {{\n");
   text_add(&t, "  var why: string = purity_problem(p, \"{f.inner_name}\", \"{f.name}\");\n");

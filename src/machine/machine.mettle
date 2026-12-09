@@ -1282,6 +1282,7 @@ struct AlphPiece {
   run: fn(Word) -> Word;
   with: fn(Word, uint8*, Word) -> Word;
   gpu: fn(Word, uint8*, Word, Word, Word*) -> Word;
+  rows: fn(Word, uint8*, Word, Word, Word*) -> Word;
 }
 
 var g_piece: AlphPiece[8];
@@ -1329,6 +1330,34 @@ fn alph_machine_pieces_of(
   return 0;
 }
 
+// a run in one call of the kind's rows, answers written as words where a word is 8 bytes and the
+// answers' place is aligned to one, as a core that traps on a split word needs. 2 when it cannot.
+fn alph_machine_pieces_rows(job: AlphJob*, first: Word, count: Word) -> Word {
+  var rows: fn(Word, uint8*, Word, Word, Word*) -> Word = g_piece[job->kind].rows;
+  if (rows == 0 || sizeof(Word) != 8 || ((int64)job->back & 7) != 0) {
+    return 2;
+  }
+  var each: Word = 0;
+  if (g_piece[job->kind].with != 0) {
+    if (job->bytes == 0 || job->count <= 0) {
+      return 1;
+    }
+    each = (Word)(job->count / count);
+    if ((Word)(each * count) != job->count) {
+      return 1;
+    }
+  }
+  if (job->back == 0 || job->back_room < (Word)(count * 8)) {
+    return 1;
+  }
+  if (rows(first, job->bytes, each, count, (Word*)job->back) != 0) {
+    return 1;
+  }
+  job->back_count = (Word)(count * 8);
+  job->out = count;
+  return 0;
+}
+
 fn alph_machine_pieces_gpu(job: AlphJob*) -> Word {
   var f: fn(Word, uint8*, Word, Word, Word*) -> Word = g_piece[job->kind].gpu;
   var count: Word = (Word)(job->in >> RUN_SHIFT);
@@ -1362,6 +1391,12 @@ fn alph_machine_pieces(job: AlphJob*) -> Word {
   var with: fn(Word, uint8*, Word) -> Word = g_piece[job->kind].with;
   var count: Word = (Word)(job->in >> RUN_SHIFT);
   var first: Word = (Word)(job->in - (count << RUN_SHIFT));
+  if (count > 0) {
+    var done: Word = alph_machine_pieces_rows(job, first, count);
+    if (done != 2) {
+      return done;
+    }
+  }
   if (with != 0) {
     return alph_machine_pieces_of(job, with, first, count);
   }
@@ -1393,6 +1428,7 @@ export fn AlphMachine_piece__ptr(m: AlphMachine*, kind: Word, run: fn(Word) -> W
     g_piece[kind].run = run;
     g_piece[kind].with = 0;
     g_piece[kind].gpu = 0;
+    g_piece[kind].rows = 0;
     m->places.kind(kind, &alph_machine_pieces, 0);
     m->places.fit(kind, &alph_machine_rows_fit, (rawptr)m);
   }
@@ -1409,8 +1445,21 @@ export fn AlphMachine_piece_of__ptr(
     g_piece[kind].run = 0;
     g_piece[kind].with = run;
     g_piece[kind].gpu = 0;
+    g_piece[kind].rows = 0;
     m->places.kind(kind, &alph_machine_pieces, 0);
     m->places.fit(kind, &alph_machine_rows_fit, (rawptr)m);
+  }
+}
+
+// rows(first, bytes, each, count, outs) does count pieces of a kind on a core in one call, as
+// piece_gpu's run does, so the piece can be inlined. @alph_piece writes it. call it after piece.
+export fn AlphMachine_piece_rows__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  rows: fn(Word, uint8*, Word, Word, Word*) -> Word
+) {
+  if (kind >= 0 && kind < 8) {
+    g_piece[kind].rows = rows;
   }
 }
 

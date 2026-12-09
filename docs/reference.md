@@ -420,6 +420,21 @@ Call it as `m->piece_of(kind, run)`, or `m.piece_of(kind, run)` on a value.
 as piece, for pieces with bytes of their own: run gets the piece's number, its bytes and how
 many, and must read nothing else. call it on every machine, then share.
 
+### `AlphMachine_piece_rows__ptr`
+
+```mettle
+export fn AlphMachine_piece_rows__ptr(
+  m: AlphMachine*,
+  kind: Word,
+  rows: fn(Word, uint8*, Word, Word, Word*) -> Word
+)
+```
+
+Call it as `m->piece_rows(kind, rows)`, or `m.piece_rows(kind, rows)` on a value.
+
+rows(first, bytes, each, count, outs) does count pieces of a kind on a core in one call, as
+piece_gpu's run does, so the piece can be inlined. @alph_piece writes it. call it after piece.
+
 ### `AlphMachine_piece_gpu__ptr`
 
 ```mettle
@@ -683,8 +698,8 @@ it only from the gpu place's core.
 @generate export fn alph_piece(f: FunctionInfo) -> Generated
 ```
 
-writes f as a gpu kernel, f__on(m, kind) for both ways, f__on_exact for the cores alone if f
-holds a float, and f__all(m, kind, items, count, outs) for fn(n: Word, x: T*). f must be pure.
+writes f as a gpu kernel and a run for the cores, f__on(m, kind) for both, f__on_exact for the
+cores alone if f holds a float, f__all(m, kind, items, count, outs) for fn(n, x: T*). f is pure.
 
 ## alph/board/board
 
