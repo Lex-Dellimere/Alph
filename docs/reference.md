@@ -3016,8 +3016,8 @@ export fn AlphHeaps_alloc__ptr(h: AlphHeaps*, a: AlphActor*, size: Word) -> rawp
 
 Call it as `h->alloc(a, size)`, or `h.alloc(a, size)` on a value.
 
-size bytes for actor a, 16-byte aligned, from its own handler. 0 when size is more than a page
-less 16 bytes, its limit is reached or no page is left.
+size bytes for actor a, 16-byte aligned and not zeroed, from its own handler. 0 when size is
+more than a page less 16 bytes, its limit is reached or no page is left.
 
 ### `AlphHeaps_free__ptr`
 

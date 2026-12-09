@@ -45,6 +45,11 @@ each layer is one import, such as `alph/machine/machine`, `alph/cores/cores`, `a
 alph=<path to alph>/src
 ```
 
+alph's own files import each other as `alph/...`, and the compiler reads the `mettle.deps` it finds
+walking up from the importing file, so alph's folder needs one of its own holding `alph=./src`.
+`./check.sh` writes it; in a fresh clone write it by hand. mlsp in an editor finds the port when your
+`mettle.deps` also maps `port=<path to alph>/ports/host/port`.
+
 ```bash
 mettle --build -s --release examples/count.mettle -I ports/host -o count
 ```
@@ -214,7 +219,8 @@ g_time.after(1, clock_pid, TICK, 0);  // the clock actor sets its own next timer
 ```
 
 - `after(ms, to, tag, arg)` never sends early and may send up to a tick late. it returns the timer's ref, or `ALPH_FULL`. the message comes from pid 0 with that ref in `m->ref`.
-- every timer operation looks at every slot, which suits tens of timers. for thousands use `AlphWheel` from `alph/time/wheel`, which has the same `after`, `cancel` and `stop` and a power of two count of spokes.
+- every timer operation looks at every slot, which suits tens of timers. for thousands use `AlphWheel` from `alph/time/wheel`, which has the same `after`, `cancel` and `stop` and a power of two count of spokes. a turn of the wheel is a tick for each spoke, 256 ms for 256 spokes on Linux, and should be longer than most delays.
+- a tick is a millisecond on Linux and 1,024 µs on a board. on Linux each `AlphTime` and `AlphWheel` has a thread of its own that sleeps until its next timer.
 - `keep(count)` holds count timers back from `after`, and only `after_kept` takes them. a machine keeps its own clocks running this way while the program uses the rest.
 
 ## sockets
@@ -307,6 +313,7 @@ var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
 
 - `join(group, pid)` returns `ALPH_FULL` when every member slot is in use. a pid joins a group once however often it asks.
 - `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there. one with a full mailbox misses that message, as does one on a machine that has yet to ack 256 messages from this one, so a group with many members on one other machine needs a receiver there that passes the message on.
+- a mailbox holds `room` messages, so sending each piece of a stream to a group loses pieces once a member falls that far behind, and `send` does not say which member missed one. to fan out data, keep it where the members can read it and send each member at most one message until it answers, as `AlphPoll` folds what is ready into one message.
 - `leave(group, pid)` and `leave_all(pid)` take a pid out. `members(group, pids, room)` copies up to `room` pids and returns how many the group has.
 - a member on another machine leaves when the link loses that machine. one whose actor there ended stays until it leaves, since the link takes the send without asking the actor.
 
@@ -354,7 +361,7 @@ var p: rawptr = g_heaps.alloc(a, 100);  // in the handler of actor a
 g_heaps.free(a, p);
 ```
 
-- `alloc(a, size)` gives `size` bytes on a 16-byte line, or 0 when `size` is more than a page less 16 bytes, the actor is at its limit or no page is left.
+- `alloc(a, size)` gives `size` bytes on a 16-byte line, or 0 when `size` is more than a page less 16 bytes, the actor is at its limit or no page is left. the bytes are not zeroed: a block holds what its last owner left there, so set every field.
 - `limit(a, bytes)` caps the pages the actor holds until it ends. `held(a)` is the bytes of pages it holds.
 - only the actor's own handler calls `alloc`, `free`, `limit` and `held`, and it frees only its own blocks, each once. a block freed twice or by another actor is given out twice.
 - a kept actor starts again with no pages.
