@@ -57,6 +57,8 @@ work_fine64    | rust threads     | taskset -c 0,2,4,6,8,10,12,14 ./rs_work 200 
 # connections, one request in flight on each, 5 seconds after a second of warm-up.
 http           | c epoll (floor)  | bash ../../bench/pair.sh "taskset -c 0,2 ./c_http 18082 2" "taskset -c 8-15 ./c_load 18082 256 8 5"
 http           | alph             | bash ../../bench/pair.sh "taskset -c 0,2 ./alph_http 18081 2" "taskset -c 8-15 ./c_load 18081 256 8 5"
+http           | c io_uring       | bash ../../bench/pair.sh "taskset -c 0,2 ./c_http_uring 18087 2" "taskset -c 8-15 ./c_load 18087 256 8 5"
+http           | alph ring        | bash ../../bench/pair.sh "taskset -c 0,2 ./alph_http_ring 18088 2" "taskset -c 8-15 ./c_load 18088 256 8 5"
 http           | go raw           | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_httpraw 18084" "taskset -c 8-15 ./c_load 18084 256 8 5"
 http           | go net/http      | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_http 18083" "taskset -c 8-15 ./c_load 18083 256 8 5"
 http           | rust std threads | bash ../../bench/pair.sh "taskset -c 0,2 ./rs_http 18085" "taskset -c 8-15 ./c_load 18085 256 8 5"

@@ -51,6 +51,7 @@ MODULES=(
   src/seal/seal.mettle
   src/seal/pairs.mettle
   src/poll/poll.mettle
+  src/ring/ring.mettle
   src/file/file.mettle
   ports/host/port/net.mettle
   ports/host/port/proc.mettle

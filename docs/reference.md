@@ -4518,6 +4518,243 @@ Call it as `p->stop()`, or `p.stop()` on a value.
 
 no message is sent after this returns, and asking after it is refused.
 
+## alph/ring/ring
+
+sockets through the node's own io_uring: accepts and reads stay asked for, and one system call
+a turn of the run loop sends what handlers queued and collects what came.
+
+### `AlphRingFd`
+
+```mettle
+export struct AlphRingFd {
+  to: Word;
+  tag: Word;
+  turn: Word;       // goes up each time the descriptor is closed
+  starved: Word;    // 1 while its reads wait for a buffer to come back
+  asked: Word;      // 1 while an accept or a read stays asked for
+  out_first: Word;  // the note the kernel sends now, or -1, with the rest waiting behind it
+  out_last: Word;
+}
+```
+
+a descriptor's place in the ring, found by its number.
+
+### `AlphRingNote`
+
+```mettle
+export struct AlphRingNote {
+  fd: Word;
+  turn: Word;
+  next: Word;
+  bytes: uint8*;
+  count: Word;
+  to: Word;
+  tag: Word;
+}
+```
+
+a send or a write, in flight or waiting behind the one before it on its descriptor.
+
+### `AlphRingHeld`
+
+```mettle
+export struct AlphRingHeld {
+  to: Word;
+  what: Word;
+  msg: AlphMsg;
+}
+```
+
+a message that found its actor's mailbox full, sent again at the next turn.
+
+### `AlphRing`
+
+```mettle
+export struct AlphRing {
+  node: AlphNode*;
+  fd: int64;
+  enabled: Word;
+  fds: AlphRingFd*;
+  room: Word;
+  held: AlphRingHeld*;
+  held_room: Word;
+  held_first: Word;
+  held_count: Word;
+  sq_tail: int32*;
+  sq_head: int32*;
+  sq_mask: uint32;
+  sq_entries: uint32;
+  sqes: AlphSqe*;
+  queued: uint32;  // the SQ tail the program has written up to
+  cq_head: int32*;
+  cq_tail: int32*;
+  cq_mask: uint32;
+  cqes: AlphCqe*;
+  bufs: uint8*;
+  buf_size: Word;
+  buf_count: Word;
+  lent: Word;  // buffers that messages hold until give
+  buf_ring: AlphRingBuf*;
+  buf_tail: uint32;
+  buf_mask: uint32;
+  starved: Word;  // descriptors whose reads wait for a buffer
+  armed: Word;    // requests that stay asked for, so a busy turn looks for their completions
+  rouser: int64;
+  rouse_word: int64;
+  notes: AlphRingNote*;
+  note_free: Word;   // the first free note, or -1
+  notes_left: Word;  // free notes
+  dropped: Word;     // notes a close took off their descriptor, told at the next turn
+  slot_bytes: uint8*;
+  slot_size: Word;
+}
+```
+
+one node's ring. once the node runs, only its own actors that it does not lend (spawned without
+spawn_free) may call the functions below.
+
+### `AlphRing_init__ptr`
+
+```mettle
+export fn AlphRing_init__ptr(
+  r: AlphRing*,
+  node: AlphNode*,
+  entries: Word,
+  fds: AlphRingFd*,
+  room: Word,
+  held: AlphRingHeld*,
+  held_room: Word,
+  bufs: uint8*,
+  count: Word,
+  size: Word
+) -> Word
+```
+
+Call it as `r->init(node, entries, fds, room, held, held_room, bufs, count, size)`, or `r.init(node, entries, fds, room, held, held_room, bufs, count, size)` on a value.
+
+node's ring: entries requests at once, room descriptors, held_room held messages and count
+buffers (a power of 2 up to 32768) of size bytes. ALPH_GONE without io_uring. call before run.
+
+### `AlphRing_accept__ptr`
+
+```mettle
+export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: Word, tag: Word) -> Word
+```
+
+Call it as `r->accept(listener, to, tag)`, or `r.accept(listener, to, tag)` on a value.
+
+to hears tag for each connection: arg the new descriptor or a failure, which ends the accepts,
+ref listener. asked again, to and tag change. ALPH_GONE: listener past room or to elsewhere.
+
+### `AlphRing_recv__ptr`
+
+```mettle
+export fn AlphRing_recv__ptr(r: AlphRing*, fd: int64, to: Word, tag: Word) -> Word
+```
+
+Call it as `r->recv(fd, to, tag)`, or `r.recv(fd, to, tag)` on a value.
+
+to hears tag with fd in arg and in ref a handle for bytes and give, 0 at the peer's close or a
+failure below 0. asked again, what comes after goes to the new to. ALPH_GONE as for accept.
+
+### `AlphRing_bytes__ptr`
+
+```mettle
+export fn AlphRing_bytes__ptr(r: AlphRing*, handle: Word) -> uint8*
+```
+
+Call it as `r->bytes(handle)`, or `r.bytes(handle)` on a value.
+
+the bytes a recv handle names: (handle & 4294967295) of them, valid until give.
+
+### `AlphRing_give__ptr`
+
+```mettle
+export fn AlphRing_give__ptr(r: AlphRing*, handle: Word)
+```
+
+Call it as `r->give(handle)`, or `r.give(handle)` on a value.
+
+gives a recv handle's buffer back, and asks again for reads that waited for one.
+
+### `AlphRing_send__ptr`
+
+```mettle
+export fn AlphRing_send__ptr(
+  r: AlphRing*,
+  fd: int64,
+  bytes: uint8*,
+  count: Word,
+  to: Word,
+  tag: Word
+) -> Word
+```
+
+Call it as `r->send(fd, bytes, count, to, tag)`, or `r.send(fd, bytes, count, to, tag)` on a value.
+
+sends count bytes, kept as they are until to (unless 0) hears tag with fd in arg and the count
+or a failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
+
+### `AlphRing_outs__ptr`
+
+```mettle
+export fn AlphRing_outs__ptr(
+  r: AlphRing*,
+  notes: AlphRingNote*,
+  count: Word,
+  bytes: uint8*,
+  size: Word
+)
+```
+
+Call it as `r->outs(notes, count, bytes, size)`, or `r.outs(notes, count, bytes, size)` on a value.
+
+gives count notes, one for each send or write in flight or waiting, and for write a slot of size
+bytes for each note in bytes, which may be 0 when only send is used.
+
+### `AlphRing_write__ptr`
+
+```mettle
+export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8*, count: Word) -> Word
+```
+
+Call it as `r->write(fd, bytes, count)`, or `r.write(fd, bytes, count)` on a value.
+
+sends a copy of count bytes, so bytes are free again at once. a failure is not told: the reads
+of fd see it. ALPH_FULL when no note is free or count is past a slot's size.
+
+### `AlphRing_close__ptr`
+
+```mettle
+export fn AlphRing_close__ptr(r: AlphRing*, fd: int64)
+```
+
+Call it as `r->close(fd)`, or `r.close(fd)` on a value.
+
+stops fd's requests, the send in flight included, and closes it. sends still waiting are dropped
+and their senders hear ECANCELED (-125).
+
+### `AlphRing_submit__ptr`
+
+```mettle
+export fn AlphRing_submit__ptr(r: AlphRing*)
+```
+
+Call it as `r->submit()`, or `r.submit()` on a value.
+
+sends what was queued now, where it would wait for the end of the node's turn.
+
+### `AlphRing_stop__ptr`
+
+```mettle
+export fn AlphRing_stop__ptr(r: AlphRing*)
+```
+
+Call it as `r->stop()`, or `r.stop()` on a value.
+
+closes the ring and the descriptors that close asked for in a turn the node never sent out.
+sends still queued are dropped. call it after the node stops.
+
 ## alph/file/file
 
 file io for actors: helper threads make the calls that can block, and each answer is a message.

@@ -52,15 +52,15 @@ ALONE="$LOADED"
 # t_long 13000 to 16999, t_big 22000 to 25999,
 # t_bundle 28000 to 30999, t_pieces 24000 to 27999, t_clock 19000 to 24999, t_fallback 26000 to
 # 29999 and t_many 30000 to 32411; t_far 10000 to 10999, t_seal 11000 to 11899, t_find 2000 to 3999,
-# t_pairs 6000 to 7199, t_far_gpu 7200 to 7399 and t_rekey 4000 to 4999 overlap only their own other
-# mode.
+# t_pairs 6000 to 7199, t_far_gpu 7200 to 7399, t_rekey 4000 to 4999 and t_ring 5000 to 5999
+# overlap only their own other mode.
 # examples on fixed ports take the same one in debug and release; examples/record writes one file,
 # so its two runs take one lock too.
 PORTS="t_door:8000 t_poll:8000 t_link:12000 t_parcel:12000 t_machine:12000
   t_three:12000 t_own:12000 t_back:12000 t_wide:12000 t_long:12000
   t_big:12000 t_bundle:12000 t_pieces:12000 t_clock:12000 t_fallback:12000 t_many:12000
   t_far:10000 t_seal:11000
-  t_find:2000 t_pairs:6000 t_far_gpu:7200 t_rekey:4000
+  t_find:2000 t_pairs:6000 t_far_gpu:7200 t_rekey:4000 t_ring:5000
   far:7401 talk:7411 run:7441 share:7451 picture:7471 frames:7481 record:record"
 mkdir -p "$OUT"
 

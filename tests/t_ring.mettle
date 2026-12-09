@@ -1,0 +1,362 @@
+// ring: echo, a reader holding every buffer, peers that close, 12 sends of 64 KB in order, reads
+// moved to another actor and 100 short connections; then every descriptor, buffer and note is back.
+
+import "std/io";
+import "port/cpu";
+import "port/net";
+import "port/wire";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "alph/ring/ring";
+
+const ACCEPTED: Word = 1;
+const GOT: Word = 2;
+const SENT: Word = 3;
+const CONNS: Word = 8;
+const ROUNDS: Word = 200;
+const BUFS: Word = 8;
+const SIZE: Word = 16;
+const HOARD_BYTES: Word = 256;
+const SHORT: Word = 100;
+const STREAM: Word = 12;
+const PIECE: Word = 65536;
+
+struct Conn {
+  fd: int64;
+  // 0 echoes, 1 holds every buffer it can, 2 ends after its first message, 3 streams, 4 hands its
+  // reads to another actor after its first message
+  kind: Word;
+  held: Word[8];
+  held_count: Word;
+  bytes: Word;
+  out: uint8[512];
+}
+
+var g_cores: AlphCores;
+var g_core: AlphCore[1];
+var g_actors: AlphActor[96];
+var g_mail: AlphMsg[1024];
+var g_ring: AlphRing;
+var g_fds: AlphRingFd[256];
+var g_held: AlphRingHeld[64];
+var g_bufs: uint8[128];
+var g_slot_bytes: uint8[2048];
+var g_notes: AlphRingNote[16];
+var g_pattern: uint8[786432];
+var g_stream_back: uint8[786432];
+var g_sent: Word = 0;
+var g_sent_bad: Word = 0;
+var g_conns: Conn[128];
+var g_conn_count: Word = 0;
+var g_closed: int32 = 0;
+var g_ended: int32 = 0;
+var g_port: int64 = 0;
+var g_listen: int64 = -1;
+var g_failures: int32 = 0;
+var g_client_done: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn flush(c: Conn*, fd: int64) {
+  var put: Word = 0;
+  for i in 0..c->held_count {
+    var h: Word = c->held[i];
+    var n: Word = (Word)(h & 4294967295);
+    var from: uint8* = g_ring.bytes(h);
+    for j in 0..n {
+      c->out[put + j] = from[j];
+    }
+    put = put + n;
+    g_ring.give(h);
+  }
+  c->held_count = 0;
+  if (put > 0 && c->kind == 0) {
+    expect(g_ring.write(fd, &c->out[0], put) == ALPH_OK, "a copy is sent");
+  } else if (put > 0) {
+    g_ring.send(fd, &c->out[0], put, 0, 0);
+  }
+}
+
+fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
+  var c: Conn* = (Conn*)a->state;
+  if (m->tag == SENT) {
+    g_sent = g_sent + 1;
+    if (m->ref != PIECE || m->arg != (Word)c->fd) {
+      g_sent_bad = g_sent_bad + 1;
+    }
+    return 0;
+  }
+  if (m->tag != GOT) {
+    return 0;
+  }
+  if (c->kind == 3 && m->ref > 0) {
+    g_ring.give(m->ref);
+    var small: int32 = 4096;
+    syscall(ALPH_NR_SETSOCKOPT, c->fd, 1, 7, (int64)&small, 4);
+    for i in 0..STREAM {
+      var at: uint8* = &g_pattern[i * PIECE];
+      expect(g_ring.send(c->fd, at, PIECE, a->pid, SENT) == ALPH_OK, "a send takes a note");
+    }
+    return 0;
+  }
+  // the echo's notice comes after this actor ended, which closes nothing
+  if (c->kind == 4 && m->ref > 0) {
+    var n: Word = (Word)(m->ref & 4294967295);
+    var from: uint8* = g_ring.bytes(m->ref);
+    for j in 0..n {
+      c->out[j] = from[j];
+    }
+    g_ring.give(m->ref);
+    g_ring.send(c->fd, &c->out[0], n, a->pid, SENT);
+    var next: Conn* = &g_conns[g_conn_count];
+    g_conn_count = g_conn_count + 1;
+    next->fd = c->fd;
+    next->kind = 0;
+    next->held_count = 0;
+    next->bytes = 0;
+    var pid: Word = a->node->spawn(&conn, (rawptr)next);
+    expect(g_ring.recv(c->fd, pid, GOT) == ALPH_OK, "reads move to another actor");
+    return ALPH_END;
+  }
+  if (m->ref <= 0) {
+    flush(c, c->fd);
+    g_ring.close(c->fd);
+    atomic_inc_i32(&g_closed);
+    return ALPH_END;
+  }
+  c->held[c->held_count] = m->ref;
+  c->held_count = c->held_count + 1;
+  c->bytes = c->bytes + (Word)(m->ref & 4294967295);
+  if (c->kind == 2) {
+    flush(c, c->fd);
+    atomic_inc_i32(&g_ended);
+    return ALPH_END;
+  }
+  if (c->kind == 0 || c->held_count == BUFS || c->bytes == HOARD_BYTES) {
+    flush(c, c->fd);
+  }
+  return 0;
+}
+
+// the first connection holds buffers, the second ends early, the rest echo.
+fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag != ACCEPTED || m->arg < 0) {
+    expect(m->tag == ACCEPTED, "the acceptor hears only accepts");
+    return 0;
+  }
+  var c: Conn* = &g_conns[g_conn_count];
+  c->fd = m->arg;
+  c->kind = if (g_conn_count < 4) g_conn_count + 1 else 0;
+  c->held_count = 0;
+  c->bytes = 0;
+  g_conn_count = g_conn_count + 1;
+  var pid: Word = a->node->spawn(&conn, (rawptr)c);
+  expect(m->ref == (Word)g_listen, "an accept names its listener");
+  expect(g_ring.recv(c->fd, pid, GOT) == ALPH_OK, "a connection is read");
+  return 0;
+}
+
+// descriptors this program has open.
+fn open_fds() -> Word {
+  var n: Word = 0;
+  for fd in 0..1024 {
+    if (syscall(ALPH_NR_FCNTL, (int64)fd, 1, 0) >= 0) {
+      n = n + 1;
+    }
+  }
+  return n;
+}
+
+fn write_all(fd: int64, bytes: uint8*, count: int64) -> bool {
+  var done: int64 = 0;
+  while (done < count) {
+    var put: int64 = alph_write(fd, bytes + done, count - done);
+    if (put == ALPH_LATER) {
+      syscall(ALPH_NR_SCHED_YIELD);
+      continue;
+    }
+    if (put <= 0) {
+      return false;
+    }
+    done = done + put;
+  }
+  return true;
+}
+
+// reads count bytes, or fewer when the peer closes. -1 when nothing more came for about 5 s.
+fn read_all(fd: int64, bytes: uint8*, count: int64) -> int64 {
+  var done: int64 = 0;
+  var tries: Word = 0;
+  while (done < count && tries < 5000000) {
+    var got: int64 = alph_read(fd, bytes + done, count - done);
+    if (got == ALPH_LATER) {
+      tries = tries + 1;
+      syscall(ALPH_NR_SCHED_YIELD);
+      continue;
+    }
+    if (got <= 0) {
+      return done;
+    }
+    done = done + got;
+  }
+  if (done < count) {
+    return -1;
+  }
+  return done;
+}
+
+fn clients(arg: cstring) -> uint32 {
+  var out: int64[2];
+  var back: int64[2];
+  var hoard: uint8[256];
+  var hoard_back: uint8[256];
+  var one: uint8[16];
+  var fds: int64[8];
+
+  // 256 bytes at once fill all 8 buffers of 16 bytes, so the kernel runs out while it holds them
+  var hoarder: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  for i in 0..256 {
+    hoard[i] = (uint8)i;
+  }
+  write_all(hoarder, &hoard[0], 256);
+  expect(read_all(hoarder, &hoard_back[0], 256) == 256, "a reader that held every buffer answers");
+  var same: bool = true;
+  for i in 0..256 {
+    same = same && hoard_back[i] == hoard[i];
+  }
+  expect(same, "with the bytes in order");
+
+  var early: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  write_all(early, &one[0], 16);
+  expect(read_all(early, &one[0], 16) == 16, "an actor that ends answers first");
+  Sleep(5);
+  write_all(early, &one[0], 16);
+  expect(read_all(early, &one[0], 16) == 0, "then its connection closes");
+  alph_close(early);
+
+  var stream: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  write_all(stream, &one[0], 16);
+  Sleep(20);
+  var got: int64 = read_all(stream, &g_stream_back[0], (int64)(STREAM * PIECE));
+  expect(got == (int64)(STREAM * PIECE), "every queued send came ({got} bytes)");
+  var order: bool = true;
+  for i in 0..STREAM * PIECE {
+    order = order && g_stream_back[i] == g_pattern[i];
+  }
+  expect(order, "the sends came in the order they were asked for");
+  alph_close(stream);
+
+  var moved: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  var echoed: Word = 0;
+  for i in 0..3 {
+    out[0] = (int64)(100 + i);
+    out[1] = 7;
+    write_all(moved, (uint8*)&out[0], 16);
+    if (read_all(moved, (uint8*)&back[0], 16) == 16 && back[0] == (int64)(100 + i)) {
+      echoed = echoed + 1;
+    }
+  }
+  expect(echoed == 3, "reads that moved to another actor lose nothing ({echoed} of 3)");
+  alph_close(moved);
+
+  for k in 0..CONNS {
+    fds[k] = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  }
+  var wrong: Word = 0;
+  for round in 0..ROUNDS {
+    for k in 0..CONNS {
+      out[0] = (int64)k;
+      out[1] = (int64)round;
+      write_all(fds[k], (uint8*)&out[0], 16);
+    }
+    for k in 0..CONNS {
+      if (read_all(fds[k], (uint8*)&back[0], 16) != 16 || back[0] != (int64)k ||
+          back[1] != (int64)round) {
+        wrong = wrong + 1;
+      }
+    }
+  }
+  expect(wrong == 0, "every round of every connection came back ({wrong} wrong)");
+  alph_close(hoarder);
+  for k in 0..CONNS {
+    alph_close(fds[k]);
+  }
+  var answered: Word = 0;
+  for k in 0..SHORT {
+    var fd: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+    write_all(fd, &one[0], 16);
+    if (k % 2 == 0 && read_all(fd, &one[0], 16) == 16) {
+      answered = answered + 1;
+    }
+    alph_close(fd);
+  }
+  expect(answered == SHORT / 2, "every short connection that waited was answered ({answered})");
+  // the last closes stop sends still in flight, whose notes come back after
+  var waited: Word = 0;
+  var closed: volatile int32* = (volatile int32*)&g_closed;
+  var left: volatile Word* = (volatile Word*)&g_ring.notes_left;
+  while ((*closed < (int32)(CONNS + 3 + SHORT) || *left != 16) && waited < 5000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  g_client_done = 1;
+  g_cores.stop();
+  return 0;
+}
+
+fn main() -> int32 {
+  g_port = 5000 + syscall(ALPH_NR_GETPID) % 1000;
+  g_cores.init(&g_core[0], 1, &g_actors[0], 64, &g_mail[0], 16);
+  var ok: Word = g_ring.init(
+    &g_core[0].node,
+    64,
+    &g_fds[0],
+    256,
+    &g_held[0],
+    64,
+    &g_bufs[0],
+    BUFS,
+    SIZE
+  );
+  if (ok == ALPH_GONE) {
+    println("SKIP no io_uring");
+    println("PASS ring");
+    return 0;
+  }
+  var before: Word = open_fds();
+  g_ring.outs(&g_notes[0], 16, &g_slot_bytes[0], 128);
+  for i in 0..STREAM * PIECE {
+    g_pattern[i] = (uint8)(i % 251);
+  }
+  g_listen = alph_tcp_listen_on(0, g_port, 64);
+  expect(g_listen >= 0, "the server listens");
+  var pid: Word = g_cores.spawn_on(0, &acceptor, (rawptr)0);
+  expect(g_ring.accept(g_listen, pid, ACCEPTED) == ALPH_OK, "the listener is asked for");
+  expect(g_ring.accept(-1, pid, ACCEPTED) == ALPH_GONE, "a descriptor past the table is refused");
+  var far: Word = pid + ((Word)1 << ALPH_PLACE_SHIFT);
+  expect(g_ring.recv(g_listen, far, GOT) == ALPH_GONE, "an actor of another node is refused");
+  alph_thread(&clients, (cstring)0);
+  g_cores.run();
+  expect(g_client_done == 1, "the clients finished");
+  expect(g_conn_count == CONNS + 5 + SHORT, "every connection was accepted ({g_conn_count})");
+  expect(g_closed == (int32)(CONNS + 3 + SHORT), "every close was heard ({g_closed})");
+  expect(g_sent == STREAM, "every send told its sender ({g_sent})");
+  expect(g_sent_bad == 0, "each with its descriptor and its count ({g_sent_bad} bad)");
+  expect(g_ended == 1, "the early actor ended");
+  expect(g_ring.lent == 0, "every buffer came back ({g_ring.lent} out)");
+  expect(g_ring.notes_left == 16, "every note came back ({g_ring.notes_left} free)");
+  g_ring.stop();
+  // the ring and its rouser are closed, and the listener is open
+  expect(open_fds() == before - 1, "no descriptor is left open ({open_fds() - before + 1} more)");
+  if (g_failures == 0) {
+    println("PASS ring");
+    return 0;
+  }
+  return 1;
+}
