@@ -85,7 +85,7 @@ const EFD_NONBLOCK: int64 = 2048;
 const EFD_CLOEXEC: int64 = 524288;
 // messages taken before an ack goes at once: half the window, so the sender goes on with the
 // other half while it travels. fewer are acked when no datagram waits to be read.
-const ACK_EVERY: Word = 32;
+const ACK_EVERY: Word = (Word)(WINDOW / 2);
 // an ack waits this long at most for an answer to carry it: less than the least wait to resend.
 const ACK_DELAY_NS: Word = 1000000;
 // messages held here for actors whose mailbox was full: more than one read brings, eight full
