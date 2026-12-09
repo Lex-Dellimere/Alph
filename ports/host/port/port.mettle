@@ -55,6 +55,7 @@ export struct AlphGate {
   state: int16;
   owed: int16;  // a wake to make once the lock is free
   wakes: int32;
+  seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
   collect: fn(rawptr) -> void;
   // whether mail the gate does not see is waiting, such as in lanes. sleeping is true right before
   // a sleep.
@@ -80,7 +81,6 @@ export struct AlphGate {
   borrow: fn(rawptr, bool) -> bool;
   offer_to: fn(rawptr) -> void;
   lender: rawptr;
-  seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
 }
 
 export fn AlphGate_init__ptr(g: AlphGate*) {
@@ -216,8 +216,8 @@ fn alph_unlock(g: AlphGate*) {
   alph_sys_release(&g->lock, 0);
 }
 
-// waits reading the lock, so the holder keeps its line. it yields when alph's threads outnumber the
-// cpus: the holder may have lost its cpu to one.
+// waits reading the lock, so the holder keeps its line, and yields every SPINS reads: fewer waiters
+// swap at once when it comes free, and a holder that lost its cpu gets it back.
 fn alph_gate_wait(g: AlphGate*) {
   var tries: int32 = 0;
   var lock: volatile int32* = (volatile int32*)&g->lock;
@@ -226,9 +226,7 @@ fn alph_gate_wait(g: AlphGate*) {
       tries = tries + 1;
       if (tries == SPINS) {
         tries = 0;
-        if (alph_gate_crowded(-1)) {
-          syscall(ALPH_NR_SCHED_YIELD);
-        }
+        syscall(ALPH_NR_SCHED_YIELD);
       }
     }
   }
