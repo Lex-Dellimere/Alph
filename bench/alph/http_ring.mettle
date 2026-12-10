@@ -19,7 +19,6 @@ const HELD: Word = 1024;
 const OUT: Word = 2048;
 const ACCEPTED: Word = 1;
 const GOT: Word = 2;
-const START: Word = 3;
 
 // a connection's state sits at its actor's slot, which the node gives back when the actor ends
 struct Conn {
@@ -73,15 +72,6 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   var core: Word = a->node->place;
   var c: Conn* = &g_conns[core * SLOTS + (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1))];
   var r: AlphRing* = &g_rings[core];
-  if (m->tag == START) {
-    c->fd = m->arg;
-    c->matched = 0;
-    if (r->recv(c->fd, a->pid, GOT) != ALPH_OK) {
-      alph_close(c->fd);
-      return ALPH_END;
-    }
-    return 0;
-  }
   if (m->ref <= 0) {
     r->close(c->fd);
     return ALPH_END;
@@ -108,19 +98,26 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// the new actor's reads are asked for here, so its first message is its first read. recv refuses
+// only a descriptor past FDS or an actor of another node.
 fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
   var fd: int64 = m->arg;
   if (fd < 0) {
     return 0;
   }
-  if (fd >= FDS) {
+  var core: Word = a->node->place;
+  var pid: Word = 0;
+  if (fd < FDS) {
+    pid = g_cores.spawn_on(core, &conn, (rawptr)0);
+  }
+  if (pid == 0) {
     alph_close(fd);
     return 0;
   }
-  var pid: Word = g_cores.spawn_on(a->node->place, &conn, (rawptr)0);
-  if (pid == 0 || a->send(pid, START, (Word)fd) != ALPH_OK) {
-    alph_close(fd);
-  }
+  var c: Conn* = &g_conns[core * SLOTS + (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1))];
+  c->fd = fd;
+  c->matched = 0;
+  g_rings[core].recv(fd, pid, GOT);
   return 0;
 }
 
