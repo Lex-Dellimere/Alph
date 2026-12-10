@@ -28,6 +28,7 @@ export const ALPH_NR_LISTEN: int64 = 50;
 export const ALPH_NR_SOCKETPAIR: int64 = 53;
 export const ALPH_NR_SETSOCKOPT: int64 = 54;
 export const ALPH_NR_GETSOCKOPT: int64 = 55;
+export const ALPH_NR_SHUTDOWN: int64 = 48;
 export const ALPH_NR_EXECVE: int64 = 59;
 export const ALPH_NR_KILL: int64 = 62;
 export const ALPH_NR_FCNTL: int64 = 72;

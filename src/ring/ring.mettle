@@ -821,15 +821,20 @@ export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8*, count: Wor
 // stops fd's requests, the send in flight included, and closes it. sends still waiting are dropped
 // and their senders hear ECANCELED (-125).
 export fn AlphRing_close__ptr(r: AlphRing*, fd: int64) {
+  var busy: bool = true;
   if (fd >= 0 && (Word)fd < r->room) {
+    busy = r->fds[(Word)fd].asked != 0 || r->fds[(Word)fd].out_first >= 0;
     alph_ring_forget(r, (Word)fd);
   }
-  var s: AlphSqe* = alph_ring_sqe(r);
-  s->opcode = OP_ASYNC_CANCEL;
-  s->fd = (int32)fd;
-  s->op_flags = CANCEL_FD | CANCEL_ALL;
-  s->flags = SQE_IO_HARDLINK;
-  s->user_data = alph_ring_data(QUIET, 0, (Word)fd);
+  // with no read, accept or send of it in the kernel there is nothing to cancel
+  if (busy) {
+    var s: AlphSqe* = alph_ring_sqe(r);
+    s->opcode = OP_ASYNC_CANCEL;
+    s->fd = (int32)fd;
+    s->op_flags = CANCEL_FD | CANCEL_ALL;
+    s->flags = SQE_IO_HARDLINK;
+    s->user_data = alph_ring_data(QUIET, 0, (Word)fd);
+  }
   var c: AlphSqe* = alph_ring_sqe(r);
   c->opcode = OP_CLOSE;
   c->fd = (int32)fd;
