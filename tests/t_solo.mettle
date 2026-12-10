@@ -28,7 +28,7 @@ fn brief(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 // passes the token on round the ring; the first member spawns an actor each lap that ends at once
-fn member(a: AlphActor*, m: AlphMsg*) -> Word {
+// passes the token round the ring. the first member also spawns an actor each lap that ends at once
   var i: Word = (Word)(int64)a->state;
   g_hops = m->arg;
   if (m->arg == MEMBERS * LAPS) {

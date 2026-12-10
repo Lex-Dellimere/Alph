@@ -8,14 +8,16 @@ export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
 // 24 bits of generation, then 15 of place
 export const ALPH_PLACE_SHIFT: Word = 48;
-// messages a node runs between gathers while it is busy
-export const ALPH_GATHER: Word = 16;
+// messages a node runs between gathers while it is busy. with ports/solo no other thread leaves
+// mail to gather.
+export const ALPH_GATHER: Word = (Word)(16 - 16 * ALPH_SOLO);
 // messages of one actor a node takes at once and runs in one turn
 export const ALPH_DRAIN: Word = 8;
 // a node can be watched: see AlphNode on_run
 export const ALPH_ON_RUN: Word = 1;
-// an idle core may run another core's free actors: see AlphCores spawn_free
-export const ALPH_LEND: Word = 1;
+// an idle core may run another core's free actors: see AlphCores spawn_free. ports/solo has no
+// other core.
+export const ALPH_LEND: Word = (Word)(1 - ALPH_SOLO);
 // an actor can be ended from outside its handlers: see AlphNode_end
 export const ALPH_ENDS: Word = 1;
 // a sender can wait for room in a full mailbox: see AlphActor_room
@@ -259,7 +261,7 @@ fn alph_unlock(g: AlphGate*) {
 
 // the spin loop is in its own function, so taking a free lock saves only the register it uses.
 @inline export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
-  if (ALPH_SOLO) {
+  if (ALPH_SOLO != 0) {
     return 0;
   }
   if (mettle_atomic_exchange_i32(&alph_hot(g)->lock, 1) != 0) {
@@ -269,7 +271,7 @@ fn alph_unlock(g: AlphGate*) {
 }
 
 @inline export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
-  if (ALPH_SOLO) {
+  if (ALPH_SOLO != 0) {
     return;
   }
   var h: AlphHot* = alph_hot(g);
@@ -475,6 +477,9 @@ export fn AlphGate_rise__ptr(g: AlphGate*) {
 
 // called inside the gate.
 export fn AlphGate_wake__ptr(g: AlphGate*) {
+  if (ALPH_SOLO != 0) {
+    return;
+  }
   var h: AlphHot* = alph_hot(g);
   if (h->state != AWAKE) {
     if (h->state == ASLEEP) {
@@ -495,6 +500,9 @@ export fn AlphGate_wake__ptr(g: AlphGate*) {
   arg: Word,
   ref: Word
 ) -> bool {
+  if (ALPH_SOLO != 0) {
+    return false;
+  }
   var h: AlphHot* = alph_hot(g);
   if (h->state != LOOKING || h->hand[0] != 0) {
     return false;
@@ -516,6 +524,9 @@ export fn AlphGate_wake__ptr(g: AlphGate*) {
 
 // the pid of the message in the hand, 0 when it is empty. called inside the gate.
 @inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word {
+  if (ALPH_SOLO != 0) {
+    return 0;
+  }
   return alph_hot(g)->hand[0];
 }
 

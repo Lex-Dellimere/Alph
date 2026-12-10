@@ -4,7 +4,7 @@
 import "std/rule";
 import "std/mem";
 
-export const ALPH_SOLO: bool = true;
+export const ALPH_SOLO: int64 = 1;
 
 fn alph_solo_starts(f: Function) -> bool {
   return f.is_extern && f.name == "CreateThread";
