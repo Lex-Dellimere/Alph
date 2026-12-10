@@ -235,6 +235,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var out: int32 = run_boss(here);
+  g_helper_machine.cores.stop();
   thread_join_infinite(helper);
   thread_close(helper);
   g_helper_machine.link.stop();
