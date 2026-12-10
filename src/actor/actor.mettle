@@ -986,7 +986,8 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   return alph_turn_rest(n, n->running, n->take, n->done, ALPH_CRASHED);
 }
 
-@noinline fn alph_loop(n: AlphNode*, wait: Word, back: bool) {
+// runs the node's turns inside its gate: entered is what the gate's enter returned.
+@noinline fn alph_loop(n: AlphNode*, wait: Word, entered: int32) {
   var offer: bool = false;
   // read again after each sleep: cores that start lending wake every core
   var lends: bool = ALPH_LEND != 0 && n->gate.lends();
@@ -994,12 +995,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   // what ran stands at idle_mark right after the idle actors are told, so they are told again
   // only once other work has run
   var idle_mark: Word = -1;
-  var was: int32 = 0;
-  if (back) {
-    was = alph_turn_back(n);
-  } else {
-    was = n->gate.enter();
-  }
+  var was: int32 = entered;
   while (n->stopped == 0) {
     if (n->gate.handed() != 0) {
       alph_hand_file(n);
@@ -1108,7 +1104,13 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
   // a crash in a handler comes back to this save with the registers it held then, so the loop
   // starts again from the turn the node holds
   var back: int64 = n->guard.save();
-  alph_loop(n, wait, back != 0);
+  var was: int32 = 0;
+  if (back != 0) {
+    was = alph_turn_back(n);
+  } else {
+    was = n->gate.enter();
+  }
+  alph_loop(n, wait, was);
   n->guard.close();
   return n->ran;
 }
