@@ -1105,6 +1105,42 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   return was;
 }
 
+// tells the layers and on_end's hook that a's handler returned end. 0 when the hook keeps the
+// actor, else end.
+@inline fn alph_turn_ended(n: AlphNode*, a: AlphActor*, end: Word) -> Word {
+  alph_cleared(n, a, end);
+  if (n->ended != 0 && n->ended(n, a, end) != 0) {
+    return 0;
+  }
+  return end;
+}
+
+// after a's turn, which ended with end: frees its slot, or puts it back in the queue when it has
+// mail or an end due. enters the gate and returns inside it.
+@inline fn alph_turn_tail(n: AlphNode*, a: AlphActor*, end: Word) -> int32 {
+  var gone: Word = a->pid;
+  var was: int32 = n->gate.enter();
+  if (ALPH_DIRECT != 0) {
+    n->take = 0;
+  }
+  if (end != 0) {
+    a->alive = 0;
+    a->pid = alph_next_pid(a->pid);
+    alph_release(n, a);
+    n->live = n->live - 1;
+  } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
+    alph_enqueue(n, a);
+  } else {
+    a->queued = 0;
+  }
+  if (ALPH_ROOMS != 0 && end != 0 && n->waiting != 0) {
+    n->gate.leave(was);
+    alph_rooms_wake(n, gone);
+    was = n->gate.enter();
+  }
+  return was;
+}
+
 // runs the messages of a's turn after the one at done, which ended with end, then puts a back in
 // the queue or ends it. returns inside the gate. a turn starts from done -1 and end 0.
 @inline fn alph_turn_rest(n: AlphNode*, a: AlphActor*, take: Word, done: Word, end: Word) -> int32 {
@@ -1132,27 +1168,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
     n->guard.disarm();
   }
   n->ran = n->ran + done;
-  var gone: Word = a->pid;
-  var was: int32 = n->gate.enter();
-  if (ALPH_DIRECT != 0) {
-    n->take = 0;
-  }
-  if (end != 0) {
-    a->alive = 0;
-    a->pid = alph_next_pid(a->pid);
-    alph_release(n, a);
-    n->live = n->live - 1;
-  } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
-    alph_enqueue(n, a);
-  } else {
-    a->queued = 0;
-  }
-  if (ALPH_ROOMS != 0 && end != 0 && n->waiting != 0) {
-    n->gate.leave(was);
-    alph_rooms_wake(n, gone);
-    was = n->gate.enter();
-  }
-  return was;
+  return alph_turn_tail(n, a, end);
 }
 
 // the rest of a's turn on the letters a lane holds for it, from the one after done, which ended
@@ -1182,27 +1198,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   n->ran = n->ran + done;
   t->runs = 0;
   t->ran(n, t->lane, done);
-  var gone: Word = a->pid;
-  var was: int32 = n->gate.enter();
-  if (ALPH_DIRECT != 0) {
-    n->take = 0;
-  }
-  if (end != 0) {
-    a->alive = 0;
-    a->pid = alph_next_pid(a->pid);
-    alph_release(n, a);
-    n->live = n->live - 1;
-  } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
-    alph_enqueue(n, a);
-  } else {
-    a->queued = 0;
-  }
-  if (ALPH_ROOMS != 0 && end != 0 && n->waiting != 0) {
-    n->gate.leave(was);
-    alph_rooms_wake(n, gone);
-    was = n->gate.enter();
-  }
-  return was;
+  return alph_turn_tail(n, a, end);
 }
 
 // starts a's turn on the letters in a lane. called inside the gate, which it leaves and enters
@@ -1417,17 +1413,10 @@ export const ALPH_DIRECT_RUN: Word = 64;
       var end: Word = a->handle(a, &n->batch[0]);
       n->guard.disarm();
       if (end != 0) {
-        was = alph_turn_back_with(n, end);
-        continue;
+        end = alph_turn_ended(n, a, end);
       }
       n->ran = n->ran + 1;
-      was = n->gate.enter();
-      n->take = 0;
-      if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
-        alph_enqueue(n, a);
-      } else {
-        a->queued = 0;
-      }
+      was = alph_turn_tail(n, a, end);
       continue;
     }
     // up to ALPH_DRAIN of its messages are taken at once and run in one turn
