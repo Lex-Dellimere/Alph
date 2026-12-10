@@ -1837,7 +1837,6 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* {
       p->count = places;
     }
   }
-  alph_link_tell(l, p);
   var roomy: bool = false;
   var was: int32 = p->gate.enter();
   if ((k->kind == BEAT || k->kind == WAIT || k->kind == MISSED) && (int32)(p->sent - k->ack) >= 0) {
@@ -1925,6 +1924,8 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* {
     p->again_ns = SOON_NS;
   }
   p->gate.leave(was);
+  // after the room it says: a watcher told the peer is up may send to it at once
+  alph_link_tell(l, p);
   if (l->starved != 0) {
     alph_link_roomy(l);
   }
