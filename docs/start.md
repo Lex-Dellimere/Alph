@@ -203,7 +203,7 @@ g_cores.send(g_cores.spawn(&boss, (rawptr)&b), GO, 0);
 g_cores.run();
 ```
 
-- `run()` runs the first core on this thread and the rest on threads of their own, until `stop()`. a thread keeps its stack from one `run` to the next: `alph_thread_stack(bytes)` from `port/cpu`, called before the first, sets it, 1 MB when not called.
+- `run()` runs the first core on this thread and the rest on threads of their own, until `stop()`. a thread keeps its stack from one `run` to the next: `alph_thread_stack(bytes)` from `port/cpu`, called before the first, sets it, 1 MB when not called. `alph_cpu_release()` ends the kept threads once a program is done with alph; a later `run` starts new ones.
 - `spawn_free(handler, state)` and `spawn_free_on(core, handler, state)` make an actor that an idle core may run while it waits behind others on its own core. its pid and mail stay where it was spawned, and it runs on one core at a time. a free actor must not keep state that belongs to a thread, such as a GPU context or a poll of its own. see [tests/t_lend.mettle](../tests/t_lend.mettle).
 - when cores send each other a lot, `g_cores.lanes(&g_lanes[0], &g_letters[0], 256)` (Linux only, from `alph/cores/lanes`, after `init` and before `run`) gives each pair of cores a ring with no lock.
 - with lanes a send to another core returns `ALPH_OK` once the message is in the lane and `ALPH_FULL` when the lane is full, never `ALPH_GONE`. a message for a gone actor is dropped on arrival.

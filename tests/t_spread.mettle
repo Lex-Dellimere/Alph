@@ -1,8 +1,9 @@
 // spreads: every index done once, runners numbered from 0, one end message, two spreads at once,
-// slow work in one runner's part taken over by the others, and threads with a stack of 8 MB.
+// slow work taken over by the others, threads with a stack of 8 MB, and kept threads released.
 
 import "std/io";
 import "port/cpu";
+import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/cores/spread";
@@ -143,6 +144,36 @@ fn climb(n: Word) -> Word {
   return climb(n - 1) + (Word)frame[0] + (Word)frame[4095] - 1;
 }
 
+// the Threads line of /proc/self/status.
+fn threads() -> Word {
+  var text: uint8[4096];
+  var fd: int64 = alph_sys_open("/proc/self/status", 0, 0);
+  var got: int64 = syscall(ALPH_NR_READ, fd, (int64)&text[0], 4095);
+  syscall(ALPH_NR_CLOSE, fd);
+  var key: cstring = "Threads:";
+  var i: int64 = 0;
+  while (i + 8 < got) {
+    var at: Word = 0;
+    while (at < 8 && text[i + (int64)at] == (uint8)key[at]) {
+      at = at + 1;
+    }
+    if (at == 8) {
+      var n: Word = 0;
+      var j: int64 = i + 8;
+      while (j < got && (text[j] == 9 || text[j] == 32)) {
+        j = j + 1;
+      }
+      while (j < got && text[j] >= 48 && text[j] <= 57) {
+        n = n * 10 + (Word)text[j] - 48;
+        j = j + 1;
+      }
+      return n;
+    }
+    i = i + 1;
+  }
+  return -1;
+}
+
 fn climber(arg: cstring) -> uint32 {
   g_climbed = climb(DEEP);
   return 0;
@@ -183,6 +214,18 @@ fn main() -> int32 {
   expect(g_started_b == CORES, "a spread starts from inside an actor");
   expect(g_dones == 2, "two spreads at once both end");
   expect(each_once(&g_a, N) && each_once(&g_b, N), "and each does every index once");
+
+  // the three core threads and the climber's wait for work: released, they end
+  var before: Word = threads();
+  var ended: int32 = alph_cpu_release();
+  var waited: Word = 0;
+  while (threads() != before - (Word)ended && waited < 1000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
+  expect(ended == (int32)CORES && threads() == before - (Word)ended,
+         "released, the kept threads end ({ended} ended)");
+  one(watch, N, 7, "a run after the release starts threads again");
   if (g_failures != 0) {
     println("{g_failures} failed");
     return 1;

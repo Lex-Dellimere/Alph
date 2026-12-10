@@ -29,6 +29,7 @@ struct AlphKept {
   done: int32;
   busy: int32;   // started and not yet joined
   used: int32;
+  ending: int32;  // the next go ends the thread
 }
 
 // the signals a program takes as messages through port/signal: alph's own threads leave them to
@@ -53,11 +54,22 @@ fn alph_cpu_kept(arg: cstring) -> uint32 {
     while (mettle_atomic_compare_exchange_i32(&k->go, 0, 1) != 1) {
       syscall(ALPH_NR_FUTEX, (int64)&k->go, FUTEX_WAIT, 0, 0);
     }
+    if (k->ending != 0) {
+      alph_sys_publish(&k->done, 1);
+      syscall(ALPH_NR_FUTEX, (int64)&k->done, FUTEX_WAKE, 1);
+      return 0;
+    }
     k->run(k->arg);
     alph_sys_publish(&k->done, 1);
     syscall(ALPH_NR_FUTEX, (int64)&k->done, FUTEX_WAKE, 1);
   }
   return 0;
+}
+
+fn alph_cpu_wait(k: AlphKept*) {
+  while (mettle_atomic_compare_exchange_i32(&k->done, 0, 0) == 0) {
+    syscall(ALPH_NR_FUTEX, (int64)&k->done, FUTEX_WAIT, 0, 0);
+  }
 }
 
 // a thread for alph's own work, with QUIET blocked. returns its handle.
@@ -113,6 +125,29 @@ export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring)
   return (int64)(0 - mine - 2);
 }
 
+// ends the kept threads that wait for work, so a host program done with alph holds none of them.
+// a thread a run still holds is left. returns how many ended.
+export fn alph_cpu_release() -> int32 {
+  var ended: int32 = 0;
+  while (mettle_atomic_exchange_i32(&g_kept_lock, 1) != 0) {
+  }
+  for i in 0..KEPT {
+    var k: AlphKept* = &g_kept[i];
+    if (k->used != 0 && k->busy == 0) {
+      k->ending = 1;
+      alph_sys_publish(&k->done, 0);
+      alph_sys_publish(&k->go, 1);
+      syscall(ALPH_NR_FUTEX, (int64)&k->go, FUTEX_WAKE, 1);
+      alph_cpu_wait(k);
+      k->ending = 0;
+      k->used = 0;
+      ended = ended + 1;
+    }
+  }
+  alph_sys_publish(&g_kept_lock, 0);
+  return ended;
+}
+
 // waits until what a thread was started on has returned.
 export fn alph_cpu_join(handle: int64) {
   if (handle > -2) {
@@ -121,9 +156,7 @@ export fn alph_cpu_join(handle: int64) {
     return;
   }
   var k: AlphKept* = &g_kept[(int32)(0 - handle - 2)];
-  while (mettle_atomic_compare_exchange_i32(&k->done, 0, 0) == 0) {
-    syscall(ALPH_NR_FUTEX, (int64)&k->done, FUTEX_WAIT, 0, 0);
-  }
+  alph_cpu_wait(k);
   alph_sys_publish(&k->busy, 0);
 }
 
