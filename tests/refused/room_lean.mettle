@@ -1,0 +1,21 @@
+// refused: > a pointer to sender > AlphActor_room__ptr
+// a lean build whose program waits for room in a mailbox stops the build.
+
+import "alph/actor/actor";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[8];
+
+fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (a->send(m->arg, 1, 0) == ALPH_FULL) {
+    a->room(m->arg);
+  }
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 4, &g_mail[0], 2);
+  g_node.send(g_node.spawn(&sender, 0), 1, g_node.spawn(&sender, 0));
+  return 0;
+}

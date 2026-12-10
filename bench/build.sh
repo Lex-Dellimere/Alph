@@ -24,13 +24,17 @@ for f in alph/*.mettle; do
     bad=1
   fi
 done
-# one-core programs that start no thread, built again with ports/solo, whose gates take no lock
+# one-core programs that start no thread, built again with ports/solo, whose gates take no lock,
+# and with ports/lean too, which drops watching, ending from outside and waiting for room
 for n in pingpong_same ring spawn; do
-  if ! nice -n 10 "$mettle" --build -s --release "alph/$n.mettle" -I "$root/ports/solo" \
-      -I "$root/ports/host" -I . -o "$out/alph_${n}_solo" > "$out/alph_${n}_solo.log" 2>&1; then
-    echo "alph $n solo: $(grep -m3 -E 'error|warning' "$out/alph_${n}_solo.log")"
-    bad=1
-  fi
+  for layers in solo solo_lean; do
+    if ! nice -n 10 "$mettle" --build -s --release "alph/$n.mettle" -I "$root/ports/solo" \
+        $([ "$layers" = solo_lean ] && echo "-I $root/ports/lean") -I "$root/ports/host" -I . \
+        -o "$out/alph_${n}_$layers" > "$out/alph_${n}_$layers.log" 2>&1; then
+      echo "alph $n $layers: $(grep -m3 -E 'error|warning' "$out/alph_${n}_$layers.log")"
+      bad=1
+    fi
+  done
 done
 if command -v gcc > /dev/null; then
   for f in c/*.c; do

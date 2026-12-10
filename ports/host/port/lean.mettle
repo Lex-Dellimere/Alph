@@ -1,0 +1,4 @@
+// whether every turn skips the checks for watching, ending from outside and waiting for room:
+// ports/lean, put before ports/host, says so for a program that does none of them.
+
+export const ALPH_LEAN: int64 = 0;

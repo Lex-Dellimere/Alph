@@ -1,4 +1,5 @@
-// built with ports/solo: no gate takes a lock, so a node runs through a gate whose lock is held.
+// built with ports/solo and ports/lean: no gate takes a lock, so a node runs through a gate whose
+// lock is held.
 
 import "std/io";
 import "alph/actor/actor";
@@ -27,8 +28,8 @@ fn brief(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
-// passes the token on round the ring; the first member spawns an actor each lap that ends at once
 // passes the token round the ring. the first member also spawns an actor each lap that ends at once
+fn member(a: AlphActor*, m: AlphMsg*) -> Word {
   var i: Word = (Word)(int64)a->state;
   g_hops = m->arg;
   if (m->arg == MEMBERS * LAPS) {

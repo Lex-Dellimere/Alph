@@ -1,0 +1,18 @@
+// refused: ports/lean drops what this calls: main > AlphNode_end__ptr
+// a lean build whose program ends an actor from outside stops the build.
+
+import "alph/actor/actor";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[8];
+
+fn h(a: AlphActor*, m: AlphMsg*) -> Word {
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 4, &g_mail[0], 2);
+  g_node.end(g_node.spawn(&h, 0), 0);
+  return 0;
+}

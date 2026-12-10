@@ -3,6 +3,7 @@
 import "port/sys";
 import "port/clock";
 import "port/solo";
+import "port/lean";
 
 export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
@@ -13,15 +14,15 @@ export const ALPH_PLACE_SHIFT: Word = 48;
 export const ALPH_GATHER: Word = (Word)(16 - 16 * ALPH_SOLO);
 // messages of one actor a node takes at once and runs in one turn
 export const ALPH_DRAIN: Word = 8;
-// a node can be watched: see AlphNode on_run
-export const ALPH_ON_RUN: Word = 1;
+// a node can be watched: see AlphNode on_run. ports/lean drops it.
+export const ALPH_ON_RUN: Word = (Word)(1 - ALPH_LEAN);
 // an idle core may run another core's free actors: see AlphCores spawn_free. ports/solo has no
 // other core.
 export const ALPH_LEND: Word = (Word)(1 - ALPH_SOLO);
-// an actor can be ended from outside its handlers: see AlphNode_end
-export const ALPH_ENDS: Word = 1;
-// a sender can wait for room in a full mailbox: see AlphActor_room
-export const ALPH_ROOMS: Word = 1;
+// an actor can be ended from outside its handlers: see AlphNode_end. ports/lean drops it.
+export const ALPH_ENDS: Word = (Word)(1 - ALPH_LEAN);
+// a sender can wait for room in a full mailbox: see AlphActor_room. ports/lean drops it.
+export const ALPH_ROOMS: Word = (Word)(1 - ALPH_LEAN);
 
 const FUTEX_WAIT: int64 = 128;  // FUTEX_WAIT with FUTEX_PRIVATE_FLAG
 const FUTEX_WAKE: int64 = 129;
