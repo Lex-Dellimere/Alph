@@ -40,9 +40,27 @@ export fn bench_cpu_ns() -> int64 {
   return (u[0] + u[2]) * 1000000000 + (u[1] + u[3]) * 1000;
 }
 
-// the largest resident set this process has had, in KB.
-export fn bench_peak_kb() -> int64 {
-  var u: int64[18];
-  syscall(98, 0, (int64)&u[0]);
-  return u[4];
+// the resident set this process holds, in KB, from its page tables. getrusage's peak starts at
+// the peak of the program that ran exec, so the growth of that peak leaves out part of a run.
+export fn bench_held_kb() -> int64 {
+  var text: uint8[256];
+  var fd: int64 = syscall(2, (int64)"/proc/self/smaps_rollup\0".chars, 0, 0);
+  if (fd < 0) {
+    return 0;
+  }
+  var n: int64 = syscall(0, fd, (int64)&text[0], 256);
+  syscall(3, fd);
+  var i: int64 = 0;
+  while (i < n && text[i] != '\n') {
+    i = i + 1;
+  }
+  while (i < n && (text[i] < '0' || text[i] > '9')) {
+    i = i + 1;
+  }
+  var kb: int64 = 0;
+  while (i < n && text[i] >= '0' && text[i] <= '9') {
+    kb = kb * 10 + (int64)(text[i] - '0');
+    i = i + 1;
+  }
+  return kb;
 }

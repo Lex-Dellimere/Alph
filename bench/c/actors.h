@@ -1,6 +1,7 @@
 // one core's actors with what alph's node does and no more: four-word messages, a ring of mail
 // per actor, pids that go stale when an actor ends, and a queue of actors with mail.
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <sys/resource.h>
 #include <time.h>
@@ -143,8 +144,17 @@ static inline int64_t cpu_ns(void) {
          ((int64_t)u.ru_utime.tv_usec + u.ru_stime.tv_usec) * 1000;
 }
 
-static inline int64_t peak_kb(void) {
-  struct rusage u;
-  getrusage(RUSAGE_SELF, &u);
-  return u.ru_maxrss;
+// the resident set this process holds, in KB, from its page tables. getrusage's peak starts at
+// the peak of the program that ran exec, so the growth of that peak leaves out part of a run.
+static inline int64_t held_kb(void) {
+  long long kb = 0;
+  FILE *f = fopen("/proc/self/smaps_rollup", "r");
+  if (f == NULL) {
+    return 0;
+  }
+  if (fscanf(f, "%*[^\n] Rss: %lld", &kb) != 1) {
+    kb = 0;
+  }
+  fclose(f);
+  return kb;
 }

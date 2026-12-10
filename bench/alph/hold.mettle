@@ -18,7 +18,7 @@ fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  var before: int64 = bench_peak_kb();
+  var before: int64 = bench_held_kb();
   g_node.init(&g_actors[0], N, &g_mail[0], ROOM);
   for i in 0..N {
     var pid: Word = g_node.spawn(&waiter, (rawptr)0);
@@ -27,7 +27,7 @@ fn main() -> int32 {
       return 1;
     }
   }
-  var after: int64 = bench_peak_kb();
+  var after: int64 = bench_held_kb();
   println("RESULT hold actors={N} bytes_per_actor={(after - before) * 1024 / (int64)N}");
   return 0;
 }

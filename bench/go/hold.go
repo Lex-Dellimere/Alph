@@ -4,20 +4,31 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"strings"
 	"sync"
-	"syscall"
 )
 
 const N = 100000
 
-func peakKB() int64 {
-	var u syscall.Rusage
-	syscall.Getrusage(syscall.RUSAGE_SELF, &u)
-	return u.Maxrss
+// the resident set this process holds, in KB, from its page tables. getrusage's peak starts at
+// the peak of the program that ran exec, so the growth of that peak leaves out part of a run.
+func heldKB() int64 {
+	text, err := os.ReadFile("/proc/self/smaps_rollup")
+	if err != nil {
+		return 0
+	}
+	var kb int64
+	at := strings.Index(string(text), "Rss:")
+	if at < 0 {
+		return 0
+	}
+	fmt.Sscanf(string(text[at:]), "Rss: %d", &kb)
+	return kb
 }
 
 func main() {
-	before := peakKB()
+	before := heldKB()
 	chans := make([]chan int, N)
 	var started sync.WaitGroup
 	for i := range chans {
@@ -29,6 +40,6 @@ func main() {
 		}(chans[i])
 	}
 	started.Wait()
-	after := peakKB()
+	after := heldKB()
 	fmt.Printf("RESULT hold actors=%d bytes_per_actor=%d\n", N, (after-before)*1024/N)
 }

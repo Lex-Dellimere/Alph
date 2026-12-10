@@ -19,7 +19,7 @@ static int waiter(node *n, actor *a, msg *m) {
 }
 
 int main(void) {
-  int64_t before = peak_kb();
+  int64_t before = held_kb();
   node n;
   node_init(&n, slots, N, mail, ROOM);
   for (int i = 0; i < N; i++) {
@@ -29,7 +29,7 @@ int main(void) {
       return 1;
     }
   }
-  int64_t after = peak_kb();
+  int64_t after = held_kb();
   printf("RESULT hold actors=%d bytes_per_actor=%lld\n", N,
          (long long)((after - before) * 1024 / N));
   return 0;
