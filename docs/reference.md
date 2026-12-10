@@ -1036,6 +1036,23 @@ export struct AlphRoom {
 
 a sender waiting for room in the mailbox of the actor to (AlphNode_rooms).
 
+### `AlphLaneTurn`
+
+```mettle
+export struct AlphLaneTurn {
+  queued: AlphActor*;  // the actor whose turn waits to run one, or 0
+  runs: Word;  // 1 while that turn runs
+  lane: rawptr;
+  first: AlphMsg*;
+  count: Word;
+  stride: Word;  // bytes from one letter's message to the next
+  ran: fn(AlphNode*, rawptr, Word) -> void;  // gives the lane back the room of the letters run
+}
+```
+
+a turn of letters a lane holds for one actor that waits for no turn, which reads them in place.
+src/cores keeps one for each core with lanes.
+
 ### `AlphNode`
 
 ```mettle
@@ -1084,6 +1101,7 @@ export struct AlphNode {
   take: Word;
   done: Word;  // the message of batch that runs
   ran: Word;
+  turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
 }
 ```
 
@@ -1291,6 +1309,22 @@ Call it as `n->put_args(to, m, args, count)`, or `n.put_args(to, m, args, count)
 
 as put_run for count messages to one actor that differ only in arg: m with args[i]. returns how
 many it delivered, in order up to the first its mailbox has no room for.
+
+### `AlphNode_lane_turn__ptr`
+
+```mettle
+export fn AlphNode_lane_turn__ptr(
+  n: AlphNode*,
+  a: AlphActor*,
+  lane: rawptr,
+  first: AlphMsg*,
+  count: Word
+)
+```
+
+Call it as `n->lane_turn(a, lane, first, count)`, or `n.lane_turn(a, lane, first, count)` on a value.
+
+inside the gate, for src/cores: queues a's turn to read count letters of lane from first on.
 
 ### `AlphNode_deliver__ptr`
 
@@ -1769,6 +1803,7 @@ export struct AlphLane {
   head: int32;
   lap_taken: int32;
   start: int32;  // in a core's lane to itself: the lane its next gather takes first
+  turn: AlphLaneTurn;  // in a core's lane to itself: the turn of letters its node runs
   after: int64[2];
 }
 ```

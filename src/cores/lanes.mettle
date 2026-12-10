@@ -30,8 +30,12 @@ export struct AlphLane {
   head: int32;
   lap_taken: int32;
   start: int32;  // in a core's lane to itself: the lane its next gather takes first
+  turn: AlphLaneTurn;  // in a core's lane to itself: the turn of letters its node runs
   after: int64[2];
 }
+
+// the most letters one turn reads in place
+const RUN: Word = 256;
 
 // a read the compiler must make each time: another core writes the value.
 fn alph_look(at: int32*) -> int32 {
@@ -79,13 +83,31 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 }
 
 // the letter is read through volatile words after its lap, which no read of it may precede.
+// a run of letters for an actor with no mail stays in the lane, and its turn reads them in place.
 fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var head: int32 = l->head;
   var lap: int32 = l->lap_taken;
   while (alph_sys_seen(&l->box[head].lap) == lap) {
     var w: volatile Word* = (volatile Word*)&l->box[head];
+    var to: Word = (Word)w[1];
+    var queued: AlphActor* = n->turn->queued;
+    if (queued != 0 && queued->pid == to) {
+      break;
+    }
+    var a: AlphActor* = n->lane_actor(to);
+    if (a != 0) {
+      var count: Word = 1;
+      var at: int32 = head + 1;
+      while (count < RUN && at < l->box_room && alph_sys_seen(&l->box[at].lap) == lap &&
+             (Word)((volatile Word*)&l->box[at])[1] == to) {
+        count = count + 1;
+        at = at + 1;
+      }
+      n->lane_turn(a, (rawptr)l, &l->box[head].msg, count);
+      break;
+    }
     var m: AlphMsg = { tag: (Word)w[2], from: (Word)w[3], arg: (Word)w[4], ref: (Word)w[5] };
-    if (n->deliver((Word)w[1], &m) == ALPH_FULL) {
+    if (n->deliver(to, &m) == ALPH_FULL) {
       break;
     }
     head = head + 1;
@@ -98,6 +120,17 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
     l->lap_taken = lap;
     alph_sys_release(&l->head, head);
   }
+}
+
+// the node's thread ran count letters from the lane's head in a turn: their room goes back.
+fn alph_lane_ran(n: AlphNode*, lane: rawptr, count: Word) {
+  var l: AlphLane* = (AlphLane*)lane;
+  var head: int32 = l->head + (int32)count;
+  if (head == l->box_room) {
+    head = 0;
+    l->lap_taken = 3 - l->lap_taken;
+  }
+  alph_sys_release(&l->head, head);
 }
 
 // inside the gate: the core is running, so its senders need not wake it.
@@ -172,6 +205,12 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
   for i in 0..c->count {
     var n: AlphNode* = &c->cores[i].node;
     n->gate.collect = &alph_lanes_gather;
+    var t: AlphLaneTurn* = &alph_lane(c, (Word)i, (Word)i)->turn;
+    t->queued = 0;
+    t->runs = 0;
+    t->stride = (Word)sizeof(AlphLetter);
+    t->ran = &alph_lane_ran;
+    n->turn = t;
     n->gate.look = &alph_lanes_look;
     n->gate.near = (rawptr)n;
   }

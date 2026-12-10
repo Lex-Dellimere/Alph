@@ -68,6 +68,18 @@ export struct AlphRoom {
   waiter: Word;  // its pid, 0 while the entry is free
 }
 
+// a turn of letters a lane holds for one actor that waits for no turn, which reads them in place.
+// src/cores keeps one for each core with lanes.
+export struct AlphLaneTurn {
+  queued: AlphActor*;  // the actor whose turn waits to run one, or 0
+  runs: Word;  // 1 while that turn runs
+  lane: rawptr;
+  first: AlphMsg*;
+  count: Word;
+  stride: Word;  // bytes from one letter's message to the next
+  ran: fn(AlphNode*, rawptr, Word) -> void;  // gives the lane back the room of the letters run
+}
+
 // a node: the actors of one place.
 export struct AlphNode {
   gate: AlphGate;
@@ -114,6 +126,7 @@ export struct AlphNode {
   take: Word;
   done: Word;  // the message of batch that runs
   ran: Word;
+  turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
 }
 
 fn alph_cleared(n: AlphNode*, a: AlphActor*, why: Word) {
@@ -173,6 +186,7 @@ export fn AlphNode_init__ptr(
   n->far_room = 0;
   n->waiting = 0;
   n->held = 0;
+  n->turn = 0;
   if (ALPH_ON_RUN != 0) {
     n->seen = 0;
   }
@@ -536,6 +550,40 @@ export fn AlphNode_put_args__ptr(
     n->gate.offer();
   }
   return took;
+}
+
+// inside the gate, for src/cores: the actor to when a turn may read its letters in place, which it
+// may while it waits for no turn, so it has no mail and no end due, and the hand is empty. else 0.
+@inline export fn AlphNode_lane_actor__ptr(n: AlphNode*, to: Word) -> AlphActor* {
+  if (n->turn->queued != 0 || n->gate.handed() != 0) {
+    return 0;
+  }
+  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  if (i >= n->slots) {
+    return 0;
+  }
+  var a: AlphActor* = &n->actors[i];
+  if (a->alive != 1 || a->pid != to || a->queued != 0) {
+    return 0;
+  }
+  return a;
+}
+
+// inside the gate, for src/cores: queues a's turn to read count letters of lane from first on.
+export fn AlphNode_lane_turn__ptr(
+  n: AlphNode*,
+  a: AlphActor*,
+  lane: rawptr,
+  first: AlphMsg*,
+  count: Word
+) {
+  var t: AlphLaneTurn* = n->turn;
+  t->queued = a;
+  t->lane = lane;
+  t->first = first;
+  t->count = count;
+  a->queued = 1;
+  alph_enqueue(n, a);
 }
 
 // put for an actor here, by code already inside the node's gate. returns
@@ -1051,8 +1099,84 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   return was;
 }
 
+// the rest of a's turn on the letters a lane holds for it, from the one after done, which ended
+// with end. a stop leaves the letters not yet run in the lane. returns inside the gate.
+@noinline fn alph_lane_rest(n: AlphNode*, a: AlphActor*, done: Word, end: Word) -> int32 {
+  var t: AlphLaneTurn* = n->turn;
+  while (true) {
+    if (end != 0) {
+      alph_cleared(n, a, end);
+      if (n->ended != 0 && n->ended(n, a, end) != 0) {
+        end = 0;
+      }
+    }
+    done = done + 1;
+    if (end != 0 || done >= t->count || n->stopped != 0) {
+      break;
+    }
+    var m: AlphMsg* = (AlphMsg*)((Word)t->first + done * t->stride);
+    if (ALPH_ON_RUN != 0 && n->seen != 0) {
+      n->seen(n, a, m);
+    }
+    n->done = done;
+    n->guard.arm();
+    end = a->handle(a, m);
+    n->guard.disarm();
+  }
+  n->ran = n->ran + done;
+  t->runs = 0;
+  t->ran(n, t->lane, done);
+  var gone: Word = a->pid;
+  var was: int32 = n->gate.enter();
+  if (end != 0) {
+    a->alive = 0;
+    a->pid = alph_next_pid(a->pid);
+    alph_release(n, a);
+    n->live = n->live - 1;
+  } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
+    alph_enqueue(n, a);
+  } else {
+    a->queued = 0;
+  }
+  if (ALPH_ROOMS != 0 && end != 0 && n->waiting != 0) {
+    n->gate.leave(was);
+    alph_rooms_wake(n, gone);
+    was = n->gate.enter();
+  }
+  return was;
+}
+
+// starts a's turn on the letters in a lane. called inside the gate, which it leaves and enters
+// again.
+@noinline fn alph_lane_turn(
+  n: AlphNode*,
+  a: AlphActor*,
+  was: int32,
+  offer: bool,
+  peek: bool
+) -> int32 {
+  var t: AlphLaneTurn* = n->turn;
+  t->queued = 0;
+  if (ALPH_ENDS != 0 && a->doom != 0) {
+    return alph_doom(n, a, was);
+  }
+  t->runs = 1;
+  n->running = a;
+  n->gate.leave(was);
+  if (offer) {
+    n->gate.offer();
+  }
+  if (peek) {
+    n->gate.peek();
+  }
+  return alph_lane_rest(n, a, -1, 0);
+}
+
 // takes up the turn whose handler crashed.
 @noinline fn alph_turn_back(n: AlphNode*) -> int32 {
+  if (ALPH_GATHER != 0 && n->turn != 0 && n->turn->runs != 0) {
+    return alph_lane_rest(n, n->running, n->done, ALPH_CRASHED);
+  }
   return alph_turn_rest(n, n->running, n->take, n->done, ALPH_CRASHED);
 }
 
@@ -1133,6 +1257,12 @@ fn alph_settle(n: AlphNode*, was: int32) -> int32 {
     }
     if (ALPH_URGENT != 0 && n->urgent_last == a) {
       n->urgent_last = 0;
+    }
+    if (ALPH_GATHER != 0 && n->turn != 0 && n->turn->queued == a) {
+      was = alph_lane_turn(n, a, was, offer, gathered);
+      offer = false;
+      since = since + n->turn->count;
+      continue;
     }
     if (ALPH_ENDS != 0 && a->doom != 0) {
       was = alph_doom(n, a, was);

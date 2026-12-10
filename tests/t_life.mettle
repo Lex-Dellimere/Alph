@@ -1,4 +1,5 @@
-// lives: a watcher hears how a watched actor ends, and a lost machine ends its watched actors.
+// lives: a watcher hears how a watched actor ends, a lost machine ends its watched actors, and a
+// kept actor that crashes or stops in a turn of lane letters gets each letter once.
 
 import "std/io";
 import "alph/actor/actor";
@@ -152,6 +153,85 @@ fn in_lanes() {
   expect(g_rounds == ROUNDS && g_early == 0,
          "through lanes an actor's end is told after its last letter " +
          "({g_early} of {g_rounds} early)");
+}
+
+// a reader on core 1 gets LETTERS letters at once through a lane: the one numbered CRASHES
+// crashes it, a kept actor, and the one numbered STOPS stops the cores.
+const LETTERS: Word = 20;
+const CRASHES: Word = 6;
+const STOPS: Word = 13;
+
+struct Reader {
+  next: Word;
+  bad: Word;
+  got: Word;
+  resets: Word;
+}
+
+var g_reader: Reader;
+var g_release: volatile int32 = 0;
+
+// keeps core 1 busy until the writer is done, so the reader's letters wait in the lane together.
+fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->send(m->arg, NOTE, 0);
+  while (g_release == 0) {
+  }
+  return 0;
+}
+
+fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
+  var to: Word = (Word)(int64)a->state;
+  for i in 0..LETTERS {
+    a->send(to, if ((Word)i == CRASHES) CRASH else NOTE, (Word)i);
+  }
+  g_release = 1;
+  return 0;
+}
+
+fn reader(a: AlphActor*, m: AlphMsg*) -> Word {
+  var r: Reader* = &g_reader;
+  if (m->arg != r->next) {
+    r->bad = r->bad + 1;
+  }
+  r->next = m->arg + 1;
+  r->got = r->got + 1;
+  if (m->tag == CRASH) {
+    var nothing: Word* = (Word*)a->node->life;
+    nothing = (Word*)((int64)nothing - (int64)nothing);
+    *nothing = 1;
+  }
+  if (m->arg == STOPS || m->arg == LETTERS - 1 || m->arg == LETTERS + 1) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn reader_reset(state: rawptr) {
+  g_reader.resets = g_reader.resets + 1;
+}
+
+fn turns_in_lanes() {
+  g_reader.next = 0;
+  g_reader.bad = 0;
+  g_reader.got = 0;
+  g_reader.resets = 0;
+  var r: Word = g_laned.spawn_on(1, &reader, 0);
+  expect(g_laned_life.keep(r, &reader_reset, 2) == ALPH_OK, "the reader is kept");
+  var w: Word = g_laned.spawn_on(0, &writer, (rawptr)(int64)r);
+  g_laned.send(g_laned.spawn_on(1, &hog, 0), NOTE, w);
+  g_laned.run();
+  expect(g_reader.got == STOPS + 1,
+         "a stop in a turn of letters leaves the rest in the lane ({g_reader.got} ran)");
+  g_laned.run();
+  expect(g_reader.got == LETTERS && g_reader.bad == 0 && g_reader.resets == 1,
+         "after a crash and a stop in a turn of letters each letter ran once, in order " +
+         "({g_reader.got} ran, {g_reader.bad} out of order, {g_reader.resets} resets)");
+  g_laned.send(r, CRASH, LETTERS);
+  g_laned.send(r, NOTE, LETTERS + 1);
+  g_laned.run();
+  expect(g_reader.got == LETTERS + 2 && g_reader.bad == 0 && g_reader.resets == 2,
+         "a crash in a turn on mail, after a turn of letters, goes on with that mail " +
+         "({g_reader.got} ran, {g_reader.bad} out of order, {g_reader.resets} resets)");
 }
 
 var g_tied: AlphCores;
@@ -441,6 +521,7 @@ fn main() -> int32 {
 
   ties();
   in_lanes();
+  turns_in_lanes();
   if (g_failures != 0) {
     return 1;
   }
