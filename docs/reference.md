@@ -1076,6 +1076,11 @@ export struct AlphNode {
   refs: Word;
   guard: AlphGuard;
   running: AlphActor*;
+  // the turn that runs, kept here for the run to go on from after a crash
+  batch: AlphMsg[ALPH_DRAIN];
+  take: Word;
+  done: Word;  // the message of batch that runs
+  ran: Word;
 }
 ```
 

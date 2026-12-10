@@ -106,6 +106,11 @@ export struct AlphNode {
   refs: Word;
   guard: AlphGuard;
   running: AlphActor*;
+  // the turn that runs, kept here for the run to go on from after a crash
+  batch: AlphMsg[ALPH_DRAIN];
+  take: Word;
+  done: Word;  // the message of batch that runs
+  ran: Word;
 }
 
 fn alph_cleared(n: AlphNode*, a: AlphActor*, why: Word) {
@@ -802,6 +807,8 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
   if (home->lendable()) {
     home->gate.offer();
   }
+  // each save here writes over the one alph_run made, which is put back after
+  var outer: AlphGuard = n->guard;
   var ran: Word = 0;
   var end: Word = 0;
   while (end == 0 && ran < ALPH_GATHER && n->stopped == 0) {
@@ -842,6 +849,7 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
     }
     ran = ran + 1;
   }
+  n->guard = outer;
   var gone: Word = a->pid;
   was = home->gate.enter();
   var waited: bool = end != 0 && home->waiting != 0;
@@ -915,18 +923,72 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   return was;
 }
 
-fn alph_run(n: AlphNode*, wait: Word) -> Word {
-  var batch: AlphMsg[ALPH_DRAIN];
-  var ran: Word = 0;
+// runs the messages of a's turn after the one at done, which ended with end, then puts a back in
+// the queue or ends it. returns inside the gate. a turn starts from done -1 and end 0.
+@inline fn alph_turn_rest(n: AlphNode*, a: AlphActor*, take: Word, done: Word, end: Word) -> int32 {
+  while (true) {
+    if (end != 0) {
+      alph_cleared(n, a, end);
+      if (n->ended != 0 && n->ended(n, a, end) != 0) {
+        end = 0;
+      }
+    }
+    done = done + 1;
+    if (end != 0 || done >= take) {
+      break;
+    }
+    if (done > 0 && n->stopped != 0 && alph_unrun(n, a, &n->batch[0], done, take)) {
+      break;
+    }
+    var m: AlphMsg* = &n->batch[done];
+    if (ALPH_ON_RUN != 0 && n->seen != 0) {
+      n->seen(n, a, m);
+    }
+    n->done = done;
+    n->guard.arm();
+    end = a->handle(a, m);
+    n->guard.disarm();
+  }
+  n->ran = n->ran + done;
+  var gone: Word = a->pid;
+  var was: int32 = n->gate.enter();
+  if (end != 0) {
+    a->alive = 0;
+    a->pid = alph_next_pid(a->pid);
+    alph_release(n, a);
+    n->live = n->live - 1;
+  } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
+    alph_enqueue(n, a);
+  } else {
+    a->queued = 0;
+  }
+  if (ALPH_ROOMS != 0 && end != 0 && n->waiting != 0) {
+    n->gate.leave(was);
+    alph_rooms_wake(n, gone);
+    was = n->gate.enter();
+  }
+  return was;
+}
+
+// takes up the turn whose handler crashed.
+@noinline fn alph_turn_back(n: AlphNode*) -> int32 {
+  return alph_turn_rest(n, n->running, n->take, n->done, ALPH_CRASHED);
+}
+
+@noinline fn alph_loop(n: AlphNode*, wait: Word, back: bool) {
   var offer: bool = false;
   // read again after each sleep: cores that start lending wake every core
   var lends: bool = ALPH_LEND != 0 && n->gate.lends();
-  n->guard.open();
   var since: Word = 0;
   // what ran stands at idle_mark right after the idle actors are told, so they are told again
   // only once other work has run
   var idle_mark: Word = -1;
-  var was: int32 = n->gate.enter();
+  var was: int32 = 0;
+  if (back) {
+    was = alph_turn_back(n);
+  } else {
+    was = n->gate.enter();
+  }
   while (n->stopped == 0) {
     if (n->gate.handed() != 0) {
       alph_hand_file(n);
@@ -944,8 +1006,8 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       offer = lends && n->lendable();
     }
     if (a == 0) {
-      if (n->idle_count > 0 && ran > idle_mark) {
-        idle_mark = ran + alph_idle_tell(n);
+      if (n->idle_count > 0 && n->ran > idle_mark) {
+        idle_mark = n->ran + alph_idle_tell(n);
         continue;
       }
       if (wait == 0) {
@@ -989,7 +1051,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
       take = ALPH_DRAIN;
     }
     for i in 0..take {
-      alph_msg_copy(&batch[i], &a->mail[a->head]);
+      alph_msg_copy(&n->batch[i], &a->mail[a->head]);
       a->head = a->head + 1;
       if (a->head == n->room) {
         a->head = 0;
@@ -999,6 +1061,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     var roomy: bool = n->waiting != 0 && a->count <= n->room / 2;
     var pid: Word = a->pid;
     n->running = a;
+    n->take = take;
     since = since + take;
     n->gate.leave(was);
     if (ALPH_ROOMS != 0 && roomy) {
@@ -1011,56 +1074,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     if (ALPH_GATHER != 0 && gathered) {
       n->gate.peek();
     }
-    var end: Word = 0;
-    var done: Word = 0;
-    while (done < take) {
-      if (done > 0 && n->stopped != 0 && alph_unrun(n, a, &batch[0], done, take)) {
-        break;
-      }
-      var m: AlphMsg* = &batch[done];
-      if (ALPH_ON_RUN != 0 && n->seen != 0) {
-        n->seen(n, a, m);
-      }
-      // a crash in the handler comes back to the save, which then returns 1. registers may be
-      // stale there, so the actor is read back from the node.
-      n->guard.arm();
-      if (n->guard.save() == 0) {
-        end = a->handle(a, m);
-      } else {
-        a = n->running;
-        end = ALPH_CRASHED;
-      }
-      n->guard.disarm();
-      if (end != 0) {
-        alph_cleared(n, a, end);
-      }
-      if (end != 0 && n->ended != 0 && n->ended(n, a, end) != 0) {
-        end = 0;
-      }
-      done = done + 1;
-      if (end != 0) {
-        break;
-      }
-    }
-    ran = ran + done;
-
-    var gone: Word = a->pid;
-    was = n->gate.enter();
-    if (end != 0) {
-      a->alive = 0;
-      a->pid = alph_next_pid(a->pid);
-      alph_release(n, a);
-      n->live = n->live - 1;
-    } else if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
-      alph_enqueue(n, a);
-    } else {
-      a->queued = 0;
-    }
-    if (ALPH_ROOMS != 0 && end != 0 && n->waiting != 0) {
-      n->gate.leave(was);
-      alph_rooms_wake(n, gone);
-      was = n->gate.enter();
-    }
+    was = alph_turn_rest(n, a, take, -1, 0);
   }
   if (wait != 0) {
     n->stopped = 0;
@@ -1075,8 +1089,17 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
   if (wait != 0) {
     n->gate.halt();
   }
+}
+
+fn alph_run(n: AlphNode*, wait: Word) -> Word {
+  n->ran = 0;
+  n->guard.open();
+  // a crash in a handler comes back to this save with the registers it held then, so the loop
+  // starts again from the turn the node holds
+  var back: int64 = n->guard.save();
+  alph_loop(n, wait, back != 0);
   n->guard.close();
-  return ran;
+  return n->ran;
 }
 
 // runs actors until stop. a handler that returns non-zero ends its actor with that return as the

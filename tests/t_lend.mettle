@@ -46,6 +46,10 @@ var g_short_ran: int32 = 0;
 var g_long_done: int32 = 0;
 var g_waited: Word = 0;
 var g_trials: Word = 0;
+var g_victims: Word[4];
+var g_witnesses: Word[4];
+var g_lent_on: int32 = 0;   // the core that ran away_crash
+var g_went_on: int32 = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -237,6 +241,44 @@ fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// two of these wait on core 0 ahead of away_crash, as one actor alone in line is not lent. each
+// runs until an idle core has taken away_crash.
+fn busy(a: AlphActor*, m: AlphMsg*) -> Word {
+  var began: Word = alph_now();
+  while (!flag(&g_lent_on) && alph_now() - began < alph_ms(200)) {
+    g_sink = g_sink + 1;
+  }
+  return 0;
+}
+
+// a free actor of core 0: has a bound actor of the core that runs it crash, and another there say
+// that its core went on
+fn away_crash(a: AlphActor*, m: AlphMsg*) -> Word {
+  for i in 1..4 {
+    if (g_cores.cores[i].self == alph_cpu_self()) {
+      a->send(g_victims[i], NEXT, 0);
+      a->send(g_witnesses[i], NEXT, 0);
+      mettle_atomic_exchange_i32(&g_lent_on, (int32)i);
+    }
+  }
+  if (g_lent_on == 0) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn victim(a: AlphActor*, m: AlphMsg*) -> Word {
+  var p: Word* = (Word*)(m->arg - m->arg);
+  *p = 1;
+  return 0;
+}
+
+fn witness(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_went_on, 1);
+  a->cores()->stop();
+  return 0;
+}
+
 fn main() -> int32 {
   var bound: Word = run(false);
   var away: Word = 0;
@@ -305,6 +347,22 @@ fn main() -> int32 {
   expect(
     g_waited == 0,
     "a free actor first in line on a core away with another's is lent too ({g_waited} waited)"
+  );
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  for i in 1..4 {
+    g_victims[i] = g_cores.spawn_on((Word)i, &victim, 0);
+    g_witnesses[i] = g_cores.spawn_on((Word)i, &witness, 0);
+  }
+  var lent: Word = g_cores.spawn_free_on(0, &away_crash, 0);
+  for i in 0..2 {
+    g_cores.send(g_cores.spawn_on(0, &busy, 0), NEXT, 0);
+  }
+  g_cores.send(lent, NEXT, 0);
+  g_cores.run();
+  var on: Word = (Word)g_lent_on;
+  expect(
+    on != 0 && g_went_on == 1 && !g_cores.alive(g_victims[on]),
+    "a core that ran a free actor of another comes back from a crash of its own (core {on})"
   );
   if (g_failures != 0) {
     return 1;
