@@ -1114,7 +1114,7 @@ export struct AlphNode {
   // the turn that runs, kept here for the run to go on from after a crash
   batch: AlphMsg[ALPH_DRAIN];
   take: Word;
-  done: Word;  // the message of batch that runs
+  done: Word;  // the message of batch that runs, or in a lane's turn where its letter is
   ran: Word;
   turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
   // set by a watcher to ran + done + 1 as it found them twice: the message that runs is past its

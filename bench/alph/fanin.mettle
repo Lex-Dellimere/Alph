@@ -60,14 +60,18 @@ fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+@noinline fn finish(a: AlphActor*) {
+  g_wall = alph_ns() - g_wall;
+  g_cpu = bench_cpu_ns() - g_cpu;
+  a->cores()->stop();
+}
+
 fn consumer(a: AlphActor*, m: AlphMsg*) -> Word {
   var t: Tally* = &g_tally;
   t->count[m->arg] = t->count[m->arg] + 1;
   t->total = t->total + 1;
   if (t->total == P * M) {
-    g_wall = alph_ns() - g_wall;
-    g_cpu = bench_cpu_ns() - g_cpu;
-    a->cores()->stop();
+    finish(a);
   }
   return 0;
 }

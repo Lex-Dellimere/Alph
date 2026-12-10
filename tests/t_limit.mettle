@@ -92,8 +92,7 @@ fn steady(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// on NAP it sleeps three limits and sends nothing. on NOTE, a turn of its own, it passes the
-// note on.
+// on NAP it sleeps three limits and sends nothing. on NOTE, in a later turn, it passes it on.
 var g_napped: volatile Word = 0;
 
 fn napper(a: AlphActor*, m: AlphMsg*) -> Word {

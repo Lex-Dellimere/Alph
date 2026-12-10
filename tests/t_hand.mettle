@@ -23,7 +23,7 @@ var g_cores: AlphCores;
 var g_core: AlphCore[2];
 var g_actors: AlphActor[16];
 var g_mail: AlphMsg[128];
-var g_rooms: AlphRoom[8];
+var g_rooms: AlphRoom[16];
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {

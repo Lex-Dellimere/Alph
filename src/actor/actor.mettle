@@ -177,7 +177,7 @@ export struct AlphNode {
   // the turn that runs, kept here for the run to go on from after a crash
   batch: AlphMsg[ALPH_DRAIN];
   take: Word;
-  done: Word;  // the message of batch that runs
+  done: Word;  // the message of batch that runs, or in a lane's turn where its letter is
   ran: Word;
   turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
   // set by a watcher to ran + done + 1 as it found them twice: the message that runs is past its
@@ -1198,10 +1198,13 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   return alph_turn_tail(n, a, end);
 }
 
-// the rest of a's turn on the letters a lane holds for it, from the one after done, which ended
-// with end. a stop leaves the letters not yet run in the lane. returns inside the gate.
-@noinline fn alph_lane_rest(n: AlphNode*, a: AlphActor*, done: Word, end: Word) -> int32 {
+// the rest of a's turn on the letters a lane holds for it, from the one after the one at at, which
+// ended with end. a stop leaves the letters not yet run in the lane. returns inside the gate.
+@noinline fn alph_lane_rest(n: AlphNode*, a: AlphActor*, at: Word, end: Word) -> int32 {
   var t: AlphLaneTurn* = n->turn;
+  var step: Word = t->stride;
+  var first: Word = (Word)t->first;
+  var last: Word = first + t->count * step;
   while (true) {
     if (end != 0) {
       alph_cleared(n, a, end);
@@ -1209,19 +1212,19 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
         end = 0;
       }
     }
-    done = done + 1;
-    if (end != 0 || done >= t->count || n->stopped != 0) {
+    at = at + step;
+    if (end != 0 || at >= last || n->stopped != 0) {
       break;
     }
-    var m: AlphMsg* = (AlphMsg*)((Word)t->first + done * t->stride);
     if (ALPH_ON_RUN != 0 && n->seen != 0) {
-      n->seen(n, a, m);
+      n->seen(n, a, (AlphMsg*)at);
     }
-    n->done = done;
+    n->done = at;
     n->guard.arm();
-    end = a->handle(a, m);
+    end = a->handle(a, (AlphMsg*)at);
     n->guard.disarm();
   }
+  var done: Word = (Word)((at - first) / step);
   n->ran = n->ran + done;
   t->runs = 0;
   t->ran(n, t->lane, done);
@@ -1252,7 +1255,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   if (peek) {
     n->gate.peek();
   }
-  return alph_lane_rest(n, a, -1, 0);
+  return alph_lane_rest(n, a, (Word)t->first - t->stride, 0);
 }
 
 // takes up the turn whose message at n->done ended with end.

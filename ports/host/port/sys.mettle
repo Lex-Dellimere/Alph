@@ -119,12 +119,11 @@ export fn alph_sys_unlink(path: cstring) -> int64 {
   }
 }
 
-// reads a word another core writes before any read after this one.
-@naked export fn alph_sys_seen(at: int32*) -> int32 {
-  asm {
-    mov eax, dword [rdi]
-    ret
-  }
+// reads a word another core writes before any read after this one: a volatile read is made where
+// it stands, and x86 keeps loads in order.
+@inline export fn alph_sys_seen(at: int32*) -> int32 {
+  var word: volatile int32* = (volatile int32*)at;
+  return *word;
 }
 
 // every load before it is done before any load after it, as x86 keeps loads in order.

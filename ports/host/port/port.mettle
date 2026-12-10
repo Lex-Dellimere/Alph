@@ -217,7 +217,7 @@ export fn AlphGate_done__ptr(g: AlphGate*) {
 
 // whether the calling thread runs this gate's node: its stack is near where
 // that thread's was at its last pass.
-export fn AlphGate_mine__ptr(g: AlphGate*) -> bool {
+@inline export fn AlphGate_mine__ptr(g: AlphGate*) -> bool {
   var here: int32 = 0;
   var apart: int64 = (int64)&here - g->stack;
   return g->stack != 0 && apart > -65536 && apart < 65536;
