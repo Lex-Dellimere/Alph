@@ -405,7 +405,14 @@ fn main() -> int32 {
   d.rounds = 0;
   d.want = 20;
   crossed = now_ms();
+  // the notes may have filled the window to B: the ping goes once B drops one and acks
   d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
+  tries = 0;
+  while (d.ref == ALPH_FULL && tries < 4000) {
+    Sleep(1);
+    d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
+    tries = tries + 1;
+  }
   g_a.run();
   crossed = now_ms() - crossed;
   expect(
