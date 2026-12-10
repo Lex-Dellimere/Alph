@@ -48,6 +48,9 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
 export fn AlphGate_wake__ptr(g: AlphGate*) {
 }
 
+@inline export fn AlphGate_home__ptr(g: AlphGate*) {
+}
+
 export fn AlphGate_gather__ptr(g: AlphGate*) {
 }
 

@@ -17,6 +17,8 @@ const SLOW: Word = 5;
 const NOTE: Word = 6;
 const DATA_B: Word = 7;
 const BURST: Word = 20000;
+// fewer than a turn of the source sends
+const FIRST: Word = 200;
 
 var g_a: AlphCores;
 var g_a_core: AlphCore[2];
@@ -197,8 +199,14 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
+  burst(FIRST, 0);
+  var early: Word = g_a_link.shared;
+  expect(g_s.got == FIRST && g_s.bad == 0,
+         "the first messages of a link, sent in one turn, arrive whole and in order " +
+         "({g_s.got} of {FIRST}, {g_s.bad} out of place)");
+
   burst(BURST, 0);
-  var shared: Word = g_a_link.shared;
+  var shared: Word = g_a_link.shared - early;
   expect(g_s.got == BURST && g_s.bad == 0,
          "a burst of short messages arrives whole and in order ({g_s.got} of {BURST}, " +
          "{g_s.bad} out of place)");

@@ -22,8 +22,10 @@ export const ALPH_DOWN: Word = -5;
 export const ALPH_ROOM: Word = -30;
 const MAGIC: uint32 = 1095520328;   // "ALPH"
 const BEAT: uint32 = 1;
-// in the window, `unused` is 1 when it has the sender, actor, tag and ref of the one before it.
+// in the window, `unused` is 1 when it has the sender, actor, tag and ref of the one before it,
+// and BARE when it holds only its seq and arg besides: the peer's run has its other fields.
 const MAIL: uint32 = 2;
+const BARE: uint32 = 2;
 // mail with bytes after it: `unused` says how many.
 const PARCEL: uint32 = 3;
 // a beat that says the next message found no room: send it again soon.
@@ -280,6 +282,10 @@ export struct AlphPeer {
   held: AlphParcel*[1024];
   part: uint8*[1024];
   ends: AlphLong*[1024];
+  // what the window's BARE mail leaves out, and the last of them: run changes once that one is
+  // acked.
+  run: AlphPacket;
+  run_last: uint32;
   longs: AlphLong*;
   longs_last: AlphLong*;
   filling: AlphLong*;
@@ -560,11 +566,19 @@ fn alph_link_post(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, parcel: AlphParcel
   alph_link_out(l, p, alph_link_to(l, p), &whole[0], MAIL_BYTES + (int64)k->unused);
 }
 
-fn alph_link_begin(many: AlphMany*, k: AlphPacket*) {
+// the packet with k's sender, actor, tag and ref.
+@inline fn alph_link_header(p: AlphPeer*, k: AlphPacket*) -> AlphPacket* {
+  if (k->kind == MAIL && k->unused == BARE) {
+    return &p->run;
+  }
+  return k;
+}
+
+fn alph_link_begin(l: AlphLink*, many: AlphMany*, k: AlphPacket*) {
   many->magic = MAGIC;
   many->kind = MANY;
-  many->from_place = k->from_place;
-  many->from_life = k->from_life;
+  many->from_place = (uint32)l->cores->first;
+  many->from_life = l->life;
   many->to_life = k->to_life;
   many->ack = k->ack;
   many->first = k->seq;
@@ -578,16 +592,16 @@ fn alph_link_like(a: AlphPacket*, b: AlphPacket*) -> bool {
       a->src_gen == b->src_gen && a->tag == b->tag && a->ref == b->ref;
 }
 
-fn alph_link_one(one: AlphOne*, k: AlphPacket*) {
-  one->to_place = k->to_place;
-  one->to_gen = k->to_gen;
-  one->to_index = k->to_index;
-  one->src_place = k->src_place;
-  one->src_gen = k->src_gen;
-  one->src_index = k->src_index;
-  one->tag = k->tag;
-  one->arg = k->arg;
-  one->ref = k->ref;
+fn alph_link_one(one: AlphOne*, h: AlphPacket*, arg: int64) {
+  one->to_place = h->to_place;
+  one->to_gen = h->to_gen;
+  one->to_index = h->to_index;
+  one->src_place = h->src_place;
+  one->src_gen = h->src_gen;
+  one->src_index = h->src_index;
+  one->tag = h->tag;
+  one->arg = arg;
+  one->ref = h->ref;
 }
 
 // datagrams for one peer that go out in one system call: each of part bytes but the last, which may
@@ -764,15 +778,16 @@ fn alph_link_wire_in(
       var run: AlphMany* = (AlphMany*)(whole + open);
       run->count = run->count + took;
     } else if (!skip) {
+      var h: AlphPacket* = alph_link_header(p, k);
       if (!joins) {
         open = filled;
-        alph_link_begin((AlphMany*)(whole + open), k);
+        alph_link_begin(l, (AlphMany*)(whole + open), k);
         if (starts) {
           ((AlphMany*)(whole + open))->kind = RUN;
         }
         filled = filled + MANY_HEAD;
       }
-      alph_link_one((AlphOne*)(whole + filled), k);
+      alph_link_one((AlphOne*)(whole + filled), h, k->arg);
       var many: AlphMany* = (AlphMany*)(whole + open);
       many->count = many->count + 1;
       filled = filled + MANY_ONE;
@@ -1031,7 +1046,7 @@ fn alph_link_window(
   k->tag = (int64)m->tag;
   k->arg = (int64)m->arg;
   k->ref = (int64)m->ref;
-  if (parcel == 0 && before->kind == MAIL && alph_link_like(before, k)) {
+  if (parcel == 0 && before->kind == MAIL && alph_link_like(alph_link_header(p, before), k)) {
     k->unused = 1;
   }
   if (sent - p->acked == 1) {
@@ -1039,28 +1054,37 @@ fn alph_link_window(
   }
 }
 
-// puts in the peer's window a mail that differs from the last one put there only in arg, with that
-// one's header. called inside its gate.
+// puts in the peer's window a mail that differs from the last one put there only in arg: BARE
+// when the peer's run is its header or no BARE mail waits for an ack. called inside its gate.
 fn alph_link_window_like(p: AlphPeer*, m: AlphMsg*) {
   var sent: uint32 = p->sent + 1;
   var at: uint32 = sent % WINDOW;
   p->sent = sent;
-  // through pointers to its parts: an access through the peer itself is tested for null each time
+  // through a pointer to the window: an access through the peer itself is tested for null each time
   var window: AlphPacket* = &p->window[0];
-  var held: AlphParcel** = &p->held[0];
-  var part: uint8** = &p->part[0];
-  var ends: AlphLong** = &p->ends[0];
   var k: AlphPacket* = &window[at];
-  held[at] = 0;
-  part[at] = 0;
-  ends[at] = 0;
-  alph_link_copy(k, &window[(sent - 1) % WINDOW]);
+  // before was put under this hold of the gate and is not sent yet: k is not the first to wait
+  var before: AlphPacket* = &window[(sent - 1) % WINDOW];
+  if (before->unused != BARE) {
+    // the last BARE mail waits while it lies in the window past acked
+    if (p->run_last - p->acked - 1 < WINDOW && !alph_link_like(&p->run, before)) {
+      p->held[at] = 0;
+      p->part[at] = 0;
+      p->ends[at] = 0;
+      alph_link_copy(k, before);
+      k->seq = sent;
+      k->arg = (int64)m->arg;
+      k->unused = 1;
+      return;
+    }
+    alph_link_copy(&p->run, before);
+  }
+  // held, part and ends at a place in the window are 0 from the ack of the mail last there
+  k->kind = MAIL;
+  k->unused = BARE;
   k->seq = sent;
   k->arg = (int64)m->arg;
-  k->unused = 1;
-  if (sent - p->acked == 1) {
-    p->waiting_since = alph_link_ns();
-  }
+  p->run_last = sent;
 }
 
 // ALPH_FULL when too many messages to that machine wait for its word, or no

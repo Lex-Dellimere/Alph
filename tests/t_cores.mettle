@@ -145,6 +145,14 @@ fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
+// notes whether its node's gate takes the calling thread for the one that runs the node.
+fn own(a: AlphActor*, m: AlphMsg*) -> Word {
+  var mine: Word* = (Word*)a->state;
+  *mine = if (a->node->gate.mine()) 1 else 0;
+  a->cores()->stop();
+  return 1;
+}
+
 fn whose(a: AlphActor*, m: AlphMsg*) -> Word {
   var thread: int32* = (int32*)a->state;
   *thread = alph_cpu_self();
@@ -252,6 +260,11 @@ fn main() -> int32 {
     first_thread != 0 && thread == first_thread,
     "a core runs on the same thread in the next run"
   );
+
+  var mine: Word = -1;
+  g_cores.send(g_cores.spawn_on(1, &own, (rawptr)&mine), GO, 0);
+  g_cores.run();
+  expect(mine == 1, "a core's thread is its node's own from the first turn of a run");
 
   if (g_failures != 0) {
     return 1;

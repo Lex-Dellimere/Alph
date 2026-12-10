@@ -223,6 +223,14 @@ export fn AlphGate_done__ptr(g: AlphGate*) {
   return g->stack != 0 && apart > -65536 && apart < 65536;
 }
 
+// called inside the gate by the thread that starts to run the node: mine holds from its first turn.
+export fn AlphGate_home__ptr(g: AlphGate*) {
+  var here: int32 = 0;
+  if (g->stack != (int64)&here) {
+    g->stack = (int64)&here;
+  }
+}
+
 // called inside the gate by the sleeping node. the stack note is written only
 // when it changes, since senders read it.
 export fn AlphGate_gather__ptr(g: AlphGate*) {

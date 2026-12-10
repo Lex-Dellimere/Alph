@@ -1515,6 +1515,9 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word {
     was = alph_turn_back(n);
   } else {
     was = n->gate.enter();
+    if (ALPH_GATHER != 0) {
+      n->gate.home();
+    }
   }
   alph_loop(n, wait, was);
   n->guard.close();

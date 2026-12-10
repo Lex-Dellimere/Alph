@@ -3979,6 +3979,10 @@ export struct AlphPeer {
   held: AlphParcel*[1024];
   part: uint8*[1024];
   ends: AlphLong*[1024];
+  // what the window's BARE mail leaves out, and the last of them: run changes once that one is
+  // acked.
+  run: AlphPacket;
+  run_last: uint32;
   longs: AlphLong*;
   longs_last: AlphLong*;
   filling: AlphLong*;
