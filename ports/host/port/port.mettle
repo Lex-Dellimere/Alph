@@ -23,6 +23,8 @@ export const ALPH_LEND: Word = (Word)(1 - ALPH_SOLO);
 export const ALPH_ENDS: Word = (Word)(1 - ALPH_LEAN);
 // a sender can wait for room in a full mailbox: see AlphActor_room. ports/lean drops it.
 export const ALPH_ROOMS: Word = (Word)(1 - ALPH_LEAN);
+// an actor can run ahead of the queue: see AlphNode_urgent. ports/lean drops it.
+export const ALPH_URGENT: Word = (Word)(1 - ALPH_LEAN);
 
 const FUTEX_WAIT: int64 = 128;  // FUTEX_WAIT with FUTEX_PRIVATE_FLAG
 const FUTEX_WAKE: int64 = 129;

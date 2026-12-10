@@ -39,8 +39,8 @@ LOADED="t_places"
 # tests that crash on purpose by writing through null, which the compiler proves and refuses without
 # --allow-faults.
 FAULTS=" t_heaps t_lend t_life t_record "
-# tests built with ports/solo before the port, for a program that starts no thread, and with
-# ports/lean, for one that never watches turns, ends actors from outside or waits for room.
+# tests built with ports/solo, for programs that start no thread, and ports/lean, for ones that
+# never watch turns, end actors from outside, wait for room or make an actor urgent.
 SOLO=" t_solo "
 LEAN=" t_solo "
 ALONE="$LOADED"

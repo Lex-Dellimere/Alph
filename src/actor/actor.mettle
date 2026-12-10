@@ -318,7 +318,7 @@ fn alph_spawn(
 
 fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
   a->next = 0;
-  if (a->urgent != 0) {
+  if (ALPH_URGENT != 0 && a->urgent != 0) {
     var after: AlphActor* = n->urgent_last;
     n->urgent_last = a;
     if (after == 0) {
@@ -794,7 +794,7 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
     if (home->last == a) {
       home->last = before;
     }
-    if (home->urgent_last == a) {
+    if (ALPH_URGENT != 0 && home->urgent_last == a) {
       home->urgent_last = before;
     }
     a->next = 0;
@@ -1038,7 +1038,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
     if (n->first == 0) {
       n->last = 0;
     }
-    if (n->urgent_last == a) {
+    if (ALPH_URGENT != 0 && n->urgent_last == a) {
       n->urgent_last = 0;
     }
     if (ALPH_ENDS != 0 && a->doom != 0) {

@@ -16,6 +16,8 @@ export const ALPH_LEND: Word = 0;
 export const ALPH_ENDS: Word = 0;
 // a sender can wait for room in a full mailbox: see AlphActor_room
 export const ALPH_ROOMS: Word = 0;
+// an actor can run ahead of the queue: see AlphNode_urgent
+export const ALPH_URGENT: Word = 1;
 
 export struct AlphGate {
   unused: int32;

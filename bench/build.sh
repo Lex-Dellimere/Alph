@@ -25,7 +25,7 @@ for f in alph/*.mettle; do
   fi
 done
 # one-core programs that start no thread, built again with ports/solo, whose gates take no lock,
-# and with ports/lean too, which drops watching, ending from outside and waiting for room
+# and with ports/lean too, which drops watching, ending from outside, waiting for room and urgency
 for n in pingpong_same ring spawn; do
   for layers in solo solo_lean; do
     if ! nice -n 10 "$mettle" --build -s --release "alph/$n.mettle" -I "$root/ports/solo" \

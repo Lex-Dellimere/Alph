@@ -1,5 +1,5 @@
-// for a program that never watches turns, ends an actor from outside or waits for room, put before
-// ports/host: turns skip those checks, and alph_lean_unused proves the program does none of them.
+// for a program that never watches turns, ends an actor from outside, waits for room or makes one
+// urgent, put before ports/host: turns skip those checks, and alph_lean_unused proves it does none.
 
 import "std/rule";
 import "port/reach";
@@ -9,7 +9,8 @@ export const ALPH_LEAN: int64 = 1;
 fn alph_lean_drops(f: Function) -> bool {
   return f.qualified == "alph/actor/actor.AlphNode_on_run__ptr" ||
          f.qualified == "alph/actor/actor.AlphNode_end__ptr" ||
-         f.qualified == "alph/actor/actor.AlphActor_room__ptr";
+         f.qualified == "alph/actor/actor.AlphActor_room__ptr" ||
+         f.qualified == "alph/actor/actor.AlphNode_urgent__ptr";
 }
 
 @rule export fn alph_lean_unused(p: Program) -> Verdict {
