@@ -18,6 +18,14 @@ var g_actors: AlphActor[8];
 var g_mail: AlphMsg[64];
 var g_one: AlphNode;
 var g_few: AlphNode;
+var g_back: AlphNode;
+var g_back_actor: AlphActor[1];
+var g_back_mail: AlphMsg[8];
+var g_deep: AlphNode;
+var g_deep_actor: AlphActor[1];
+var g_deep_mail: AlphMsg[40000];
+var g_seq_next: Word = 1;
+var g_seq_bad: Word = 0;
 var g_few_actors: AlphActor[4];
 var g_few_mail: AlphMsg[8];
 var g_one_actor: AlphActor[1];
@@ -84,6 +92,42 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
     g_out_of_order = g_out_of_order + 1;
   }
   g_notes = g_notes + 1;
+  return 0;
+}
+
+// reads numbers that must rise by one. on 1 it sends itself 6, and on 2 it stops the node, with
+// 3, 4 and 5 taken for the same turn.
+fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->arg != g_seq_next) {
+    g_seq_bad = g_seq_bad + 1;
+  }
+  g_seq_next = m->arg + 1;
+  if (m->arg == 1) {
+    a->send(a->pid, NOTE, 6);
+  }
+  if (m->arg == 2 || m->arg == 6) {
+    a->node->stop();
+  }
+  return 0;
+}
+
+// in a mailbox of 2: on 2 it sends itself 3 and 4, and on 3 it sends itself 5 and stops the node
+// with 4 taken for the same turn, when its mailbox's oldest place has come round to the start.
+fn rounder(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->arg != g_seq_next) {
+    g_seq_bad = g_seq_bad + 1;
+  }
+  g_seq_next = m->arg + 1;
+  if (m->arg == 2) {
+    a->send(a->pid, NOTE, 3);
+    a->send(a->pid, NOTE, 4);
+  }
+  if (m->arg == 3) {
+    a->send(a->pid, NOTE, 5);
+  }
+  if (m->arg == 3 || m->arg == 5) {
+    a->node->stop();
+  }
   return 0;
 }
 
@@ -225,6 +269,39 @@ fn main() -> int32 {
     "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)"
   );
   expect(wrapped == 1, "after its last generation the slot starts again at 1");
+
+  // a stop in a turn on several messages puts the rest back in front of one sent meanwhile
+  g_back.init(&g_back_actor[0], 1, &g_back_mail[0], 8);
+  var c: Word = g_back.spawn(&counter, 0);
+  for i in 1..6 {
+    g_back.send(c, NOTE, (Word)i);
+  }
+  g_back.run();
+  g_back.run();
+  expect(g_seq_next == 7 && g_seq_bad == 0,
+         "messages put back at a stop run before one sent in that turn " +
+         "(the next would be {g_seq_next}, {g_seq_bad} out of order)");
+
+  g_back.init(&g_back_actor[0], 1, &g_back_mail[0], 2);
+  var r: Word = g_back.spawn(&rounder, 0);
+  g_seq_next = 1;
+  g_back.send(r, NOTE, 1);
+  g_back.send(r, NOTE, 2);
+  g_back.run();
+  var head: Word = (Word)g_back_actor[0].head;
+  g_back.run();
+  expect(g_seq_next == 6 && g_seq_bad == 0 && head >= 0 && head < 2,
+         "a message put back where the mailbox starts keeps its place in it " +
+         "(the next would be {g_seq_next}, {g_seq_bad} out of order, head {head})");
+
+  // a room above what a mailbox counts is cut to it
+  g_deep.init(&g_deep_actor[0], 1, &g_deep_mail[0], 40000);
+  var deep: Word = g_deep.spawn(&idle, 0);
+  var took: Word = 0;
+  while (took < 40000 && g_deep.send(deep, NOTE, 0) == ALPH_OK) {
+    took = took + 1;
+  }
+  expect(took == 32767, "a mailbox takes 32,767 messages of a room of 40,000 ({took})");
 
   // a slot that was just freed is used again next, and now and then it rests behind the others
   g_few.init(&g_few_actors[0], 4, &g_few_mail[0], 2);

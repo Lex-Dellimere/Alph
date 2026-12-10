@@ -35,18 +35,67 @@ export struct AlphMsg {
 
 // an actor: a state, a handler and a mailbox.
 export struct AlphActor {
-  next: AlphActor*;
-  node: AlphNode*;
   pid: Word;     // this slot's pid, the next one's once the actor is gone
-  alive: Word;
-  queued: Word;
+  node: AlphNode*;
   handle: fn(AlphActor*, AlphMsg*) -> Word;
   state: rawptr;
+  head: int16;   // where the oldest message of its mailbox is
+  count: int16;  // its messages, first counted
+  alive: int8;
+  queued: int8;
+  urgent: int8;  // 1: it waits before every actor that is not urgent
+  held: int8;    // 1: first is its oldest message. read only while count is above 0
+  next: AlphActor*;
+  // the message sent to it while it had none waits here, so its mailbox is not touched for it
+  first: AlphMsg;
   mail: AlphMsg*;
-  head: Word;
-  count: Word;
   doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
-  urgent: Word;  // 1: it waits before every actor that is not urgent
+}
+
+// where a's next message is written, behind its others. the caller has made sure of room, and
+// is inside the gate, as for the two below.
+@inline fn alph_mail_slot(room: Word, a: AlphActor*) -> AlphMsg* {
+  if (a->count == 0) {
+    a->count = 1;
+    a->held = 1;
+    return &a->first;
+  }
+  var at: Word = (Word)(a->head + a->count - a->held);
+  if (at >= room) {
+    at = at - room;
+  }
+  a->count = a->count + 1;
+  return &a->mail[at];
+}
+
+// takes a's oldest message into out. a has one.
+@inline fn alph_mail_take(room: Word, a: AlphActor*, out: AlphMsg*) {
+  if (a->held != 0) {
+    alph_msg_copy(out, &a->first);
+    a->held = 0;
+  } else {
+    alph_msg_copy(out, &a->mail[a->head]);
+    a->head = a->head + 1;
+    if (a->head == room) {
+      a->head = 0;
+    }
+  }
+  a->count = a->count - 1;
+}
+
+// puts m back in front of a's others: the one first held moves to the front of the mailbox. the
+// caller has made sure of room.
+fn alph_mail_back(room: Word, a: AlphActor*, m: AlphMsg*) {
+  if (a->held != 0) {
+    a->head = a->head - 1;
+    if (a->head < 0) {
+      a->head = (int16)(room - 1);
+    }
+    alph_msg_copy(&a->mail[a->head], &a->first);
+  }
+  alph_msg_copy(&a->first, m);
+  a->held = 1;
+  a->count = a->count + 1;
 }
 
 // a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
@@ -168,7 +217,7 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
   n->free = a;
 }
 
-// mail holds slots * room messages.
+// mail holds slots * room messages. a mailbox takes 32,767 of them at most.
 export fn AlphNode_init__ptr(
   n: AlphNode*,
   actors: AlphActor*,
@@ -179,6 +228,9 @@ export fn AlphNode_init__ptr(
   n->actors = actors;
   n->slots = slots;
   n->room = room;
+  if (room > 32767) {
+    n->room = 32767;
+  }
   n->free = 0;
   n->free_last = 0;
   n->first = 0;
@@ -353,7 +405,7 @@ fn alph_spawn(
     a->queued = 0;
     a->doom = 0;
     a->urgent = 0;
-    a->alive = alive;
+    a->alive = (int8)alive;
     if (alive == 2 && n->frees == 0) {
       n->frees = 1;
     }
@@ -445,16 +497,11 @@ export fn AlphNode_put_words__ptr(
                n->gate.give(to, tag, from, arg, ref)) {
       out = ALPH_OK;
     } else if (a->count < n->room) {
-      var at: Word = a->head + a->count;
-      if (at >= n->room) {
-        at = at - n->room;
-      }
-      var slot: AlphMsg* = &a->mail[at];
+      var slot: AlphMsg* = alph_mail_slot(n->room, a);
       slot->tag = tag;
       slot->from = from;
       slot->arg = arg;
       slot->ref = ref;
-      a->count = a->count + 1;
       if (a->queued == 0) {
         a->queued = 1;
         alph_enqueue(n, a);
@@ -510,12 +557,7 @@ export fn AlphNode_put_near__ptr(n: AlphNode*, by: AlphNode*, to: Word, m: AlphM
   if (a->alive != 0 && a->pid == to) {
     out = ALPH_FULL;
     if (a->count < n->room) {
-      var at: Word = a->head + a->count;
-      if (at >= n->room) {
-        at = at - n->room;
-      }
-      alph_msg_copy(&a->mail[at], m);
-      a->count = a->count + 1;
+      alph_msg_copy(alph_mail_slot(n->room, a), m);
       out = ALPH_OK;
       if (a->queued == 0) {
         a->queued = 1;
@@ -556,24 +598,14 @@ export fn AlphNode_put_args__ptr(
   }
   var a: AlphActor* = &n->actors[i];
   if (a->alive != 0 && a->pid == to) {
-    var at: Word = a->head + a->count;
-    if (at >= n->room) {
-      at = at - n->room;
-    }
-    var most: Word = n->room - a->count;
-    while (took < count && took < most) {
-      var into: AlphMsg* = &a->mail[at];
+    while (took < count && a->count < n->room) {
+      var into: AlphMsg* = alph_mail_slot(n->room, a);
       into->tag = m->tag;
       into->from = m->from;
       into->arg = (Word)args[took];
       into->ref = m->ref;
-      at = at + 1;
-      if (at == n->room) {
-        at = 0;
-      }
       took = took + 1;
     }
-    a->count = a->count + took;
     if (took > 0 && a->queued == 0) {
       a->queued = 1;
       alph_enqueue(n, a);
@@ -639,12 +671,7 @@ export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (a->count >= n->room) {
     return ALPH_FULL;
   }
-  var at: Word = a->head + a->count;
-  if (at >= n->room) {
-    at = at - n->room;
-  }
-  alph_msg_copy(&a->mail[at], m);
-  a->count = a->count + 1;
+  alph_msg_copy(alph_mail_slot(n->room, a), m);
   if (a->queued == 0) {
     a->queued = 1;
     alph_enqueue(n, a);
@@ -982,12 +1009,7 @@ fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool {
       home->gate.leave(was);
       break;
     }
-    alph_msg_copy(&m, &a->mail[a->head]);
-    a->head = a->head + 1;
-    if (a->head == home->room) {
-      a->head = 0;
-    }
-    a->count = a->count - 1;
+    alph_mail_take(home->room, a, &m);
     var roomy: bool = home->waiting != 0 && a->count <= home->room / 2;
     var pid: Word = a->pid;
     home->gate.leave(was);
@@ -1045,13 +1067,8 @@ fn alph_unrun(n: AlphNode*, a: AlphActor*, batch: AlphMsg*, done: Word, take: Wo
   var room: bool = a->count + left <= n->room;
   if (room) {
     for i in 0..left {
-      a->head = a->head - 1;
-      if (a->head < 0) {
-        a->head = n->room - 1;
-      }
-      a->mail[a->head] = batch[take - 1 - (Word)i];
+      alph_mail_back(n->room, a, &batch[take - 1 - (Word)i]);
     }
-    a->count = a->count + left;
   }
   n->gate.leave(was);
   return room;
@@ -1260,12 +1277,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     var m: AlphMsg* = n->next_free;
     if (left == 0 && a->count < n->room) {
       n->next_up = 0;
-      a->head = a->head - 1;
-      if (a->head < 0) {
-        a->head = n->room - 1;
-      }
-      alph_msg_copy(&a->mail[a->head], m);
-      a->count = a->count + 1;
+      alph_mail_back(n->room, a, m);
       alph_enqueue(n, a);
       break;
     }
@@ -1388,12 +1400,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     // takes one message at most, the turn below is as short
     if (ALPH_DRAIN > 1 && a->count == 1 && (ALPH_ROOMS == 0 || n->waiting == 0) &&
         (ALPH_ON_RUN == 0 || n->seen == 0)) {
-      alph_msg_copy(&n->batch[0], &a->mail[a->head]);
-      a->head = a->head + 1;
-      if (a->head == n->room) {
-        a->head = 0;
-      }
-      a->count = 0;
+      alph_mail_take(n->room, a, &n->batch[0]);
       n->running = a;
       n->take = 1;
       n->done = 0;
@@ -1424,18 +1431,13 @@ export const ALPH_DIRECT_RUN: Word = 64;
       continue;
     }
     // up to ALPH_DRAIN of its messages are taken at once and run in one turn
-    var take: Word = a->count;
+    var take: Word = (Word)a->count;
     if (take > ALPH_DRAIN) {
       take = ALPH_DRAIN;
     }
     for i in 0..take {
-      alph_msg_copy(&n->batch[i], &a->mail[a->head]);
-      a->head = a->head + 1;
-      if (a->head == n->room) {
-        a->head = 0;
-      }
+      alph_mail_take(n->room, a, &n->batch[i]);
     }
-    a->count = a->count - take;
     var roomy: bool = n->waiting != 0 && a->count <= n->room / 2;
     var pid: Word = a->pid;
     n->running = a;

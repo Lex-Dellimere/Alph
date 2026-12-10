@@ -985,18 +985,21 @@ a message is four words.
 
 ```mettle
 export struct AlphActor {
-  next: AlphActor*;
-  node: AlphNode*;
   pid: Word;     // this slot's pid, the next one's once the actor is gone
-  alive: Word;
-  queued: Word;
+  node: AlphNode*;
   handle: fn(AlphActor*, AlphMsg*) -> Word;
   state: rawptr;
+  head: int16;   // where the oldest message of its mailbox is
+  count: int16;  // its messages, first counted
+  alive: int8;
+  queued: int8;
+  urgent: int8;  // 1: it waits before every actor that is not urgent
+  held: int8;    // 1: first is its oldest message. read only while count is above 0
+  next: AlphActor*;
+  // the message sent to it while it had none waits here, so its mailbox is not touched for it
+  first: AlphMsg;
   mail: AlphMsg*;
-  head: Word;
-  count: Word;
   doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
-  urgent: Word;  // 1: it waits before every actor that is not urgent
 }
 ```
 
@@ -1126,7 +1129,7 @@ export fn AlphNode_init__ptr(
 
 Call it as `n->init(actors, slots, mail, room)`, or `n.init(actors, slots, mail, room)` on a value.
 
-mail holds slots * room messages.
+mail holds slots * room messages. a mailbox takes 32,767 of them at most.
 
 ### `AlphNode_join__ptr`
 
