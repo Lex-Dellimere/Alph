@@ -243,6 +243,11 @@ fn main() -> int32 {
   expect(d.ups == 1, "A is told once that B is up ({d.ups})");
   expect(d.rounds == ROUNDS, "every round crossed and came back ({d.rounds})");
   expect(d.bad == 0, "each reply came from the ponger with its request's ref ({d.bad} did not)");
+  expect(
+    g_a_link.stalled == 0 && g_b_link.stalled == 0,
+    "no request or answer waited for room: acks that ride on answers say none, so beats say it " +
+    "({g_a_link.stalled}, {g_b_link.stalled})"
+  );
   expect(g_a_link.reaches(3), "B is reachable");
   // B's own beats say how many places it has, whatever A took it to have.
   g_a_peers[0].count = 1;
@@ -402,6 +407,25 @@ fn main() -> int32 {
     }
     tries = tries + 1;
   }
+  // B's park is full, so its acks say little room: A keeps what it has no room for
+  for i in 0..100 {
+    if (g_a.send(g_slow, NOTE, 100 + sent) == ALPH_OK) {
+      sent = sent + 1;
+    }
+  }
+  Sleep(20);
+  var was: int32 = g_a_peers[0].gate.enter();
+  var on_wire: uint32 = g_a_peers[0].wired;
+  var queued: uint32 = g_a_peers[0].sent;
+  g_a_peers[0].gate.leave(was);
+  was = g_b_peers[0].gate.enter();
+  var room_to: uint32 = g_b_peers[0].got_said + g_b_peers[0].room_said;
+  g_b_peers[0].gate.leave(was);
+  expect(
+    (int32)(on_wire - room_to) <= 0 && (int32)(queued - on_wire) > 0,
+    "A sends no further than the room B said it has ({on_wire} on the wire of {queued}, room to " +
+    "{room_to})"
+  );
   d.rounds = 0;
   d.want = 20;
   crossed = now_ms();

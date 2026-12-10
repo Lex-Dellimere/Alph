@@ -216,10 +216,10 @@ fn main() -> int32 {
   }
   g_a.link.deaf = 1;
   var noted: Word = 0;
-  while (noted < 400 && g_b.cores.send(driver_pid, NOTE, noted) == ALPH_OK) {
+  while (noted < 4000 && g_b.cores.send(driver_pid, NOTE, noted) == ALPH_OK) {
     noted = noted + 1;
   }
-  expect(noted > 0 && noted <= 256, "notes fill the way from B to A ({noted})");
+  expect(noted > 0 && noted < 4000, "notes fill the way from B to A ({noted})");
   g_door_runs = 0;
   g_counting = 1;
   d.wait = ALPH_HERE;

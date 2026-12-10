@@ -3862,12 +3862,17 @@ export struct AlphPeer {
   recover: uint32;
   // which of the 63 messages after acked + 1 the peer said it holds, a bit each (RFC 2018).
   sacked: uint64;
+  // the last message the peer said it has room for. to it: the room last said, and the last
+  // message taken from it then.
+  edge: uint32;
+  room_said: uint32;
+  got_said: uint32;
   // the messages it has not yet said it has, with the bytes of those that carry any (a piece's
   // bytes, or the long buffer to give back for the mail that ends a long message).
-  window: AlphPacket[256];
-  held: AlphParcel*[256];
-  part: uint8*[256];
-  ends: AlphLong*[256];
+  window: AlphPacket[1024];
+  held: AlphParcel*[1024];
+  part: uint8*[1024];
+  ends: AlphLong*[1024];
   longs: AlphLong*;
   longs_last: AlphLong*;
   filling: AlphLong*;
@@ -3875,8 +3880,8 @@ export struct AlphPeer {
   skipping: Word;
   // messages from it that came before the next one to take, with their bytes, kept so only what is
   // missing is sent again. kind 0 for none. taking: the bytes of the one being taken.
-  early: AlphPacket[256];
-  early_bytes: AlphParcel*[256];
+  early: AlphPacket[1024];
+  early_bytes: AlphParcel*[1024];
   early_count: Word;
   taking: AlphParcel*;
   // what a send to it builds its datagrams in, inside its gate: one in plain, several in batch.
@@ -3925,6 +3930,7 @@ export struct AlphLink {
   stopping: int32;
   port: int64;    // the port the wire is open on, 0 when it is not
   resent: Word;
+  stalled: Word;  // times mail ready to go waited for a peer to say it has room
   garbled: Word;  // datagrams heard with bytes that read as no record of a link's
   // for tests: one in so many messages is not sent the first time.
   lose: Word;
@@ -3962,8 +3968,9 @@ export struct AlphLink {
   shed: Word;
   shedding: Word;  // 1 while a peer sheds an actor's mail
   // what waits here for room, oldest first, and when it is next tried.
-  parked: AlphParked[256];
+  parked: AlphParked[1024];
   parked_count: Word;
+  parked_mask: uint64;  // a bit for each actor with mail parked, by its pid's low six bits
   parked_try: Word;
   parked_since: Word;  // when the oldest parked message came, in ns
   parked_wait: Word;
