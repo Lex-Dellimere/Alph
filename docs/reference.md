@@ -1228,6 +1228,23 @@ Call it as `n->put(to, m)`, or `n.put(to, m)` on a value.
 
 delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
 
+### `AlphNode_put_words__ptr`
+
+```mettle
+export fn AlphNode_put_words__ptr(
+  n: AlphNode*,
+  to: Word,
+  tag: Word,
+  from: Word,
+  arg: Word,
+  ref: Word
+) -> Word
+```
+
+Call it as `n->put_words(to, tag, from, arg, ref)`, or `n.put_words(to, tag, from, arg, ref)` on a value.
+
+as put, with the message's four words passed alone, so a sender builds no message to copy.
+
 ### `AlphNode_put_run__ptr`
 
 ```mettle

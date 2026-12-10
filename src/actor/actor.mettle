@@ -345,11 +345,24 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
 
 // delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
 export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+  return n->put_words(to, m->tag, m->from, m->arg, m->ref);
+}
+
+// as put, with the message's four words passed alone, so a sender builds no message to copy.
+export fn AlphNode_put_words__ptr(
+  n: AlphNode*,
+  to: Word,
+  tag: Word,
+  from: Word,
+  arg: Word,
+  ref: Word
+) -> Word {
   if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place) {
     if (n->far == 0) {
       return ALPH_GONE;
     }
-    return n->far(n, to, m);
+    var m: AlphMsg = { tag: tag, from: from, arg: arg, ref: ref };
+    return n->far(n, to, &m);
   }
   var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if (i >= n->slots) {
@@ -365,21 +378,26 @@ export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   if (a->alive != 0 && a->pid == to) {
     out = ALPH_FULL;
     if (a->count < n->room && a->queued == 0 &&
-        n->gate.give(to, m->tag, m->from, m->arg, m->ref)) {
+        n->gate.give(to, tag, from, arg, ref)) {
       out = ALPH_OK;
     } else if (a->count < n->room) {
       var at: Word = a->head + a->count;
       if (at >= n->room) {
         at = at - n->room;
       }
-      alph_msg_copy(&a->mail[at], m);
+      var slot: AlphMsg* = &a->mail[at];
+      slot->tag = tag;
+      slot->from = from;
+      slot->arg = arg;
+      slot->ref = ref;
       a->count = a->count + 1;
       if (a->queued == 0) {
         a->queued = 1;
         alph_enqueue(n, a);
         n->gate.wake();
         // a free actor waits behind another, or for a node away: an idle core may take it
-        if (ALPH_LEND != 0 && (n->first != a || n->away != 0) && a->alive == 2) {
+        if (ALPH_LEND != 0 && a->alive == 2 && (n->first != a || n->away != 0) &&
+            n->gate.lends()) {
           offer = n->lendable();
         }
       }
@@ -632,15 +650,13 @@ export fn AlphActor_room__ptr(a: AlphActor*, to: Word) -> Word {
 
 // sends from outside an actor: another thread, an interrupt, main.
 export fn AlphNode_send__ptr(n: AlphNode*, to: Word, tag: Word, arg: Word) -> Word {
-  var m: AlphMsg = { tag: tag, from: 0, arg: arg, ref: 0 };
-  return n->put(to, &m);
+  return n->put_words(to, tag, 0, arg, 0);
 }
 
 // sends a message from this actor. returns ALPH_OK, ALPH_FULL when the
 // mailbox it is for is full, ALPH_GONE when there is no such actor.
 export fn AlphActor_send__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word {
-  var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: 0 };
-  return a->node->put(to, &m);
+  return a->node->put_words(to, tag, a->pid, arg, 0);
 }
 
 // sends a request. returns its ref (above 0), which the reply carries, or
