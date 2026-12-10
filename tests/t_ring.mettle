@@ -157,6 +157,10 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   var c: Conn* = &g_conns[g_conn_count];
   c->fd = m->arg;
+  var nodelay: int32 = 0;
+  var size: int32 = 4;
+  syscall(ALPH_NR_GETSOCKOPT, c->fd, 6, 1, (int64)&nodelay, (int64)&size);
+  expect(nodelay != 0, "a connection has TCP_NODELAY");
   c->kind = if (g_conn_count < 5) g_conn_count + 1 else 0;
   c->held_count = 0;
   c->bytes = 0;

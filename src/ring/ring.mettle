@@ -479,8 +479,6 @@ fn alph_ring_reap(r: AlphRing*) -> bool {
       m.arg = (Word)c.res;
       m.ref = fd;
       if (c.res >= 0) {
-        var one: int32 = 1;
-        syscall(ALPH_NR_SETSOCKOPT, (int64)c.res, IPPROTO_TCP, TCP_NODELAY, (int64)&one, 4);
         // a number closed past the ring comes back with what its last owner left
         var nf: AlphRingFd* = &r->fds[(Word)c.res];
         if ((Word)c.res < r->room && (nf->to != 0 || nf->asked != 0 || nf->out_first >= 0)) {
@@ -700,8 +698,8 @@ export fn AlphRing_init__ptr(
   return ALPH_OK;
 }
 
-// to hears tag for each connection: arg the new descriptor or a failure, which ends the accepts,
-// ref listener. asked again, to and tag change. ALPH_GONE: listener past room or to elsewhere.
+// to hears tag per connection: arg its descriptor, with TCP_NODELAY, or a failure that ends the
+// accepts. ref listener. asked again, to and tag change. ALPH_GONE: listener past room, to away
 export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: Word, tag: Word) -> Word {
   var fd: Word = (Word)listener;
   if (fd < 0 || fd >= r->room || !alph_ring_here(r, to)) {
@@ -711,6 +709,9 @@ export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: Word, tag: Wor
   f->to = to;
   f->tag = tag;
   if (f->asked == 0) {
+    // set on the listener, TCP_NODELAY passes to each connection, so no accept needs a call for it
+    var one: int32 = 1;
+    syscall(ALPH_NR_SETSOCKOPT, listener, IPPROTO_TCP, TCP_NODELAY, (int64)&one, 4);
     alph_ring_ask_accept(r, fd);
   }
   return ALPH_OK;

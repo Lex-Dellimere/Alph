@@ -4781,8 +4781,8 @@ export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: Word, tag: Wor
 
 Call it as `r->accept(listener, to, tag)`, or `r.accept(listener, to, tag)` on a value.
 
-to hears tag for each connection: arg the new descriptor or a failure, which ends the accepts,
-ref listener. asked again, to and tag change. ALPH_GONE: listener past room or to elsewhere.
+to hears tag per connection: arg its descriptor, with TCP_NODELAY, or a failure that ends the
+accepts. ref listener. asked again, to and tag change. ALPH_GONE: listener past room, to away
 
 ### `AlphRing_recv__ptr`
 
