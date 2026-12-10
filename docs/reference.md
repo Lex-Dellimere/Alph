@@ -3907,6 +3907,7 @@ export struct AlphStage {
   peer: AlphPeer*;
   to: Word*;         // STAGE of each, in the link
   m: AlphMsg*;
+  noticed: Word;     // when the link's thread left a few of them for more to join, in ns, or 0
 }
 ```
 

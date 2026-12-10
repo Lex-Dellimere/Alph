@@ -53,6 +53,8 @@ const SOON_NS: Word = 5000000;
 // mail a node's thread may stage before it drains, and the stages a link has: one a core. 512
 // leaves the draining to the link's thread between acks, where 128 filled and the node drained.
 const STAGE: int32 = 512;
+// the longest the link's thread leaves fewer than STAGE / 2 messages of a stage for more to join
+const GATHER_NS: Word = 20000;
 // how often a node whose stage is full looks for the link's thread to drain it, pausing between,
 // before it drains it itself.
 const STAGE_SPINS: Word = 1024;
@@ -307,6 +309,7 @@ export struct AlphStage {
   peer: AlphPeer*;
   to: Word*;         // STAGE of each, in the link
   m: AlphMsg*;
+  noticed: Word;     // when the link's thread left a few of them for more to join, in ns, or 0
 }
 
 // this machine's link to the others. a peer quiet for half a second is down:
@@ -1217,8 +1220,23 @@ fn alph_link_unstages(l: AlphLink*, wait: bool) {
   var count: Word = if (l->cores->count < STAGES) l->cores->count else STAGES;
   for i in 0..count {
     var st: AlphStage* = &l->stages[i];
-    if (((alph_sys_seen(&st->tail) - st->head) & (2 * STAGE - 1)) != 0) {
-      alph_link_unstage(l, st, wait && l->cores->cores[i].node.gate.mine());
+    var n: int32 = (alph_sys_seen(&st->tail) - st->head) & (2 * STAGE - 1);
+    if (n != 0) {
+      var mine: bool = l->cores->cores[i].node.gate.mine();
+      // another thread's node is busy staging: a few messages wait for more, as each send to the
+      // kernel costs a system call
+      if (!wait && !mine && n < STAGE / 2) {
+        var now: Word = alph_link_ns();
+        if (st->noticed == 0) {
+          st->noticed = now;
+          continue;
+        }
+        if (now - st->noticed < GATHER_NS) {
+          continue;
+        }
+      }
+      st->noticed = 0;
+      alph_link_unstage(l, st, wait && mine);
     }
   }
 }
@@ -3037,6 +3055,7 @@ export fn AlphLink_init__ptr(
     st->head = 0;
     st->took = 0;
     st->waiting = 0;
+    st->noticed = 0;
     st->link = l;
     st->place = -1;
     st->peer = 0;
