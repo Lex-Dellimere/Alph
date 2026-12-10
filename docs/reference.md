@@ -4018,6 +4018,8 @@ export struct AlphStage {
   to: Word*;         // STAGE of each, in the link
   m: AlphMsg*;
   noticed: Word;     // when the link's thread left a few of them for more to join, in ns, or 0
+  // the node's far hook, which alph_link_node_far stands in for while the link is open
+  far: fn(AlphNode*, Word, AlphMsg*) -> Word;
 }
 ```
 

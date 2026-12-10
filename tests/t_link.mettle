@@ -103,6 +103,20 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// on machine a: sends to the pid in arg on machine b, stays in its handler until the link takes b
+// for down, sends again and notes what that send returned.
+fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
+  var late: Word* = (Word*)a->state;
+  a->send(m->arg, PING, 0);
+  var waited: Word = 0;
+  while (g_a_link.reaches(2) && waited < 2000) {
+    thread_sleep_ms(1);
+    waited = waited + 1;
+  }
+  *late = a->send(m->arg, PING, 0);
+  return 1;
+}
+
 // the wire format, written out here so the test can send what a faulty or hostile machine might.
 struct Forged {
   magic: uint32;
@@ -260,6 +274,9 @@ fn main() -> int32 {
   var first_life: uint32 = g_a_peers[0].life;
 
   d.want = 0;
+  // no actor of B has the slot after the ponger's
+  var late: Word = ALPH_OK;
+  g_a.send(g_a.spawn_on(1, &holder, (rawptr)&late), PING, there + 1);
   var quiet: Word = now_ms();
   stop_b();
   g_a.run();
@@ -267,6 +284,8 @@ fn main() -> int32 {
   expect(d.downs == 1, "A is told once that B is down ({d.downs})");
   expect(took >= 300 && took < 1000, "within a second, and not at once ({took} ms)");
   expect(g_a.send(g_ponger, PING, 0) == ALPH_GONE, "a machine that is down is gone");
+  expect(late == ALPH_GONE,
+         "and a handler that was sending to it when it went down is told so too ({late})");
   expect(!g_a_link.reaches(2), "B is not reachable");
 
   d.rounds = 0;

@@ -316,6 +316,8 @@ export struct AlphStage {
   to: Word*;         // STAGE of each, in the link
   m: AlphMsg*;
   noticed: Word;     // when the link's thread left a few of them for more to join, in ns, or 0
+  // the node's far hook, which alph_link_node_far stands in for while the link is open
+  far: fn(AlphNode*, Word, AlphMsg*) -> Word;
 }
 
 // this machine's link to the others. a peer quiet for half a second is down:
@@ -1319,6 +1321,25 @@ fn alph_link_far(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
     return ALPH_GONE;
   }
   return alph_link_send(l, p, to, m, 0, 0);
+}
+
+// a node's far hook while the link is open. mail from the node's own thread for the place its stage
+// last took, with a drain owed and room left, goes into the stage here: all other mail as before.
+fn alph_link_node_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+  var st: AlphStage* = (AlphStage*)n->gate.sender;
+  var tail: int32 = st->tail;
+  if ((Word)(to >> ALPH_PLACE_SHIFT) != st->place || st->waiting == 0 || st->peer == 0 ||
+      st->peer->alive == 0 || !n->gate.mine() ||
+      ((tail - alph_sys_seen(&st->head)) & (2 * STAGE - 1)) >= STAGE ||
+      (ALPH_LEND != 0 && n->running != 0 && n->running->alive == 2)) {
+    return st->far(n, to, m);
+  }
+  var at: int32 = tail & (STAGE - 1);
+  st->to[at] = to;
+  alph_msg_copy(&st->m[at], m);
+  // only this node's thread writes tail, so a store in order is enough
+  alph_sys_release(&st->tail, (tail + 1) & (2 * STAGE - 1));
+  return ALPH_OK;
 }
 
 // sends a beat of kind on the link's thread, as every beat is, and from the link's port when port
@@ -3081,6 +3102,7 @@ export fn AlphLink_init__ptr(
     st->took = 0;
     st->waiting = 0;
     st->noticed = 0;
+    st->far = 0;
     st->link = l;
     st->place = -1;
     st->peer = 0;
@@ -3411,6 +3433,10 @@ fn alph_link_open(l: AlphLink*, port: int64) -> Word {
     g->unsent = &st->waiting;
     g->unsent_at = &st->waiting_at;
     g->send = &alph_link_pass;
+    if (st->far == 0) {
+      st->far = l->cores->cores[i].node.far;
+      l->cores->cores[i].node.far = &alph_link_node_far;
+    }
   }
   return ALPH_OK;
 }
