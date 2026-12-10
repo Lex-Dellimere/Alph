@@ -62,6 +62,7 @@ struct AlphHot {
 
 export struct AlphGate {
   area: Word[13];  // holds the AlphHot at its first 64-byte boundary, wherever the gate starts
+  hot: AlphHot*;   // that AlphHot, set by init: a gate is never copied
   wakes: int32;
   seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
   collect: fn(rawptr) -> void;
@@ -92,11 +93,12 @@ export struct AlphGate {
 }
 
 @inline fn alph_hot(g: AlphGate*) -> AlphHot* {
-  return (AlphHot*)(((int64)(rawptr)&g->area[0] + 63) & -64);
+  return g->hot;
 }
 
 export fn AlphGate_init__ptr(g: AlphGate*) {
-  var h: AlphHot* = alph_hot(g);
+  var h: AlphHot* = (AlphHot*)(((int64)(rawptr)&g->area[0] + 63) & -64);
+  g->hot = h;
   h->lock = 0;
   g->wakes = 0;
   h->state = AWAKE;
