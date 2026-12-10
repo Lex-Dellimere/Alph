@@ -1,41 +1,41 @@
-// an HTTP/1.1 keep-alive server on up to 4 cores: an acceptor on core 0 hands each connection to an
-// actor on the next core, which hears its socket through that core's own poll and answers every
-// "\r\n\r\n" with the same 13-byte body. argv: port, cores (at most 4).
+// an HTTP/1.1 keep-alive server on up to 4 cores: each core's acceptor takes connections on a
+// listener of its own and hands each to an actor on its core, which hears its socket through that
+// core's own poll and answers every "\r\n\r\n" with the same 13-byte body. argv: port, cores (at
+// most 4).
 
 import "std/io";
 import "std/mem";
 import "port/net";
+import "port/port";
 import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/poll/poll";
 
 const MOST: Word = 4;
-const SLOTS: Word = 520;
-const POOL: Word = 1024;
+const SLOTS: Word = 2048;
 const EARS: Word = 2048;
 const READY: Word = 1;
 const START: Word = 2;
 const IN: int64 = 4096;
 const OUT: int64 = 8192;
 
+// a connection's state sits at its actor's slot, which the node gives back when the actor ends
 struct Conn {
   fd: int64;
   matched: Word;
-  core: Word;
-  in: uint8[4096];
-  out: uint8[8192];
 }
 
 var g_cores: AlphCores;
 var g_core: AlphCore[4];
-var g_actors: AlphActor[2080];
-var g_mail: AlphMsg[16640];
+var g_actors: AlphActor[8192];
+var g_mail: AlphMsg[65536];
 var g_polls: AlphPoll[4];
 var g_ears: AlphEar[8192];
-var g_conns: Conn[1024];
-var g_next: Word = 0;
-var g_listen: int64 = -1;
+var g_conns: Conn[8192];
+var g_in: uint8[16384];
+var g_out: uint8[32768];
+var g_listens: int64[4];
 var g_answer: uint8[128];
 var g_answer_len: int64 = 0;
 var g_dropped: Word = 0;
@@ -65,36 +65,40 @@ var g_count: Word = 4;
 }
 
 fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conn* = (Conn*)a->state;
+  var core: Word = a->node->place;
+  var c: Conn* = &g_conns[core * SLOTS + (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1))];
+  var in: uint8* = &g_in[core * IN];
+  var out: uint8* = &g_out[core * OUT];
   if (m->tag == START) {
-    c->core = a->node->place;
-    if (g_polls[c->core].hear(c->fd, ALPH_READ, a->pid, READY) != ALPH_OK) {
+    c->fd = m->arg;
+    c->matched = 0;
+    if (g_polls[core].hear(c->fd, ALPH_READ, a->pid, READY) != ALPH_OK) {
       alph_close(c->fd);
       return ALPH_END;
     }
   }
   while (true) {
-    var got: int64 = alph_read(c->fd, &c->in[0], IN);
+    var got: int64 = alph_read(c->fd, in, IN);
     if (got == ALPH_LATER) {
       return 0;
     }
     if (got <= 0) {
-      g_polls[c->core].close(c->fd);
+      g_polls[core].close(c->fd);
       return ALPH_END;
     }
     var put: int64 = 0;
-    var ends: Word = alph_http_ends(&c->in[0], (Word)got, &c->matched, &g_end[0]);
+    var ends: Word = alph_http_ends(in, (Word)got, &c->matched, &g_end[0]);
     for k in 0..ends {
       if (put + g_answer_len > OUT) {
-        if (alph_write(c->fd, &c->out[0], put) != put) {
+        if (alph_write(c->fd, out, put) != put) {
           g_dropped = g_dropped + 1;
         }
         put = 0;
       }
-      mem_copy((cstring)&c->out[put], (cstring)&g_answer[0], g_answer_len);
+      mem_copy((cstring)&out[put], (cstring)&g_answer[0], g_answer_len);
       put = put + g_answer_len;
     }
-    if (put > 0 && alph_write(c->fd, &c->out[0], put) != put) {
+    if (put > 0 && alph_write(c->fd, out, put) != put) {
       g_dropped = g_dropped + 1;
     }
     // a short read took all there was: the next bytes bring a new message
@@ -106,24 +110,17 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
+  var core: Word = a->node->place;
   if (m->tag == START) {
-    g_polls[0].hear(g_listen, ALPH_READ, a->pid, READY);
+    g_polls[core].hear(g_listens[core], ALPH_READ, a->pid, READY);
   }
   while (true) {
-    var fd: int64 = alph_tcp_accept(g_listen);
+    var fd: int64 = alph_tcp_accept(g_listens[core]);
     if (fd < 0) {
       return 0;
     }
-    if (g_next >= POOL) {
-      alph_close(fd);
-      continue;
-    }
-    var c: Conn* = &g_conns[g_next];
-    c->fd = fd;
-    c->matched = 0;
-    var pid: Word = g_cores.spawn_on((Word)(g_next % g_count), &conn, (rawptr)c);
-    g_next = g_next + 1;
-    if (pid == 0 || a->send(pid, START, 0) != ALPH_OK) {
+    var pid: Word = g_cores.spawn_on(core, &conn, (rawptr)0);
+    if (pid == 0 || a->send(pid, START, (Word)fd) != ALPH_OK) {
       alph_close(fd);
     }
   }
@@ -150,10 +147,12 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_end[1] = 10;
   g_end[2] = 13;
   g_end[3] = 10;
-  g_listen = alph_tcp_listen_on(0, port, 1024);
-  if (g_listen < 0) {
-    println("FAIL port {port}");
-    return 1;
+  for k in 0..g_count {
+    g_listens[k] = alph_tcp_listen_shared(0, port, 1024);
+    if (g_listens[k] < 0) {
+      println("FAIL port {port}");
+      return 1;
+    }
   }
   g_cores.init(&g_core[0], g_count, &g_actors[0], SLOTS, &g_mail[0], 8);
   for k in 0..g_count {
@@ -162,7 +161,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       return 1;
     }
   }
-  g_cores.send(g_cores.spawn_on(0, &acceptor, (rawptr)0), START, 0);
+  for k in 0..g_count {
+    g_cores.send(g_cores.spawn_on((Word)k, &acceptor, (rawptr)0), START, 0);
+  }
   g_cores.run();
   return 0;
 }

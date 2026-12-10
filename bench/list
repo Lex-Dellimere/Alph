@@ -81,5 +81,15 @@ http           | go raw           | bash ../../bench/pair.sh "GOMAXPROCS=2 tasks
 http           | go net/http      | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_http 18083" "taskset -c 8-15 ./c_load 18083 256 8 5"
 http           | rust std threads | bash ../../bench/pair.sh "taskset -c 0,2 ./rs_http 18085" "taskset -c 8-15 ./c_load 18085 256 8 5"
 http           | node http x2     | bash ../../bench/pair.sh "WORKERS=2 taskset -c 0,2 node ../../bench/node/http.js 18086" "taskset -c 8-15 ./c_load 18086 256 8 5"
+# http_fresh: the same with a new connection for each request, which the load resets after its
+# answer.
+http_fresh     | c epoll (floor)  | bash ../../bench/pair.sh "taskset -c 0,2 ./c_http 18182 2" "taskset -c 8-15 ./c_load 18182 256 8 5 1"
+http_fresh     | alph             | bash ../../bench/pair.sh "taskset -c 0,2 ./alph_http 18181 2" "taskset -c 8-15 ./c_load 18181 256 8 5 1"
+http_fresh     | c io_uring       | bash ../../bench/pair.sh "taskset -c 0,2 ./c_http_uring 18187 2" "taskset -c 8-15 ./c_load 18187 256 8 5 1"
+http_fresh     | alph ring        | bash ../../bench/pair.sh "taskset -c 0,2 ./alph_http_ring 18188 2" "taskset -c 8-15 ./c_load 18188 256 8 5 1"
+http_fresh     | go raw           | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_httpraw 18184" "taskset -c 8-15 ./c_load 18184 256 8 5 1"
+http_fresh     | go net/http      | bash ../../bench/pair.sh "GOMAXPROCS=2 taskset -c 0,2 ./go_http 18183" "taskset -c 8-15 ./c_load 18183 256 8 5 1"
+http_fresh     | rust std threads | bash ../../bench/pair.sh "taskset -c 0,2 ./rs_http 18185" "taskset -c 8-15 ./c_load 18185 256 8 5 1"
+http_fresh     | node http x2     | bash ../../bench/pair.sh "WORKERS=2 taskset -c 0,2 node ../../bench/node/http.js 18186" "taskset -c 8-15 ./c_load 18186 256 8 5 1"
 # restart: a one for one supervisor starts a crashed child again 2 000 times, one CPU.
 restart        | alph sup         | taskset -c 2 ./alph_restart

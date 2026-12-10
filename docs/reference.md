@@ -5089,6 +5089,15 @@ export fn alph_tcp_listen_on(ip: uint32, port: int64, waiting: int64) -> int64
 the same on one address (a.b.c.d as one number, 0 for all), with room for `waiting`
 unaccepted connections. port 0 takes any free port, which alph_tcp_port names.
 
+### `alph_tcp_listen_shared`
+
+```mettle
+export fn alph_tcp_listen_shared(ip: uint32, port: int64, waiting: int64) -> int64
+```
+
+alph_tcp_listen_on for a port other shared listeners hold too, as one on each core: the kernel
+gives each new connection to one of them.
+
 ### `alph_tcp_port`
 
 ```mettle

@@ -4,13 +4,13 @@
 import "std/io";
 import "std/mem";
 import "port/net";
+import "port/port";
 import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/ring/ring";
 
-const SLOTS: Word = 520;
-const POOL: Word = 1024;
+const SLOTS: Word = 2048;
 const FDS: Word = 2048;
 const BUFS: Word = 1024;
 const SIZE: Word = 2048;
@@ -21,6 +21,7 @@ const ACCEPTED: Word = 1;
 const GOT: Word = 2;
 const START: Word = 3;
 
+// a connection's state sits at its actor's slot, which the node gives back when the actor ends
 struct Conn {
   fd: int64;
   matched: Word;
@@ -28,17 +29,16 @@ struct Conn {
 
 var g_cores: AlphCores;
 var g_core: AlphCore[4];
-var g_actors: AlphActor[2080];
-var g_mail: AlphMsg[16640];
+var g_actors: AlphActor[8192];
+var g_mail: AlphMsg[65536];
 var g_rings: AlphRing[4];
 var g_fds: AlphRingFd[8192];
 var g_held: AlphRingHeld[4096];
 var g_bufs: uint8[8388608];
 var g_slot_bytes: uint8[8388608];
 var g_notes: AlphRingNote[4096];
-var g_conns: Conn[1024];
-var g_next: Word = 0;
-var g_listen: int64 = -1;
+var g_conns: Conn[8192];
+var g_listens: int64[4];
 var g_answer: uint8[128];
 var g_end: uint8[4];
 // each core's answers of one read, as a local would be cleared on every call
@@ -70,9 +70,12 @@ var g_count: Word = 4;
 }
 
 fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conn* = (Conn*)a->state;
-  var r: AlphRing* = &g_rings[a->node->place];
+  var core: Word = a->node->place;
+  var c: Conn* = &g_conns[core * SLOTS + (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1))];
+  var r: AlphRing* = &g_rings[core];
   if (m->tag == START) {
+    c->fd = m->arg;
+    c->matched = 0;
     if (r->recv(c->fd, a->pid, GOT) != ALPH_OK) {
       alph_close(c->fd);
       return ALPH_END;
@@ -83,7 +86,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     r->close(c->fd);
     return ALPH_END;
   }
-  var out: uint8* = &g_out[a->node->place * OUT];
+  var out: uint8* = &g_out[core * OUT];
   var got: Word = (Word)(m->ref & 4294967295);
   var in: uint8* = r->bytes(m->ref);
   var put: Word = 0;
@@ -110,16 +113,12 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
   if (fd < 0) {
     return 0;
   }
-  if (g_next >= POOL || fd >= FDS) {
+  if (fd >= FDS) {
     alph_close(fd);
     return 0;
   }
-  var c: Conn* = &g_conns[g_next];
-  c->fd = fd;
-  c->matched = 0;
-  var pid: Word = g_cores.spawn_on((Word)(g_next % g_count), &conn, (rawptr)c);
-  g_next = g_next + 1;
-  if (pid == 0 || a->send(pid, START, 0) != ALPH_OK) {
+  var pid: Word = g_cores.spawn_on(a->node->place, &conn, (rawptr)0);
+  if (pid == 0 || a->send(pid, START, (Word)fd) != ALPH_OK) {
     alph_close(fd);
   }
   return 0;
@@ -145,10 +144,12 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_end[1] = 10;
   g_end[2] = 13;
   g_end[3] = 10;
-  g_listen = alph_tcp_listen_on(0, port, 1024);
-  if (g_listen < 0) {
-    println("FAIL port {port}");
-    return 1;
+  for k in 0..g_count {
+    g_listens[k] = alph_tcp_listen_shared(0, port, 1024);
+    if (g_listens[k] < 0) {
+      println("FAIL port {port}");
+      return 1;
+    }
   }
   g_cores.init(&g_core[0], g_count, &g_actors[0], SLOTS, &g_mail[0], 8);
   for k in 0..g_count {
@@ -170,8 +171,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     r->outs(&g_notes[k * WRITES], WRITES, &g_slot_bytes[k * WRITES * OUT], OUT);
   }
-  var pid: Word = g_cores.spawn_on(0, &acceptor, (rawptr)0);
-  g_rings[0].accept(g_listen, pid, ACCEPTED);
+  for k in 0..g_count {
+    g_rings[k].accept(g_listens[k], g_cores.spawn_on((Word)k, &acceptor, (rawptr)0), ACCEPTED);
+  }
   g_cores.run();
   return 0;
 }

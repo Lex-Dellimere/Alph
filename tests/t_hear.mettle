@@ -270,6 +270,15 @@ fn main() -> int32 {
   run(-1);
   run(0);
 
+  var first: int64 = alph_tcp_listen_shared(2130706433, 0, 4);  // 127.0.0.1
+  var port: int64 = alph_tcp_port(first);
+  var second: int64 = alph_tcp_listen_shared(2130706433, port, 4);
+  expect(first >= 0 && second >= 0, "two shared listeners hold port {port}");
+  expect(alph_tcp_listen_on(2130706433, port, 4) == ALPH_BROKEN,
+         "a listener that does not share is refused the port");
+  alph_close(second);
+  alph_close(first);
+
   g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 16);
   expect(g_poll.init_own(&g_core[0].node, &g_ears[0], 64) == ALPH_OK, "the node's own poll starts");
   g_busy_fd = syscall(ALPH_NR_EVENTFD2, 0, 2048);

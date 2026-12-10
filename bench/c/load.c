@@ -1,6 +1,7 @@
 // an HTTP/1.1 load generator: THREADS threads keep CONNS keep-alive connections, one request in
-// flight on each, for SECONDS after a second of warm-up, and time every request.
-// argv: port connections threads seconds.
+// flight on each, for SECONDS after a second of warm-up, and time every request. with FRESH 1 each
+// connection closes after its answer and a new one sends the next request, timed from its connect.
+// argv: port connections threads seconds [fresh].
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -18,7 +19,7 @@
 
 static const char REQUEST[] = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
 static const char END[] = "World!";
-static int port, conns, threads, seconds;
+static int port, conns, threads, seconds, fresh;
 static volatile int phase;  // 0 warm-up, 1 counting, 2 stop
 
 struct conn {
@@ -40,31 +41,39 @@ static int64_t now_ns(void) {
   return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
 
-static void *run(void *arg) {
-  struct worker *w = arg;
-  int ep = epoll_create1(0);
-  struct conn *cs = calloc(w->count, sizeof *cs);
+// connects c and sends its first request. false when the connect fails.
+static int open_conn(struct worker *w, int ep, struct conn *c, uint32_t i) {
   struct sockaddr_in at = {0};
   at.sin_family = AF_INET;
   at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   at.sin_port = htons(port);
+  int64_t began = now_ns();
+  int fd = socket(AF_INET, SOCK_STREAM, 0);
+  int one = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+  if (connect(fd, (struct sockaddr *)&at, sizeof at) != 0) {
+    w->bad++;
+    close(fd);
+    c->fd = -1;
+    return 0;
+  }
+  c->fd = fd;
+  c->matched = 0;
+  struct epoll_event e = {.events = EPOLLIN, .data.u32 = i};
+  epoll_ctl(ep, EPOLL_CTL_ADD, fd, &e);
+  c->at = fresh ? began : now_ns();
+  if (write(fd, REQUEST, sizeof REQUEST - 1) != sizeof REQUEST - 1) {
+    w->bad++;
+  }
+  return 1;
+}
+
+static void *run(void *arg) {
+  struct worker *w = arg;
+  int ep = epoll_create1(0);
+  struct conn *cs = calloc(w->count, sizeof *cs);
   for (int i = 0; i < w->count; i++) {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    int one = 1;
-    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-    if (connect(fd, (struct sockaddr *)&at, sizeof at) != 0) {
-      w->bad++;
-      close(fd);
-      cs[i].fd = -1;
-      continue;
-    }
-    cs[i].fd = fd;
-    struct epoll_event e = {.events = EPOLLIN, .data.u32 = (uint32_t)i};
-    epoll_ctl(ep, EPOLL_CTL_ADD, fd, &e);
-    cs[i].at = now_ns();
-    if (write(fd, REQUEST, sizeof REQUEST - 1) != sizeof REQUEST - 1) {
-      w->bad++;
-    }
+    open_conn(w, ep, &cs[i], (uint32_t)i);
   }
   struct epoll_event es[256];
   char buf[16384];
@@ -99,6 +108,14 @@ static void *run(void *arg) {
         w->hist[us < MOST_US ? us : MOST_US - 1]++;
         w->done += answers;
       }
+      if (fresh) {
+        // a reset leaves no TIME_WAIT, which would use up the client's ports in a second
+        struct linger now = {1, 0};
+        setsockopt(c->fd, SOL_SOCKET, SO_LINGER, &now, sizeof now);
+        close(c->fd);
+        open_conn(w, ep, c, es[k].data.u32);
+        continue;
+      }
       c->at = t;
       if (write(c->fd, REQUEST, sizeof REQUEST - 1) != sizeof REQUEST - 1) {
         w->bad++;
@@ -109,14 +126,15 @@ static void *run(void *arg) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 5) {
-    fprintf(stderr, "load port connections threads seconds\n");
+  if (argc != 5 && argc != 6) {
+    fprintf(stderr, "load port connections threads seconds [fresh]\n");
     return 2;
   }
   port = atoi(argv[1]);
   conns = atoi(argv[2]);
   threads = atoi(argv[3]);
   seconds = atoi(argv[4]);
+  fresh = argc == 6 && atoi(argv[5]) != 0;
   struct worker *ws = calloc(threads, sizeof *ws);
   for (int i = 0; i < threads; i++) {
     ws[i].first = conns * i / threads;
