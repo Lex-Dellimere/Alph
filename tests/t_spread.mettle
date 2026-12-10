@@ -1,7 +1,8 @@
 // spreads: every index done once, runners numbered from 0, one end message, two spreads at once,
-// and slow work in one runner's part taken over by the others.
+// slow work in one runner's part taken over by the others, and threads with a stack of 8 MB.
 
 import "std/io";
+import "port/cpu";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/cores/spread";
@@ -11,6 +12,8 @@ const N: Word = 100003;
 const DONE: Word = 1;
 const DONE_B: Word = 2;
 const START: Word = 3;
+// frames of 4 KB, 4 MB in all: past the runtime's thread stack of 1 MB
+const DEEP: Word = 1024;
 
 struct Tally {
   hits: int32[100003];
@@ -31,6 +34,7 @@ var g_done_args: Word[4];
 var g_failures: int32 = 0;
 var g_waiting: Word = 0;
 var g_started_b: Word = 0;
+var g_climbed: Word = 0;
 
 fn expect(ok: bool, what: cstring) {
   if (!ok) {
@@ -128,7 +132,26 @@ fn one(watch: Word, count: Word, chunk: Word, what: cstring) {
   expect(chunks_run(&g_a) == (count + chunk - 1) / chunk, "in the chunks asked for");
 }
 
+// recurses n frames of 4 KB, each read after the call below it returns. gives the odd n it passed.
+fn climb(n: Word) -> Word {
+  var frame: uint8[4096];
+  frame[0] = (uint8)(n & 1);
+  frame[4095] = 1;
+  if (n == 0) {
+    return 0;
+  }
+  return climb(n - 1) + (Word)frame[0] + (Word)frame[4095] - 1;
+}
+
+fn climber(arg: cstring) -> uint32 {
+  g_climbed = climb(DEEP);
+  return 0;
+}
+
 fn main() -> int32 {
+  alph_thread_stack(8388608);
+  alph_cpu_join(alph_cpu_start(0, &climber, (cstring)0));
+  expect(g_climbed == DEEP / 2, "a thread alph starts has the stack asked for");
   g_cores.init(&g_core[0], CORES, &g_actors[0], 8, &g_mail[0], 16);
   var watch: Word = g_cores.spawn_on(0, &watcher, (rawptr)0);
   one(watch, N, 7, "a spread starts a runner on each core");
