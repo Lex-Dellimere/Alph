@@ -29,7 +29,7 @@ HAL="${HAL:-$ROOT/../hal}"
 PICO2=(--target riscv32-none --board "$HAL/src/board/pico2.mettle"
        -I "$OUT/inc" -I ports/pico2 -I ports/mcu)
 MODES=("-s" "-s --release")
-MCU_LIMIT=5120  # bytes: the whole RISC-V image, board startup included
+MCU_LIMIT=3072  # bytes: the whole RISC-V image, board startup included
 JOBS="${JOBS:-$(nproc)}"
 # tests that fail when the machine is loaded run alone, one at a time, after the parallel part. add
 # a test here if it fails only in a full run.
