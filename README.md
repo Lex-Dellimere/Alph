@@ -20,6 +20,8 @@ then `import "alph/actor/actor";`. build with `-s` so alph can catch a failed ch
 mettle --build -s --release main.mettle -I ../alph/ports/host -o main
 ```
 
+a program that starts no thread can put `-I ../alph/ports/solo` before the port: no gate then takes a lock, and a rule stops the build if anything the program calls can start a thread.
+
 ## example
 
 ```mettle

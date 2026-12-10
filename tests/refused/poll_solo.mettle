@@ -1,0 +1,17 @@
+// refused: may start no thread, and it can: main > AlphPoll_init__ptr
+// a solo build whose program starts poll's thread stops the build.
+
+import "alph/actor/actor";
+import "alph/poll/poll";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[8];
+var g_poll: AlphPoll;
+var g_ears: AlphEar[4];
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 4, &g_mail[0], 2);
+  g_poll.init(&g_node, &g_ears[0], 4);
+  return 0;
+}

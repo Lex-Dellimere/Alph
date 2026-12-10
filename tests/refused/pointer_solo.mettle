@@ -1,0 +1,31 @@
+// refused: > a pointer to begin > CreateThread
+// a solo build whose thread starts behind a function pointer stops the build.
+
+import "std/thread";
+import "alph/actor/actor";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[4];
+var g_mail: AlphMsg[8];
+
+fn outside(arg: cstring) -> uint32 {
+  return 0;
+}
+
+fn begin(arg: Word) {
+  thread_close(CreateThread(0, 0, &outside, 0, 0, 0));
+}
+
+fn h(a: AlphActor*, m: AlphMsg*) -> Word {
+  var f: fn(Word) -> void = (fn(Word) -> void)(rawptr)(int64)m->arg;
+  f(0);
+  a->node->stop();
+  return 1;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 4, &g_mail[0], 2);
+  g_node.send(g_node.spawn(&h, 0), 1, (Word)(int64)(rawptr)&begin);
+  g_node.run();
+  return 0;
+}

@@ -1,0 +1,64 @@
+// built with ports/solo: no gate takes a lock, so a node runs through a gate whose lock is held.
+
+import "std/io";
+import "alph/actor/actor";
+
+const MEMBERS: Word = 8;
+const LAPS: Word = 100;
+const TOKEN: Word = 1;
+
+var g_node: AlphNode;
+var g_actors: AlphActor[16];
+var g_mail: AlphMsg[64];
+var g_pids: Word[8];
+var g_briefs: Word = 0;
+var g_hops: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn brief(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_briefs = g_briefs + 1;
+  return 1;
+}
+
+// passes the token on round the ring; the first member spawns an actor each lap that ends at once
+fn member(a: AlphActor*, m: AlphMsg*) -> Word {
+  var i: Word = (Word)(int64)a->state;
+  g_hops = m->arg;
+  if (m->arg == MEMBERS * LAPS) {
+    a->node->stop();
+    return 0;
+  }
+  if (i == 0) {
+    a->send(a->node->spawn(&brief, 0), TOKEN, 0);
+  }
+  a->send(g_pids[(i + 1) % MEMBERS], TOKEN, m->arg + 1);
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 16, &g_mail[0], 4);
+  for i in 0..MEMBERS {
+    g_pids[i] = g_node.spawn(&member, (rawptr)(int64)i);
+  }
+  // the lock is the first word of the gate's hot line
+  var lock: int32* = (int32*)(rawptr)g_node.gate.hot;
+  *lock = 1;
+  g_node.send(g_pids[0], TOKEN, 0);
+  g_node.run();
+  expect(g_hops == MEMBERS * LAPS, "the token went round {LAPS} times ({g_hops} hops)");
+  expect(g_briefs == LAPS && g_node.live == MEMBERS,
+         "each lap's actor ran and ended ({g_briefs} ran, {g_node.live} live)");
+  expect(*lock == 1, "and the gate left its lock as it found it");
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("solo ok: {g_hops} hops and {g_briefs} actors through a held lock");
+  return 0;
+}

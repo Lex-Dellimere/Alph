@@ -24,6 +24,14 @@ for f in alph/*.mettle; do
     bad=1
   fi
 done
+# one-core programs that start no thread, built again with ports/solo, whose gates take no lock
+for n in pingpong_same ring spawn; do
+  if ! nice -n 10 "$mettle" --build -s --release "alph/$n.mettle" -I "$root/ports/solo" \
+      -I "$root/ports/host" -I . -o "$out/alph_${n}_solo" > "$out/alph_${n}_solo.log" 2>&1; then
+    echo "alph $n solo: $(grep -m3 -E 'error|warning' "$out/alph_${n}_solo.log")"
+    bad=1
+  fi
+done
 if command -v gcc > /dev/null; then
   for f in c/*.c; do
     gcc -O2 -march=native -pthread -fopenmp "$f" -o "$out/c_$(basename "$f" .c)" || bad=1

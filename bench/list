@@ -2,6 +2,7 @@
 # pingpong_same: one core. pingpong_cross: CPUs 2 and 4, two physical cores.
 pingpong_same  | c queue (floor)  | taskset -c 2 ./c_pingpong_same
 pingpong_same  | alph             | taskset -c 2 ./alph_pingpong_same
+pingpong_same  | alph solo        | taskset -c 2 ./alph_pingpong_same_solo
 pingpong_same  | go               | GOMAXPROCS=1 taskset -c 2 ./go_pingpong_cross
 pingpong_cross | c spin (floor)   | taskset -c 2,4 ./c_pingpong_cross
 pingpong_cross | alph             | taskset -c 2,4 ./alph_pingpong_cross
@@ -13,9 +14,11 @@ pingpong_cross | rust std mpsc    | taskset -c 2,4 ./rs_pingpong_cross
 # ring and spawn: one core.
 ring           | c queue (floor)  | taskset -c 2 ./c_ring
 ring           | alph             | taskset -c 2 ./alph_ring
+ring           | alph solo        | taskset -c 2 ./alph_ring_solo
 ring           | go               | GOMAXPROCS=1 taskset -c 2 ./go_ring
 spawn          | c queue (floor)  | taskset -c 2 ./c_spawn
 spawn          | alph             | taskset -c 2 ./alph_spawn
+spawn          | alph solo        | taskset -c 2 ./alph_spawn_solo
 spawn          | go               | GOMAXPROCS=1 taskset -c 2 ./go_spawn
 # hold: 100 000 actors or goroutines waiting at once, one core.
 hold           | c queue (floor)  | taskset -c 2 ./c_hold

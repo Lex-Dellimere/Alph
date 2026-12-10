@@ -1,0 +1,4 @@
+// whether no gate takes a lock: ports/solo, put before ports/host, says so for a program that
+// starts no thread.
+
+export const ALPH_SOLO: bool = false;

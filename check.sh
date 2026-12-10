@@ -39,6 +39,8 @@ LOADED="t_places"
 # tests that crash on purpose by writing through null, which the compiler proves and refuses without
 # --allow-faults.
 FAULTS=" t_heaps t_lend t_life t_record "
+# tests built with ports/solo before the port, for a program that starts no thread.
+SOLO=" t_solo "
 ALONE="$LOADED"
 # programs that listen on ports, as <name>:<lock>. they run in the parallel part, but two with the
 # same lock never run at once.
@@ -247,9 +249,10 @@ fi
 # after the output without its extension, so t_x.s and t_x.srelease both write t_x.o.
 # each build or run writes what it would print to $OUT/<name>.<tag>.result.
 build_program() {
-  local src="$1" name mode tag exe log result faults=""
+  local src="$1" name mode tag exe log result faults="" solo=""
   name="$(basename "$src" .mettle)"
   [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
+  [[ "$SOLO" == *" $name "* ]] && solo="-I ports/solo"
   for mode in "${MODES[@]}"; do
     tag="${mode//[- ]/}"
     exe="$OUT/$name.$tag"
@@ -258,7 +261,7 @@ build_program() {
     : > "$result"
     rm -f "$exe"
     # shellcheck disable=SC2086
-    if ! "$METTLE" --build $mode $faults "$src" -I ports/host -o "$exe" > "$log" 2>&1; then
+    if ! "$METTLE" --build $mode $faults "$src" $solo -I ports/host -o "$exe" > "$log" 2>&1; then
       {
         echo "FAIL  $name [$mode] build (see $log)"
         tail -n 8 "$log" | sed 's/^/      /'
@@ -459,6 +462,9 @@ build_board() {
         if [[ "$name" == *_board ]]; then
           "$METTLE" --release "$src" --target riscv32-none --board qemu-virt \
             --emit-flat "$OUT/refused_$name.bin" -I ports/mcu > "$log" 2>&1
+        elif [[ "$name" == *_solo ]]; then
+          "$METTLE" --build -s "$src" -I ports/solo -I ports/host -o "$OUT/refused_$name" \
+            > "$log" 2>&1
         else
           "$METTLE" --build -s "$src" -I ports/host -o "$OUT/refused_$name" > "$log" 2>&1
         fi
@@ -504,9 +510,11 @@ build_board() {
         src="${src%.mettle}"
         name=$(basename "$src")
         faults=""
+        solo=""
         [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
+        [[ "$SOLO" == *" $name "* ]] && solo="-I ports/solo"
         # shellcheck disable=SC2086
-        if ! "$METTLE" -s --release $faults --target aarch64-linux "$src.mettle" \
+        if ! "$METTLE" -s --release $faults --target aarch64-linux "$src.mettle" $solo \
             -I ports/arm64 -I ports/host -o "$OUT/arm64_$name.o" > "$OUT/arm64_$name.log" 2>&1; then
           echo "$name" >> "$OUT/arm64.unbuilt"
           status=1
@@ -523,9 +531,11 @@ build_board() {
         [[ "$RV64_LEFT" == *" $name "* ]] && continue
         [ "$rv64_seal" -eq 0 ] && [[ "$RV64_SEAL" == *" $name "* ]] && continue
         faults=""
+        solo=""
         [[ "$FAULTS" == *" $name "* ]] && faults="--allow-faults"
+        [[ "$SOLO" == *" $name "* ]] && solo="-I ports/solo"
         # shellcheck disable=SC2086
-        if ! "$METTLE" --build -s $faults "$src" --target riscv64-linux -I ports/riscv64 \
+        if ! "$METTLE" --build -s $faults "$src" --target riscv64-linux $solo -I ports/riscv64 \
             -I ports/host -o "$OUT/rv64_$name" > "$OUT/rv64_$name.log" 2>&1; then
           echo "$name" >> "$OUT/riscv64.unbuilt"
           status=1

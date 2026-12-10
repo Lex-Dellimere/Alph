@@ -2,6 +2,7 @@
 
 import "port/sys";
 import "port/clock";
+import "port/solo";
 
 export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
@@ -258,6 +259,9 @@ fn alph_unlock(g: AlphGate*) {
 
 // the spin loop is in its own function, so taking a free lock saves only the register it uses.
 @inline export fn AlphGate_enter__ptr(g: AlphGate*) -> int32 {
+  if (ALPH_SOLO) {
+    return 0;
+  }
   if (mettle_atomic_exchange_i32(&alph_hot(g)->lock, 1) != 0) {
     alph_gate_wait(g);
   }
@@ -265,6 +269,9 @@ fn alph_unlock(g: AlphGate*) {
 }
 
 @inline export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
+  if (ALPH_SOLO) {
+    return;
+  }
   var h: AlphHot* = alph_hot(g);
   var owed: int16 = h->owed;
   h->owed = 0;

@@ -1,0 +1,89 @@
+// for a program that starts no thread, put before ports/host: no gate takes a lock, and
+// alph_solo_alone proves as the program builds that nothing it can call starts a thread.
+
+import "std/rule";
+import "std/mem";
+
+export const ALPH_SOLO: bool = true;
+
+fn alph_solo_starts(f: Function) -> bool {
+  return f.is_extern && f.name == "CreateThread";
+}
+
+// walks every call from main. a call through a pointer is taken to reach every function whose
+// address the program takes.
+@rule export fn alph_solo_alone(p: Program) -> Verdict {
+  var count: int64 = p.functions.length;
+  var start: int64 = program_function_index(p, "main");
+  if (start < 0) {
+    return verdict_gap_program("ports/solo: no main to walk from");
+  }
+  // the function each was reached from, -1 while not reached
+  var from: int64[] = new int64[count];
+  var jumped: bool[] = new bool[count];
+  var queue: int64[] = new int64[count];
+  for i in 0..count {
+    from[i] = -1;
+    jumped[i] = false;
+  }
+  from[start] = start;
+  queue[0] = start;
+  var head: int64 = 0;
+  var tail: int64 = 1;
+  var pointers: bool = false;
+  var found: int64 = -1;
+  while (head < tail) {
+    var at: int64 = queue[head];
+    head = head + 1;
+    if (alph_solo_starts(p.functions[at])) {
+      found = at;
+      break;
+    }
+    for c in p.functions[at].callees {
+      var to: int64 = program_function_index(p, c);
+      if (to >= 0 && from[to] < 0) {
+        from[to] = at;
+        queue[tail] = to;
+        tail = tail + 1;
+      }
+    }
+    if (p.functions[at].has_indirect_calls && !pointers) {
+      pointers = true;
+      for to in 0..count {
+        if (p.functions[to].is_address_taken && from[to] < 0) {
+          from[to] = at;
+          jumped[to] = true;
+          queue[tail] = to;
+          tail = tail + 1;
+        }
+      }
+    }
+  }
+  var path: string = "";
+  // the program's own function nearest the thread start, where the error points
+  var own: int64 = start;
+  if (found >= 0) {
+    var at: int64 = found;
+    path = p.functions[at].name;
+    while (at != start) {
+      if (jumped[at]) {
+        path = "a pointer to " + path;
+      }
+      at = from[at];
+      path = p.functions[at].name + " > " + path;
+      if (own == start && p.functions[at].module == "") {
+        own = at;
+      }
+    }
+  }
+  free(from.data);
+  free(jumped.data);
+  free(queue.data);
+  if (found < 0) {
+    return verdict_pass();
+  }
+  return verdict_fail(
+    p.functions[own].site,
+    "ports/solo takes no lock, so the program may start no thread, and it can: " + path
+  );
+}
