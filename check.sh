@@ -228,8 +228,9 @@ ARM64_TRAPS=" t_batch t_life t_poll "
 # the compiler builds static programs for 64-bit RISC-V Linux by itself; qemu-riscv64 runs them.
 rv64_run=0
 command -v qemu-riscv64 > /dev/null 2>&1 && rv64_run=1
-# tests that crash on purpose: no guard on this port takes the thread back
-RV64_TRAPS=" t_batch t_heaps t_lend t_life t_poll t_record t_sup "
+# tests that crash on purpose or end a handler past its time: no guard on this port takes the
+# thread back
+RV64_TRAPS=" t_batch t_heaps t_lend t_life t_limit t_poll t_record t_sup "
 # a static program cannot load the gpu's driver
 RV64_LEFT=" t_piece_gpu "
 # tests of the seal, built once cryptex builds for riscv64

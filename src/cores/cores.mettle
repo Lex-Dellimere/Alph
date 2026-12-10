@@ -15,6 +15,8 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  watched: Word;  // what cores.limit's watcher last found it at, and what it last told of
+  told: Word;
   after: int64[ALPH_APART];
 }
 
@@ -29,6 +31,10 @@ export struct AlphCores {
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   ways: rawptr;
+  // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
+  limit_ns: Word;
+  limit_to: Word;
+  watching: int32;
 }
 
 // read outside the gate: a free actor's pid stays free while it lives, and a stale read only takes
@@ -120,6 +126,8 @@ export fn AlphCores_init__ptr(
   c->first = 0;
   c->far = 0;
   c->world = 0;
+  c->limit_ns = 0;
+  c->watching = 0;
   if (ALPH_GATHER != 0) {
     c->cross = 0;
   }
@@ -313,9 +321,48 @@ fn alph_core_main(arg: cstring) -> uint32 {
   return 0;
 }
 
+// the watcher's thread: twice in each limit it looks at what every core runs, and a handler it
+// finds on the same message twice is past its time.
+fn alph_cores_watch(arg: cstring) -> uint32 {
+  var c: AlphCores* = (AlphCores*)arg;
+  while (c->watching != 0) {
+    alph_cpu_doze(&c->watching, 1, (int64)(c->limit_ns / 2));
+    for i in 0..c->count {
+      var core: AlphCore* = &c->cores[i];
+      var n: AlphNode* = &core->node;
+      var at: Word = 0;
+      if (n->guard.busy()) {
+        at = n->ran + n->done + 1;
+      }
+      if (at != 0 && at == core->watched) {
+        // told before the mark, so the actor hears of it before it hears of the end
+        if (core->told != at) {
+          core->told = at;
+          c->send(c->limit_to, ALPH_OVERDUE, n->running->pid);
+        }
+        n->overdue = at;
+      }
+      core->watched = at;
+    }
+  }
+  return 0;
+}
+
 // runs every core until stop: the first on this thread, the rest on their own. on linux a core
 // keeps its thread between runs, so thread state (a gpu a handler opened) lasts.
 export fn AlphCores_run__ptr(c: AlphCores*) {
+  var watcher: int64 = 0;
+  var watches: bool = ALPH_LIMIT != 0 && c->limit_ns != 0;
+  if (watches) {
+    // a run counts its turns from 0, so what the last run's watcher found names nothing now
+    for i in 0..c->count {
+      c->cores[i].watched = 0;
+      c->cores[i].told = 0;
+      c->cores[i].node.overdue = 0;
+    }
+    c->watching = 1;
+    watcher = alph_cpu_start((int32)c->count, &alph_cores_watch, (cstring)c);
+  }
   for i in 1..c->count {
     c->cores[i].thread = alph_cpu_start((int32)i, &alph_core_main, (cstring)&c->cores[i]);
   }
@@ -323,6 +370,18 @@ export fn AlphCores_run__ptr(c: AlphCores*) {
   for i in 1..c->count {
     alph_cpu_join(c->cores[i].thread);
   }
+  if (watches) {
+    mettle_atomic_compare_exchange_i32(&c->watching, 0, 1);
+    alph_cpu_rouse(&c->watching);
+    alph_cpu_join(watcher);
+  }
+}
+
+// tells the actor to, with ALPH_OVERDUE and the pid, of a handler that has run for ms or up to half
+// as long again. its next send ends its turn with ALPH_STUCK. linux only. call it before run.
+export fn AlphCores_limit__ptr(c: AlphCores*, ms: Word, to: Word) {
+  c->limit_ns = (Word)(ms * 1000000);
+  c->limit_to = to;
 }
 
 // the most microseconds an idle core looks for mail before it sleeps, 32 at first. 0 uses the least

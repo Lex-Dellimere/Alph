@@ -11,6 +11,13 @@ export fn AlphGuard_open__ptr(g: AlphGuard*) -> bool {
 export fn AlphGuard_close__ptr(g: AlphGuard*) {
 }
 
+@inline export fn AlphGuard_busy__ptr(g: AlphGuard*) -> bool {
+  return false;
+}
+
+export fn AlphGuard_back__ptr(g: AlphGuard*) {
+}
+
 export fn AlphGuard_arm__ptr(g: AlphGuard*) {
 }
 

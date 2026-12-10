@@ -962,6 +962,18 @@ the reason a supervisor gives an actor it ends from outside (AlphNode_end).
 export const ALPH_STOPPED: Word = -12;
 ```
 
+the reason when a handler ran past its time and a send of its own ended its turn (cores.limit).
+
+```mettle
+export const ALPH_STUCK: Word = -15;
+```
+
+the tag of the message cores.limit's actor gets: arg is the pid whose handler is past its time.
+
+```mettle
+export const ALPH_OVERDUE: Word = -16;
+```
+
 to a sender that asked with AlphActor_room: the actor in arg has room again, or has ended.
 
 ```mettle
@@ -1105,6 +1117,9 @@ export struct AlphNode {
   done: Word;  // the message of batch that runs
   ran: Word;
   turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
+  // set by a watcher to ran + done + 1 as it found them twice: the message that runs is past its
+  // time, and a send its handler makes ends the turn. any other value names no message that runs
+  overdue: Word;
   // the actor run next on one message, or 0 (ALPH_DIRECT). a send writes the message at
   // next_free, and the turn that reads it points next_free at the other, for its own sends
   next_up: AlphActor*;
@@ -1570,6 +1585,8 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  watched: Word;  // what cores.limit's watcher last found it at, and what it last told of
+  told: Word;
   after: int64[ALPH_APART];
 }
 ```
@@ -1589,6 +1606,10 @@ export struct AlphCores {
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   ways: rawptr;
+  // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
+  limit_ns: Word;
+  limit_to: Word;
+  watching: int32;
 }
 ```
 
@@ -1760,6 +1781,17 @@ Call it as `c->run()`, or `c.run()` on a value.
 
 runs every core until stop: the first on this thread, the rest on their own. on linux a core
 keeps its thread between runs, so thread state (a gpu a handler opened) lasts.
+
+### `AlphCores_limit__ptr`
+
+```mettle
+export fn AlphCores_limit__ptr(c: AlphCores*, ms: Word, to: Word)
+```
+
+Call it as `c->limit(ms, to)`, or `c.limit(ms, to)` on a value.
+
+tells the actor to, with ALPH_OVERDUE and the pid, of a handler that has run for ms or up to half
+as long again. its next send ends its turn with ALPH_STUCK. linux only. call it before run.
 
 ### `AlphCores_look__ptr`
 

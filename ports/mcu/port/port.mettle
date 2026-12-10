@@ -11,6 +11,8 @@ export const ALPH_DRAIN: Word = 1;
 // 1: a message for an actor that waits for no turn, sent while a turn runs and no other actor
 // waits, is run next from a slot in the node, past the mailbox and the queue
 export const ALPH_DIRECT: Word = 0;
+// 1: a watcher can find a handler past its time, and that handler's next send ends its turn
+export const ALPH_LIMIT: Word = 0;
 // no on_run: it would cost every image 64 bytes
 export const ALPH_ON_RUN: Word = 0;
 // an idle core does not run another core's actors

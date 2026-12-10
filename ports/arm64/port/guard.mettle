@@ -142,6 +142,22 @@ export fn AlphGuard_close__ptr(g: AlphGuard*) {
   }
 }
 
+// whether a handler runs under the guard now. read from any thread.
+@inline export fn AlphGuard_busy__ptr(g: AlphGuard*) -> bool {
+  return g->armed != 0;
+}
+
+// leaves the handler that runs for the last save, as a crash does, when the caller is the
+// guard's own thread with a handler running. else it returns.
+export fn AlphGuard_back__ptr(g: AlphGuard*) {
+  var here: int64 = 0;
+  if (g->armed == 0 || (int64)&here < g->lo || (int64)&here >= g->hi) {
+    return;
+  }
+  g->armed = 0;
+  alph_guard_resume((int64)g);
+}
+
 // from here a crash on this thread resumes at the last save.
 export fn AlphGuard_arm__ptr(g: AlphGuard*) {
   g->armed = 1;

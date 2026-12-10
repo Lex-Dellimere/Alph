@@ -14,6 +14,10 @@ export const ALPH_CRASHED: Word = -9;
 export const ALPH_LOST: Word = -8;
 // the reason a supervisor gives an actor it ends from outside (AlphNode_end).
 export const ALPH_STOPPED: Word = -12;
+// the reason when a handler ran past its time and a send of its own ended its turn (cores.limit).
+export const ALPH_STUCK: Word = -15;
+// the tag of the message cores.limit's actor gets: arg is the pid whose handler is past its time.
+export const ALPH_OVERDUE: Word = -16;
 // to a sender that asked with AlphActor_room: the actor in arg has room again, or has ended.
 export const ALPH_ROOMY: Word = -40;
 
@@ -176,6 +180,9 @@ export struct AlphNode {
   done: Word;  // the message of batch that runs
   ran: Word;
   turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
+  // set by a watcher to ran + done + 1 as it found them twice: the message that runs is past its
+  // time, and a send its handler makes ends the turn. any other value names no message that runs
+  overdue: Word;
   // the actor run next on one message, or 0 (ALPH_DIRECT). a send writes the message at
   // next_free, and the turn that reads it points next_free at the other, for its own sends
   next_up: AlphActor*;
@@ -259,6 +266,9 @@ export fn AlphNode_init__ptr(
   n->waiting = 0;
   n->held = 0;
   n->turn = 0;
+  if (ALPH_LIMIT != 0) {
+    n->overdue = 0;
+  }
   if (ALPH_DIRECT != 0) {
     n->next_up = 0;
     n->next_free = &n->next_msg[0];
@@ -448,6 +458,16 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
   n->deliver(to, &m);
 }
 
+// ends the turn that runs on n when it is the one a watcher found past its time and the caller
+// is its handler: the thread goes back to the node's loop as after a crash. else it returns.
+@noinline fn alph_overdue(n: AlphNode*) {
+  if (n->overdue == n->ran + n->done + 1) {
+    n->guard.back();
+  } else {
+    n->overdue = 0;
+  }
+}
+
 // delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
 export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return n->put_words(to, m->tag, m->from, m->arg, m->ref);
@@ -465,6 +485,9 @@ export fn AlphNode_put_words__ptr(
   if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place) {
     if (n->far == 0) {
       return ALPH_GONE;
+    }
+    if (ALPH_LIMIT != 0 && n->overdue != 0) {
+      alph_overdue(n);
     }
     var m: AlphMsg = { tag: tag, from: from, arg: arg, ref: ref };
     return n->far(n, to, &m);
@@ -492,7 +515,8 @@ export fn AlphNode_put_words__ptr(
       next->ref = ref;
       n->next_up = a;
       a->queued = 1;
-      out = ALPH_OK;
+      n->gate.leave(was);
+      return ALPH_OK;
     } else if (a->count < n->room && a->queued == 0 &&
                n->gate.give(to, tag, from, arg, ref)) {
       out = ALPH_OK;
@@ -518,6 +542,9 @@ export fn AlphNode_put_words__ptr(
   n->gate.leave(was);
   if (ALPH_LEND != 0 && offer) {
     n->gate.offer();
+  }
+  if (ALPH_LIMIT != 0 && n->overdue != 0) {
+    alph_overdue(n);
   }
   return out;
 }
@@ -1236,12 +1263,19 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   return alph_turn_rest(n, n->running, n->take, n->done, end);
 }
 
-// takes up the turn whose handler crashed.
+// takes up the turn whose handler crashed, or was ended past its time.
 @noinline fn alph_turn_back(n: AlphNode*) -> int32 {
-  if (ALPH_DIRECT != 0 || ALPH_GATHER != 0) {
-    return alph_turn_back_with(n, ALPH_CRASHED);
+  var why: Word = ALPH_CRASHED;
+  if (ALPH_LIMIT != 0 && n->overdue != 0) {
+    if (n->overdue == n->ran + n->done + 1) {
+      why = ALPH_STUCK;
+    }
+    n->overdue = 0;
   }
-  return alph_turn_rest(n, n->running, n->take, n->done, ALPH_CRASHED);
+  if (ALPH_DIRECT != 0 || ALPH_GATHER != 0) {
+    return alph_turn_back_with(n, why);
+  }
+  return alph_turn_rest(n, n->running, n->take, n->done, why);
 }
 
 // runs a free actor of the node put_near gave mail, inside n's gate, which it leaves and enters
