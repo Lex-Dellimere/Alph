@@ -31,11 +31,24 @@ export struct AlphCores {
   ways: rawptr;
 }
 
+// read outside the gate: a free actor's pid stays free while it lives, and a stale read only takes
+// the gate's way, which delivers too.
+fn alph_cores_free(home: AlphNode*, to: Word) -> bool {
+  var slot: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  return home->frees != 0 && slot < home->slots && home->actors[slot].alive == 2;
+}
+
 fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var c: AlphCores* = (AlphCores*)n->world;
   var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
   if (core >= 0 && core < c->count) {
+    var home: AlphNode* = &c->cores[core].node;
     if (ALPH_GATHER != 0 && c->cross != 0) {
+      // mail for a free actor takes the gate's way, as send_last's does, so neither passes the
+      // other and a core that borrows the actor sees it
+      if (ALPH_LEND != 0 && alph_cores_free(home, to)) {
+        return home->put(to, m);
+      }
       var self: int32 = c->cores[n->place - c->first].self;
       // a free actor's mail does not use the lanes: it may run on another core's thread next, and
       // its later mail must not pass this one.
@@ -44,12 +57,26 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
         return c->cross(c, n, to, m);
       }
     }
-    return c->cores[core].node.put(to, m);
+    return home->put(to, m);
   }
   if (c->far == 0) {
     return ALPH_GONE;
   }
   return c->far(c, n, to, m);
+}
+
+// far for send_last: only the thread that runs n may leave a free actor's core asleep, as n's
+// loop runs the actor after the turn.
+fn alph_cores_near(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+  var c: AlphCores* = (AlphCores*)n->world;
+  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+  if (core >= 0 && core < c->count && alph_cores_free(&c->cores[core].node, to)) {
+    var self: int32 = c->cores[n->place - c->first].self;
+    if (self != 0 && self == alph_cpu_self()) {
+      return c->cores[core].node.put_near(n, to, m);
+    }
+  }
+  return alph_cores_far(n, to, m);
 }
 
 // a sender waits for room with the core that holds to.
@@ -100,6 +127,9 @@ export fn AlphCores_init__ptr(
     var n: AlphNode* = &cores[i].node;
     n->init(&actors[i * slots], slots, &mail[i * slots * room], room);
     n->join((Word)i, &alph_cores_far, (rawptr)c);
+    if (ALPH_LEND != 0 && ALPH_GATHER != 0) {
+      n->near = &alph_cores_near;
+    }
     cores[i].thread = 0;
     if (ALPH_GATHER != 0) {
       cores[i].self = 0;

@@ -9,6 +9,7 @@ pingpong_cross | c spin (floor)   | taskset -c 2,4 ./c_pingpong_cross
 pingpong_cross | alph             | taskset -c 2,4 ./alph_pingpong_cross
 pingpong_cross | alph lanes       | taskset -c 2,4 ./alph_pingpong_cross_lanes
 pingpong_cross | alph no spin     | taskset -c 2,4 ./alph_pingpong_cross_sleep
+pingpong_cross | alph send_last   | taskset -c 2,4 ./alph_pingpong_cross_last
 pingpong_cross | go locked        | GOMAXPROCS=2 LOCK=1 taskset -c 2,4 ./go_pingpong_cross
 pingpong_cross | go placed        | GOMAXPROCS=2 taskset -c 2,4 ./go_pingpong_cross
 pingpong_cross | rust std mpsc    | taskset -c 2,4 ./rs_pingpong_cross

@@ -1,4 +1,5 @@
-// free actors waiting on one busy core are run by idle cores, one core at a time each.
+// free actors waiting on one busy core are run by idle cores, one core at a time each, and a free
+// actor send_last gives mail runs on its sender's thread while its own core sleeps.
 
 import "std/io";
 import "port/cpu";
@@ -6,6 +7,7 @@ import "port/sys";
 import "port/alarm";
 import "alph/actor/actor";
 import "alph/cores/cores";
+import "alph/cores/lanes";
 
 extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
     "mettle_atomic_exchange_i32";
@@ -17,6 +19,8 @@ const STEPS: Word = 400;
 const CRASH_AT: Word = 100;
 const STOPS: Word = 2000;
 const TRIALS: Word = 40;
+const TRIPS: Word = 1000;
+const BUSY: Word = 100;
 
 struct Worker {
   last: Word;
@@ -50,6 +54,19 @@ var g_victims: Word[4];
 var g_witnesses: Word[4];
 var g_lent_on: int32 = 0;   // the core that ran away_crash
 var g_went_on: int32 = 0;
+var g_ponger: Word = 0;
+var g_near: Word = 0;  // turns of a free actor of core 1 run on core 0's thread
+var g_order: Word = 0;  // messages it got out of order
+var g_got: Word = 0;
+var g_pairs: bool = false;  // ping sends one plain message before each last one
+var g_lanes: AlphLane[16];
+var g_letters: AlphLetter[1088];
+var g_own: Word = 0;   // turns of core 0's own work
+var g_own_before: Word = 0;  // how many of those ran before a free actor ran on core 0, or -1
+var g_lasts: Word[4];  // a free actor on each core
+var g_late_ran: int32 = 0;
+var g_far_ran: int32 = 0;
+var g_far_waited: Word = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -279,6 +296,164 @@ fn witness(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+fn on_core0() -> bool {
+  return alph_cpu_self() == g_cores.cores[0].self;
+}
+
+// a free actor of core 1: answers each message sent last
+fn pong(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (on_core0()) {
+    g_near = g_near + 1;
+  }
+  if (m->arg != g_got + 1) {
+    g_order = g_order + 1;
+  }
+  g_got = m->arg;
+  if (!g_pairs || m->arg % 2 == 0) {
+    a->send(m->from, NEXT, m->arg);
+  }
+  return 0;
+}
+
+// on core 0, which has nothing else to run after each send
+fn ping(a: AlphActor*, m: AlphMsg*) -> Word {
+  var step: Word = if (g_pairs) 2 else 1;
+  if (m->arg == TRIPS * step) {
+    a->cores()->stop();
+    return 0;
+  }
+  if (g_pairs) {
+    a->send(g_ponger, NEXT, m->arg + 1);
+  }
+  a->send_last(g_ponger, NEXT, m->arg + step);
+  return 0;
+}
+
+fn pingpong(pairs: bool) {
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.look(0);
+  if (pairs) {
+    g_cores.lanes(&g_lanes[0], &g_letters[0], 64);
+  }
+  g_pairs = pairs;
+  g_near = 0;
+  g_got = 0;
+  g_order = 0;
+  g_ponger = g_cores.spawn_free_on(1, &pong, 0);
+  g_cores.send(g_cores.spawn_on(0, &ping, 0), NEXT, 0);
+  g_cores.run();
+}
+
+// on core 0: its own work, BUSY turns of it. the last waits up to 50 ms for core 2's free actor.
+fn own(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_own = g_own + 1;
+  if (g_own < BUSY) {
+    a->send(a->pid, NEXT, 0);
+    return 0;
+  }
+  var began: Word = alph_now();
+  while (!flag(&g_late_ran) && alph_now() - began < alph_ms(50)) {
+    g_sink = g_sink + 1;
+  }
+  a->cores()->stop();
+  return 0;
+}
+
+// a free actor of core 1
+fn behind(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (on_core0()) {
+    g_own_before = g_own;
+  }
+  return 0;
+}
+
+// a free actor of core 2
+fn beside(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_late_ran, 1);
+  return 0;
+}
+
+// on core 0, once cores 1 and 2 have started and gone idle: gives itself work, then mail to free
+// actors of cores 1 and 2
+fn both(a: AlphActor*, m: AlphMsg*) -> Word {
+  while (g_cores.cores[1].self == 0 || g_cores.cores[2].self == 0) {
+    g_sink = g_sink + 1;
+  }
+  var began: Word = alph_now();
+  while (alph_now() - began < alph_ms(2)) {
+    g_sink = g_sink + 1;
+  }
+  a->send(m->arg, NEXT, 0);
+  a->send_last(g_lasts[1], NEXT, 0);
+  a->send_last(g_lasts[2], NEXT, 0);
+  return 0;
+}
+
+// a free actor of one of cores 1 to 3
+fn far_last(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_far_ran, 1);
+  return 0;
+}
+
+// a free actor of core 0 run by another core, as core 0 is in hold: its last send goes to the free
+// actor of a third core, once that core has started and found no work
+fn lent_last(a: AlphActor*, m: AlphMsg*) -> Word {
+  var to: Word = 0;
+  for i in 1..4 {
+    if (to == 0 && g_cores.cores[i].self != alph_cpu_self()) {
+      to = (Word)i;
+    }
+  }
+  while (g_cores.cores[to].self == 0) {
+    g_sink = g_sink + 1;
+  }
+  var began: Word = alph_now();
+  while (alph_now() - began < alph_ms(2)) {
+    g_sink = g_sink + 1;
+  }
+  a->send_last(g_lasts[to], NEXT, 0);
+  return 0;
+}
+
+// on core 0 until the far actor runs, for 50 ms at most
+fn hold(a: AlphActor*, m: AlphMsg*) -> Word {
+  var began: Word = alph_now();
+  while (!flag(&g_far_ran) && alph_now() - began < alph_ms(50)) {
+    g_sink = g_sink + 1;
+  }
+  if (!flag(&g_far_ran)) {
+    g_far_waited = g_far_waited + 1;
+  }
+  a->cores()->stop();
+  return 0;
+}
+
+fn noop(a: AlphActor*, m: AlphMsg*) -> Word {
+  return 0;
+}
+
+// a free actor of core 1: ends the run
+fn wake_up(a: AlphActor*, m: AlphMsg*) -> Word {
+  mettle_atomic_exchange_i32(&g_late_ran, 1);
+  a->cores()->stop();
+  return 0;
+}
+
+// on core 0, once core 1 has started and found no work: gives core 1's free actor mail last, then
+// stops core 0 alone
+fn quit(a: AlphActor*, m: AlphMsg*) -> Word {
+  while (g_cores.cores[1].self == 0) {
+    g_sink = g_sink + 1;
+  }
+  var began: Word = alph_now();
+  while (alph_now() - began < alph_ms(2)) {
+    g_sink = g_sink + 1;
+  }
+  a->send_last(g_lasts[1], NEXT, 0);
+  a->node->stop();
+  return 0;
+}
+
 fn main() -> int32 {
   var bound: Word = run(false);
   var away: Word = 0;
@@ -364,11 +539,52 @@ fn main() -> int32 {
     on != 0 && g_went_on == 1 && !g_cores.alive(g_victims[on]),
     "a core that ran a free actor of another comes back from a crash of its own (core {on})"
   );
+  // core 1 is left asleep, and core 0 runs its free actor's turns between its own
+  pingpong(false);
+  var near: Word = g_near;
+  expect(near * 2 > TRIPS, "a free actor sent last runs on its sender's thread ({near})");
+  // with lanes between the cores, its mail takes the gate's way, as send_last's does
+  pingpong(true);
+  expect(g_got == 2 * TRIPS && g_order == 0, "sent and sent last, it comes in order ({g_order})");
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.look(0);
+  g_own = 0;
+  g_own_before = -1;
+  g_late_ran = 0;
+  g_lasts[1] = g_cores.spawn_free_on(1, &behind, 0);
+  g_lasts[2] = g_cores.spawn_free_on(2, &beside, 0);
+  var mine: Word = g_cores.spawn_on(0, &own, 0);
+  g_cores.send(g_cores.spawn_on(0, &both, 0), NEXT, mine);
+  g_cores.run();
+  expect(g_own_before == 0, "it runs before the sender's next own work ({g_own_before} before)");
+  expect(g_late_ran != 0, "and a second core given mail in the same turn is woken");
+  // a lent actor's last send wakes the core, as the thread of its own core would not run it
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.look(0);
+  g_far_ran = 0;
+  g_far_waited = 0;
+  for i in 1..4 {
+    g_lasts[i] = g_cores.spawn_free_on((Word)i, &far_last, 0);
+  }
+  g_cores.send(g_cores.spawn_on(0, &hold, 0), NEXT, 0);
+  g_cores.send(g_cores.spawn_on(0, &noop, 0), NEXT, 0);
+  g_cores.send(g_cores.spawn_free_on(0, &lent_last, 0), NEXT, 0);
+  g_cores.run();
+  expect(g_far_waited == 0, "a lent actor's last send wakes a sleeping core");
+  // a run that leaves this mail waiting never ends, and the test times out
+  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.look(0);
+  g_late_ran = 0;
+  g_lasts[1] = g_cores.spawn_free_on(1, &wake_up, 0);
+  g_cores.send(g_cores.spawn_on(0, &quit, 0), NEXT, 0);
+  g_cores.run();
+  expect(g_late_ran != 0, "a core that stops wakes the core of the actor it sent last");
   if (g_failures != 0) {
     return 1;
   }
   println("lend ok: {WORKERS} free actors on one of 4 cores, {away} of their messages run by " +
           "the others; {bound} ms bound, {free} ms free; {helped} cores ran them beside a long " +
-          "handler; {STOPS} runs stopped while a core looked for work");
+          "handler; {STOPS} runs stopped while a core looked for work; {near} of {TRIPS} turns " +
+          "of a free actor sent last run by its sender");
   return 0;
 }

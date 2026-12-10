@@ -1047,7 +1047,9 @@ export struct AlphNode {
   room: Word;
   place: Word;
   far: fn(AlphNode*, Word, AlphMsg*) -> Word;
+  near: fn(AlphNode*, Word, AlphMsg*) -> Word;  // far for send_last, or 0
   world: rawptr;
+  frees: Word;  // 1 once a free actor was spawned here
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
   life: rawptr;
   clears: AlphClear[2];
@@ -1073,6 +1075,7 @@ export struct AlphNode {
   waiting: Word;  // entries of rooms in use
   stopped: Word;
   away: Word;  // 1 while its thread runs a free actor of another node
+  owes: AlphNode*;  // put_near gave a free actor of it mail: this node's thread runs one next
   refs: Word;
   guard: AlphGuard;
   running: AlphActor*;
@@ -1261,6 +1264,17 @@ Call it as `n->put_run(to, m, count)`, or `n.put_run(to, m, count)` on a value.
 as put for count messages under one hold of the gate, m[i] for to[i]. returns how many it
 delivered, in order up to the first that is refused or for another node.
 
+### `AlphNode_put_near__ptr`
+
+```mettle
+export fn AlphNode_put_near__ptr(n: AlphNode*, by: AlphNode*, to: Word, m: AlphMsg*) -> Word
+```
+
+Call it as `n->put_near(by, to, m)`, or `n.put_near(by, to, m)` on a value.
+
+as put, by the thread that runs node by: a free actor's mail does not wake n, and by runs a free
+actor of n once its turn ends unless n runs it first. one node at a time per turn of by.
+
 ### `AlphNode_put_args__ptr`
 
 ```mettle
@@ -1373,6 +1387,17 @@ Call it as `a->send(to, tag, arg)`, or `a.send(to, tag, arg)` on a value.
 
 sends a message from this actor. returns ALPH_OK, ALPH_FULL when the
 mailbox it is for is full, ALPH_GONE when there is no such actor.
+
+### `AlphActor_send_last__ptr`
+
+```mettle
+export fn AlphActor_send_last__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word
+```
+
+Call it as `a->send_last(to, tag, arg)`, or `a.send_last(to, tag, arg)` on a value.
+
+as send, as the last thing a handler does: a free actor's core is not woken, and the actor runs
+on this thread once this turn ends unless its core runs it first.
 
 ### `AlphActor_ask__ptr`
 
