@@ -17,6 +17,9 @@ var g_node: AlphNode;
 var g_actors: AlphActor[8];
 var g_mail: AlphMsg[64];
 var g_one: AlphNode;
+var g_few: AlphNode;
+var g_few_actors: AlphActor[4];
+var g_few_mail: AlphMsg[8];
 var g_one_actor: AlphActor[1];
 var g_one_mail: AlphMsg[2];
 var g_failures: int32 = 0;
@@ -222,6 +225,29 @@ fn main() -> int32 {
     "every pid of the slot is above 0, in place 0, at index 0 ({bad_pids} were not)"
   );
   expect(wrapped == 1, "after its last generation the slot starts again at 1");
+
+  // a slot that was just freed is used again next, and now and then it rests behind the others
+  g_few.init(&g_few_actors[0], 4, &g_few_mail[0], 2);
+  var same: Word = 0;
+  var used: Word[4];
+  for i in 0..4 {
+    used[i] = 0;
+  }
+  var slot_before: Word = -1;
+  for i in 0..2000 {
+    var few: Word = g_few.spawn(&idle, 0);
+    var slot: Word = (Word)(few & (step - 1));
+    if (slot == slot_before) {
+      same = same + 1;
+    }
+    used[slot] = used[slot] + 1;
+    slot_before = slot;
+    g_few.send(few, QUIT, 0);
+    g_few.run();
+  }
+  expect(same > 1000, "the slot freed last is the next one used ({same} of 2000 spawns)");
+  expect(used[0] > 0 && used[1] > 0 && used[2] > 0 && used[3] > 0,
+         "every free slot takes its turn ({used[0]}, {used[1]}, {used[2]}, {used[3]})");
 
   var state: Pinger;
   var po: Word = g_node.spawn(&ponger, 0);

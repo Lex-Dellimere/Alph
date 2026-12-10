@@ -1082,7 +1082,7 @@ export struct AlphNode {
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
-  free: AlphActor*;       // the slot free the longest: the next one used
+  free: AlphActor*;       // the next slot used: the one freed last, unless it rests
   free_last: AlphActor*;
   first: AlphActor*;
   last: AlphActor*;

@@ -107,7 +107,7 @@ export struct AlphNode {
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
   seer: rawptr;
-  free: AlphActor*;       // the slot free the longest: the next one used
+  free: AlphActor*;       // the next slot used: the one freed last, unless it rests
   free_last: AlphActor*;
   first: AlphActor*;
   last: AlphActor*;
@@ -143,7 +143,7 @@ fn alph_cleared(n: AlphNode*, a: AlphActor*, why: Word) {
 }
 
 // puts a slot at the back of the free list, so its pids are reused last.
-fn alph_release(n: AlphNode*, a: AlphActor*) {
+fn alph_release_last(n: AlphNode*, a: AlphActor*) {
   a->next = 0;
   if (n->free_last != 0) {
     n->free_last->next = a;
@@ -151,6 +151,21 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
     n->free = a;
   }
   n->free_last = a;
+}
+
+// once in this many of its pids a freed slot goes to the back of the free list, so every free slot
+// takes its turn and a pid comes round as late as when each goes to the back.
+const RESTS: Word = 256;
+
+// frees the slot of an actor that ended, whose pid is the next one already: at the front, where
+// the next spawn finds its lines in the cache, or at the back for its rest.
+fn alph_release(n: AlphNode*, a: AlphActor*) {
+  if (n->free == 0 || (Word)((a->pid >> ALPH_INDEX_BITS) & (RESTS - 1)) == 0) {
+    alph_release_last(n, a);
+    return;
+  }
+  a->next = n->free;
+  n->free = a;
 }
 
 // mail holds slots * room messages.
@@ -207,7 +222,7 @@ export fn AlphNode_init__ptr(
     a->pid = (Word)(((Word)1 << ALPH_INDEX_BITS) | i);
     a->alive = 0;
     a->mail = &mail[i * room];
-    alph_release(n, a);
+    alph_release_last(n, a);
   }
 }
 
