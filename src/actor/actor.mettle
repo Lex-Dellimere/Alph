@@ -578,6 +578,17 @@ export fn AlphNode_rooms__ptr(n: AlphNode*, rooms: AlphRoom*, count: Word) {
   n->room_count = count;
 }
 
+// whether a put for to, a pid here, would not meet a full mailbox, read without the gate: a hint
+// that may be stale by the time it returns.
+export fn AlphNode_has_room__ptr(n: AlphNode*, to: Word) -> bool {
+  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  if (i >= n->slots) {
+    return true;
+  }
+  var a: AlphActor* = &n->actors[i];
+  return a->alive == 0 || a->pid != to || a->count < n->room;
+}
+
 // notes that waiter waits for room in the mailbox of to, an actor here: ALPH_OK (then ALPH_ROOMY
 // comes), ALPH_ROOMY when to has room now, ALPH_GONE, or ALPH_FULL with no entry free.
 export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word {

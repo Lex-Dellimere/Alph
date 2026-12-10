@@ -1320,6 +1320,17 @@ Call it as `n->rooms(rooms, count)`, or `n.rooms(rooms, count)` on a value.
 
 gives the node count entries for senders that wait for room here. call it before run.
 
+### `AlphNode_has_room__ptr`
+
+```mettle
+export fn AlphNode_has_room__ptr(n: AlphNode*, to: Word) -> bool
+```
+
+Call it as `n->has_room(to)`, or `n.has_room(to)` on a value.
+
+whether a put for to, a pid here, would not meet a full mailbox, read without the gate: a hint
+that may be stale by the time it returns.
+
 ### `AlphNode_wait_room__ptr`
 
 ```mettle

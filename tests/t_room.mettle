@@ -187,14 +187,19 @@ fn one() {
   n->spawn(&idle, (rawptr)0);
   expect(n->wait_room(target, w) == ALPH_ROOMY, "an empty mailbox has room now");
   n->send(target, NOTE, 0);
+  expect(n->has_room(target), "a mailbox with one of two taken shows room");
   n->send(target, NOTE, 1);
   expect(n->send(target, NOTE, 2) == ALPH_FULL, "two notes fill the mailbox");
+  expect(!n->has_room(target), "and it shows none");
   expect(n->wait_room(target, w) == ALPH_OK, "a sender waits for room");
   expect(n->wait_room(target, w) == ALPH_OK, "the same sender asks twice");
   expect(n->waiting == 1, "and holds one entry ({n->waiting})");
   expect(n->wait_room(target, other) == ALPH_FULL, "a second sender finds no entry free");
   var gone: Word = (Word)(target + ((Word)1 << ALPH_INDEX_BITS));
   expect(n->wait_room(gone, w) == ALPH_GONE, "no actor has that pid");
+  expect(n->has_room(gone), "a put for it would not find a mailbox full");
+  var past: Word = (Word)((target & ~(((Word)1 << ALPH_INDEX_BITS) - 1)) | 4);
+  expect(n->has_room(past), "nor for a pid past the node's actors");
   n->turn();
   expect(g_roomy_count == 1 && g_roomy_from == target, "the target's turn wakes the sender");
   expect(n->waiting == 0, "and frees its entry");
@@ -212,6 +217,7 @@ fn one() {
   n->end(target, ALPH_STOPPED);
   n->turn();
   expect(g_roomy_count == 3, "the target's end wakes it ({g_roomy_count})");
+  expect(n->has_room(target), "an ended actor's pid shows room: a put meets ALPH_GONE");
   expect(n->send(target, NOTE, 7) == ALPH_GONE, "and its next send meets ALPH_GONE");
   var again: Word = n->spawn(&quitter, (rawptr)0);
   var low: Word = (Word)(((Word)1 << ALPH_INDEX_BITS) - 1);
@@ -219,6 +225,10 @@ fn one() {
   n->send(again, NOTE, 8);
   n->send(again, NOTE, 9);
   expect(n->wait_room(target, w) == ALPH_GONE, "a wait for the old pid meets ALPH_GONE");
+  expect(
+    n->has_room(target) && !n->has_room(again),
+    "the old pid shows room while the new actor in its slot shows none"
+  );
   n->turn();
   g_quit_waiter = w;
   n->send(again, QUIT, 0);
@@ -228,6 +238,11 @@ fn one() {
     g_roomy_count == 4 && g_roomy_from == again,
     "and the handler that ends the actor wakes it ({g_roomy_count})"
   );
+  var buried: Word = n->spawn(&idle, (rawptr)0);
+  n->send(buried, NOTE, 10);
+  n->send(buried, NOTE, 11);
+  n->bury(&g_node_actors[buried & low]);
+  expect(n->has_room(buried), "a buried actor's full mailbox shows room: a put meets ALPH_GONE");
 }
 
 fn main() -> int32 {

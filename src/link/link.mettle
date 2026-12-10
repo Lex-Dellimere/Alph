@@ -1692,6 +1692,15 @@ fn alph_link_unpark(l: AlphLink*, due: bool) {
   l->parked_try = alph_link_ns() + l->parked_wait;
 }
 
+// whether the actor the oldest parked mail waits for shows room.
+fn alph_link_roomy_parked(l: AlphLink*) -> bool {
+  if (l->parked_count == 0) {
+    return false;
+  }
+  var q: AlphParked* = &l->parked[0];
+  return l->cores->cores[q->core].node.has_room(q->to);
+}
+
 // whether mail was parked less than HURRY_NS ago. until then the link offers it again at each
 // turn, as the actor it waits for often has room a few microseconds later.
 fn alph_link_young(l: AlphLink*) -> bool {
@@ -2615,7 +2624,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
     var slept: bool = false;
     if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
       alph_link_unpark(l, true);
-    } else if (alph_link_young(l)) {
+    } else if (alph_link_young(l) || alph_link_roomy_parked(l)) {
       alph_link_unpark(l, false);
     }
     // with a message to be sent again or given soon, the link waits for a datagram no longer than
@@ -2712,7 +2721,7 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
   }
   if (l->parked_try != 0 && alph_link_ns() >= l->parked_try) {
     alph_link_unpark(l, true);
-  } else if (alph_link_young(l)) {
+  } else if (alph_link_young(l) || alph_link_roomy_parked(l)) {
     alph_link_unpark(l, false);
   }
   var heard: Word = 0;
