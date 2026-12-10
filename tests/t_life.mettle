@@ -210,6 +210,49 @@ fn reader_reset(state: rawptr) {
   g_reader.resets = g_reader.resets + 1;
 }
 
+// two actors pass a number back and forth, each the other's next turn. the kept one crashes on
+// TRIPS, after it has passed the number on.
+const PASSES: Word = 40;
+const TRIPS: Word = 17;
+
+var g_passers: Word[2];
+var g_pass_next: Word = 0;
+var g_pass_bad: Word = 0;
+var g_pass_resets: Word = 0;
+
+fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->arg != g_pass_next) {
+    g_pass_bad = g_pass_bad + 1;
+  }
+  g_pass_next = m->arg + 1;
+  if (m->arg == PASSES) {
+    a->cores()->stop();
+    return 0;
+  }
+  a->send(g_passers[1 - (Word)(int64)a->state], NOTE, m->arg + 1);
+  if (m->arg == TRIPS) {
+    var nothing: Word* = (Word*)a->node->life;
+    nothing = (Word*)((int64)nothing - (int64)nothing);
+    *nothing = 1;
+  }
+  return 0;
+}
+
+fn pass_reset(state: rawptr) {
+  g_pass_resets = g_pass_resets + 1;
+}
+
+fn passes() {
+  g_passers[0] = g_laned.spawn_on(2, &passer, (rawptr)0);
+  g_passers[1] = g_laned.spawn_on(2, &passer, (rawptr)1);
+  expect(g_laned_life.keep(g_passers[TRIPS % 2], &pass_reset, 1) == ALPH_OK, "a passer is kept");
+  g_laned.send(g_passers[0], NOTE, 0);
+  g_laned.run();
+  expect(g_pass_next == PASSES + 1 && g_pass_bad == 0 && g_pass_resets == 1,
+         "a crash after a pass leaves the pass to run, and the kept passer goes on " +
+         "({g_pass_next} of {PASSES + 1}, {g_pass_bad} out of order, {g_pass_resets} resets)");
+}
+
 fn turns_in_lanes() {
   g_reader.next = 0;
   g_reader.bad = 0;
@@ -522,6 +565,7 @@ fn main() -> int32 {
   ties();
   in_lanes();
   turns_in_lanes();
+  passes();
   if (g_failures != 0) {
     return 1;
   }

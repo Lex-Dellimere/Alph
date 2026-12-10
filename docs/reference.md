@@ -1102,6 +1102,11 @@ export struct AlphNode {
   done: Word;  // the message of batch that runs
   ran: Word;
   turn: AlphLaneTurn*;  // set by src/cores where lanes bring mail, else 0
+  // the actor run next on one message, or 0 (ALPH_DIRECT). a send writes the message at
+  // next_free, and the turn that reads it points next_free at the other, for its own sends
+  next_up: AlphActor*;
+  next_free: AlphMsg*;
+  next_msg: AlphMsg[2];
 }
 ```
 
@@ -1508,6 +1513,12 @@ Call it as `n->lend(home)`, or `n.lend(home)` on a value.
 
 runs on n's thread, outside both gates, up to ALPH_GATHER messages of a free actor waiting on
 home, then gives it back. false when none. while lent, queued is 2 and home does not run it.
+
+the most turns in a row run from next_up before the loop's other work gets its turn
+
+```mettle
+export const ALPH_DIRECT_RUN: Word = 64;
+```
 
 ### `AlphNode_run__ptr`
 

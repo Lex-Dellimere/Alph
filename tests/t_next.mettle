@@ -1,0 +1,256 @@
+// a handler's send to an actor that waits for no turn: order, a stop, an end and a reply hold.
+
+import "std/io";
+import "alph/actor/actor";
+
+const PASSES: Word = 12000;
+const ROUNDS: Word = 3000;
+const PASS: Word = 1;
+const SECOND: Word = 6;
+const GO: Word = 2;
+const NOTE: Word = 3;
+const ASK: Word = 4;
+const ANSWER: Word = 5;
+const WHY: Word = 77;
+
+var g_node: AlphNode;
+var g_actors: AlphActor[8];
+var g_mail: AlphMsg[32];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+// three members pass rising numbers round a ring, each the next one's turn, and now and then a
+// second number behind the first. a member reads its message again after it has sent.
+struct Member {
+  next: Word;
+  last: Word;
+  got: Word;
+  bad: Word;
+}
+
+var g_members: Member[3];
+var g_pids: Word[3];
+var g_number: Word = 0;
+var g_passes: Word = 0;
+var g_most: Word = 0;
+var g_gap: Word = 0;
+var g_until: Word = 0;
+var g_stop_at: Word = 0;
+var g_seen: Word = 0;
+
+fn number() -> Word {
+  g_number = g_number + 1;
+  return g_number;
+}
+
+fn member(a: AlphActor*, m: AlphMsg*) -> Word {
+  var me: Member* = (Member*)a->state;
+  var arg: Word = m->arg;
+  me->got = me->got + 1;
+  if (arg <= me->last) {
+    me->bad = me->bad + 1;
+  }
+  me->last = arg;
+  if (m->tag == SECOND) {
+    return 0;
+  }
+  g_passes = g_passes + 1;
+  if (g_passes == g_most) {
+    a->node->stop();
+    return 0;
+  }
+  a->send(me->next, PASS, number());
+  g_until = g_until - 1;
+  if (g_until == 0) {
+    a->send(me->next, SECOND, number());
+    g_gap = g_gap + 1;
+    g_until = g_gap;
+  }
+  if (m->arg != arg || m->tag != PASS) {
+    me->bad = me->bad + 1;
+  }
+  if (g_passes == g_stop_at) {
+    a->node->stop();
+  }
+  return 0;
+}
+
+fn seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
+  g_seen = g_seen + 1;
+}
+
+// most passes round the ring. the first second number comes after until passes, and gap grows by
+// one after each. returns how many messages were read wrong.
+fn ring(most: Word, until: Word, gap: Word, stop_at: Word) -> Word {
+  for i in 0..3 {
+    g_members[i].got = 0;
+    g_members[i].bad = 0;
+  }
+  var sent: Word = g_number;
+  g_passes = 0;
+  g_most = most;
+  g_until = until;
+  g_gap = gap;
+  g_stop_at = stop_at;
+  g_node.send(g_pids[0], PASS, number());
+  g_node.run();
+  if (stop_at != 0) {
+    expect(g_passes == stop_at, "a stop in a turn ends the run there ({g_passes} passes)");
+    g_node.run();
+  }
+  var got: Word = g_members[0].got + g_members[1].got + g_members[2].got;
+  var bad: Word = g_members[0].bad + g_members[1].bad + g_members[2].bad;
+  if (g_passes != most || got != g_number - sent) {
+    bad = bad + 1;
+  }
+  return bad;
+}
+
+fn rings() {
+  for i in 0..3 {
+    g_members[i].last = 0;
+    g_pids[i] = g_node.spawn(&member, (rawptr)&g_members[i]);
+  }
+  for i in 0..3 {
+    g_members[i].next = g_pids[(i + 1) % 3];
+  }
+  g_node.on_run(&seen, 0);
+  var bad: Word = ring(PASSES, 1, 1, PASSES / 2);
+  expect(bad == 0,
+         "every number came once, in rising order, and none changed under its reader " +
+         "({g_passes} passes, {bad} wrong)");
+  expect(g_seen == g_number, "the hook set with on_run saw each message ({g_seen})");
+  g_node.on_run((fn(AlphNode*, AlphActor*, AlphMsg*) -> void)0, 0);
+  // the one second number comes as the row of turns reaches its most, a pass sooner and later
+  bad = 0;
+  for near in 0..6 {
+    bad = bad + ring(4 * ALPH_DIRECT_RUN, ALPH_DIRECT_RUN - 2 + (Word)near, PASSES, 0);
+  }
+  expect(bad == 0,
+         "a second number sent where a row of turns ends stays behind the first ({bad} wrong)");
+}
+
+// first has mail before the sender's turn, so it waits for a turn already when later is sent to.
+var g_ran: Word = 0;
+var g_first_at: Word = 0;
+var g_later_at: Word = 0;
+
+fn first(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_ran = g_ran + 1;
+  g_first_at = g_ran;
+  return ALPH_END;
+}
+
+fn later(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_ran = g_ran + 1;
+  g_later_at = g_ran;
+  a->node->stop();
+  return ALPH_END;
+}
+
+fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->send((Word)(int64)a->state, NOTE, 0);
+  return ALPH_END;
+}
+
+fn waiting() {
+  var to: Word = g_node.spawn(&later, 0);
+  g_node.send(g_node.spawn(&sender, (rawptr)(int64)to), GO, 0);
+  g_node.send(g_node.spawn(&first, 0), NOTE, 0);
+  g_node.run();
+  expect(g_first_at != 0 && g_later_at > g_first_at,
+         "an actor that waited for a turn runs before one sent to after ({g_first_at}, " +
+         "{g_later_at})");
+}
+
+// the ender sends doomed a message, then ends it from outside before its turn, and stops the node
+// on its own next turn.
+var g_doomed_ran: Word = 0;
+var g_ended: Word = 0;
+
+fn doomed(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_doomed_ran = g_doomed_ran + 1;
+  return 0;
+}
+
+fn ender(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == NOTE) {
+    a->node->stop();
+    return ALPH_END;
+  }
+  var to: Word = (Word)(int64)a->state;
+  a->send(to, NOTE, 0);
+  g_ended = a->node->end(to, WHY);
+  a->send(a->pid, NOTE, 0);
+  return 0;
+}
+
+fn ended() {
+  var to: Word = g_node.spawn(&doomed, 0);
+  g_node.send(g_node.spawn(&ender, (rawptr)(int64)to), GO, 0);
+  g_node.run();
+  expect(g_ended == ALPH_OK && g_doomed_ran == 0 && !g_node.alive(to),
+         "an actor ended from outside before its turn does not run the message it was sent " +
+         "({g_doomed_ran} run)");
+}
+
+// an asker and an answerer: each answer carries its request's ref back.
+struct Asker {
+  to: Word;
+  ref: Word;
+  round: Word;
+  bad: Word;
+}
+
+var g_asker: Asker;
+
+fn answerer(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->reply(m, ANSWER, m->arg + 1);
+  return 0;
+}
+
+fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
+  var k: Asker* = (Asker*)a->state;
+  if (m->tag == ANSWER) {
+    if (m->ref != k->ref || m->arg != k->round + 1) {
+      k->bad = k->bad + 1;
+    }
+    k->round = k->round + 1;
+    if (k->round == ROUNDS) {
+      a->node->stop();
+      return 0;
+    }
+  }
+  k->ref = a->ask(k->to, ASK, k->round);
+  return 0;
+}
+
+fn asks() {
+  g_asker.to = g_node.spawn(&answerer, 0);
+  g_asker.round = 0;
+  g_asker.bad = 0;
+  g_node.send(g_node.spawn(&asker, (rawptr)&g_asker), GO, 0);
+  g_node.run();
+  expect(g_asker.round == ROUNDS && g_asker.bad == 0,
+         "each answer came back with its request's ref ({g_asker.round} rounds, " +
+         "{g_asker.bad} wrong)");
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 8, &g_mail[0], 4);
+  rings();
+  waiting();
+  ended();
+  asks();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("next ok: {PASSES} passes round a ring through a stop, {ROUNDS} asks");
+  return 0;
+}

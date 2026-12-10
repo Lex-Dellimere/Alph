@@ -1,4 +1,5 @@
-// lanes between cores: full lanes, dropped mail, random storms, thread sends and restarts.
+// lanes between cores: full lanes, dropped mail, random storms, thread sends, restarts and a pair
+// that never stops passing.
 
 import "std/io";
 import "port/sys";
@@ -251,6 +252,26 @@ fn sleeper(a: AlphActor*, m: AlphMsg*) -> Word {
   return 1;
 }
 
+// two actors on one core pass a token back and forth for good, each the other's next turn. told
+// through a lane from another core, one of them stops the cores.
+var g_pair: Word[2];
+var g_passes: Word = 0;
+
+fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == END) {
+    a->cores()->stop();
+    return 0;
+  }
+  g_passes = g_passes + 1;
+  a->send(g_pair[(Word)(int64)a->state], NOTE, 0);
+  return 0;
+}
+
+fn halter(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->send(g_pair[0], END, 0);
+  return 0;
+}
+
 fn storm(with_outside: bool) {
   g_got = 0;
   g_total = (int32)(TALKERS * PER);
@@ -352,6 +373,15 @@ fn main() -> int32 {
   g_cores.run();
   g_time.stop();
   expect(woke == 7, "a timer reaches an actor on another core");
+
+  g_pair[0] = g_cores.spawn_on(1, &passer, (rawptr)1);
+  g_pair[1] = g_cores.spawn_on(1, &passer, (rawptr)0);
+  g_cores.send(g_pair[0], NOTE, 0);
+  g_cores.send(g_cores.spawn_on(0, &halter, 0), GO, 0);
+  g_cores.run();
+  expect(g_pair[1] != 0 && g_passes > 0,
+         "a pair that passes a token for good still takes mail from another core " +
+         "({g_passes} passes)");
 
   if (g_failures != 0) {
     return 1;
