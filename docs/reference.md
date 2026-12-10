@@ -3868,6 +3868,9 @@ export struct AlphPeer {
   early_bytes: AlphParcel*[256];
   early_count: Word;
   taking: AlphParcel*;
+  // what a send to it builds its datagrams in, inside its gate: one in plain, several in batch.
+  plain: int64[138];
+  batch: uint8[BATCH_BYTES];
 }
 ```
 
