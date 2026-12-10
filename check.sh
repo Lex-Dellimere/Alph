@@ -29,7 +29,8 @@ HAL="${HAL:-$ROOT/../hal}"
 PICO2=(--target riscv32-none --board "$HAL/src/board/pico2.mettle"
        -I "$OUT/inc" -I ports/pico2 -I ports/mcu)
 MODES=("-s" "-s --release")
-MCU_LIMIT=3072  # bytes: the whole RISC-V image, board startup included
+MCU_LIMIT=3072  # bytes: blink's whole RISC-V image, board startup included
+TETHER_LIMIT=3584  # bytes: the same for tether, which also talks over the board's line
 JOBS="${JOBS:-$(nproc)}"
 # tests that fail when the machine is loaded run alone, one at a time, after the parallel part. add
 # a test here if it fails only in a full run.
@@ -656,7 +657,7 @@ step_tether() {
     board=$?
     wait "$host_pid"
     code=$?
-    if [ "$code" -eq 0 ] && [ "$board" -eq 0 ] && [ "$size" -lt "$MCU_LIMIT" ]; then
+    if [ "$code" -eq 0 ] && [ "$board" -eq 0 ] && [ "$size" -lt "$TETHER_LIMIT" ]; then
       echo "ok    mcu/tether [riscv32, $size bytes, with a Linux process on its line]"
     else
       echo "FAIL  mcu/tether: host exit $code, board exit $board, $size bytes (see $log)"
