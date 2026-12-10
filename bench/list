@@ -1,5 +1,6 @@
 # workload | side | command, run in build/b. each prints one line: RESULT <name> key=value ...
 # pingpong_same: one core. pingpong_cross: CPUs 2 and 4, two physical cores.
+pingpong_same  | c queue (floor)  | taskset -c 2 ./c_pingpong_same
 pingpong_same  | alph             | taskset -c 2 ./alph_pingpong_same
 pingpong_same  | go               | GOMAXPROCS=1 taskset -c 2 ./go_pingpong_cross
 pingpong_cross | c spin (floor)   | taskset -c 2,4 ./c_pingpong_cross
@@ -10,11 +11,14 @@ pingpong_cross | go locked        | GOMAXPROCS=2 LOCK=1 taskset -c 2,4 ./go_ping
 pingpong_cross | go placed        | GOMAXPROCS=2 taskset -c 2,4 ./go_pingpong_cross
 pingpong_cross | rust std mpsc    | taskset -c 2,4 ./rs_pingpong_cross
 # ring and spawn: one core.
+ring           | c queue (floor)  | taskset -c 2 ./c_ring
 ring           | alph             | taskset -c 2 ./alph_ring
 ring           | go               | GOMAXPROCS=1 taskset -c 2 ./go_ring
+spawn          | c queue (floor)  | taskset -c 2 ./c_spawn
 spawn          | alph             | taskset -c 2 ./alph_spawn
 spawn          | go               | GOMAXPROCS=1 taskset -c 2 ./go_spawn
 # hold: 100 000 actors or goroutines waiting at once, one core.
+hold           | c queue (floor)  | taskset -c 2 ./c_hold
 hold           | alph             | taskset -c 2 ./alph_hold
 hold           | go               | GOMAXPROCS=1 taskset -c 2 ./go_hold
 # fanin: 7 producers and a consumer on 8 physical cores, CPUs 0 2 4 ... 14.
