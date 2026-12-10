@@ -5,8 +5,9 @@ an AMD Ryzen 7 8845HS (8 cores, 16 threads, up to 5.14 GHz, 16 MB L3) with the p
 32 GB of memory and an RTX 4070 Laptop GPU (8 GB) for the gpu workload, on Debian 13 with Linux
 6.12.118. Mettle's master at 9275e82c (v0.18.0-323) with 044ad4d9, gcc 14.2.0, Go 1.24.4, Rust
 1.100.0 and Node 22.23.4 built the programs, at commit 95c726b on 2026-12-11, with a load of 0.1 on
-the machine when the run began. each line is the median of 5 runs, 15 for work_coarse and
-work_fine and 9 for http, with the least and most in brackets.
+the machine when the run began. the hold lines are from a run at 2e665ea that day, at a load of
+2.6. each line is the median of 5 runs, 15 for work_coarse and work_fine and 9 for http, with the
+least and most in brackets.
 [bench/README.md](../bench/README.md) says what each workload does and where the sides differ.
 
 ## alph and the fastest other side on each workload
@@ -17,10 +18,10 @@ work_fine and 9 for http, with the least and most in brackets.
 - ring: alph solo lean 174M hops a second, 5 ns a hop, c queue (floor) 137M, 7 ns. alph 111M.
 - spawn: alph solo lean 47.9M spawns a second, 20 ns a spawn, c queue (floor) 44.1M, 22 ns.
   alph 33.2M.
-- hold: alph 87 bytes an actor, c queue (floor) 170 bytes.
+- hold: alph 101 bytes an actor, c queue (floor) 192 bytes.
 - fanin: alph lanes 156M messages a second, c rings (floor) 706M and go 31.2M.
-- dist: alph link, core 193k round trips a second, c udp (floor) 108k. alph link, core streams
-  32.9M messages a second, go tcp 54.6M.
+- dist: alph link, core 193k round trips a second, c udp (floor) 108k. alph link streams 42.3M
+  messages a second, go tcp 54.6M.
 - procs: alph proc x8 26.1k processes a second, rust std 24.6k. alph proc 13.4k, c posix_spawn
   13.5k.
 - work_coarse: alph pieces 485k pieces a second, rust threads 296k.
@@ -143,14 +144,14 @@ spawn
   go                     spawns_per_s              5112248  (5058509-5137337)
 hold
   c queue (floor)        actors                     100000  (100000-100000)
-  c queue (floor)        bytes_per_actor               170  (169-170)
-  c queue (floor)        peak_kb                     20360  (20224-20464)
+  c queue (floor)        bytes_per_actor               192  (192-193)
+  c queue (floor)        peak_kb                     20468  (20352-20584)
   alph                   actors                     100000  (100000-100000)
-  alph                   bytes_per_actor                87  (85-88)
-  alph                   peak_kb                     11988  (11984-11988)
+  alph                   bytes_per_actor               101  (101-101)
+  alph                   peak_kb                     11972  (11968-11972)
   go                     actors                     100000  (100000-100000)
-  go                     bytes_per_actor              2781  (2780-2801)
-  go                     peak_kb                    275092  (275084-277156)
+  go                     bytes_per_actor              2781  (2781-2802)
+  go                     peak_kb                    277472  (275392-277484)
 fanin
   c rings (floor)        cores_busy                   6.48  (2.22-7.18)
   c rings (floor)        msgs_per_s              706013825  (131972147-740500176)
