@@ -226,7 +226,7 @@ export fn AlphCores_spawn_free_on__ptr(
 }
 
 // a core asleep from before is woken, so it sleeps again with lending on.
-fn alph_cores_lending(c: AlphCores*) {
+fn alph_cores_lending(c: AlphCores*) provides AlphGated {
   if (ALPH_LEND != 0 && c->count > 1 && !c->cores[0].node.gate.lends()) {
     for i in 0..c->count {
       c->cores[i].node.gate.lend_by(&alph_cores_lend, &alph_cores_offer, (rawptr)&c->cores[i]);

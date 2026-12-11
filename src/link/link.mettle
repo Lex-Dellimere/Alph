@@ -2987,9 +2987,6 @@ fn alph_link_doze(l: AlphLink*) {
 // but 0 then runs a pass, and how 2, from a busy node, runs one at most each PEEK_NS.
 fn alph_link_nap(napper: rawptr, how: int32) -> bool {
   var l: AlphLink* = (AlphLink*)napper;
-  if (how == 0) {
-    return false;
-  }
   if (how == 2) {
     var now: Word = alph_link_ns();
     if (now - l->peeked < PEEK_NS) {

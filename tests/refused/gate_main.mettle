@@ -1,0 +1,19 @@
+// refused: 'main' reaches a function that requires 'AlphGated'
+// deliver is for code inside a node's gate: a program that calls it from outside stops the build.
+
+import "alph/actor/actor";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[2];
+var g_mail: AlphMsg[8];
+
+fn quiet(a: AlphActor*, m: AlphMsg*) -> Word {
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  var m: AlphMsg = { tag: 1, from: 0, arg: 0, ref: 0 };
+  g_node.deliver(g_node.spawn(&quiet, 0), &m);
+  return 0;
+}

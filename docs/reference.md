@@ -1228,7 +1228,7 @@ not send. only in a port whose ALPH_ON_RUN is not 0. a board's port leaves it ou
 ### `AlphNode_bury__ptr`
 
 ```mettle
-export fn AlphNode_bury__ptr(n: AlphNode*, a: AlphActor*)
+export fn AlphNode_bury__ptr(n: AlphNode*, a: AlphActor*) provides AlphGated
 ```
 
 Call it as `n->bury(a)`, or `n.bury(a)` on a value.
@@ -1239,7 +1239,7 @@ counts as gone, so whoever is told next that it ended cannot still reach it.
 ### `AlphNode_alive__ptr`
 
 ```mettle
-export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool
+export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool provides AlphGated
 ```
 
 Call it as `n->alive(pid)`, or `n.alive(pid)` on a value.
@@ -1306,7 +1306,7 @@ export fn AlphNode_put_words__ptr(
   from: Word,
   arg: Word,
   ref: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `n->put_words(to, tag, from, arg, ref)`, or `n.put_words(to, tag, from, arg, ref)` on a value.
@@ -1316,7 +1316,12 @@ as put, with the message's four words passed alone, so a sender builds no messag
 ### `AlphNode_put_run__ptr`
 
 ```mettle
-export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Word) -> Word
+export fn AlphNode_put_run__ptr(
+  n: AlphNode*,
+  to: Word*,
+  m: AlphMsg*,
+  count: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `n->put_run(to, m, count)`, or `n.put_run(to, m, count)` on a value.
@@ -1327,7 +1332,12 @@ delivered, in order up to the first that is refused or for another node.
 ### `AlphNode_put_near__ptr`
 
 ```mettle
-export fn AlphNode_put_near__ptr(n: AlphNode*, by: AlphNode*, to: Word, m: AlphMsg*) -> Word
+export fn AlphNode_put_near__ptr(
+  n: AlphNode*,
+  by: AlphNode*,
+  to: Word,
+  m: AlphMsg*
+) -> Word provides AlphGated
 ```
 
 Call it as `n->put_near(by, to, m)`, or `n.put_near(by, to, m)` on a value.
@@ -1344,7 +1354,7 @@ export fn AlphNode_put_args__ptr(
   m: AlphMsg*,
   args: int64*,
   count: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `n->put_args(to, m, args, count)`, or `n.put_args(to, m, args, count)` on a value.
@@ -1355,7 +1365,10 @@ many it delivered, in order up to the first its mailbox has no room for.
 ### `AlphNode_lane_actor__ptr`
 
 ```mettle
-@inline export fn AlphNode_lane_actor__ptr(n: AlphNode*, to: Word) -> AlphActor*
+@inline export fn AlphNode_lane_actor__ptr(
+  n: AlphNode*,
+  to: Word
+) -> AlphActor* requires AlphGated
 ```
 
 Call it as `n->lane_actor(to)`, or `n.lane_actor(to)` on a value.
@@ -1372,7 +1385,7 @@ export fn AlphNode_lane_turn__ptr(
   lane: rawptr,
   first: AlphMsg*,
   count: Word
-)
+) requires AlphGated
 ```
 
 Call it as `n->lane_turn(a, lane, first, count)`, or `n.lane_turn(a, lane, first, count)` on a value.
@@ -1382,7 +1395,11 @@ inside the gate, for src/cores: queues a's turn to read count letters of lane fr
 ### `AlphNode_deliver__ptr`
 
 ```mettle
-@noinline export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word
+@noinline export fn AlphNode_deliver__ptr(
+  n: AlphNode*,
+  to: Word,
+  m: AlphMsg*
+) -> Word requires AlphGated
 ```
 
 Call it as `n->deliver(to, m)`, or `n.deliver(to, m)` on a value.
@@ -1403,7 +1420,7 @@ gives the node count entries for actors that wait for it to run out of work. cal
 ### `AlphActor_when_idle__ptr`
 
 ```mettle
-export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word
+export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word provides AlphGated
 ```
 
 Call it as `a->when_idle(tag)`, or `a.when_idle(tag)` on a value.
@@ -1435,7 +1452,7 @@ that may be stale by the time it returns.
 ### `AlphNode_wait_room__ptr`
 
 ```mettle
-export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word
+export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word provides AlphGated
 ```
 
 Call it as `n->wait_room(to, waiter)`, or `n.wait_room(to, waiter)` on a value.
@@ -1489,7 +1506,12 @@ on this thread once this turn ends unless its core runs it first.
 ### `AlphActor_ask__ptr`
 
 ```mettle
-export fn AlphActor_ask__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word
+export fn AlphActor_ask__ptr(
+  a: AlphActor*,
+  to: Word,
+  tag: Word,
+  arg: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `a->ask(to, tag, arg)`, or `a.ask(to, tag, arg)` on a value.
@@ -1510,7 +1532,7 @@ answers m: the same ref goes back to its sender.
 ### `AlphNode_urgent__ptr`
 
 ```mettle
-export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word
+export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word provides AlphGated
 ```
 
 Call it as `n->urgent(pid, on)`, or `n.urgent(pid, on)` on a value.
@@ -1521,7 +1543,7 @@ always has mail keeps them from running. ALPH_GONE when pid is not alive here.
 ### `AlphNode_end__ptr`
 
 ```mettle
-export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word
+export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word provides AlphGated
 ```
 
 Call it as `n->end(pid, why)`, or `n.end(pid, why)` on a value.
@@ -1532,7 +1554,7 @@ told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or 
 ### `AlphNode_stop__ptr`
 
 ```mettle
-export fn AlphNode_stop__ptr(n: AlphNode*)
+export fn AlphNode_stop__ptr(n: AlphNode*) provides AlphGated
 ```
 
 Call it as `n->stop()`, or `n.stop()` on a value.
@@ -1942,7 +1964,7 @@ export fn AlphCores_guest_args__ptr(
   m: AlphMsg*,
   args: int64*,
   count: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `c->guest_args(to, m, args, count)`, or `c.guest_args(to, m, args, count)` on a value.

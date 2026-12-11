@@ -356,14 +356,14 @@ export fn AlphNode_on_run__ptr(
 
 // for ended to call, on an actor it will let end: mail for it is refused and it
 // counts as gone, so whoever is told next that it ended cannot still reach it.
-export fn AlphNode_bury__ptr(n: AlphNode*, a: AlphActor*) {
+export fn AlphNode_bury__ptr(n: AlphNode*, a: AlphActor*) provides AlphGated {
   var was: int32 = n->gate.enter();
   a->alive = 0;
   n->gate.leave(was);
 }
 
 // whether a pid names an actor here that is alive.
-export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool {
+export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool provides AlphGated {
   var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if (i >= n->slots) {
     return false;
@@ -399,7 +399,7 @@ fn alph_spawn(
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr,
   alive: Word
-) -> Word {
+) -> Word provides AlphGated {
   var was: int32 = n->gate.enter();
   var a: AlphActor* = n->free;
   var pid: Word = 0;
@@ -426,7 +426,7 @@ fn alph_spawn(
   return pid;
 }
 
-fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
+fn alph_enqueue(n: AlphNode*, a: AlphActor*) requires AlphGated {
   a->next = 0;
   if (ALPH_URGENT != 0 && a->urgent != 0) {
     var after: AlphActor* = n->urgent_last;
@@ -453,7 +453,7 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
 
 // files mail a sender left in the gate's hand, ahead of any that comes after it. inside the gate.
 // it puts the mail in the mailbox itself: deliver looks at the hand, and would call back here.
-@noinline fn alph_hand_file(n: AlphNode*) {
+@noinline fn alph_hand_file(n: AlphNode*) requires AlphGated {
   if (ALPH_GATHER != 0) {
     var m: AlphMsg;
     var to: Word = n->gate.take((Word*)(rawptr)&m);
@@ -505,7 +505,7 @@ export fn AlphNode_put_words__ptr(
   from: Word,
   arg: Word,
   ref: Word
-) -> Word {
+) -> Word provides AlphGated {
   if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place) {
     if (n->far == 0) {
       return ALPH_GONE;
@@ -575,7 +575,12 @@ export fn AlphNode_put_words__ptr(
 
 // as put for count messages under one hold of the gate, m[i] for to[i]. returns how many it
 // delivered, in order up to the first that is refused or for another node.
-export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Word) -> Word {
+export fn AlphNode_put_run__ptr(
+  n: AlphNode*,
+  to: Word*,
+  m: AlphMsg*,
+  count: Word
+) -> Word provides AlphGated {
   var took: Word = 0;
   var was: int32 = n->gate.enter();
   while (took < count && (Word)(to[took] >> ALPH_PLACE_SHIFT) == n->place &&
@@ -593,7 +598,12 @@ export fn AlphNode_put_run__ptr(n: AlphNode*, to: Word*, m: AlphMsg*, count: Wor
 
 // as put, by the thread that runs node by: a free actor's mail does not wake n, and by runs a free
 // actor of n once its turn ends unless n runs it first. one node at a time per turn of by.
-export fn AlphNode_put_near__ptr(n: AlphNode*, by: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+export fn AlphNode_put_near__ptr(
+  n: AlphNode*,
+  by: AlphNode*,
+  to: Word,
+  m: AlphMsg*
+) -> Word provides AlphGated {
   var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
     return ALPH_GONE;
@@ -637,7 +647,7 @@ export fn AlphNode_put_args__ptr(
   m: AlphMsg*,
   args: int64*,
   count: Word
-) -> Word {
+) -> Word provides AlphGated {
   var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
     return 0;
@@ -673,7 +683,10 @@ export fn AlphNode_put_args__ptr(
 
 // inside the gate, for src/cores: the actor to when a turn may read its letters in place, which it
 // may while it waits for no turn, so it has no mail and no end due, and the hand is empty. else 0.
-@inline export fn AlphNode_lane_actor__ptr(n: AlphNode*, to: Word) -> AlphActor* {
+@inline export fn AlphNode_lane_actor__ptr(
+  n: AlphNode*,
+  to: Word
+) -> AlphActor* requires AlphGated {
   if (n->turn->queued != 0 || n->gate.handed() != 0) {
     return 0;
   }
@@ -695,7 +708,7 @@ export fn AlphNode_lane_turn__ptr(
   lane: rawptr,
   first: AlphMsg*,
   count: Word
-) {
+) requires AlphGated {
   var t: AlphLaneTurn* = n->turn;
   t->queued = a;
   t->lane = lane;
@@ -707,7 +720,11 @@ export fn AlphNode_lane_turn__ptr(
 
 // put for an actor here, by code already inside the node's gate. returns
 // ALPH_OK, ALPH_FULL or ALPH_GONE.
-@noinline export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+@noinline export fn AlphNode_deliver__ptr(
+  n: AlphNode*,
+  to: Word,
+  m: AlphMsg*
+) -> Word requires AlphGated {
   if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
     alph_hand_file(n);
   }
@@ -740,7 +757,7 @@ export fn AlphNode_idles__ptr(n: AlphNode*, idles: AlphIdle*, count: Word) {
 
 // a is told tag once its node has nothing else to run, as an output batch waits for: ALPH_OK, or
 // ALPH_FULL with no entry free. asked again before then, the first tag stays.
-export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word {
+export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word provides AlphGated {
   var n: AlphNode* = a->node;
   var was: int32 = n->gate.enter();
   var out: Word = ALPH_FULL;
@@ -762,7 +779,7 @@ export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word {
 
 // tells the actors waiting for the node to run out of work, inside the gate. one with a full
 // mailbox has work and keeps its entry. returns how many were told.
-fn alph_idle_tell(n: AlphNode*) -> Word {
+fn alph_idle_tell(n: AlphNode*) -> Word requires AlphGated {
   var told: Word = 0;
   var kept: Word = 0;
   var m: AlphMsg;
@@ -805,7 +822,7 @@ export fn AlphNode_has_room__ptr(n: AlphNode*, to: Word) -> bool {
 
 // notes that waiter waits for room in the mailbox of to, an actor here: ALPH_OK (then ALPH_ROOMY
 // comes), ALPH_ROOMY when to has room now, ALPH_GONE, or ALPH_FULL with no entry free.
-export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word {
+export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word provides AlphGated {
   if (ALPH_ROOMS == 0) {
     return ALPH_FULL;
   }
@@ -842,7 +859,7 @@ export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word 
 }
 
 // sends ALPH_ROOMY from pid to each sender waiting for room in its mailbox, outside the gate.
-fn alph_rooms_wake(n: AlphNode*, pid: Word) {
+fn alph_rooms_wake(n: AlphNode*, pid: Word) provides AlphGated {
   var wake: Word[8];
   var count: Word = 8;
   var m: AlphMsg = { tag: ALPH_ROOMY, from: pid, arg: pid, ref: 0 };
@@ -902,7 +919,12 @@ export fn AlphActor_send_last__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word
 
 // sends a request. returns its ref (above 0), which the reply carries, or
 // ALPH_FULL or ALPH_GONE.
-export fn AlphActor_ask__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphActor_ask__ptr(
+  a: AlphActor*,
+  to: Word,
+  tag: Word,
+  arg: Word
+) -> Word provides AlphGated {
   var n: AlphNode* = a->node;
   var ref: Word = 0;
   if (ALPH_LEND != 0 && n->gate.lends()) {
@@ -931,7 +953,7 @@ export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word)
 
 // on: from its next wait the actor runs before every waiting actor that is not urgent, and one that
 // always has mail keeps them from running. ALPH_GONE when pid is not alive here.
-export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word {
+export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word provides AlphGated {
   var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if ((Word)(pid >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
     return ALPH_GONE;
@@ -949,7 +971,7 @@ export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word {
 
 // ends actor pid at its next turn with reason why, not 0: its mail is dropped and its watchers are
 // told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
-export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word {
+export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word provides AlphGated {
   var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
   if (ALPH_ENDS == 0 || why == 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
     return ALPH_GONE;
@@ -972,7 +994,7 @@ export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word {
 
 // makes run return once the handler in progress is done. before run, the next
 // run returns at once.
-export fn AlphNode_stop__ptr(n: AlphNode*) {
+export fn AlphNode_stop__ptr(n: AlphNode*) provides AlphGated {
   var was: int32 = n->gate.enter();
   n->stopped = 1;
   n->gate.wake();
@@ -1016,7 +1038,7 @@ export fn AlphNode_lend__ptr(n: AlphNode*, home: AlphNode*) -> bool {
 }
 
 // as lend, and with alone true even for a free actor that waits on home with nothing before it.
-fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool {
+fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool provides AlphGated {
   var m: AlphMsg;
   var was: int32 = home->gate.enter();
   var a: AlphActor* = 0;
@@ -1112,7 +1134,13 @@ fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool {
 
 // puts the messages of a turn that a stop cut short back before the actor's others. false when
 // there is no room for them: then they run now.
-fn alph_unrun(n: AlphNode*, a: AlphActor*, batch: AlphMsg*, done: Word, take: Word) -> bool {
+fn alph_unrun(
+  n: AlphNode*,
+  a: AlphActor*,
+  batch: AlphMsg*,
+  done: Word,
+  take: Word
+) -> bool provides AlphGated {
   var left: Word = take - done;
   var was: int32 = n->gate.enter();
   var room: bool = a->count + left <= n->room;
@@ -1127,7 +1155,7 @@ fn alph_unrun(n: AlphNode*, a: AlphActor*, batch: AlphMsg*, done: Word, take: Wo
 
 // ends an actor that AlphNode_end named: its mail is dropped, and the layers and on_end's hook hear
 // of it as of any end. called inside the gate, which it leaves and enters again.
-fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
+fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGated {
   var why: Word = a->doom;
   a->doom = 0;
   a->count = 0;
@@ -1168,7 +1196,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
 
 // after a's turn, which ended with end: frees its slot, or puts it back in the queue when it has
 // mail or an end due. enters the gate and returns inside it.
-@inline fn alph_turn_tail(n: AlphNode*, a: AlphActor*, end: Word) -> int32 {
+@inline fn alph_turn_tail(n: AlphNode*, a: AlphActor*, end: Word) -> int32 provides AlphGated {
   var gone: Word = a->pid;
   var was: int32 = n->gate.enter();
   if (ALPH_DIRECT != 0) {
@@ -1263,7 +1291,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
   was: int32,
   offer: bool,
   peek: bool
-) -> int32 {
+) -> int32 requires AlphGated {
   var t: AlphLaneTurn* = n->turn;
   t->queued = 0;
   if (ALPH_ENDS != 0 && a->doom != 0) {
@@ -1307,7 +1335,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 {
 
 // runs a free actor of the node put_near gave mail, inside n's gate, which it leaves and enters
 // again. n counts as away meanwhile, so its own free actors may be lent.
-fn alph_settle(n: AlphNode*, was: int32) -> int32 {
+fn alph_settle(n: AlphNode*, was: int32) -> int32 requires AlphGated {
   var home: AlphNode* = n->owes;
   n->owes = 0;
   n->away = 1;
@@ -1323,7 +1351,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
 
 // runs the actor next_up names on its message, then each one a handler names, inside the gate,
 // which it leaves for each handler. past ALPH_DIRECT_RUN turns the message is filed as mail.
-@noinline fn alph_direct(n: AlphNode*, entered: int32) -> int32 {
+@noinline fn alph_direct(n: AlphNode*, entered: int32) -> int32 requires AlphGated {
   var was: int32 = entered;
   var left: Word = ALPH_DIRECT_RUN;
   // a turn runs from here on, as a send reads it, and each is on one message
@@ -1373,7 +1401,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
 }
 
 // runs the node's turns inside its gate: entered is what the gate's enter returned.
-@noinline fn alph_loop(n: AlphNode*, wait: Word, entered: int32) {
+@noinline fn alph_loop(n: AlphNode*, wait: Word, entered: int32) requires AlphGated {
   var offer: bool = false;
   // read again after each sleep: cores that start lending wake every core
   var lends: bool = ALPH_LEND != 0 && n->gate.lends();
@@ -1528,7 +1556,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
   }
 }
 
-fn alph_run(n: AlphNode*, wait: Word) -> Word {
+fn alph_run(n: AlphNode*, wait: Word) -> Word provides AlphGated {
   n->ran = 0;
   n->guard.open();
   // a crash in a handler comes back to this save with the registers it held then, so the loop

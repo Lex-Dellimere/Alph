@@ -1,0 +1,20 @@
+// refused: 'careless' requires 'AlphGated'
+// a handler runs outside its node's gate: one that calls what needs the gate stops the build.
+
+import "alph/actor/actor";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[2];
+var g_mail: AlphMsg[8];
+
+fn careless(a: AlphActor*, m: AlphMsg*) -> Word {
+  a->node->deliver(a->pid, m);
+  return 0;
+}
+
+fn main() -> int32 {
+  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_node.send(g_node.spawn(&careless, 0), 1, 0);
+  g_node.run();
+  return 0;
+}

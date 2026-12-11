@@ -61,7 +61,13 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 
 // puts a letter in l, which goes to core, from l's one sender. publishing the letter is a full
 // barrier, so either the receiver sees the letter or this sees it idle and wakes it.
-@inline fn alph_lane_post(c: AlphCores*, l: AlphLane*, core: Word, to: Word, m: AlphMsg*) -> Word {
+@inline fn alph_lane_post(
+  c: AlphCores*,
+  l: AlphLane*,
+  core: Word,
+  to: Word,
+  m: AlphMsg*
+) -> Word provides AlphGated {
   var next: int32 = l->tail + 1;
   if (next == l->room) {
     next = 0;
@@ -276,7 +282,7 @@ export fn AlphCores_guest_args__ptr(
   m: AlphMsg*,
   args: int64*,
   count: Word
-) -> Word {
+) -> Word provides AlphGated {
   var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return 0;

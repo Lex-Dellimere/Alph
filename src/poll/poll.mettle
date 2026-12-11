@@ -65,6 +65,12 @@ export struct AlphPoll {
   events: AlphEpollEvent[256];
 }
 
+// with own set a poll runs on its node's thread, inside the node's gate, where deliver is
+// allowed. the one place that says so to the compiler, which cannot read the flag.
+fn alph_poll_deliver(n: AlphNode*, to: Word, m: AlphMsg*) -> Word provides AlphGated {
+  return n->deliver(to, m);
+}
+
 // tells an ear's actor what is ready. false when its mailbox is full, or a quarter full with a
 // node's own poll, so word of descriptors never crowds out other mail. called inside the gate.
 fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
@@ -78,7 +84,7 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
     }
   }
   if (p->own != 0) {
-    out = n->deliver(e->to, &m);
+    out = alph_poll_deliver(n, e->to, &m);
   } else {
     out = n->put(e->to, &m);
   }
@@ -220,8 +226,8 @@ fn alph_poll_main(arg: cstring) -> uint32 {
   return 0;
 }
 
-// the node's nap (see the port's gate): 1 waits for a descriptor or a rouse, 0 tells the actors,
-// 2 looks when a busy node asked, 3 looks for an idle one. true when something is ready.
+// the node's nap (see the port's gate): 1 waits for a descriptor or a rouse, 2 looks when a busy
+// node asked, 3 looks for an idle one. true when something is ready.
 fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
   var p: AlphPoll* = (AlphPoll*)napper;
   if (p->epoll < 0 || how == 4) {
@@ -237,6 +243,15 @@ fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
       p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 0);
     }
     return p->got > 0;
+  }
+  return false;
+}
+
+// the gate's tell: gives the actors what the last look found ready, inside the node's gate.
+fn alph_poll_give(napper: rawptr) -> bool requires AlphGated {
+  var p: AlphPoll* = (AlphPoll*)napper;
+  if (p->epoll < 0) {
+    return false;
   }
   // a node with nothing to run is about to sleep here, which tells it as well:
   // only a busy one has to look.
@@ -342,6 +357,7 @@ export fn AlphPoll_init_own__ptr(
   node->gate.napper = (rawptr)p;
   node->gate.rouse = &alph_poll_rouse;
   node->gate.nap = &alph_poll_nap;
+  node->gate.tell = &alph_poll_give;
   node->on_clear(&alph_poll_cleared, (rawptr)p);
   return ALPH_OK;
 }
@@ -470,6 +486,7 @@ export fn AlphPoll_stop__ptr(p: AlphPoll*) {
     thread_close(p->thread);
   } else {
     p->node->gate.nap = 0;
+    p->node->gate.tell = 0;
     p->node->gate.rouse = 0;
     syscall(ALPH_NR_CLOSE, p->rouser);
   }

@@ -541,7 +541,12 @@ fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
     }
     return (uint32)alph_sys_seen(r->cq_tail) != head || r->held_count > 0 || r->dropped >= 0;
   }
-  return alph_ring_reap(r);
+  return false;
+}
+
+// the gate's tell: gives the actors what the kernel has ended, inside the node's gate.
+fn alph_ring_give(napper: rawptr) -> bool requires AlphGated {
+  return alph_ring_reap((AlphRing*)napper);
 }
 
 // on the submitter's thread, the only one allowed. a closed ring holds its requests' descriptors
@@ -695,6 +700,7 @@ export fn AlphRing_init__ptr(
   node->gate.napper = (rawptr)r;
   node->gate.rouse = &alph_ring_rouse;
   node->gate.nap = &alph_ring_nap;
+  node->gate.tell = &alph_ring_give;
   return ALPH_OK;
 }
 
@@ -863,6 +869,7 @@ export fn AlphRing_stop__ptr(r: AlphRing*) {
     syscall(ALPH_NR_CLOSE, r->rouser);
     r->fd = -1;
     r->node->gate.nap = 0;
+    r->node->gate.tell = 0;
     r->node->gate.rouse = 0;
   }
 }

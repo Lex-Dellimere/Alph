@@ -9,6 +9,10 @@ export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
 // 24 bits of generation, then 15 of place
 export const ALPH_PLACE_SHIFT: Word = 48;
+// held by code that runs inside a node's gate: what needs the gate requires it, and what enters
+// the gate provides it.
+export effect AlphGated;
+
 // messages a node runs between gathers while it is busy. with ports/solo no other thread leaves
 // mail to gather.
 export const ALPH_GATHER: Word = (Word)(16 - 16 * ALPH_SOLO);
@@ -77,7 +81,7 @@ export struct AlphGate {
   hot: AlphHot*;   // that AlphHot, set by init: a gate is never copied
   wakes: int32;
   seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
-  collect: fn(rawptr) -> void;
+  collect: fn(rawptr) -> void requires AlphGated;
   // whether mail the gate does not see is waiting, such as in lanes. sleeping is true right before
   // a sleep.
   look: fn(rawptr, bool) -> bool;
@@ -93,9 +97,10 @@ export struct AlphGate {
   spins: int32;
   most: int32;
   slept: int64;
-  // a node waiting on descriptors (src/poll) naps there: 1 sleeps, 2 or 3 look outside the gate,
-  // 0 tells inside it, 3 says if one is ready, 4 ends its requests as the node stops. rouse wakes.
+  // a node waiting on descriptors (src/poll): nap, outside the gate, sleeps on 1, looks on 2 or 3,
+  // says if one is ready on 3 and ends its requests on 4. tell, inside it, gives what is ready.
   nap: fn(rawptr, int32) -> bool;
+  tell: fn(rawptr) -> bool requires AlphGated;
   rouse: fn(rawptr) -> void;
   napper: rawptr;
   // borrow(lender, true) runs another core's waiting free actor here, false only says whether
@@ -130,6 +135,7 @@ export fn AlphGate_init__ptr(g: AlphGate*) {
   g->most = MOST_SPINS;
   g->slept = 0;
   g->nap = 0;
+  g->tell = 0;
   g->rouse = 0;
   g->napper = 0;
   g->borrow = 0;
@@ -175,7 +181,7 @@ export fn AlphGate_offer__ptr(g: AlphGate*) {
 
 // wakes a node that sleeps or looks, and says whether it did. one awake looks again before it
 // sleeps. called outside any gate.
-export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
+export fn AlphGate_poke__ptr(g: AlphGate*) -> bool provides AlphGated {
   if (alph_hot(g)->state == AWAKE) {
     return false;
   }
@@ -187,7 +193,12 @@ export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
 
 // sends held-back mail to other machines, several to a datagram, inside the gate, which it opens
 // meanwhile. a busy node waits until the oldest is 50 microseconds old, or late with no helper.
-export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, busy: bool, late: bool) -> int32 {
+export fn AlphGate_pass__ptr(
+  g: AlphGate*,
+  was: int32,
+  busy: bool,
+  late: bool
+) -> int32 requires AlphGated {
   if (g->send == 0 || *g->unsent == 0) {
     return was;
   }
@@ -230,7 +241,7 @@ export fn AlphGate_done__ptr(g: AlphGate*) {
 }
 
 // called inside the gate by the thread that starts to run the node: mine holds from its first turn.
-export fn AlphGate_home__ptr(g: AlphGate*) {
+export fn AlphGate_home__ptr(g: AlphGate*) requires AlphGated {
   var here: int32 = 0;
   if (g->stack != (int64)&here) {
     g->stack = (int64)&here;
@@ -239,7 +250,7 @@ export fn AlphGate_home__ptr(g: AlphGate*) {
 
 // called inside the gate by the sleeping node. the stack note is written only
 // when it changes, since senders read it.
-export fn AlphGate_gather__ptr(g: AlphGate*) {
+export fn AlphGate_gather__ptr(g: AlphGate*) requires AlphGated {
   var here: int32 = 0;
   if (g->stack != (int64)&here) {
     g->stack = (int64)&here;
@@ -247,8 +258,8 @@ export fn AlphGate_gather__ptr(g: AlphGate*) {
   if (g->collect != 0) {
     g->collect(g->near);
   }
-  if (g->nap != 0) {
-    g->nap(g->napper, 0);
+  if (g->tell != 0) {
+    g->tell(g->napper);
   }
 }
 
@@ -414,7 +425,7 @@ fn alph_gate_rate() {
 
 // looks for mail before sleeping, as a sleep and its wake cost two system calls. the look doubles
 // when the most would have reached what ended the sleep, else halves, below 4 us only after 200 us.
-export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
+export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
   if (g->seat == 0) {
     g->seat = alph_gate_in() + 1;
   }
@@ -489,7 +500,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
 }
 
 // a napping node's own thread is up: a wake from here needs no rouse. called outside the gate.
-export fn AlphGate_rise__ptr(g: AlphGate*) {
+export fn AlphGate_rise__ptr(g: AlphGate*) provides AlphGated {
   g->enter();
   var h: AlphHot* = alph_hot(g);
   if (h->state == ASLEEP) {
@@ -499,7 +510,7 @@ export fn AlphGate_rise__ptr(g: AlphGate*) {
 }
 
 // called inside the gate.
-export fn AlphGate_wake__ptr(g: AlphGate*) {
+export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
   if (ALPH_SOLO != 0) {
     return;
   }
@@ -522,7 +533,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) {
   from: Word,
   arg: Word,
   ref: Word
-) -> bool {
+) -> bool requires AlphGated {
   if (ALPH_SOLO != 0) {
     return false;
   }
@@ -541,12 +552,12 @@ export fn AlphGate_wake__ptr(g: AlphGate*) {
 
 // called inside the gate by the node's own thread back from sleep: a sleep may end on other work
 // while the node still looks, and mail handed then would wait for that work.
-@inline export fn AlphGate_up__ptr(g: AlphGate*) {
+@inline export fn AlphGate_up__ptr(g: AlphGate*) requires AlphGated {
   alph_hot(g)->state = AWAKE;
 }
 
 // the pid of the message in the hand, 0 when it is empty. called inside the gate.
-@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word {
+@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word requires AlphGated {
   if (ALPH_SOLO != 0) {
     return 0;
   }
@@ -554,7 +565,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) {
 }
 
 // empties the hand: its tag, from, arg and ref go to out[0] to out[3]. returns its pid.
-export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> Word {
+export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> Word requires AlphGated {
   var h: AlphHot* = alph_hot(g);
   var to: Word = h->hand[0];
   out[0] = h->hand[1];
