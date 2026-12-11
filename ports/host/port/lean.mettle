@@ -1,4 +1,3 @@
-// whether every turn skips the checks for watching, ending from outside, waiting for room and
-// urgent actors: ports/lean, put before ports/host, says so for a program that uses none of them.
+// whether turns skip the checks a lean program never needs: ports/lean says so before ports/host.
 
 export const ALPH_LEAN: int64 = 0;

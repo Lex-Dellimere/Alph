@@ -1980,8 +1980,7 @@ how many the lane took, in order from the first.
 
 ## alph/cores/spread
 
-a range of indices spread over the cores. each runner takes chunks from a part of its own with
-a swap no other core touches, and one that runs out takes the back half of the fullest part.
+a range of indices spread over the cores, each runner taking chunks from a part of its own.
 
 ### `AlphPart`
 
@@ -4941,8 +4940,7 @@ no message is sent after this returns, and asking after it is refused.
 
 ## alph/ring/ring
 
-sockets through the node's own io_uring: accepts and reads stay asked for, and one system call
-a turn of the run loop sends what handlers queued and collects what came.
+sockets through the node's own io_uring, with one system call a turn of the run loop.
 
 ### `AlphRingFd`
 

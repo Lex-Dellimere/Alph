@@ -1,5 +1,4 @@
-// sockets through the node's own io_uring: accepts and reads stay asked for, and one system call
-// a turn of the run loop sends what handlers queued and collects what came.
+// sockets through the node's own io_uring, with one system call a turn of the run loop.
 
 import "std/mem";
 import "port/port";

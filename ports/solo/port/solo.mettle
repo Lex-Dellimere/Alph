@@ -1,5 +1,4 @@
-// for a program that starts no thread, put before ports/host: no gate takes a lock, and
-// alph_solo_alone proves as the program builds that nothing it can call starts a thread.
+// for a program that starts no thread, put before ports/host: no gate takes a lock.
 
 import "std/rule";
 import "port/reach";

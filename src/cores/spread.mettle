@@ -1,5 +1,4 @@
-// a range of indices spread over the cores. each runner takes chunks from a part of its own with
-// a swap no other core touches, and one that runs out takes the back half of the fullest part.
+// a range of indices spread over the cores, each runner taking chunks from a part of its own.
 
 import "port/port";
 import "port/cpu";
