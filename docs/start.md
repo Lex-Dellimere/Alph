@@ -282,7 +282,7 @@ g_life.tie(reader, parser);
   leaves its ties alone. `untie(a, b)` undoes a tie, and a tie takes two watches.
 - if a watcher's mailbox is full the news waits. call `g_life.settle()` now and then in a program that fills them.
 - `g_cores.end(pid, why)` ends an actor from outside at its next turn: its mail is dropped and its watchers are told `why`. a handler that is running is never cut short, so one that never returns cannot be ended. a kept actor ended with `ALPH_STOPPED` is not restarted.
-- `g_cores.limit(ms, to)` (Linux only, before `run`) tells the actor `to`, with `ALPH_OVERDUE` and the pid, when a handler has run for `ms` or up to half as long again. a send that handler then makes ends its turn with the reason `ALPH_STUCK`, as a crash would. a handler that sends nothing runs on.
+- `g_cores.limit(ms, to)` (Linux only, before `run`) tells the actor `to`, with `ALPH_OVERDUE` and the pid, when a handler has run for `ms` or up to half as long again. a send that handler then makes ends its turn with the reason `ALPH_STUCK`, as a crash would, and so does `a->pace()`, which a long loop that sends nothing calls each time round for the cost of a load and a test. a handler that does neither runs on: alph stops a thread only at a send or a pace, where no lock of the program or the system is held.
 
 ## supervisors
 

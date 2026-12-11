@@ -468,6 +468,14 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
   }
 }
 
+// for a handler in a long loop that sends nothing: ends its turn here with ALPH_STUCK once
+// cores.limit found it past its time, as a send does. costs a load and a test.
+@inline export fn AlphActor_pace__ptr(a: AlphActor*) {
+  if (ALPH_LIMIT != 0 && a->node->overdue != 0) {
+    alph_overdue(a->node);
+  }
+}
+
 // delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
 export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   return n->put_words(to, m->tag, m->from, m->arg, m->ref);

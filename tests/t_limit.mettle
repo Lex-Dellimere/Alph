@@ -79,6 +79,14 @@ fn far_looper(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// works for good and sends nothing, with a pace each time round.
+fn pacer(a: AlphActor*, m: AlphMsg*) -> Word {
+  while (true) {
+    a->pace();
+  }
+  return 0;
+}
+
 fn deaf(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
@@ -151,6 +159,15 @@ fn main() -> int32 {
          "the warden is told once of a handler asleep past the limit ({g_warden.overdue - 2})");
   expect(g_warden.done == 2 && g_warden.ended == 2 && g_cores.alive(n),
          "that handler ends by itself, and a send in its next turn goes through");
+
+  var p: Word = g_cores.spawn_on(1, &pacer, 0);
+  g_life.watch(w, p);
+  g_cores.send(p, GO, 0);
+  g_cores.run();
+  expect(g_warden.overdue == 4 && g_warden.ended == 3 && g_warden.ended_pid == p &&
+         g_warden.reason == ALPH_STUCK,
+         "one that works for good and sends nothing is ended at its pace (reason " +
+         "{g_warden.reason})");
   if (g_failures != 0) {
     return 1;
   }
