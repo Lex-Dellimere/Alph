@@ -1,0 +1,52 @@
+// claims about alph's own code that the compiler checks in every build that imports this.
+
+import "std/rule";
+
+fn alph_begins(s: string, with: string) -> bool {
+  if (s.length < with.length) {
+    return false;
+  }
+  for i in 0..with.length {
+    if (s[i] != with[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// whether a function is alph's own: a layer under alph/ or a port's part under port/.
+fn alph_own(f: Function) -> bool {
+  return alph_begins(f.module, "alph/") || alph_begins(f.module, "port/");
+}
+
+// the places where alph may ask the system for memory: a thread's stack, memory the gpu shares,
+// what alph/record/show prints, and the functions that write a program while it compiles.
+fn alph_may_allocate(f: Function) -> bool {
+  return f.qualified == "port/cpu.alph_thread" || f.qualified == "alph/gpu/gpu.alph_gpu_room" ||
+      f.module == "alph/record/show" || f.module == "alph/gpu/lanes" ||
+      (f.module == "alph/gpu/gpu" && alph_begins(f.name, "alph_piece_"));
+}
+
+// alph's own code asks the system for memory only where alph_may_allocate says. every send, turn,
+// lane and link call allocates nothing, and a function that reaches one of those places is passed.
+@rule export fn alph_allocates_in_named_places(p: Program) -> Verdict {
+  for f in p.functions {
+    if (alph_own(f) && function_performs(f, "alloc") && !alph_may_allocate(f)) {
+      // one that allocates only by calling others of alph's own is judged where they are
+      var below: bool = false;
+      for c in f.callees {
+        var to: int64 = program_function_index(p, c);
+        if (to >= 0 && function_performs(p.functions[to], "alloc")) {
+          if (!alph_own(p.functions[to])) {
+            return verdict_fail(f.site, "alph allocates here by calling " + c);
+          }
+          below = true;
+        }
+      }
+      if (!below) {
+        return verdict_fail(f.site, "alph allocates here");
+      }
+    }
+  }
+  return verdict_pass();
+}

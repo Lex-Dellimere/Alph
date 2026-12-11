@@ -1,0 +1,42 @@
+// every layer of alph for linux under the claims of alph/rule/rule: the build is the test.
+
+import "std/io";
+import "alph/actor/actor";
+import "alph/actor/message";
+import "alph/batch/batch";
+import "alph/cores/cores";
+import "alph/cores/lanes";
+import "alph/cores/spread";
+import "alph/door/door";
+import "alph/door/words";
+import "alph/file/file";
+import "alph/gpu/gpu";
+import "alph/gpu/lanes";
+import "alph/group/group";
+import "alph/heap/heap";
+import "alph/life/life";
+import "alph/link/link";
+import "alph/machine/machine";
+import "alph/name/name";
+import "alph/place/once";
+import "alph/place/place";
+import "alph/place/words";
+import "alph/poll/poll";
+import "alph/record/file";
+import "alph/record/record";
+import "alph/record/show";
+import "alph/ring/ring";
+import "alph/rule/rule";
+import "alph/seal/pairs";
+import "alph/seal/seal";
+import "alph/sup/sup";
+import "alph/table/table";
+import "alph/tether/relay";
+import "alph/tether/tether";
+import "alph/time/time";
+import "alph/time/wheel";
+
+fn main() -> int32 {
+  println("rule ok: alph allocates only in its named places");
+  return 0;
+}

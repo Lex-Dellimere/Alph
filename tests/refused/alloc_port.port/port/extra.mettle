@@ -1,0 +1,7 @@
+// a port part that asks the system for memory, which alph/rule/rule refuses.
+
+import "std/mem";
+
+export fn alph_extra_room(bytes: int64) -> rawptr {
+  return malloc(bytes);
+}

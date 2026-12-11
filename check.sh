@@ -470,6 +470,10 @@ build_board() {
         elif [[ "$name" == *_solo || "$name" == *_lean ]]; then
           "$METTLE" --build -s "$src" -I "ports/${name##*_}" -I ports/host \
             -o "$OUT/refused_$name" > "$log" 2>&1
+        elif [ -d "tests/refused/$name.port" ]; then
+          # a test that brings a port part of its own
+          "$METTLE" --build -s "$src" -I "tests/refused/$name.port" -I ports/host \
+            -o "$OUT/refused_$name" > "$log" 2>&1
         else
           "$METTLE" --build -s "$src" -I ports/host -o "$OUT/refused_$name" > "$log" 2>&1
         fi

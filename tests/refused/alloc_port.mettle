@@ -1,0 +1,13 @@
+// refused: alph allocates here
+// a part of alph that asks the system for memory outside its named places stops the build.
+
+import "alph/rule/rule";
+import "alph/actor/actor";
+import "port/extra";
+
+fn main() -> int32 {
+  if (alph_extra_room(64) == (rawptr)0) {
+    return 1;
+  }
+  return 0;
+}

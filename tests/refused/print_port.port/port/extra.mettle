@@ -1,0 +1,13 @@
+// a port part that starts a thread, as alph may, and prints, which alph/rule/rule refuses.
+
+import "std/io";
+import "port/cpu";
+
+fn alph_extra_main(arg: cstring) -> uint32 {
+  return 0;
+}
+
+export fn alph_extra_start() -> int64 {
+  println("starting");
+  return alph_thread(&alph_extra_main, (cstring)0);
+}

@@ -1,0 +1,13 @@
+// refused: alph allocates here by calling std/io.println
+// a part of alph that may start a thread is still refused for what else it allocates.
+
+import "alph/rule/rule";
+import "alph/actor/actor";
+import "port/extra";
+
+fn main() -> int32 {
+  if (alph_extra_start() == 0) {
+    return 1;
+  }
+  return 0;
+}
