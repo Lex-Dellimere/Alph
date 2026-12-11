@@ -993,6 +993,14 @@ export struct AlphMsg {
 
 a message is four words.
 
+### `alph_msg_copy`
+
+```mettle
+@inline export fn alph_msg_copy(to: AlphMsg*, from: AlphMsg*)
+```
+
+a copy of a whole message, word by word: a struct copy goes through the stack first.
+
 ### `AlphActor`
 
 ```mettle
@@ -1267,6 +1275,17 @@ Call it as `n->spawn_free(handle, state)`, or `n.spawn_free(handle, state)` on a
 spawns an actor that an idle core of the same cores may run while it waits here (see AlphCores
 spawn_free). its pid and mail stay on this node. returns the pid, or 0 when every slot is taken.
 
+### `AlphActor_pace__ptr`
+
+```mettle
+@inline export fn AlphActor_pace__ptr(a: AlphActor*)
+```
+
+Call it as `a->pace()`, or `a.pace()` on a value.
+
+for a handler in a long loop that sends nothing: ends its turn here with ALPH_STUCK once
+cores.limit found it past its time, as a send does. costs a load and a test.
+
 ### `AlphNode_put__ptr`
 
 ```mettle
@@ -1332,6 +1351,17 @@ Call it as `n->put_args(to, m, args, count)`, or `n.put_args(to, m, args, count)
 
 as put_run for count messages to one actor that differ only in arg: m with args[i]. returns how
 many it delivered, in order up to the first its mailbox has no room for.
+
+### `AlphNode_lane_actor__ptr`
+
+```mettle
+@inline export fn AlphNode_lane_actor__ptr(n: AlphNode*, to: Word) -> AlphActor*
+```
+
+Call it as `n->lane_actor(to)`, or `n.lane_actor(to)` on a value.
+
+inside the gate, for src/cores: the actor to when a turn may read its letters in place, which it
+may while it waits for no turn, so it has no mail and no end due, and the hand is empty. else 0.
 
 ### `AlphNode_lane_turn__ptr`
 
