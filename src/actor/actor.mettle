@@ -56,6 +56,59 @@ export struct AlphActor {
   doom: Word;  // not 0: the reason it ends with at its next turn (AlphNode_end)
 }
 
+// the most messages a mailbox takes: its head and count are 16 bits, and their sum must fit too.
+export const ALPH_ROOM_MOST: Word = 16383;
+
+// the place behind count messages in a mailbox of room whose oldest lies at head, held of them
+// being kept in the actor itself.
+@inline fn alph_mail_at(room: Word, head: int16, count: int16, held: int8) -> Word {
+  var at: Word = (Word)(head + count - held);
+  if (at >= room) {
+    at = at - room;
+  }
+  return at;
+}
+
+// that place lies in the mailbox while the mailbox holds no more than its room. the sum is made
+// in 16 bits, which a room of ALPH_ROOM_MOST or less cannot overflow.
+theorem alph_mail_at_in_room(
+  room: Word,
+  head: int16,
+  count: int16,
+  held: int8
+) where room > 0 && room <= ALPH_ROOM_MOST && head >= 0 && head < room && held >= 0 && held <= 1 &&
+    count >= held && count - held <= room {
+  alph_mail_at(room, head, count, held) >= 0 && alph_mail_at(room, head, count, held) < room
+}
+
+// the place after head in a mailbox of room places, and the one before it.
+@inline fn alph_mail_after(room: Word, head: int16) -> int16 {
+  var next: int16 = head + 1;
+  if (next == room) {
+    next = 0;
+  }
+  return next;
+}
+
+@inline fn alph_mail_before(room: Word, head: int16) -> int16 {
+  var last: int16 = head - 1;
+  if (last < 0) {
+    last = (int16)(room - 1);
+  }
+  return last;
+}
+
+// both stay in the mailbox, and each undoes the other.
+theorem alph_mail_steps_in_room(
+  room: Word,
+  head: int16
+) where room > 0 && room <= ALPH_ROOM_MOST && head >= 0 && head < room {
+  alph_mail_after(room, head) >= 0 && alph_mail_after(room, head) < room &&
+      alph_mail_before(room, head) >= 0 && alph_mail_before(room, head) < room &&
+      alph_mail_before(room, alph_mail_after(room, head)) == head &&
+      alph_mail_after(room, alph_mail_before(room, head)) == head
+}
+
 // where a's next message is written, behind its others. the caller has made sure of room, and
 // is inside the gate, as for the two below.
 @inline fn alph_mail_slot(room: Word, a: AlphActor*) -> AlphMsg* {
@@ -64,10 +117,7 @@ export struct AlphActor {
     a->held = 1;
     return &a->first;
   }
-  var at: Word = (Word)(a->head + a->count - a->held);
-  if (at >= room) {
-    at = at - room;
-  }
+  var at: Word = alph_mail_at(room, a->head, a->count, a->held);
   a->count = a->count + 1;
   return &a->mail[at];
 }
@@ -79,10 +129,7 @@ export struct AlphActor {
     a->held = 0;
   } else {
     alph_msg_copy(out, &a->mail[a->head]);
-    a->head = a->head + 1;
-    if (a->head == room) {
-      a->head = 0;
-    }
+    a->head = alph_mail_after(room, a->head);
   }
   a->count = a->count - 1;
 }
@@ -91,10 +138,7 @@ export struct AlphActor {
 // caller has made sure of room.
 fn alph_mail_back(room: Word, a: AlphActor*, m: AlphMsg*) {
   if (a->held != 0) {
-    a->head = a->head - 1;
-    if (a->head < 0) {
-      a->head = (int16)(room - 1);
-    }
+    a->head = alph_mail_before(room, a->head);
     alph_msg_copy(&a->mail[a->head], &a->first);
   }
   alph_msg_copy(&a->first, m);
@@ -224,7 +268,7 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
   n->free = a;
 }
 
-// mail holds slots * room messages. a mailbox takes 32,767 of them at most.
+// mail holds slots * room messages. a mailbox takes ALPH_ROOM_MOST of them at most.
 export fn AlphNode_init__ptr(
   n: AlphNode*,
   actors: AlphActor*,
@@ -235,8 +279,8 @@ export fn AlphNode_init__ptr(
   n->actors = actors;
   n->slots = slots;
   n->room = room;
-  if (room > 32767) {
-    n->room = 32767;
+  if (room > ALPH_ROOM_MOST) {
+    n->room = ALPH_ROOM_MOST;
   }
   n->free = 0;
   n->free_last = 0;

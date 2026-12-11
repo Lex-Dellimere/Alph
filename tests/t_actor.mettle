@@ -131,6 +131,25 @@ fn rounder(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
+// reads notes numbered from 0 and stops its node at the one numbered stop_at less 1.
+struct Reader {
+  next: Word;
+  bad: Word;
+  stop_at: Word;
+}
+
+fn reader_of(a: AlphActor*, m: AlphMsg*) -> Word {
+  var r: Reader* = (Reader*)a->state;
+  if (m->arg != r->next) {
+    r->bad = r->bad + 1;
+  }
+  r->next = r->next + 1;
+  if (r->next == r->stop_at) {
+    a->node->stop();
+  }
+  return 0;
+}
+
 fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
   a->node->stop();
   return 1;
@@ -296,12 +315,26 @@ fn main() -> int32 {
 
   // a room above what a mailbox counts is cut to it
   g_deep.init(&g_deep_actor[0], 1, &g_deep_mail[0], 40000);
-  var deep: Word = g_deep.spawn(&idle, 0);
+  var reader: Reader = { next: 0, bad: 0, stop_at: 0 };
+  var deep: Word = g_deep.spawn(&reader_of, (rawptr)&reader);
   var took: Word = 0;
-  while (took < 40000 && g_deep.send(deep, NOTE, 0) == ALPH_OK) {
+  while (took < 40000 && g_deep.send(deep, NOTE, took) == ALPH_OK) {
     took = took + 1;
   }
-  expect(took == 32767, "a mailbox takes 32,767 messages of a room of 40,000 ({took})");
+  expect(took == ALPH_ROOM_MOST, "a mailbox takes {ALPH_ROOM_MOST} messages of a room of 40,000 " +
+                                 "({took})");
+  // three quarters of a full one are read and as many sent, so the newest lie before the oldest
+  reader.stop_at = took * 3 / 4;
+  g_deep.run();
+  var sent: Word = took;
+  while (g_deep.send(deep, NOTE, sent) == ALPH_OK) {
+    sent = sent + 1;
+  }
+  reader.stop_at = sent;
+  g_deep.run();
+  expect(sent == took + took * 3 / 4 && reader.next == sent && reader.bad == 0,
+         "and the largest mailbox keeps its order once it has come round ({reader.next} of " +
+         "{sent}, {reader.bad} out of order)");
 
   // a slot that was just freed is used again next, and now and then it rests behind the others
   g_few.init(&g_few_actors[0], 4, &g_few_mail[0], 2);

@@ -1025,6 +1025,12 @@ export struct AlphActor {
 
 an actor: a state, a handler and a mailbox.
 
+the most messages a mailbox takes: its head and count are 16 bits, and their sum must fit too.
+
+```mettle
+export const ALPH_ROOM_MOST: Word = 16383;
+```
+
 ### `AlphClear`
 
 ```mettle
@@ -1152,7 +1158,7 @@ export fn AlphNode_init__ptr(
 
 Call it as `n->init(actors, slots, mail, room)`, or `n.init(actors, slots, mail, room)` on a value.
 
-mail holds slots * room messages. a mailbox takes 32,767 of them at most.
+mail holds slots * room messages. a mailbox takes ALPH_ROOM_MOST of them at most.
 
 ### `AlphNode_join__ptr`
 
