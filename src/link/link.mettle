@@ -1010,6 +1010,37 @@ fn alph_pid_fits(place: uint32, gen: uint32, index: uint32) -> bool {
   into[9] = word[9];
 }
 
+// two messages that both wait for an ack lie at different places of the window, which is why a
+// place taken by seq % WINDOW holds one message at a time.
+theorem alph_window_places_differ(
+  acked: uint32,
+  a: uint32,
+  b: uint32
+) where a - acked - 1 < WINDOW && b - acked - 1 < WINDOW && a != b {
+  a % WINDOW != b % WINDOW
+}
+
+// the test alph_link_window_like makes of the last BARE mail holds for every one that lies past
+// acked and no further than a window, whatever the 32-bit counts have wrapped to.
+theorem alph_bare_mail_waits(
+  acked: uint32,
+  ahead: uint32
+) where ahead >= 1 && ahead <= WINDOW {
+  (uint32)(acked + ahead) - acked - 1 < WINDOW
+}
+
+// a stage counts its mail over two rounds of its places: while it holds less than STAGE, the
+// place the node writes next is none of those still to be read.
+theorem alph_stage_place_is_free(
+  head: int32,
+  tail: int32,
+  k: int32
+) where head >= 0 && head < 2 * STAGE && tail >= 0 && tail < 2 * STAGE &&
+    ((tail - head) & (2 * STAGE - 1)) < STAGE && k >= 0 &&
+    k < ((tail - head) & (2 * STAGE - 1)) {
+  ((head + k) & (STAGE - 1)) != (tail & (STAGE - 1))
+}
+
 // puts a message in the peer's window, which has room. called inside its gate.
 fn alph_link_window(
   l: AlphLink*,

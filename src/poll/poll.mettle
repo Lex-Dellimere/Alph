@@ -79,7 +79,7 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool requires AlphGated {
   var n: AlphNode* = p->node;
   if (p->own != 0 && (Word)(e->to >> ALPH_PLACE_SHIFT) == n->place) {
     var i: Word = (Word)(e->to & (((Word)1 << ALPH_INDEX_BITS) - 1));
-    if (i < n->slots && (Word)(n->actors[i].count * 4) >= n->room) {
+    if (i < n->slots && (Word)n->actors[i].count * 4 >= n->room) {
       return false;
     }
   }

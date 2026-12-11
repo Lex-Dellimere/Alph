@@ -53,6 +53,17 @@ fn alph_guest(c: AlphCores*, to: Word) -> AlphLane* {
   return &lanes[to];
 }
 
+// the place after a lane's tail stays in the lane, and the lap that marks a letter as new is 1
+// and 2 by turns, so a letter left from the round before never reads as new.
+theorem alph_lane_steps(
+  room: int32,
+  tail: int32,
+  lap: int32
+) where room > 1 && tail >= 0 && tail < room && (lap == 1 || lap == 2) {
+  (if (tail + 1 == room) 0 else tail + 1) >= 0 && (if (tail + 1 == room) 0 else tail + 1) < room &&
+      (3 - lap == 1 || 3 - lap == 2) && 3 - lap != lap
+}
+
 // only the thread that runs n gets here.
 fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
