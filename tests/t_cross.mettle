@@ -245,6 +245,43 @@ fn outside(arg: cstring) -> uint32 {
   return 0;
 }
 
+// a thread that runs no core sends numbered notes through its lanes once the cores sleep: one by
+// one to the first listener and in runs of up to GUEST_RUN to the second.
+const GUESTED: Word = 20000;
+const GUEST_RUN: Word = 40;
+
+var g_guest_lanes: AlphLane[4];
+// the letters of four lanes of LANE, 72 bytes to start them where no line does and 8 words behind
+var g_guest_bytes: int32[1058];
+var g_guests: Listener[2];
+var g_guest_pids: Word[2];
+
+fn guest(arg: cstring) -> uint32 {
+  var args: int64[GUEST_RUN];
+  var m: AlphMsg = { tag: NOTE, from: 0, arg: 0, ref: 0 };
+  var one: Word = 0;
+  var run: Word = 0;
+  thread_sleep_ms(30);
+  while (one < GUESTED || run < GUESTED) {
+    var moved: Word = 0;
+    m.arg = one;
+    if (one < GUESTED && g_cores.guest_send(g_guest_pids[0], &m) == ALPH_OK) {
+      one = one + 1;
+      moved = 1;
+    }
+    var n: Word = if (GUESTED - run < GUEST_RUN) GUESTED - run else GUEST_RUN;
+    for k in 0..n {
+      args[k] = (int64)(run + (Word)k);
+    }
+    var took: Word = g_cores.guest_args(g_guest_pids[1], &m, &args[0], n);
+    run = run + took;
+    if (moved + took == 0) {
+      syscall(ALPH_NR_SCHED_YIELD);
+    }
+  }
+  return 0;
+}
+
 fn sleeper(a: AlphActor*, m: AlphMsg*) -> Word {
   var woke: Word* = (Word*)a->state;
   *woke = m->arg;
@@ -373,6 +410,43 @@ fn main() -> int32 {
   g_cores.run();
   g_time.stop();
   expect(woke == 7, "a timer reaches an actor on another core");
+
+  // every word says a letter is new until guest clears it. the letters begin 8 bytes into a line
+  for i in 0..1058 {
+    g_guest_bytes[i] = 1;
+  }
+  var line: Word = (Word)(((Word)(&g_guest_bytes[0]) + 63) & ~(Word)63);
+  var letters: Word = line + 8;
+  var behind: int32* = (int32*)(letters + CORES * LANE * (Word)sizeof(AlphLetter));
+  g_cores.guest(&g_guest_lanes[0], (AlphLetter*)letters, LANE);
+  g_guest_pids[0] = g_cores.spawn_on(0, &listener, (rawptr)&g_guests[0]);
+  g_guest_pids[1] = g_cores.spawn_on(3, &listener, (rawptr)&g_guests[1]);
+  for i in 0..2 {
+    g_guests[i].got = 0;
+    g_guests[i].bad = 0;
+  }
+  g_got = 0;
+  g_total = (int32)(2 * GUESTED);
+  var nowhere: AlphMsg = { tag: NOTE, from: 0, arg: 0, ref: 0 };
+  expect(g_cores.guest_send((Word)(((Word)9 << ALPH_PLACE_SHIFT) | 1), &nowhere) == ALPH_GONE,
+         "a guest's letter for a place no core has is gone");
+  var guest_thread: int64 = CreateThread(0, 0, &guest, (cstring)0, 0, 0);
+  g_cores.run();
+  thread_join_infinite(guest_thread);
+  thread_close(guest_thread);
+  expect(g_guests[0].got == GUESTED && g_guests[0].bad == 0,
+         "letters from a thread that runs no core wake a sleeping core and arrive in order " +
+         "({g_guests[0].got} of {GUESTED}, {g_guests[0].bad} out of place)");
+  expect(g_guests[1].got == GUESTED && g_guests[1].bad == 0,
+         "and so do its runs of letters ({g_guests[1].got} of {GUESTED}, " +
+         "{g_guests[1].bad} out of place)");
+  var over: Word = 0;
+  for i in 0..16 {
+    if (behind[i] != 1) {
+      over = over + 1;
+    }
+  }
+  expect(over == 0, "no letter is written behind the room the lanes were given ({over} words)");
 
   g_pair[0] = g_cores.spawn_on(1, &passer, (rawptr)1);
   g_pair[1] = g_cores.spawn_on(1, &passer, (rawptr)0);

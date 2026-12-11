@@ -31,6 +31,7 @@ export struct AlphCores {
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   ways: rawptr;
+  guests: rawptr;  // a lane to each core for one thread that runs none, 0 for none (guest)
   // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
   limit_ns: Word;
   limit_to: Word;
@@ -130,6 +131,7 @@ export fn AlphCores_init__ptr(
   c->watching = 0;
   if (ALPH_GATHER != 0) {
     c->cross = 0;
+    c->guests = 0;
   }
   for i in 0..count {
     var n: AlphNode* = &cores[i].node;

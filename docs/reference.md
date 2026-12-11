@@ -1606,6 +1606,7 @@ export struct AlphCores {
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
   cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
   ways: rawptr;
+  guests: rawptr;  // a lane to each core for one thread that runs none, 0 for none (guest)
   // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
   limit_ns: Word;
   limit_to: Word;
@@ -1867,6 +1868,45 @@ Call it as `c->lanes(lanes, mail, room)`, or `c.lanes(lanes, mail, room)` on a v
 
 turns on lock-free lanes before run: lanes holds count * count lanes, mail count * count * room
 letters, a lane holds room minus 1. mail for a gone actor drops, for a full mailbox waits.
+
+### `AlphCores_guest__ptr`
+
+```mettle
+export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word)
+```
+
+Call it as `c->guest(lanes, mail, room)`, or `c.guest(lanes, mail, room)` on a value.
+
+gives one thread that runs no core a lane to each core. lanes holds one lane a core and mail
+count * room letters. call it after lanes and before run.
+
+### `AlphCores_guest_send__ptr`
+
+```mettle
+export fn AlphCores_guest_send__ptr(c: AlphCores*, to: Word, m: AlphMsg*) -> Word
+```
+
+Call it as `c->guest_send(to, m)`, or `c.guest_send(to, m)` on a value.
+
+from the guest's thread: sends m to an actor on one of the cores through the guest's lane, with
+no gate. ALPH_FULL when the lane is full, ALPH_GONE for a place none of the cores has.
+
+### `AlphCores_guest_args__ptr`
+
+```mettle
+export fn AlphCores_guest_args__ptr(
+  c: AlphCores*,
+  to: Word,
+  m: AlphMsg*,
+  args: int64*,
+  count: Word
+) -> Word
+```
+
+Call it as `c->guest_args(to, m, args, count)`, or `c.guest_args(to, m, args, count)` on a value.
+
+from the guest's thread: sends count messages, each m with the next of args as its arg. returns
+how many the lane took, in order from the first.
 
 ## alph/cores/spread
 
