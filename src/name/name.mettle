@@ -28,7 +28,7 @@ export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName*, room: Word) {
 
 // gives a pid a name, or moves the name to another pid. returns ALPH_FULL when
 // every name is in use.
-export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word {
+export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word provides AlphGated {
   var mine: AlphName* = 0;
   var was: int32 = n->gate.enter();
   for i in 0..n->room {
@@ -53,7 +53,7 @@ export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word {
 }
 
 // the pid with this name, or 0.
-export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word {
+export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word provides AlphGated {
   var pid: Word = 0;
   var was: int32 = n->gate.enter();
   for i in 0..n->room {
@@ -68,7 +68,7 @@ export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word {
 
 // takes a name away. it is not taken away when its actor ends: sends to it are
 // then refused as for any gone actor.
-export fn AlphNames_forget__ptr(n: AlphNames*, name: Word) {
+export fn AlphNames_forget__ptr(n: AlphNames*, name: Word) provides AlphGated {
   var was: int32 = n->gate.enter();
   for i in 0..n->room {
     if (n->slots[i].pid != 0 && n->slots[i].name == name) {

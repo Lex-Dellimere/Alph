@@ -73,7 +73,7 @@ fn alph_poll_deliver(n: AlphNode*, to: Word, m: AlphMsg*) -> Word provides AlphG
 
 // tells an ear's actor what is ready. false when its mailbox is full, or a quarter full with a
 // node's own poll, so word of descriptors never crowds out other mail. called inside the gate.
-fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
+fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool requires AlphGated {
   var m: AlphMsg = { tag: e->tag, from: 0, arg: (Word)e->fd, ref: e->owed };
   var out: Word = ALPH_OK;
   var n: AlphNode* = p->node;
@@ -103,7 +103,7 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool {
 }
 
 // an actor of the poll's node failed: the descriptors it was to be told about are closed.
-fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
+fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) provides AlphGated {
   var p: AlphPoll* = (AlphPoll*)of;
   if (why == ALPH_END || p->stopping != 0) {
     return;
@@ -123,7 +123,7 @@ fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
 }
 
 // called inside the gate.
-fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) {
+fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   var slot: int32 = (int32)(((int64)e - (int64)p->ears) / (int64)sizeof(AlphEar));
   if (e->after != -2) {
     return;
@@ -139,7 +139,7 @@ fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) {
 
 // tries the ears with word owed, oldest first, until one still has no room.
 // called inside the gate.
-fn alph_poll_settle(p: AlphPoll*) {
+fn alph_poll_settle(p: AlphPoll*) requires AlphGated {
   while (p->owing >= 0) {
     var e: AlphEar* = &p->ears[p->owing];
     if (e->fd >= 0 && e->owed != 0 && !alph_poll_tell(p, e)) {
@@ -151,7 +151,7 @@ fn alph_poll_settle(p: AlphPoll*) {
 }
 
 // gives an ear back. called inside the gate.
-fn alph_poll_free(p: AlphPoll*, e: AlphEar*) {
+fn alph_poll_free(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   var slot: Word = (Word)(((int64)e - (int64)p->ears) / (int64)sizeof(AlphEar));
   if ((Word)e->fd != slot) {
     p->strays = p->strays - 1;
@@ -162,7 +162,7 @@ fn alph_poll_free(p: AlphPoll*, e: AlphEar*) {
 }
 
 // the ear that holds a descriptor, or -1. called inside the gate.
-fn alph_poll_find(p: AlphPoll*, fd: int64) -> Word {
+fn alph_poll_find(p: AlphPoll*, fd: int64) -> Word requires AlphGated {
   if (fd >= 0 && fd < (int64)p->born && p->ears[fd].fd == fd) {
     return (Word)fd;
   }
@@ -177,7 +177,7 @@ fn alph_poll_find(p: AlphPoll*, fd: int64) -> Word {
 }
 
 // sets up the ears up to and with slot. called inside the gate.
-fn alph_poll_reach(p: AlphPoll*, slot: Word) {
+fn alph_poll_reach(p: AlphPoll*, slot: Word) requires AlphGated {
   while (p->born <= slot && p->born < p->room) {
     p->ears[p->born].fd = -1;
     p->ears[p->born].owed = 0;
@@ -215,7 +215,7 @@ fn alph_poll_events(p: AlphPoll*, events: AlphEpollEvent*, n: int64) {
   alph_poll_settle(p);
 }
 
-fn alph_poll_main(arg: cstring) -> uint32 {
+fn alph_poll_main(arg: cstring) -> uint32 provides AlphGated {
   var p: AlphPoll* = (AlphPoll*)arg;
   while (p->stopping == 0) {
     var n: int64 = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 10);
@@ -276,9 +276,16 @@ fn alph_poll_rouse(napper: rawptr) {
 
 // ears holds room ears, one for each descriptor asked about at a time. a thread that sleeps in the
 // kernel sends the messages through node. returns ALPH_GONE when the kernel gave no epoll.
-export fn AlphPoll_init__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room: Word) -> Word {
+export fn AlphPoll_init__ptr(
+  p: AlphPoll*,
+  node: AlphNode*,
+  ears: AlphEar*,
+  room: Word
+) -> Word provides AlphGated {
   var out: Word = p->init_wide(node, ears, room);
+  var was: int32 = p->gate.enter();
   alph_poll_reach(p, room - 1);
+  p->gate.leave(was);
   return out;
 }
 
@@ -374,7 +381,14 @@ export fn AlphPoll_hear__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag:
   return alph_poll_ask(p, fd, what, to, tag, EPOLLET);
 }
 
-fn alph_poll_ask(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word, how: uint32) -> Word {
+fn alph_poll_ask(
+  p: AlphPoll*,
+  fd: int64,
+  what: Word,
+  to: Word,
+  tag: Word,
+  how: uint32
+) -> Word provides AlphGated {
   var event: AlphEpollEvent;
   var mine: Word = -1;
   var out: Word = ALPH_OK;
@@ -450,7 +464,7 @@ fn alph_poll_ask(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word, how: 
 }
 
 // stops asking about a descriptor. do this before closing it.
-export fn AlphPoll_forget__ptr(p: AlphPoll*, fd: int64) {
+export fn AlphPoll_forget__ptr(p: AlphPoll*, fd: int64) provides AlphGated {
   var was: int32 = p->gate.enter();
   var mine: Word = alph_poll_find(p, fd);
   if (mine >= 0) {
@@ -464,7 +478,7 @@ export fn AlphPoll_forget__ptr(p: AlphPoll*, fd: int64) {
 
 // forgets fd and closes it with one system call, as the close ends epoll's watch. a copy made by
 // dup or fork stays watched until it closes too, and nothing is told of it.
-export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64) {
+export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64) provides AlphGated {
   var was: int32 = p->gate.enter();
   var mine: Word = alph_poll_find(p, fd);
   if (mine >= 0) {
@@ -475,7 +489,7 @@ export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64) {
 }
 
 // no message is sent after this returns, and asking after it is refused.
-export fn AlphPoll_stop__ptr(p: AlphPoll*) {
+export fn AlphPoll_stop__ptr(p: AlphPoll*) provides AlphGated {
   if (p->epoll < 0) {
     return;
   }

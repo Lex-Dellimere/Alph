@@ -359,7 +359,7 @@ export fn AlphPlaces_fit__ptr(
 }
 
 // called inside the gate.
-fn alph_place_far_open(p: AlphPlaces*, kind: Word) {
+fn alph_place_far_open(p: AlphPlaces*, kind: Word) requires AlphGated {
   var k: AlphKind* = &p->kinds[kind];
   k->off[ALPH_FAR] = 1;
   k->far = 0;
@@ -374,7 +374,12 @@ fn alph_place_far_open(p: AlphPlaces*, kind: Word) {
 
 // sets the actor that does a kind (below 16) for far place `place`, 0 to remove it. call after
 // kind. have the place watch it so ALPH_ENDED ends its work. ALPH_GONE: bad place or kind.
-export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker: Word) -> Word {
+export fn AlphPlaces_far_at__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  kind: Word,
+  worker: Word
+) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
   if (kind < 0 || kind >= 16 || kind >= p->kind_count) {
     return out;
@@ -396,7 +401,11 @@ export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker
 }
 
 // the worker of a kind on the far place, 0 for none, ALPH_GONE when its machine refused the kind.
-export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) -> Word {
+export fn AlphPlaces_far_worker__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  kind: Word
+) -> Word provides AlphGated {
   var out: Word = 0;
   if (kind < 0 || kind >= 16) {
     return out;
@@ -423,7 +432,11 @@ export fn AlphPlaces_patience__ptr(p: AlphPlaces*, ms: Word) {
 
 // gives a place at most `jobs` jobs at once, 0 for any number. for a small machine such as a board
 // that does jobs one after another, with no bytes. returns ALPH_GONE when there is no such place.
-export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word {
+export fn AlphPlaces_limit__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  jobs: Word
+) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
   var was: int32 = p->gate.enter();
   for i in 0..p->count {
@@ -438,7 +451,7 @@ export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word
 
 // sets how many jobs a place does at once: 1 for a core or a gpu (the start value), for another
 // machine its cores, 0 when not known. returns ALPH_GONE when there is no such place.
-export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word {
+export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
   var was: int32 = p->gate.enter();
   for i in 0..p->count {
@@ -456,7 +469,12 @@ export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word 
 
 // gives a far place times of its own: one entry of `times` for each of the
 // first `kinds` kinds. returns ALPH_GONE when there is no such far place.
-export fn AlphPlaces_own__ptr(p: AlphPlaces*, place: Word, times: AlphTimes*, kinds: Word) -> Word {
+export fn AlphPlaces_own__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  times: AlphTimes*,
+  kinds: Word
+) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
   for i in 0..kinds {
     alph_place_clear(&times[i]);
@@ -509,7 +527,7 @@ export fn AlphPlaces_net__ptr(p: AlphPlaces*, link: AlphLink*) {
 
 // a place that runs jobs one way. spawn alph_place_run with it as the state,
 // then put the pid in it. returns 0 when there is no room.
-export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* {
+export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* provides AlphGated {
   var x: AlphPlace* = 0;
   var was: int32 = p->gate.enter();
   if (p->count < p->room) {
@@ -571,7 +589,7 @@ export fn AlphPlaces_on_core__ptr(
   cores: AlphCores*,
   core: Word,
   way: Word
-) -> Word {
+) -> Word provides AlphGated {
   var x: AlphPlace* = p->add(way);
   if (x == 0) {
     return 0;
@@ -587,7 +605,7 @@ export fn AlphPlaces_on_core__ptr(
 
 // the place's own times when it has some for the kind, the kind's if not.
 // called inside the gate.
-fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) {
+fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) requires AlphGated {
   var size: Word = (Word)(at % SIZES);
   if (x->own != 0 && kind < x->own_kinds) {
     var o: AlphTimes* = &x->own[kind];
@@ -664,7 +682,7 @@ fn alph_place_guess(est: Word*, mine: Word) -> Word {
 
 // the place where the job would finish first, or 0 when none can take it: the job's status is
 // then ALPH_GONE, or ALPH_FULL when a place is at its limit.
-fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* {
+fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* provides AlphGated {
   var k: AlphKind* = &p->kinds[job->kind];
   var best: AlphPlace* = 0;
   var best_cost: Word = 0;
@@ -814,7 +832,12 @@ export fn AlphPlaces_offer__ptr(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) ->
   return alph_place_ask(p, a, job, true);
 }
 
-fn alph_place_ask(p: AlphPlaces*, a: AlphActor*, job: AlphJob*, soon: bool) -> Word {
+fn alph_place_ask(
+  p: AlphPlaces*,
+  a: AlphActor*,
+  job: AlphJob*,
+  soon: bool
+) -> Word provides AlphGated {
   if (job->kind < 0 || job->kind >= p->kind_count) {
     return ALPH_GONE;
   }
@@ -857,7 +880,7 @@ fn alph_place_ask(p: AlphPlaces*, a: AlphActor*, job: AlphJob*, soon: bool) -> W
 }
 
 // called inside the gate.
-fn alph_place_no_gpu(p: AlphPlaces*) -> bool {
+fn alph_place_no_gpu(p: AlphPlaces*) -> bool requires AlphGated {
   for i in 0..p->kind_count {
     if (p->kinds[i].off[ALPH_GPU] == 0) {
       return false;
@@ -868,7 +891,13 @@ fn alph_place_no_gpu(p: AlphPlaces*) -> bool {
 
 // the lesser of the last two times is the cost when nothing gets in the way:
 // one slow run may mean the thread lost its cpu.
-fn alph_place_ran(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*, ns: Word, failed: Word) {
+fn alph_place_ran(
+  p: AlphPlaces*,
+  x: AlphPlace*,
+  job: AlphJob*,
+  ns: Word,
+  failed: Word
+) provides AlphGated {
   var k: AlphKind* = &p->kinds[job->kind];
   var way: Word = x->way;
   var t: AlphAt;
@@ -949,7 +978,7 @@ fn alph_place_pass(a: AlphActor*, p: AlphPlaces*, next: AlphPlace*, job: AlphJob
   return a->node->put(pid, &again);
 }
 
-fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
+fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) provides AlphGated {
   var was: int32 = p->gate.enter();
   alph_place_left(p, x, job);
   p->gate.leave(was);
@@ -1092,7 +1121,12 @@ fn alph_place_once_ref(a: AlphActor*, x: AlphPlace*, job: AlphJob*) -> Word {
 
 // refused: its machine cannot do the kind, so it is not asked for the worker again until it is up
 // again. otherwise the worker ended.
-fn alph_place_shut_far(p: AlphPlaces*, x: AlphPlace*, kind: Word, refused: bool) {
+fn alph_place_shut_far(
+  p: AlphPlaces*,
+  x: AlphPlace*,
+  kind: Word,
+  refused: bool
+) provides AlphGated {
   if (kind < 0 || kind >= 16) {
     return;
   }
@@ -1164,7 +1198,7 @@ fn alph_place_look_later(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
 }
 
 // the handler of every place.
-export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
+export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
   var x: AlphPlace* = (AlphPlace*)a->state;
   var p: AlphPlaces* = x->places;
   if (m->tag == ALPH_NUDGE) {

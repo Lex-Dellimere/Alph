@@ -397,7 +397,7 @@ fn alph_ring_tell(r: AlphRing*, to: Word, what: Word, m: AlphMsg*) {
 }
 
 // inside the gate: what waited for room first, then the completions, while held has room.
-fn alph_ring_reap(r: AlphRing*) -> bool {
+fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   while (r->held_count > 0) {
     var h: AlphRingHeld* = &r->held[r->held_first];
     var out: Word = r->node->deliver(h->to, &h->msg);

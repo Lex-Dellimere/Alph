@@ -111,7 +111,7 @@ fn alph_wheel_rearm(w: AlphWheel*) {
 
 // steps tick by tick from the last tick sent. a full mailbox retries its timer a tick later,
 // before those due then. a ring over a turn late sends by spoke, so the soonest may not go first.
-fn alph_wheel_ring(ctx: rawptr) {
+fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
   var w: AlphWheel* = (AlphWheel*)ctx;
   var was: int32 = w->gate.enter();
   var now: Word = alph_now();
@@ -195,7 +195,13 @@ export fn AlphWheel_init__ptr(
 
 // sends tag and arg to an actor ms milliseconds after the call, up to a tick late, from pid 0 with
 // the ref this returns (above 0). returns ALPH_FULL when every timer is in use.
-export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphWheel_after__ptr(
+  w: AlphWheel*,
+  ms: Word,
+  to: Word,
+  tag: Word,
+  arg: Word
+) -> Word provides AlphGated {
   var was: int32 = w->gate.enter();
   var i: Word = w->free;
   if (i == NONE) {
@@ -236,7 +242,7 @@ export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg
 }
 
 // takes a timer back. ALPH_GONE when its message was already sent.
-export fn AlphWheel_cancel__ptr(w: AlphWheel*, ref: Word) -> Word {
+export fn AlphWheel_cancel__ptr(w: AlphWheel*, ref: Word) -> Word provides AlphGated {
   if (ref <= 0) {
     return ALPH_GONE;
   }

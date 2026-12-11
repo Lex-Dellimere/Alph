@@ -45,7 +45,7 @@ fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
 }
 
 // a timer whose actor's mailbox is full is tried again a tick later.
-fn alph_time_ring(ctx: rawptr) {
+fn alph_time_ring(ctx: rawptr) provides AlphGated {
   var t: AlphTime* = (AlphTime*)ctx;
   while (true) {
     var was: int32 = t->gate.enter();
@@ -85,7 +85,14 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
   t->alarm.start(&alph_time_ring, (rawptr)t);
 }
 
-fn alph_time_add(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word, leave: Word) -> Word {
+fn alph_time_add(
+  t: AlphTime*,
+  ms: Word,
+  to: Word,
+  tag: Word,
+  arg: Word,
+  leave: Word
+) -> Word provides AlphGated {
   var out: Word = ALPH_FULL;
   var was: int32 = t->gate.enter();
   var x: AlphTimer* = 0;
@@ -137,7 +144,7 @@ export fn AlphTime_keep__ptr(t: AlphTime*, count: Word) {
 }
 
 // takes a timer back. ALPH_GONE when its message was already sent.
-export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word {
+export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
   if (ref <= 0) {
     return out;

@@ -312,7 +312,7 @@ fn alph_sure_wake(s: AlphSure*) {
 
 // the one actor that writes on a sure line, one frame at a time: kept messages
 // first, then an owed header.
-fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word {
+fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
   var s: AlphSure* = (AlphSure*)a->state;
   while (true) {
     var out: uint8[7];
@@ -367,7 +367,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // a board has no clock that differs between starts, so a run takes for its life one more than the
 // life named by the first sound header it hears, which the other side does not know it by.
-fn alph_sure_heard(s: AlphSure*, f: uint8*) {
+fn alph_sure_heard(s: AlphSure*, f: uint8*) provides AlphGated {
   var to: Word = (Word)f[4];
   var was: int32 = s->gate.enter();
   if (s->life == 0) {
@@ -405,7 +405,7 @@ fn alph_sure_heard(s: AlphSure*, f: uint8*) {
   s->gate.leave(was);
 }
 
-fn alph_sure_take(ctx: rawptr, byte: int32) {
+fn alph_sure_take(ctx: rawptr, byte: int32) provides AlphGated {
   var s: AlphSure* = (AlphSure*)ctx;
   var t: AlphTether* = s->t;
   if (byte != END) {
@@ -457,7 +457,7 @@ fn alph_sure_take(ctx: rawptr, byte: int32) {
 
 // sends on a sure line: the message is kept and sent again until the other side has it. returns
 // ALPH_FULL when room messages are kept already. on a line that is not sure it is send.
-export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word {
+export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word provides AlphGated {
   var s: AlphSure* = t->sure;
   if (s == 0) {
     return t->send(to, m);
@@ -497,7 +497,7 @@ fn alph_sure_longer(ticks: Word) -> Word {
 
 // one side of a sure line calls it about every round trip (20 to 100 ms on a serial line). a kept
 // message not acked for a tick is sent again, and a quiet tick asks for a resend.
-export fn AlphTether_tick__ptr(t: AlphTether*) {
+export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
   var s: AlphSure* = t->sure;
   if (s == 0) {
     return;

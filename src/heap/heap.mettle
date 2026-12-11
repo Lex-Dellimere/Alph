@@ -53,7 +53,7 @@ fn alph_heap_empty(heap: AlphHeap*) {
 }
 
 // gives an actor's pages back. on the actor's thread, as its handler fails or ends it.
-fn alph_heaps_clear(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) {
+fn alph_heaps_clear(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) provides AlphGated {
   var heap: AlphHeap* = alph_heap_of(a);
   if (heap->first != NONE) {
     var h: AlphHeaps* = heap->pool;
@@ -126,7 +126,7 @@ export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool {
   return true;
 }
 
-fn alph_heap_grow(h: AlphHeaps*, heap: AlphHeap*) -> bool {
+fn alph_heap_grow(h: AlphHeaps*, heap: AlphHeap*) -> bool provides AlphGated {
   if (heap->most != 0 && heap->pages >= heap->most) {
     return false;
   }

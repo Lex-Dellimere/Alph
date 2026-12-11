@@ -2107,7 +2107,7 @@ holds count timers back from after, for after_kept.
 ### `AlphTime_cancel__ptr`
 
 ```mettle
-export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word
+export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word provides AlphGated
 ```
 
 Call it as `t->cancel(ref)`, or `t.cancel(ref)` on a value.
@@ -2190,7 +2190,13 @@ power of two). make a turn longer than most delays, or the alarm rings once a tu
 ### `AlphWheel_after__ptr`
 
 ```mettle
-export fn AlphWheel_after__ptr(w: AlphWheel*, ms: Word, to: Word, tag: Word, arg: Word) -> Word
+export fn AlphWheel_after__ptr(
+  w: AlphWheel*,
+  ms: Word,
+  to: Word,
+  tag: Word,
+  arg: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `w->after(ms, to, tag, arg)`, or `w.after(ms, to, tag, arg)` on a value.
@@ -2201,7 +2207,7 @@ the ref this returns (above 0). returns ALPH_FULL when every timer is in use.
 ### `AlphWheel_cancel__ptr`
 
 ```mettle
-export fn AlphWheel_cancel__ptr(w: AlphWheel*, ref: Word) -> Word
+export fn AlphWheel_cancel__ptr(w: AlphWheel*, ref: Word) -> Word provides AlphGated
 ```
 
 Call it as `w->cancel(ref)`, or `w.cancel(ref)` on a value.
@@ -2493,7 +2499,12 @@ its grown. call it after kind.
 ### `AlphPlaces_far_at__ptr`
 
 ```mettle
-export fn AlphPlaces_far_at__ptr(p: AlphPlaces*, place: Word, kind: Word, worker: Word) -> Word
+export fn AlphPlaces_far_at__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  kind: Word,
+  worker: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `p->far_at(place, kind, worker)`, or `p.far_at(place, kind, worker)` on a value.
@@ -2504,7 +2515,11 @@ kind. have the place watch it so ALPH_ENDED ends its work. ALPH_GONE: bad place 
 ### `AlphPlaces_far_worker__ptr`
 
 ```mettle
-export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) -> Word
+export fn AlphPlaces_far_worker__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  kind: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `p->far_worker(place, kind)`, or `p.far_worker(place, kind)` on a value.
@@ -2525,7 +2540,11 @@ the least ms a job on another machine is waited for before it is given up on and
 ### `AlphPlaces_limit__ptr`
 
 ```mettle
-export fn AlphPlaces_limit__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word
+export fn AlphPlaces_limit__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  jobs: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `p->limit(place, jobs)`, or `p.limit(place, jobs)` on a value.
@@ -2536,7 +2555,7 @@ that does jobs one after another, with no bytes. returns ALPH_GONE when there is
 ### `AlphPlaces_wide__ptr`
 
 ```mettle
-export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word
+export fn AlphPlaces_wide__ptr(p: AlphPlaces*, place: Word, jobs: Word) -> Word provides AlphGated
 ```
 
 Call it as `p->wide(place, jobs)`, or `p.wide(place, jobs)` on a value.
@@ -2547,7 +2566,12 @@ machine its cores, 0 when not known. returns ALPH_GONE when there is no such pla
 ### `AlphPlaces_own__ptr`
 
 ```mettle
-export fn AlphPlaces_own__ptr(p: AlphPlaces*, place: Word, times: AlphTimes*, kinds: Word) -> Word
+export fn AlphPlaces_own__ptr(
+  p: AlphPlaces*,
+  place: Word,
+  times: AlphTimes*,
+  kinds: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `p->own(place, times, kinds)`, or `p.own(place, times, kinds)` on a value.
@@ -2601,7 +2625,7 @@ worker gets ALPH_WORK_BYTES with a parcel and gives it back to its link when rea
 ### `AlphPlaces_add__ptr`
 
 ```mettle
-export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace*
+export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* provides AlphGated
 ```
 
 Call it as `p->add(way)`, or `p.add(way)` on a value.
@@ -2617,7 +2641,7 @@ export fn AlphPlaces_on_core__ptr(
   cores: AlphCores*,
   core: Word,
   way: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `p->on_core(cores, core, way)`, or `p.on_core(cores, core, way)` on a value.
@@ -2650,7 +2674,7 @@ ALPH_FULL. offer it again when an answer to another job is back.
 ### `alph_place_run`
 
 ```mettle
-export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word
+export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated
 ```
 
 the handler of every place.
@@ -2977,7 +3001,11 @@ and before they run.
 ### `AlphLife_watch__ptr`
 
 ```mettle
-export fn AlphLife_watch__ptr(l: AlphLife*, watcher: Word, target: Word) -> Word
+export fn AlphLife_watch__ptr(
+  l: AlphLife*,
+  watcher: Word,
+  target: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `l->watch(watcher, target)`, or `l.watch(watcher, target)` on a value.
@@ -2988,7 +3016,12 @@ sends watcher ALPH_ENDED when target ends, also when its machine is lost. return
 ### `AlphLife_watch_as__ptr`
 
 ```mettle
-export fn AlphLife_watch_as__ptr(l: AlphLife*, watcher: Word, target: Word, ref: Word) -> Word
+export fn AlphLife_watch_as__ptr(
+  l: AlphLife*,
+  watcher: Word,
+  target: Word,
+  ref: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `l->watch_as(watcher, target, ref)`, or `l.watch_as(watcher, target, ref)` on a value.
@@ -2999,7 +3032,12 @@ returns ALPH_OK, ALPH_GONE when the target is already gone, ALPH_FULL when every
 ### `AlphLife_ended_far__ptr`
 
 ```mettle
-export fn AlphLife_ended_far__ptr(l: AlphLife*, target: Word, ref: Word, reason: Word)
+export fn AlphLife_ended_far__ptr(
+  l: AlphLife*,
+  target: Word,
+  ref: Word,
+  reason: Word
+) provides AlphGated
 ```
 
 Call it as `l->ended_far(target, ref, reason)`, or `l.ended_far(target, ref, reason)` on a value.
@@ -3009,7 +3047,7 @@ an actor watched on another machine ended there: its door says so.
 ### `AlphLife_unwatch__ptr`
 
 ```mettle
-export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word
+export fn AlphLife_unwatch__ptr(l: AlphLife*, ref: Word) -> Word provides AlphGated
 ```
 
 Call it as `l->unwatch(ref)`, or `l.unwatch(ref)` on a value.
@@ -3019,7 +3057,7 @@ stops watching. returns ALPH_GONE when the watch is over or its message is on th
 ### `AlphLife_holds__ptr`
 
 ```mettle
-export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool
+export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool provides AlphGated
 ```
 
 Call it as `l->holds(ref)`, or `l.holds(ref)` on a value.
@@ -3029,7 +3067,7 @@ whether the watch ref, made here, still waits for its target.
 ### `AlphLife_tie__ptr`
 
 ```mettle
-export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word
+export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides AlphGated
 ```
 
 Call it as `l->tie(a, b)`, or `l.tie(a, b)` on a value.
@@ -3040,7 +3078,7 @@ ends with ALPH_TIED. ALPH_GONE: one is not alive here. ALPH_FULL: two watches ar
 ### `AlphLife_tie_near__ptr`
 
 ```mettle
-export fn AlphLife_tie_near__ptr(l: AlphLife*, a: Word, b: Word) -> Word
+export fn AlphLife_tie_near__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides AlphGated
 ```
 
 Call it as `l->tie_near(a, b)`, or `l.tie_near(a, b)` on a value.
@@ -3051,7 +3089,7 @@ b's door, ALPH_OK when a is tied to b already, ALPH_GONE when a is not alive her
 ### `AlphLife_untie_near__ptr`
 
 ```mettle
-export fn AlphLife_untie_near__ptr(l: AlphLife*, a: Word, b: Word)
+export fn AlphLife_untie_near__ptr(l: AlphLife*, a: Word, b: Word) provides AlphGated
 ```
 
 Call it as `l->untie_near(a, b)`, or `l.untie_near(a, b)` on a value.
@@ -3067,7 +3105,7 @@ export fn AlphLife_tie_far__ptr(
   far: Word,
   door: Word,
   ref: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `l->tie_far(near, far, door, ref)`, or `l.tie_far(near, far, door, ref)` on a value.
@@ -3078,7 +3116,7 @@ near for door under ref. returns the half's ref, made now or before, or ALPH_GON
 ### `AlphLife_untie__ptr`
 
 ```mettle
-export fn AlphLife_untie__ptr(l: AlphLife*, a: Word, b: Word) -> Word
+export fn AlphLife_untie__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides AlphGated
 ```
 
 Call it as `l->untie(a, b)`, or `l.untie(a, b)` on a value.
@@ -3093,7 +3131,7 @@ export fn AlphLife_keep__ptr(
   pid: Word,
   reset: fn(rawptr) -> void,
   times: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `l->keep(pid, reset, times)`, or `l.keep(pid, reset, times)` on a value.
@@ -3104,7 +3142,7 @@ times times. an end with ALPH_STOPPED is not kept. ALPH_FULL: no keep free. ALPH
 ### `AlphLife_lost__ptr`
 
 ```mettle
-export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word)
+export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word) provides AlphGated
 ```
 
 Call it as `l->lost(first, count)`, or `l.lost(first, count)` on a value.
@@ -3612,7 +3650,7 @@ slots holds room names.
 ### `AlphNames_set__ptr`
 
 ```mettle
-export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word
+export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word provides AlphGated
 ```
 
 Call it as `n->set(name, pid)`, or `n.set(name, pid)` on a value.
@@ -3623,7 +3661,7 @@ every name is in use.
 ### `AlphNames_get__ptr`
 
 ```mettle
-export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word
+export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word provides AlphGated
 ```
 
 Call it as `n->get(name)`, or `n.get(name)` on a value.
@@ -3633,7 +3671,7 @@ the pid with this name, or 0.
 ### `AlphNames_forget__ptr`
 
 ```mettle
-export fn AlphNames_forget__ptr(n: AlphNames*, name: Word)
+export fn AlphNames_forget__ptr(n: AlphNames*, name: Word) provides AlphGated
 ```
 
 Call it as `n->forget(name)`, or `n.forget(name)` on a value.
@@ -3681,7 +3719,7 @@ slots holds room members, counted over all groups.
 ### `AlphGroups_join__ptr`
 
 ```mettle
-export fn AlphGroups_join__ptr(g: AlphGroups*, group: Word, pid: Word) -> Word
+export fn AlphGroups_join__ptr(g: AlphGroups*, group: Word, pid: Word) -> Word provides AlphGated
 ```
 
 Call it as `g->join(group, pid)`, or `g.join(group, pid)` on a value.
@@ -3692,7 +3730,7 @@ for pid 0.
 ### `AlphGroups_leave__ptr`
 
 ```mettle
-export fn AlphGroups_leave__ptr(g: AlphGroups*, group: Word, pid: Word)
+export fn AlphGroups_leave__ptr(g: AlphGroups*, group: Word, pid: Word) provides AlphGated
 ```
 
 Call it as `g->leave(group, pid)`, or `g.leave(group, pid)` on a value.
@@ -3702,7 +3740,7 @@ takes pid out of group.
 ### `AlphGroups_leave_all__ptr`
 
 ```mettle
-export fn AlphGroups_leave_all__ptr(g: AlphGroups*, pid: Word)
+export fn AlphGroups_leave_all__ptr(g: AlphGroups*, pid: Word) provides AlphGated
 ```
 
 Call it as `g->leave_all(pid)`, or `g.leave_all(pid)` on a value.
@@ -3712,7 +3750,12 @@ takes pid out of every group.
 ### `AlphGroups_members__ptr`
 
 ```mettle
-export fn AlphGroups_members__ptr(g: AlphGroups*, group: Word, pids: Word*, room: Word) -> Word
+export fn AlphGroups_members__ptr(
+  g: AlphGroups*,
+  group: Word,
+  pids: Word*,
+  room: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `g->members(group, pids, room)`, or `g.members(group, pids, room)` on a value.
@@ -3729,7 +3772,7 @@ export fn AlphGroups_send__ptr(
   group: Word,
   tag: Word,
   arg: Word
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `g->send(a, group, tag, arg)`, or `g.send(a, group, tag, arg)` on a value.
@@ -3808,7 +3851,7 @@ changes meanwhile is read whole, before the change or after it.
 ### `AlphTable_put__ptr`
 
 ```mettle
-export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word
+export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word provides AlphGated
 ```
 
 Call it as `t->put(key, value)`, or `t.put(key, value)` on a value.
@@ -3819,7 +3862,7 @@ in 32 when the slots of keys taken fill the rest.
 ### `AlphTable_take__ptr`
 
 ```mettle
-export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool
+export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool provides AlphGated
 ```
 
 Call it as `t->take(key)`, or `t.take(key)` on a value.
@@ -4792,7 +4835,12 @@ the descriptors one node is waiting on.
 ### `AlphPoll_init__ptr`
 
 ```mettle
-export fn AlphPoll_init__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar*, room: Word) -> Word
+export fn AlphPoll_init__ptr(
+  p: AlphPoll*,
+  node: AlphNode*,
+  ears: AlphEar*,
+  room: Word
+) -> Word provides AlphGated
 ```
 
 Call it as `p->init(node, ears, room)`, or `p.init(node, ears, room)` on a value.
@@ -4857,7 +4905,7 @@ there is: read until a read comes up short, write until a write takes less than 
 ### `AlphPoll_forget__ptr`
 
 ```mettle
-export fn AlphPoll_forget__ptr(p: AlphPoll*, fd: int64)
+export fn AlphPoll_forget__ptr(p: AlphPoll*, fd: int64) provides AlphGated
 ```
 
 Call it as `p->forget(fd)`, or `p.forget(fd)` on a value.
@@ -4867,7 +4915,7 @@ stops asking about a descriptor. do this before closing it.
 ### `AlphPoll_close__ptr`
 
 ```mettle
-export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64)
+export fn AlphPoll_close__ptr(p: AlphPoll*, fd: int64) provides AlphGated
 ```
 
 Call it as `p->close(fd)`, or `p.close(fd)` on a value.
@@ -4878,7 +4926,7 @@ dup or fork stays watched until it closes too, and nothing is told of it.
 ### `AlphPoll_stop__ptr`
 
 ```mettle
-export fn AlphPoll_stop__ptr(p: AlphPoll*)
+export fn AlphPoll_stop__ptr(p: AlphPoll*) provides AlphGated
 ```
 
 Call it as `p->stop()`, or `p.stop()` on a value.
@@ -5940,7 +5988,7 @@ line, whose places are first, first + 1, ... call it before the first spawn.
 ### `AlphTether_keep__ptr`
 
 ```mettle
-export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word
+export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word provides AlphGated
 ```
 
 Call it as `t->keep(to, m)`, or `t.keep(to, m)` on a value.
@@ -5951,7 +5999,7 @@ ALPH_FULL when room messages are kept already. on a line that is not sure it is 
 ### `AlphTether_tick__ptr`
 
 ```mettle
-export fn AlphTether_tick__ptr(t: AlphTether*)
+export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated
 ```
 
 Call it as `t->tick()`, or `t.tick()` on a value.

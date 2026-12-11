@@ -171,7 +171,7 @@ fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
 
 // a writer's search, inside the gate: true with the key's slot, or false with the first free slot
 // on its probe, a GONE one before an EMPTY one in the same group.
-fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool {
+fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires AlphGated {
   var h: uint64 = alph_table_hash(key);
   var want: uint64 = (h >> 57) * ONES;
   var g: Word = (Word)(h & (uint64)t->mask);
@@ -268,7 +268,7 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
 
 // puts value under key, in place of the value there. ALPH_FULL when keys fill 7 slots in 8, or 27
 // in 32 when the slots of keys taken fill the rest.
-export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word {
+export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word provides AlphGated {
   var s: AlphTableSpot;
   var was: int32 = t->gate.enter();
   if (alph_table_seek(t, key, &s)) {
@@ -304,7 +304,7 @@ export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word {
 }
 
 // takes key and its value out. false when key was not there.
-export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool {
+export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool provides AlphGated {
   var s: AlphTableSpot;
   var was: int32 = t->gate.enter();
   if (!alph_table_seek(t, key, &s)) {
