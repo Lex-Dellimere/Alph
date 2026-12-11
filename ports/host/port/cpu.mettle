@@ -177,3 +177,82 @@ export fn alph_cpu_join(handle: int64) {
 export fn alph_cpu_self() -> int32 {
   return (int32)GetCurrentThreadId();
 }
+
+// the cpus a thread may run on outside a run, a bit each: what the thread that last called
+// alph_cpu_pick could use then.
+var g_cpu_free: uint64[16];
+
+// the calling thread runs on cpu alone from now.
+export fn alph_cpu_pin(cpu: int32) {
+  var mask: uint64[16];
+  for i in 0..16 {
+    mask[i] = 0;
+  }
+  mask[cpu / 64] = (uint64)1 << (uint64)(cpu % 64);
+  syscall(ALPH_NR_SCHED_SETAFFINITY, 0, 128, (int64)&mask[0]);
+}
+
+// the calling thread may run again on every cpu alph_cpu_pick found.
+export fn alph_cpu_unpin() {
+  syscall(ALPH_NR_SCHED_SETAFFINITY, 0, 128, (int64)&g_cpu_free[0]);
+}
+
+// the lowest cpu on cpu's physical core, cpu itself where the system does not say.
+fn alph_cpu_first(cpu: int32) -> int32 {
+  var head: string = "/sys/devices/system/cpu/cpu";
+  var tail: string = "/topology/thread_siblings_list";
+  var path: uint8[80];
+  var at: int32 = 0;
+  for i in 0..head.length {
+    path[at] = (uint8)head[i];
+    at = at + 1;
+  }
+  var tens: int32 = 1000;
+  while (tens > 1 && cpu / tens == 0) {
+    tens = tens / 10;
+  }
+  while (tens > 0) {
+    path[at] = (uint8)(48 + cpu / tens % 10);
+    at = at + 1;
+    tens = tens / 10;
+  }
+  for i in 0..tail.length {
+    path[at] = (uint8)tail[i];
+    at = at + 1;
+  }
+  path[at] = 0;
+  var fd: int64 = alph_sys_open((cstring)&path[0], 0, 0);
+  if (fd < 0) {
+    return cpu;
+  }
+  var text: uint8[16];
+  var got: int64 = syscall(ALPH_NR_READ, fd, (int64)&text[0], 16);
+  syscall(ALPH_NR_CLOSE, fd);
+  var first: int32 = 0;
+  var digits: int64 = 0;
+  while (digits < got && text[digits] >= 48 && text[digits] <= 57) {
+    first = first * 10 + (int32)(text[digits] - 48);
+    digits = digits + 1;
+  }
+  return if (digits > 0) first else cpu;
+}
+
+// picks count of the cpus the calling thread may run on into out, the lowest cpu of each physical
+// core before any other. false when it may run on fewer.
+export fn alph_cpu_pick(out: int32*, count: int32) -> bool {
+  for i in 0..16 {
+    g_cpu_free[i] = 0;
+  }
+  syscall(ALPH_NR_SCHED_GETAFFINITY, 0, 128, (int64)&g_cpu_free[0]);
+  var picked: int32 = 0;
+  for pass in 0..2 {
+    for cpu in 0..1024 {
+      if (picked < count && ((g_cpu_free[cpu / 64] >> (uint64)(cpu % 64)) & 1) != 0 &&
+          (alph_cpu_first((int32)cpu) == (int32)cpu) == (pass == 0)) {
+        out[picked] = (int32)cpu;
+        picked = picked + 1;
+      }
+    }
+  }
+  return picked == count;
+}

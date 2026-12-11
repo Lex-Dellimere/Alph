@@ -1,0 +1,176 @@
+// cores.pin: each core's thread keeps to a cpu of its own during a run, physical cores first.
+
+import "std/io";
+import "port/sys";
+import "alph/actor/actor";
+import "alph/cores/cores";
+
+const CORES: Word = 4;
+const WHERE: Word = 1;
+const DONE: Word = 2;
+
+var g_cores: AlphCores;
+var g_core: AlphCore[4];
+var g_actors: AlphActor[8];
+var g_mail: AlphMsg[64];
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+// the cpus a thread may run on: the kernel's mask, how many it holds and the lowest of them.
+struct Cpus {
+  mask: uint64[16];
+  count: Word;
+  lowest: Word;
+}
+
+fn cpus_now(out: Cpus*) {
+  for i in 0..16 {
+    out->mask[i] = 0;
+  }
+  syscall(ALPH_NR_SCHED_GETAFFINITY, 0, 128, (int64)&out->mask[0]);
+  out->count = 0;
+  out->lowest = -1;
+  for cpu in 0..1024 {
+    if (((out->mask[cpu / 64] >> (uint64)(cpu % 64)) & 1) != 0) {
+      if (out->count == 0) {
+        out->lowest = (Word)cpu;
+      }
+      out->count = out->count + 1;
+    }
+  }
+}
+
+fn has(c: Cpus*, cpu: Word) -> bool {
+  return cpu >= 0 && ((c->mask[cpu / 64] >> (uint64)(cpu % 64)) & 1) != 0;
+}
+
+// the lowest cpu on cpu's physical core, as the system lists them.
+fn core_of(cpu: Word) -> Word {
+  var path: string = "/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list\0";
+  var fd: int64 = alph_sys_open((cstring)path.chars, 0, 0);
+  if (fd < 0) {
+    return cpu;
+  }
+  var text: uint8[16];
+  var got: int64 = syscall(ALPH_NR_READ, fd, (int64)&text[0], 16);
+  syscall(ALPH_NR_CLOSE, fd);
+  var first: Word = 0;
+  var digits: int64 = 0;
+  while (digits < got && text[digits] >= 48 && text[digits] <= 57) {
+    first = first * 10 + (Word)(text[digits] - 48);
+    digits = digits + 1;
+  }
+  return if (digits > 0) first else cpu;
+}
+
+var g_seen: Cpus[4];
+var g_teller: Word = 0;
+var g_told: Word = 0;
+
+// notes where its thread may run and tells the teller.
+fn placed(a: AlphActor*, m: AlphMsg*) -> Word {
+  cpus_now((Cpus*)a->state);
+  a->send(g_teller, DONE, 0);
+  return 0;
+}
+
+// stops the cores once every core's actor has told.
+fn teller(a: AlphActor*, m: AlphMsg*) -> Word {
+  g_told = g_told + 1;
+  if (g_told == CORES) {
+    a->cores()->stop();
+  }
+  return 0;
+}
+
+fn look(pids: Word*) {
+  g_told = 0;
+  for i in 0..CORES {
+    g_cores.send(pids[i], WHERE, 0);
+  }
+  g_cores.run();
+}
+
+fn main() -> int32 {
+  var pids: Word[4];
+  var before: Cpus;
+  var after: Cpus;
+  g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], 8);
+  g_teller = g_cores.spawn_on(0, &teller, 0);
+  for i in 0..CORES {
+    pids[i] = g_cores.spawn_on((Word)i, &placed, (rawptr)&g_seen[i]);
+  }
+  cpus_now(&before);
+
+  var pinned: bool = g_cores.pin();
+  expect(pinned == (before.count >= CORES),
+         "pin places the cores when there are no fewer cpus ({before.count} cpus, {pinned})");
+  look(&pids[0]);
+  cpus_now(&after);
+  var same: bool = true;
+  for i in 0..16 {
+    same = same && after.mask[i] == before.mask[i];
+  }
+  expect(same, "after the run its caller may use every cpu it could ({after.count} of " +
+               "{before.count})");
+
+  if (pinned) {
+    var alone: Word = 0;
+    var shared: Word = 0;
+    var beside: Word = 0;
+    for i in 0..CORES {
+      if (g_seen[i].count == 1 && has(&before, g_seen[i].lowest)) {
+        alone = alone + 1;
+      }
+      for j in 0..i {
+        if (g_seen[i].lowest == g_seen[j].lowest) {
+          shared = shared + 1;
+        } else if (core_of(g_seen[i].lowest) == core_of(g_seen[j].lowest)) {
+          beside = beside + 1;
+        }
+      }
+    }
+    expect(alone == CORES, "during a run each core's thread keeps to one cpu ({alone} of {CORES})");
+    expect(shared == 0, "and no two to the same one ({shared} pairs)");
+    var whole: Word = 0;
+    for cpu in 0..1024 {
+      if (has(&before, (Word)cpu) && core_of((Word)cpu) == (Word)cpu) {
+        whole = whole + 1;
+      }
+    }
+    if (whole >= CORES) {
+      expect(beside == 0,
+             "nor two to one physical core while there are {whole} ({beside} pairs)");
+    }
+
+    // with one cpu for four cores pin places none, and the threads run where they could
+    var one: uint64[16];
+    for i in 0..16 {
+      one[i] = 0;
+    }
+    one[before.lowest / 64] = (uint64)1 << (uint64)(before.lowest % 64);
+    syscall(ALPH_NR_SCHED_SETAFFINITY, 0, 128, (int64)&one[0]);
+    expect(!g_cores.pin(), "pin places none when the cpus are fewer than the cores");
+    look(&pids[0]);
+    syscall(ALPH_NR_SCHED_SETAFFINITY, 0, 128, (int64)&before.mask[0]);
+    var free: Word = 0;
+    for i in 1..CORES {
+      if (g_seen[i].count == before.count) {
+        free = free + 1;
+      }
+    }
+    expect(free == CORES - 1, "and then no thread is kept to a cpu ({free} of {CORES - 1})");
+  }
+
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("pin ok: {CORES} cores on {before.count} cpus, placed: {pinned}");
+  return 0;
+}

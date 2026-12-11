@@ -34,6 +34,7 @@ export const ALPH_NR_KILL: int64 = 62;
 export const ALPH_NR_FCNTL: int64 = 72;
 export const ALPH_NR_FTRUNCATE: int64 = 77;
 export const ALPH_NR_FUTEX: int64 = 202;
+export const ALPH_NR_SCHED_SETAFFINITY: int64 = 203;
 export const ALPH_NR_SCHED_GETAFFINITY: int64 = 204;
 export const ALPH_NR_CLOCK_GETTIME: int64 = 228;
 export const ALPH_NR_EXIT_GROUP: int64 = 231;

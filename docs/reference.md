@@ -1585,6 +1585,7 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  cpu: int32;   // the cpu its thread keeps to during a run, -1 for none (pin)
   watched: Word;  // what cores.limit's watcher last found it at, and what it last told of
   told: Word;
   after: int64[ALPH_APART];
@@ -1782,6 +1783,17 @@ Call it as `c->run()`, or `c.run()` on a value.
 
 runs every core until stop: the first on this thread, the rest on their own. on linux a core
 keeps its thread between runs, so thread state (a gpu a handler opened) lasts.
+
+### `AlphCores_pin__ptr`
+
+```mettle
+export fn AlphCores_pin__ptr(c: AlphCores*) -> bool
+```
+
+Call it as `c->pin()`, or `c.pin()` on a value.
+
+keeps each core's thread on a cpu of its own in every run after this, of those the caller may use
+now, a physical core each first. false, with none kept, when they are too few. linux only.
 
 ### `AlphCores_limit__ptr`
 

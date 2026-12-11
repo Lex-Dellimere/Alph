@@ -15,6 +15,7 @@ export struct AlphCore {
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
+  cpu: int32;   // the cpu its thread keeps to during a run, -1 for none (pin)
   watched: Word;  // what cores.limit's watcher last found it at, and what it last told of
   told: Word;
   after: int64[ALPH_APART];
@@ -135,6 +136,7 @@ export fn AlphCores_init__ptr(
   }
   for i in 0..count {
     var n: AlphNode* = &cores[i].node;
+    cores[i].cpu = -1;
     n->init(&actors[i * slots], slots, &mail[i * slots * room], room);
     n->join((Word)i, &alph_cores_far, (rawptr)c);
     if (ALPH_LEND != 0 && ALPH_GATHER != 0) {
@@ -315,10 +317,16 @@ fn alph_core_main(arg: cstring) -> uint32 {
   var core: AlphCore* = (AlphCore*)arg;
   if (ALPH_GATHER != 0) {
     core->self = alph_cpu_self();
+    if (core->cpu >= 0) {
+      alph_cpu_pin(core->cpu);
+    }
   }
   core->node.run();
   if (ALPH_GATHER != 0) {
     mettle_atomic_compare_exchange_i32(&core->self, 0, core->self);
+    if (core->cpu >= 0) {
+      alph_cpu_unpin();
+    }
   }
   return 0;
 }
@@ -377,6 +385,20 @@ export fn AlphCores_run__ptr(c: AlphCores*) {
     alph_cpu_rouse(&c->watching);
     alph_cpu_join(watcher);
   }
+}
+
+// the most cores pin places: more are too many for it
+const PINS: Word = 64;
+
+// keeps each core's thread on a cpu of its own in every run after this, of those the caller may use
+// now, a physical core each first. false, with none kept, when they are too few. linux only.
+export fn AlphCores_pin__ptr(c: AlphCores*) -> bool {
+  var cpus: int32[PINS];
+  var fits: bool = ALPH_GATHER != 0 && c->count <= PINS && alph_cpu_pick(&cpus[0], (int32)c->count);
+  for i in 0..c->count {
+    c->cores[i].cpu = if (fits) cpus[i] else -1;
+  }
+  return fits;
 }
 
 // tells the actor to, with ALPH_OVERDUE and the pid, of a handler that has run for ms or up to half

@@ -58,3 +58,14 @@ export fn alph_cpu_join(handle: int64) {
 export fn alph_cpu_self() -> int32 {
   return 0;
 }
+
+// a hart is its own cpu: nothing to pin.
+export fn alph_cpu_pin(cpu: int32) {
+}
+
+export fn alph_cpu_unpin() {
+}
+
+export fn alph_cpu_pick(out: int32*, count: int32) -> bool {
+  return false;
+}
