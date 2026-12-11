@@ -185,8 +185,15 @@ fn main() -> int32 {
   );
   expect(g_ears[0].fd == -1, "and takes no ear");
 
-  // listening before any client is started, so none is turned away.
+  // listening before any client is started, so none is turned away. another program may hold
+  // the first port tried
   listening = alph_tcp_listen(g_port);
+  var tried: Word = 1;
+  while (listening < 0 && tried < 50) {
+    g_port = g_port + 1;
+    listening = alph_tcp_listen(g_port);
+    tried = tried + 1;
+  }
   expect(listening >= 0, "the server listens");
   g_cores.send(g_cores.spawn_on(0, &listener, (rawptr)&listening), GO, 0);
   for i in 0..CLIENTS {

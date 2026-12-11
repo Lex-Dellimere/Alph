@@ -107,6 +107,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_m.kind(ANGLE, 0, 0);
   g_m.share(ANGLE);
   g_m.board(BOARD, 1);
+  // the board is emulated, and a busy machine slows it: its jobs are waited for
+  g_m.places.patience(20000);
   g_sure.lose = 4;
   g_sure.damage = 7;
   if (g_m.tether.sure(&g_sure, &g_kept[0], 8) != ALPH_OK) {

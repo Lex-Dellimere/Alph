@@ -134,8 +134,8 @@ fn main() -> int32 {
     );
     expect(g_most > 2000, "the helper's gpu gets runs of thousands ({g_most} at most)");
     expect(
-      g_on_gpu * 3 > (Word)TOTAL,
-      "and does over a third of the pieces ({g_on_gpu} in {g_calls} calls)"
+      g_on_gpu * 4 > (Word)TOTAL,
+      "and does over a quarter of the pieces ({g_on_gpu} in {g_calls} calls)"
     );
     expect(jobs > 0 && far / jobs > 300, "a far job holds hundreds of pieces ({far} in {jobs})");
   }

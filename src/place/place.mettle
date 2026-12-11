@@ -200,6 +200,7 @@ export struct AlphPlaces {
   link: AlphLink*;
   late: Word;
   crashed: Word;  // jobs whose way crashed: each is answered ALPH_CRASHED
+  patience: Word;  // ns before which no far job is given up on (patience)
 }
 
 fn alph_place_ns() -> Word {
@@ -264,6 +265,7 @@ export fn AlphPlaces_init__ptr(
   p->link = 0;
   p->late = 0;
   p->crashed = 0;
+  p->patience = LONG_NS;
   for i in 0..count {
     kinds[i].off[0] = 1;
     kinds[i].off[1] = 1;
@@ -411,6 +413,12 @@ export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) ->
   }
   p->gate.leave(was);
   return out;
+}
+
+// the least ms a job on another machine is waited for before it is given up on and placed again:
+// 1,000 at first. a slow line or board wants more.
+export fn AlphPlaces_patience__ptr(p: AlphPlaces*, ms: Word) {
+  p->patience = (Word)(ms * 1000000);
 }
 
 // gives a place at most `jobs` jobs at once, 0 for any number. for a small machine such as a board
@@ -1438,8 +1446,8 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word {
       alph_place_at(&p->kinds[job->kind], x, job->kind, job->at, &t);
       var limit: Word = (Word)(t.last[0] * LONG);
       p->gate.leave(gate);
-      if (limit < LONG_NS) {
-        limit = LONG_NS;
+      if (limit < p->patience) {
+        limit = p->patience;
       }
       var since: Word = job->began;
       var lost: bool = false;

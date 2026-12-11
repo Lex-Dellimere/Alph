@@ -2351,6 +2351,7 @@ export struct AlphPlaces {
   link: AlphLink*;
   late: Word;
   crashed: Word;  // jobs whose way crashed: each is answered ALPH_CRASHED
+  patience: Word;  // ns before which no far job is given up on (patience)
 }
 ```
 
@@ -2457,6 +2458,17 @@ export fn AlphPlaces_far_worker__ptr(p: AlphPlaces*, place: Word, kind: Word) ->
 Call it as `p->far_worker(place, kind)`, or `p.far_worker(place, kind)` on a value.
 
 the worker of a kind on the far place, 0 for none, ALPH_GONE when its machine refused the kind.
+
+### `AlphPlaces_patience__ptr`
+
+```mettle
+export fn AlphPlaces_patience__ptr(p: AlphPlaces*, ms: Word)
+```
+
+Call it as `p->patience(ms)`, or `p.patience(ms)` on a value.
+
+the least ms a job on another machine is waited for before it is given up on and placed again:
+1,000 at first. a slow line or board wants more.
 
 ### `AlphPlaces_limit__ptr`
 
