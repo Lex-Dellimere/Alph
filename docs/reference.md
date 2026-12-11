@@ -4266,7 +4266,7 @@ read the bytes, and so does a program that took a buffer (long) and did not send
 ### `AlphLink_flush__ptr`
 
 ```mettle
-export fn AlphLink_flush__ptr(l: AlphLink*)
+export fn AlphLink_flush__ptr(l: AlphLink*) provides AlphGated
 ```
 
 Call it as `l->flush()`, or `l.flush()` on a value.
@@ -4409,7 +4409,7 @@ export fn AlphLink_send_long__ptr(
   tag: Word,
   ref: Word,
   buffer: AlphLong*
-) -> Word
+) -> Word provides AlphGated
 ```
 
 Call it as `l->send_long(from, to, tag, ref, buffer)`, or `l.send_long(from, to, tag, ref, buffer)` on a value.

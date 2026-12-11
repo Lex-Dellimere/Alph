@@ -5,8 +5,8 @@ export const ALPH_INDEX_BITS: Word = 10;
 
 // 13 bits of generation, then 8 of place
 export const ALPH_PLACE_SHIFT: Word = 23;
-// held by code that runs inside a node's gate: what needs the gate requires it, and what enters
-// the gate provides it.
+// held by code inside one of alph's gates, a node's or a peer's in the link: what needs a gate
+// requires it, and what enters one provides it. a function's comment says which gate.
 export effect AlphGated;
 
 export const ALPH_GATHER: Word = 0;  // mail comes only through put

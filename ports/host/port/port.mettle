@@ -9,8 +9,8 @@ export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
 // 24 bits of generation, then 15 of place
 export const ALPH_PLACE_SHIFT: Word = 48;
-// held by code that runs inside a node's gate: what needs the gate requires it, and what enters
-// the gate provides it.
+// held by code inside one of alph's gates, a node's or a peer's in the link: what needs a gate
+// requires it, and what enters one provides it. a function's comment says which gate.
 export effect AlphGated;
 
 // messages a node runs between gathers while it is busy. with ports/solo no other thread leaves

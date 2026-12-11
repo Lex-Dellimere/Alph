@@ -122,8 +122,9 @@ fn alph_clock_read(which: int64) -> int64 {
   ts[1] = 0;
   var at: int64 = g_vdso_clock;
   if (at == 0) {
+    // several threads may look at once: each finds the same place, and one swap keeps it
     at = alph_vdso_find();
-    g_vdso_clock = at;
+    alph_sys_cas64(&g_vdso_clock, 0, at);
   }
   if (at > 0) {
     var gettime: fn(int64, int64*) -> int64 with syscall =
