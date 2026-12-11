@@ -1,0 +1,5 @@
+// a layer above the ports that makes a system call of its own, which alph/rule/rule refuses.
+
+export fn alph_extra_pid() -> int64 {
+  return syscall(39);
+}

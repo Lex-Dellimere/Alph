@@ -184,27 +184,33 @@ fn alph_sup_start_from(a: AlphActor*, s: AlphSup*, low: Word) -> bool {
 // stops the last running child from low on, or ends the stop when none is left. returns what the
 // handler returns.
 fn alph_sup_stop_next(a: AlphActor*, s: AlphSup*) -> Word {
-  var j: Word = s->count - 1;
-  while (j >= s->low && s->children[j].pid == 0) {
-    j = j - 1;
-  }
-  if (j >= s->low) {
-    s->at = j;
-    s->turn = s->turn + 1;
-    if (a->send(s->children[j].pid, ALPH_QUIT, 0) != ALPH_OK) {
-      s->cores->end(s->children[j].pid, ALPH_STOPPED);
-    } else if (s->time != 0 && s->children[j].handle != &alph_sup_run &&
-        s->time->after(s->stop_ms, s->self, LATE, s->turn) <= 0) {
-      s->cores->end(s->children[j].pid, ALPH_STOPPED);
+  while (true) {
+    var j: Word = s->count - 1;
+    while (j >= s->low && s->children[j].pid == 0) {
+      j = j - 1;
     }
-    return 0;
-  }
-  s->at = -1;
-  if (s->phase == ENDING) {
-    return s->reason;
-  }
-  if (!alph_sup_start_from(a, s, s->low)) {
-    return alph_sup_end(a, s, ALPH_GAVE_UP);
+    if (j >= s->low) {
+      s->at = j;
+      s->turn = s->turn + 1;
+      if (a->send(s->children[j].pid, ALPH_QUIT, 0) != ALPH_OK) {
+        s->cores->end(s->children[j].pid, ALPH_STOPPED);
+      } else if (s->time != 0 && s->children[j].handle != &alph_sup_run &&
+          s->time->after(s->stop_ms, s->self, LATE, s->turn) <= 0) {
+        s->cores->end(s->children[j].pid, ALPH_STOPPED);
+      }
+      return 0;
+    }
+    s->at = -1;
+    if (s->phase == ENDING) {
+      return s->reason;
+    }
+    if (alph_sup_start_from(a, s, s->low)) {
+      return 0;
+    }
+    // a child would not start: the ones that did are stopped, then it gives up
+    s->phase = ENDING;
+    s->low = 0;
+    s->reason = ALPH_GAVE_UP;
   }
   return 0;
 }

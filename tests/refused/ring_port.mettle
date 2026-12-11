@@ -1,0 +1,13 @@
+// refused: alph calls round in a ring here
+// a part of alph that calls itself stops the build.
+
+import "alph/rule/rule";
+import "alph/actor/actor";
+import "port/extra";
+
+fn main() -> int32 {
+  if (alph_extra_depth(3) != 3) {
+    return 1;
+  }
+  return 0;
+}

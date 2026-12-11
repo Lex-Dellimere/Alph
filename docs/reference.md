@@ -1382,7 +1382,7 @@ inside the gate, for src/cores: queues a's turn to read count letters of lane fr
 ### `AlphNode_deliver__ptr`
 
 ```mettle
-export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word
+@noinline export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word
 ```
 
 Call it as `n->deliver(to, m)`, or `n.deliver(to, m)` on a value.

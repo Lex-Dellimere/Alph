@@ -452,10 +452,26 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) {
 }
 
 // files mail a sender left in the gate's hand, ahead of any that comes after it. inside the gate.
+// it puts the mail in the mailbox itself: deliver looks at the hand, and would call back here.
 @noinline fn alph_hand_file(n: AlphNode*) {
-  var m: AlphMsg;
-  var to: Word = n->gate.take((Word*)(rawptr)&m);
-  n->deliver(to, &m);
+  if (ALPH_GATHER != 0) {
+    var m: AlphMsg;
+    var to: Word = n->gate.take((Word*)(rawptr)&m);
+    var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+    if (i >= n->slots) {
+      return;
+    }
+    var a: AlphActor* = &n->actors[i];
+    if (a->alive == 0 || a->pid != to || a->count >= n->room) {
+      return;
+    }
+    alph_msg_copy(alph_mail_slot(n->room, a), &m);
+    if (a->queued == 0) {
+      a->queued = 1;
+      alph_enqueue(n, a);
+      n->gate.wake();
+    }
+  }
 }
 
 // ends the turn that runs on n when it is the one a watcher found past its time and the caller
@@ -508,7 +524,7 @@ export fn AlphNode_put_words__ptr(
   var out: Word = ALPH_GONE;
   var offer: bool = false;
   var was: int32 = n->gate.enter();
-  if (n->gate.handed() != 0) {
+  if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
     alph_hand_file(n);
   }
   if (a->alive != 0 && a->pid == to) {
@@ -586,7 +602,7 @@ export fn AlphNode_put_near__ptr(n: AlphNode*, by: AlphNode*, to: Word, m: AlphM
   var out: Word = ALPH_GONE;
   var offer: bool = false;
   var was: int32 = n->gate.enter();
-  if (n->gate.handed() != 0) {
+  if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
     alph_hand_file(n);
   }
   if (a->alive != 0 && a->pid == to) {
@@ -628,7 +644,7 @@ export fn AlphNode_put_args__ptr(
   }
   var took: Word = 0;
   var was: int32 = n->gate.enter();
-  if (n->gate.handed() != 0) {
+  if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
     alph_hand_file(n);
   }
   var a: AlphActor* = &n->actors[i];
@@ -691,8 +707,8 @@ export fn AlphNode_lane_turn__ptr(
 
 // put for an actor here, by code already inside the node's gate. returns
 // ALPH_OK, ALPH_FULL or ALPH_GONE.
-export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
-  if (n->gate.handed() != 0) {
+@noinline export fn AlphNode_deliver__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+  if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
     alph_hand_file(n);
   }
   var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
@@ -1370,7 +1386,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     if (ALPH_LEND != 0 && n->owes != 0) {
       was = alph_settle(n, was);
     }
-    if (n->gate.handed() != 0) {
+    if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
       alph_hand_file(n);
     }
     if (ALPH_GATHER != 0 && n->held != 0 && *n->held != 0) {

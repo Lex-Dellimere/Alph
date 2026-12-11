@@ -37,6 +37,6 @@ import "alph/time/time";
 import "alph/time/wheel";
 
 fn main() -> int32 {
-  println("rule ok: alph allocates only in its named places");
+  println("rule ok: memory in named places, no ring of calls, system calls in named layers");
   return 0;
 }

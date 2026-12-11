@@ -1,0 +1,8 @@
+// a port part that calls itself, which alph/rule/rule refuses.
+
+export fn alph_extra_depth(n: int64) -> int64 {
+  if (n <= 0) {
+    return 0;
+  }
+  return 1 + alph_extra_depth(n - 1);
+}
