@@ -98,8 +98,7 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// on machine A: sends the parcels, at most four not yet answered, and checks
-// the answers.
+// on machine A: sends the parcels, at most four not yet answered, and checks the answers.
 struct Sender {
   to: Word;
   total: Word;

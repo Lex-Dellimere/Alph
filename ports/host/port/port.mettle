@@ -9,6 +9,13 @@ export type Word = int64;
 export const ALPH_INDEX_BITS: Word = 24;
 // 24 bits of generation, then 15 of place
 export const ALPH_PLACE_SHIFT: Word = 48;
+// what a gate asks of its napper: sleep until a descriptor or a rouse, look as a busy node, look
+// as an idle one and say if one is ready, or end its requests as the node stops.
+export const ALPH_NAP_SLEEP: int32 = 1;
+export const ALPH_NAP_PEEK: int32 = 2;
+export const ALPH_NAP_LOOK: int32 = 3;
+export const ALPH_NAP_HALT: int32 = 4;
+
 // held by code inside one of alph's gates, a node's or a peer's in the link: what needs a gate
 // requires it, and what enters one provides it. a function's comment says which gate.
 export effect AlphGated;
@@ -97,8 +104,8 @@ export struct AlphGate {
   spins: int32;
   most: int32;
   slept: int64;
-  // a node waiting on descriptors (src/poll): nap, outside the gate, sleeps on 1, looks on 2 or 3,
-  // says if one is ready on 3 and ends its requests on 4. tell, inside it, gives what is ready.
+  // a node waiting on descriptors (src/poll): nap is called outside the gate with one of
+  // ALPH_NAP_SLEEP to ALPH_NAP_HALT, and tell inside it, to give the actors what is ready.
   nap: fn(rawptr, int32) -> bool;
   tell: fn(rawptr) -> bool requires AlphGated;
   rouse: fn(rawptr) -> void;
@@ -219,7 +226,7 @@ export fn AlphGate_pass__ptr(
 // the node's thread ends a run that a stop ended, outside the gate.
 export fn AlphGate_halt__ptr(g: AlphGate*) {
   if (g->nap != 0) {
-    g->nap(g->napper, 4);
+    g->nap(g->napper, ALPH_NAP_HALT);
   }
 }
 
@@ -267,7 +274,7 @@ export fn AlphGate_gather__ptr(g: AlphGate*) requires AlphGated {
 // descriptors here, so the system call holds up no sender.
 export fn AlphGate_peek__ptr(g: AlphGate*) {
   if (g->nap != 0) {
-    g->nap(g->napper, 2);
+    g->nap(g->napper, ALPH_NAP_PEEK);
   }
 }
 
@@ -456,7 +463,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
         return;
       }
       // a ready descriptor changes no state here: without a look it would wait out the spin
-      if (g->nap != 0 && g->nap(g->napper, 3)) {
+      if (g->nap != 0 && g->nap(g->napper, ALPH_NAP_LOOK)) {
         return;
       }
       now = alph_sys_stamp();
@@ -483,7 +490,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
   alph_gate_away(g->seat - 1);
   var began: int64 = alph_ns();
   if (g->nap != 0) {
-    g->nap(g->napper, 1);
+    g->nap(g->napper, ALPH_NAP_SLEEP);
     // a descriptor may have ended the nap, with no wake to say so.
     g->rise();
   } else {

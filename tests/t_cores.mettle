@@ -246,8 +246,7 @@ fn main() -> int32 {
   expect(g_cores.send(nowhere, NOTE, 0) == ALPH_GONE, "a core that does not exist is gone");
   expect(g_cores.send(-5, NOTE, 0) == ALPH_GONE, "a negative pid is gone");
 
-  // a core keeps its thread, so thread-bound state lasts from one run to the
-  // next.
+  // a core keeps its thread, so thread-bound state lasts from one run to the next.
   var thread: int32 = 0;
   var asked: Word = g_cores.spawn_on(2, &whose, (rawptr)&thread);
   g_cores.send(asked, GO, 0);

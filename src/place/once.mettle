@@ -124,8 +124,7 @@ export fn AlphOnce_seen__ptr(o: AlphOnce*, from: Word, ref: Word, out: Word*) ->
   return ALPH_ONCE_RUN;
 }
 
-// call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the
-// floor up.
+// call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the floor up.
 export fn AlphOnce_begin__ptr(o: AlphOnce*, from: Word, ref: Word) {
   var row: AlphOnceRow* = alph_once_row(o, from);
   if (row == 0) {

@@ -39,8 +39,7 @@ extern fn mettle_atomic_compare_exchange_i32(
   comparand: int32
 ) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
-// a lock as well as interrupts off: another hart's interrupts do not keep this
-// hart out.
+// a lock as well as interrupts off: another hart's interrupts do not keep this hart out.
 export struct AlphGate {
   lock: int32;
   asleep: int32;

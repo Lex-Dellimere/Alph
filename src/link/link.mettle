@@ -210,8 +210,7 @@ export struct AlphParked {
   m: AlphMsg;
 }
 
-// another machine: its places, its address, and how far messages to and from it
-// have got.
+// another machine: its places, its address, and how far messages to and from it have got.
 export struct AlphPeer {
   first: Word;
   count: Word;
@@ -242,8 +241,7 @@ export struct AlphPeer {
   waiting_since: Word;  // in ns
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
-  // the message last said to be missing: said once, then left to the sender's
-  // clock.
+  // the message last said to be missing: said once, then left to the sender's clock.
   missed: uint32;
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
@@ -2290,8 +2288,7 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) provides AlphGated {
     alph_link_again(l, p);
     p->waiting_since = now;
     p->owed = 0;
-    // wait twice as long next time, up to a second, so a peer that cannot take
-    // more is not flooded.
+    // wait twice as long next time, up to a second, so a peer that cannot take more is not flooded.
     p->again_ns = p->again_ns * 2;
     if (p->again_ns > AGAIN_MOST_NS) {
       p->again_ns = AGAIN_MOST_NS;
@@ -2335,8 +2332,7 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) provides AlphGated {
     l->free(g);
   }
   if (begun && p->sent - p->acked < WINDOW) {
-    // one more, after every piece it may have taken, so that it gives them up
-    // when it is back.
+    // one more, after every piece it may have taken, so that it gives them up when it is back.
     p->sent = p->sent + 1;
     var last: uint32 = p->sent % WINDOW;
     var k: AlphPacket* = &p->window[last];
@@ -3014,18 +3010,18 @@ fn alph_link_doze(l: AlphLink*) {
   }
 }
 
-// the nap of a node that runs the link (see the port's gate). how 1 sleeps on the port, every how
-// but 0 then runs a pass, and how 2, from a busy node, runs one at most each PEEK_NS.
+// the nap of a node that runs the link (see ALPH_NAP_SLEEP in the port). a sleep is on the port,
+// each call then runs a pass, and a peek, from a busy node, runs one at most each PEEK_NS.
 fn alph_link_nap(napper: rawptr, how: int32) -> bool {
   var l: AlphLink* = (AlphLink*)napper;
-  if (how == 2) {
+  if (how == ALPH_NAP_PEEK) {
     var now: Word = alph_link_ns();
     if (now - l->peeked < PEEK_NS) {
       return false;
     }
     l->peeked = now;
   }
-  if (how == 1) {
+  if (how == ALPH_NAP_SLEEP) {
     alph_link_doze(l);
     // mail the pass hands this node needs no rouse. one datagram, so its actor runs before the
     // next is read: the look before the node sleeps again takes the rest.
@@ -3033,7 +3029,7 @@ fn alph_link_nap(napper: rawptr, how: int32) -> bool {
     alph_link_round(l, 1, false);
     return false;
   }
-  alph_link_round(l, PASS_MOST, how == 3);
+  alph_link_round(l, PASS_MOST, how == ALPH_NAP_LOOK);
   return false;
 }
 
@@ -3374,8 +3370,7 @@ export fn AlphLink_send_much__ptr(
   return l->send_with(from, to, tag, ref, 0, bytes, count);
 }
 
-// as send_much, with a word the actor reads from the parcel's or the long
-// buffer's ->word.
+// as send_much, with a word the actor reads from the parcel's or the long buffer's ->word.
 export fn AlphLink_send_with__ptr(
   l: AlphLink*,
   from: Word,
@@ -3446,8 +3441,7 @@ fn alph_link_open(l: AlphLink*, port: int64) -> Word {
   for i in 0..l->count {
     alph_link_aim(l, &l->peers[i]);
   }
-  // the life is the time in milliseconds, never 0, so a later run has a later
-  // life.
+  // the life is the time in milliseconds, never 0, so a later run has a later life.
   l->born = (Word)(alph_wall_ns() / 1000000);
   if ((Word)(l->born & 4294967295) == 0) {
     l->born = l->born + 1;

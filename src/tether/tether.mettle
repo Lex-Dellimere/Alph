@@ -92,8 +92,7 @@ export struct AlphSure {
   return n;
 }
 
-// reads such a number at *at and moves *at past it, or past end when it does
-// not end in time.
+// reads such a number at *at and moves *at past it, or past end when it does not end in time.
 @noinline fn alph_tether_big(from: uint8*, at: Word*, end: Word) -> Word {
   var v: Word = 0;
   var shift: Word = 0;
@@ -110,8 +109,7 @@ export struct AlphSure {
   return 0;
 }
 
-// maps a number near 0 to a small one: twice it, with every bit of that flipped when it is below
-// 0.
+// maps a number near 0 to a small one: twice it, with every bit of that flipped when it is below 0.
 @noinline fn alph_tether_fold(value: Word) -> Word {
   var z: Word = (Word)(value << 1);
   if ((Word)((value >> 31) & 1) != 0) {
@@ -254,8 +252,7 @@ fn alph_tether_take(ctx: rawptr, byte: int32) {
     m.from = from;
     whole = at == end;
   }
-  // for this node, or, on a machine that passes mail on, for anywhere but back
-  // down the line.
+  // for this node, or, on a machine that passes mail on, for anywhere but back down the line.
   var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
   var mine: bool = place == t->node->place;
   if (t->relay != 0 && to >= 0) {

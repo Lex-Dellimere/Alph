@@ -24,8 +24,7 @@ export struct AlphMachine {
   door: AlphDoor;
   time: AlphTime;
   places: AlphPlaces;
-  // the place that sends work to the first other machine, and to each in the
-  // order they were added.
+  // the place that sends work to the first other machine, and to each in the order they were added.
   far_place: Word;
   far_places: Word[32];
   peer_count: Word;
@@ -45,8 +44,7 @@ export struct AlphMachine {
   taken: AlphTaken[32];
   done: AlphOnce[8];
   done_rows: AlphOnceRow[320];  // 40 askers a kind: the other machines and their boards
-  // the line to the first board on this machine's own lines, and to the second,
-  // third and fourth.
+  // the line to the first board on this machine's own lines, and to the second, third and fourth.
   tether: AlphTether;
   more: AlphTether[3];
   lines: Word;
@@ -91,8 +89,7 @@ export struct AlphMachine {
   run_took: fn(Word, Word, rawptr) -> void;  // the program's function for each answer
   run_ctx: rawptr;
   run_outs: Word*;      // pieces_into's answers by piece, 0 with run_took
-  // pieces with bytes: every piece's bytes one after another, 0 for none, and
-  // how many a piece has.
+  // pieces with bytes: every piece's bytes one after another, 0 for none, and how many a piece has.
   run_bytes: uint8*;
   run_each: Word;
   rows_actor: Word;
@@ -118,8 +115,7 @@ export struct AlphMachine {
   rows_again_from: Word[130];
   rows_again_len: Word[130];
   rows_by: Word[3];       // pieces done by ALPH_CPU, ALPH_GPU, ALPH_FAR
-  // by kind: the program's memory for the gpu's answers (piece_gpu), and how
-  // many fit there.
+  // by kind: the program's memory for the gpu's answers (piece_gpu), and how many fit there.
   gpu_outs: Word*[8];
   gpu_room: Word[8];
   gpu_used: Word[2];
@@ -135,8 +131,7 @@ export struct AlphMachine {
   time_seq: int32;
   // the way there and back of the asking it came from, in ns: -1 before any.
   time_trip: Word;
-  // the ref of the asking that is out, 0 for none, and when it went, by this
-  // machine's own clock.
+  // the ref of the asking that is out, 0 for none, and when it went, by this machine's own clock.
   time_asked: Word;
   time_sent: Word;
   time_rounds: Word;
@@ -198,8 +193,7 @@ export fn AlphMachine_line__ptr(m: AlphMachine*, n: Word) -> AlphTether*
 
 Call it as `m->line(n)`, or `m.line(n)` on a value.
 
-the line to the n-th board added with board, counted from 0. 0 when n is not
-0 to 3.
+the line to the n-th board added with board, counted from 0. 0 when n is not 0 to 3.
 
 ### `AlphMachine_beyond__ptr`
 
@@ -225,8 +219,7 @@ export fn AlphMachine_kind__ptr(
 
 Call it as `m->kind(kind, cpu, gpu)`, or `m.kind(kind, cpu, gpu)` on a value.
 
-says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way
-it does not have.
+says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way it does not have.
 
 ### `AlphMachine_share__ptr`
 
@@ -291,8 +284,7 @@ export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: Word)
 
 Call it as `m->tell(pid)`, or `m.tell(pid)` on a value.
 
-the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come
-and go.
+the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come and go.
 
 ### `AlphMachine_find__ptr`
 
@@ -560,8 +552,7 @@ export fn AlphMachine_shut__ptr(m: AlphMachine*)
 
 Call it as `m->shut()`, or `m.shut()` on a value.
 
-ends the timers and leaves the other machines. call it after run has
-returned.
+ends the timers and leaves the other machines. call it after run has returned.
 
 ## alph/batch/batch
 
@@ -670,8 +661,7 @@ export fn AlphBatch_over__ptr(b: AlphBatch*) -> bool
 
 Call it as `b->over()`, or `b.over()` on a value.
 
-whether every piece of a begun batch has been answered. a batch of no pieces
-is over at once.
+whether every piece of a begun batch has been answered. a batch of no pieces is over at once.
 
 ## alph/gpu/gpu
 
@@ -1522,8 +1512,7 @@ export fn AlphActor_ask__ptr(
 
 Call it as `a->ask(to, tag, arg)`, or `a.ask(to, tag, arg)` on a value.
 
-sends a request. returns its ref (above 0), which the reply carries, or
-ALPH_FULL or ALPH_GONE.
+sends a request. returns its ref (above 0), which the reply carries, or ALPH_FULL or ALPH_GONE.
 
 ### `AlphActor_reply__ptr`
 
@@ -1565,8 +1554,7 @@ export fn AlphNode_stop__ptr(n: AlphNode*) provides AlphGated
 
 Call it as `n->stop()`, or `n.stop()` on a value.
 
-makes run return once the handler in progress is done. before run, the next
-run returns at once.
+makes run return once the handler in progress is done. before run, the next run returns at once.
 
 ### `AlphNode_lendable__ptr`
 
@@ -1733,8 +1721,7 @@ export fn AlphCores_spawn_on__ptr(
 
 Call it as `c->spawn_on(core, handle, state)`, or `c.spawn_on(core, handle, state)` on a value.
 
-spawns on a chosen core, counted from 0. returns the pid, or 0 when that core
-is full.
+spawns on a chosen core, counted from 0. returns the pid, or 0 when that core is full.
 
 ### `AlphCores_spawn__ptr`
 
@@ -1748,8 +1735,7 @@ export fn AlphCores_spawn__ptr(
 
 Call it as `c->spawn(handle, state)`, or `c.spawn(handle, state)` on a value.
 
-spawns on the core with the fewest actors. returns the pid, or 0 when every
-core is full.
+spawns on the core with the fewest actors. returns the pid, or 0 when every core is full.
 
 ### `AlphCores_spawn_free__ptr`
 
@@ -2148,8 +2134,7 @@ export struct AlphWheelTimer {
 }
 ```
 
-one timer on the wheel: the message it will send, when, and its neighbours in
-its spoke.
+one timer on the wheel: the message it will send, when, and its neighbours in its spoke.
 
 ### `AlphWheel`
 
@@ -2311,8 +2296,7 @@ export struct AlphKind {
   off: Word[3];
   warm: Word[3];   // its first run is over: that one pays for starting up
   gpu_from: Word;  // with a rule: the least size that goes to the gpu, 0 for none
-  // times are kept by way, by whether the data was at home or had to cross, and
-  // by size.
+  // times are kept by way, by whether the data was at home or had to cross, and by size.
   est: Word[192];   // ns a job takes on average, 0 when not known
   low: Word[192];   // ns it takes when nothing gets in its way
   last: Word[192];  // the time before, 0 when there was none
@@ -2361,26 +2345,22 @@ export struct AlphPlace {
   wide: Word;         // 0 when not known
   answers: Word;
   answered: Word;
-  // the last jobs given up on: ref, when, and kind times 192 plus the index of
-  // the kind's time.
+  // the last jobs given up on: ref, when, and kind times 192 plus the index of the kind's time.
   gave_ref: Word[4];
   gave_began: Word[4];
   gave_at: Word[4];
   gave_next: Word;
-  // by kind, for jobs done at most once: 0 say hello first, 1 hello sent, 2
-  // answered.
+  // by kind, for jobs done at most once: 0 say hello first, 1 hello sent, 2 answered.
   once_known: Word[16];
   once_ref: Word[16];
   once_hello: Word[16];
   once_at: Word[16];
   once_run: Word[16];
-  // a far place, by kind: ns from one answer to the next while it has work, 0
-  // when not known.
+  // a far place, by kind: ns from one answer to the next while it has work, 0 when not known.
   pace: Word[16];
   busy: Word;         // it still had work when its last answer came
   paced: Word;
-  // a far place's own times, one for each of its first own_kinds kinds, 0 for
-  // none.
+  // a far place's own times, one for each of its first own_kinds kinds, 0 for none.
   own: AlphTimes*;
   own_kinds: Word;
   // a far place: a job with this many bytes or more does not fit its machine,
@@ -2592,8 +2572,7 @@ export fn AlphPlaces_look__ptr(p: AlphPlaces*, a: AlphActor*, place: Word) -> Wo
 
 Call it as `p->look(a, place)`, or `p.look(a, place)` on a value.
 
-has a far place look for jobs out too long. use it when timers may have run
-out.
+has a far place look for jobs out too long. use it when timers may have run out.
 
 ### `AlphPlaces_far__ptr`
 
@@ -2706,8 +2685,7 @@ as ALPH_WORK for a job with bytes: arg is a parcel.
 export const ALPH_WORK_BYTES: Word = -17;
 ```
 
-as ALPH_WORKED for bytes given back: arg is a parcel, its first 8 bytes the
-out.
+as ALPH_WORKED for bytes given back: arg is a parcel, its first 8 bytes the out.
 
 ```mettle
 export const ALPH_WORKED_BYTES: Word = -20;
@@ -2732,8 +2710,7 @@ sent before the first ALPH_WORK_ONCE: a run of refs starts at ref.
 export const ALPH_HELLO: Word = -22;
 ```
 
-as ALPH_WORK_BYTES, for bytes beyond a parcel: arg is a long buffer, 0 if
-they did not fit.
+as ALPH_WORK_BYTES, for bytes beyond a parcel: arg is a long buffer, 0 if they did not fit.
 
 ```mettle
 export const ALPH_WORK_LONG: Word = -23;
@@ -2876,8 +2853,7 @@ export fn AlphOnce_begin__ptr(o: AlphOnce*, from: Word, ref: Word)
 
 Call it as `o->begin(from, ref)`, or `o.begin(from, ref)` on a value.
 
-call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the
-floor up.
+call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the floor up.
 
 ### `AlphOnce_done__ptr`
 
@@ -3480,8 +3456,7 @@ export fn AlphRecord_timed__ptr(r: AlphRecord*, clock: fn() -> Word, per_ms: Wor
 
 Call it as `r->timed(clock, per_ms)`, or `r.timed(clock, per_ms)` on a value.
 
-stamps every entry with clock(), called once a message. per_ms is its steps in
-a millisecond.
+stamps every entry with clock(), called once a message. per_ms is its steps in a millisecond.
 
 ### `AlphRecord_at__ptr`
 
@@ -3522,8 +3497,7 @@ export fn AlphRecord_on__ptr(r: AlphRecord*, n: AlphNode*)
 
 Call it as `r->on(n)`, or `r.on(n)` on a value.
 
-starts recording what a node runs. call it before the node runs. a node has one
-record.
+starts recording what a node runs. call it before the node runs. a node has one record.
 
 ### `AlphRecord_held__ptr`
 
@@ -3553,8 +3527,7 @@ export fn AlphRecord_back__ptr(r: AlphRecord*, back: Word) -> AlphSeen*
 
 Call it as `r->back(back)`, or `r.back(back)` on a value.
 
-the message run back messages before the last (0 is the last). back must be
-below held.
+the message run back messages before the last (0 is the last). back must be below held.
 
 ### `alph_records_init`
 
@@ -4103,8 +4076,7 @@ export struct AlphPeer {
   waiting_since: Word;  // in ns
   // the last message put on the wire: later ones are held back for a moment.
   wired: uint32;
-  // the message last said to be missing: said once, then left to the sender's
-  // clock.
+  // the message last said to be missing: said once, then left to the sender's clock.
   missed: uint32;
   // when, in ns, to send again what found a mailbox full, 0 for not waiting.
   hurry: Word;
@@ -4164,8 +4136,7 @@ export struct AlphPeer {
 }
 ```
 
-another machine: its places, its address, and how far messages to and from it
-have got.
+another machine: its places, its address, and how far messages to and from it have got.
 
 ### `AlphStage`
 
@@ -4501,8 +4472,7 @@ export fn AlphLink_send_with__ptr(
 
 Call it as `l->send_with(from, to, tag, ref, word, bytes, count)`, or `l.send_with(from, to, tag, ref, word, bytes, count)` on a value.
 
-as send_much, with a word the actor reads from the parcel's or the long
-buffer's ->word.
+as send_much, with a word the actor reads from the parcel's or the long buffer's ->word.
 
 ### `AlphLink_through__ptr`
 
@@ -4680,8 +4650,7 @@ export struct AlphPair {
   ready: Word;
   send: CrKey32;
   recv: CrKey32;
-  // a responder's keys, used once a datagram under them shows the initiator
-  // holds them too.
+  // a responder's keys, used once a datagram under them shows the initiator holds them too.
   next: Word;
   next_send: CrKey32;
   next_recv: CrKey32;
@@ -4802,8 +4771,7 @@ export struct AlphEar {
   owed: Word;  // what was ready when its actor had no room for the word
   // goes up each time the slot is given to a descriptor or taken back
   turn: uint32;
-  // the next ear with word owed, -1 for the last, -2 when this one is not among
-  // them
+  // the next ear with word owed, -1 for the last, -2 when this one is not among them
   after: int32;
 }
 ```
@@ -5673,8 +5641,7 @@ export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool
 
 Call it as `w->open(port, wait_ms)`, or `w.open(port, wait_ms)` on a value.
 
-listens on a port. recv gives up after wait_ms with nothing. false when
-the port cannot be had.
+listens on a port. recv gives up after wait_ms with nothing. false when the port cannot be had.
 
 ### `AlphWire_open_to__ptr`
 
@@ -5757,8 +5724,7 @@ export fn AlphWire_recv__ptr(
 
 Call it as `w->recv(bytes, room, ip, port)`, or `w.recv(bytes, room, ip, port)` on a value.
 
-the next datagram and who sent it. returns its length, or 0 when none came in
-time.
+the next datagram and who sent it. returns its length, or 0 when none came in time.
 
 ### `AlphWire_recv_now__ptr`
 
@@ -5864,8 +5830,7 @@ buffers a byte: it goes out at the next flush, or when 128 are waiting.
 export fn alph_line_flush()
 ```
 
-sends what was put without waiting: a line whose other end is gone or full
-drops the rest.
+sends what was put without waiting: a line whose other end is gone or full drops the rest.
 
 ## port/serial (host port)
 

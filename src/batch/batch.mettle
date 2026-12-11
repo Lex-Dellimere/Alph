@@ -211,8 +211,7 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
   return true;
 }
 
-// whether every piece of a begun batch has been answered. a batch of no pieces
-// is over at once.
+// whether every piece of a begun batch has been answered. a batch of no pieces is over at once.
 export fn AlphBatch_over__ptr(b: AlphBatch*) -> bool {
   return b->begun != 0 && b->back == b->total;
 }

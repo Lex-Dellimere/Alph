@@ -39,8 +39,7 @@ export struct AlphEar {
   owed: Word;  // what was ready when its actor had no room for the word
   // goes up each time the slot is given to a descriptor or taken back
   turn: uint32;
-  // the next ear with word owed, -1 for the last, -2 when this one is not among
-  // them
+  // the next ear with word owed, -1 for the last, -2 when this one is not among them
   after: int32;
 }
 
@@ -137,8 +136,7 @@ fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   p->owing_last = slot;
 }
 
-// tries the ears with word owed, oldest first, until one still has no room.
-// called inside the gate.
+// tries the ears with word owed, oldest first, until one still has no room. called inside the gate.
 fn alph_poll_settle(p: AlphPoll*) requires AlphGated {
   while (p->owing >= 0) {
     var e: AlphEar* = &p->ears[p->owing];
@@ -226,19 +224,18 @@ fn alph_poll_main(arg: cstring) -> uint32 provides AlphGated {
   return 0;
 }
 
-// the node's nap (see the port's gate): 1 waits for a descriptor or a rouse, 2 looks when a busy
-// node asked, 3 looks for an idle one. true when something is ready.
+// the node's nap (see ALPH_NAP_SLEEP in the port). true when something is ready.
 fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
   var p: AlphPoll* = (AlphPoll*)napper;
-  if (p->epoll < 0 || how == 4) {
+  if (p->epoll < 0 || how == ALPH_NAP_HALT) {
     return false;
   }
-  if (how == 1) {
+  if (how == ALPH_NAP_SLEEP) {
     p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, -1);
     return p->got > 0;
   }
-  if (how == 2 || how == 3) {
-    if ((how == 3 || p->look != 0) && p->got <= 0) {
+  if (how == ALPH_NAP_PEEK || how == ALPH_NAP_LOOK) {
+    if ((how == ALPH_NAP_LOOK || p->look != 0) && p->got <= 0) {
       p->look = 0;
       p->got = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 0);
     }

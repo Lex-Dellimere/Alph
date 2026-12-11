@@ -165,8 +165,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   alph_line_open(line);
 
-  // this machine is place 0. the board is place 1, and its actor is the
-  // first it spawned.
+  // this machine is place 0. the board is place 1, and its actor is the first it spawned.
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, &g_timers[0], 4);

@@ -92,8 +92,7 @@ fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-// a client: sends its number and the round, 16 bytes, and checks they come
-// back, ROUNDS times.
+// a client: sends its number and the round, 16 bytes, and checks they come back, ROUNDS times.
 struct Client {
   id: int64;
   fd: int64;

@@ -99,8 +99,7 @@ export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> W
   return r->held();
 }
 
-// stamps every entry with clock(), called once a message. per_ms is its steps in
-// a millisecond.
+// stamps every entry with clock(), called once a message. per_ms is its steps in a millisecond.
 export fn AlphRecord_timed__ptr(r: AlphRecord*, clock: fn() -> Word, per_ms: Word) {
   r->clock = clock;
   r->head->per_ms = per_ms;
@@ -126,8 +125,7 @@ export fn AlphRecord_bytes__ptr(r: AlphRecord*) -> Word {
   return (Word)sizeof(AlphRecordHead) + (r->mask + 1) * (Word)sizeof(AlphSeen);
 }
 
-// starts recording what a node runs. call it before the node runs. a node has one
-// record.
+// starts recording what a node runs. call it before the node runs. a node has one record.
 export fn AlphRecord_on__ptr(r: AlphRecord*, n: AlphNode*) {
   if (r->mask < 0) {
     return;
@@ -149,8 +147,7 @@ export fn AlphRecord_count__ptr(r: AlphRecord*) -> Word {
   return r->head->count;
 }
 
-// the message run back messages before the last (0 is the last). back must be
-// below held.
+// the message run back messages before the last (0 is the last). back must be below held.
 export fn AlphRecord_back__ptr(r: AlphRecord*, back: Word) -> AlphSeen* {
   var i: Word = (Word)((r->head->count - 1 - back) & r->mask);
   return &r->seen[i];

@@ -274,8 +274,7 @@ fn main() -> int32 {
   );
   g_places.rule(TRADE, 0);
 
-  // a way that cannot run: tried once, then the cpu does all of it, on both
-  // of its places.
+  // a way that cannot run: tried once, then the cpu does all of it, on both of its places.
   var ran1: Word = g_seats[0].ran;
   var ran2: Word = g_seats[1].ran;
   run(NO_GPU, SMALL, 40, 2, 0);

@@ -415,8 +415,7 @@ fn main() -> int32 {
   expect(g_m[0].run == 1, "one to a job ({g_m[0].run})");
   expect(far_slow > 50, "and the other machine does a good part of them ({far_slow})");
 
-// several pieces to a job cross to the other machine, and their answers come
-// back as bytes.
+// several pieces to a job cross to the other machine, and their answers come back as bytes.
   clear();
   g_m[0].link.lose = 11;
   g_m[1].link.lose = 13;
@@ -427,8 +426,7 @@ fn main() -> int32 {
          "with a helper, and messages lost on the way, every piece is answered " +
          "once and rightly ({seen()} of {MANY}, {g_twice} twice, {g_wrong} wrong)");
 
-// a kind only the other machine does: jobs cross there and back, with messages
-// lost.
+// a kind only the other machine does: jobs cross there and back, with messages lost.
   clear();
   g_m[0].link.lose = 11;
   g_m[1].link.lose = 13;

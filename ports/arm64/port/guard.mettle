@@ -75,8 +75,7 @@ var g_guard_told: int32 = 0;
   }
 }
 
-// the runtime calls these on a crash. this one runs inside a signal handler, so
-// it only reads.
+// the runtime calls these on a crash. this one runs inside a signal handler, so it only reads.
 fn alph_guard_point(stack: int64) -> int64 {
   for i in 0..GUARDS {
     var g: AlphGuard* = (AlphGuard*)g_guards[i];

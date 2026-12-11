@@ -36,8 +36,7 @@ export fn alph_line_which() -> Word {
 export fn alph_line_use(line: Word) {
 }
 
-// called in the interrupt for an external interrupt that is not the console's:
-// see alph/board/irq.
+// called in the interrupt for an external interrupt that is not the console's: see alph/board/irq.
 export fn alph_board_others(call: fn(int32) -> void) {
   g_other = call;
 }

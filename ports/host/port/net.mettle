@@ -164,8 +164,7 @@ export fn alph_read(fd: int64, bytes: uint8*, room: int64) -> int64 {
 // writes as much as fits. returns how many bytes were taken, which may be
 // fewer than count, ALPH_LATER when none can be taken yet, or ALPH_BROKEN.
 export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64 {
-  // MSG_NOSIGNAL: a plain write to a closed socket would end the process with
-  // sigpipe.
+  // MSG_NOSIGNAL: a plain write to a closed socket would end the process with sigpipe.
   var put: int64 = syscall(ALPH_NR_SENDTO, fd, (int64)bytes, count, MSG_NOSIGNAL, 0, 0);
   while (put == EINTR) {
     put = syscall(ALPH_NR_SENDTO, fd, (int64)bytes, count, MSG_NOSIGNAL, 0, 0);

@@ -45,8 +45,7 @@ export struct AlphPair {
   ready: Word;
   send: CrKey32;
   recv: CrKey32;
-  // a responder's keys, used once a datagram under them shows the initiator
-  // holds them too.
+  // a responder's keys, used once a datagram under them shows the initiator holds them too.
   next: Word;
   next_send: CrKey32;
   next_recv: CrKey32;
@@ -240,8 +239,7 @@ fn alph_kk_decrypt(s: AlphKK*, out: uint8*, sealed: uint8*, len: int64) -> bool 
   return alph_kk_mix_hash(s, sealed, len);
 }
 
-// the state both sides start from: the name, then the initiator's static key
-// and the responder's.
+// the state both sides start from: the name, then the initiator's static key and the responder's.
 fn alph_kk_start(s: AlphKK*, initiator: CrX25519Public*, responder: CrX25519Public*) -> bool {
   for i in 0..32 {
     s->h[i] = (uint8)NAME.chars[i];

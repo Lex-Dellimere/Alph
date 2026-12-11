@@ -85,8 +85,7 @@ fn alph_wire_address(out: uint8*, ip: uint32, port: int64) {
   out[7] = (uint8)(ip & 255);
 }
 
-// listens on a port. recv gives up after wait_ms with nothing. false when
-// the port cannot be had.
+// listens on a port. recv gives up after wait_ms with nothing. false when the port cannot be had.
 export fn AlphWire_open__ptr(w: AlphWire*, port: int64, wait_ms: int64) -> bool {
   var address: uint8[16];
   var wait: int64[2];
@@ -223,8 +222,7 @@ export fn AlphWire_send_parts__ptr(
   return sent == count;
 }
 
-// the next datagram and who sent it. returns its length, or 0 when none came in
-// time.
+// the next datagram and who sent it. returns its length, or 0 when none came in time.
 export fn AlphWire_recv__ptr(
   w: AlphWire*,
   bytes: uint8*,

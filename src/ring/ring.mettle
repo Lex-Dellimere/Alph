@@ -516,16 +516,16 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   return any;
 }
 
-// the node's nap (see the port's gate): 1 waits for a completion or a rouse, 0 tells the actors,
-// 2 looks when a busy node asked, 3 for an idle one, 4 cancels all. true when something came.
+// the node's nap (see ALPH_NAP_SLEEP in the port): it waits for a completion or a rouse, looks,
+// or on ALPH_NAP_HALT cancels all. true when something came.
 fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
   var r: AlphRing* = (AlphRing*)napper;
-  if (how == 4) {
+  if (how == ALPH_NAP_HALT) {
     alph_ring_cancel_all(r);
     return false;
   }
   var head: uint32 = (uint32)*r->cq_head;
-  if (how == 1) {
+  if (how == ALPH_NAP_SLEEP) {
     if ((uint32)alph_sys_seen(r->cq_tail) == head && r->held_count == 0 && r->dropped < 0) {
       alph_ring_enter(r, 1);
     } else if (r->queued != (uint32)alph_sys_seen(r->sq_head)) {
@@ -533,7 +533,7 @@ fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
     }
     return true;
   }
-  if (how == 2 || how == 3) {
+  if (how == ALPH_NAP_PEEK || how == ALPH_NAP_LOOK) {
     var sq_head: uint32 = (uint32)alph_sys_seen(r->sq_head);
     if (r->queued != sq_head || r->armed > 0) {
       alph_ring_enter(r, 0);

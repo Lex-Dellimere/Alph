@@ -15,8 +15,7 @@ export struct AlphAlarm {
   return (Word)(mettle_board_time_us() >> 10);
 }
 
-// milliseconds as ticks: ms less 3/128 of it, which is 1000/1024 to 4 parts in
-// 100,000.
+// milliseconds as ticks: ms less 3/128 of it, which is 1000/1024 to 4 parts in 100,000.
 export fn alph_ms(ms: Word) -> Word {
   return ms - (Word)((ms >> 7) * 3) - (Word)(((ms & 127) * 3) >> 7);
 }

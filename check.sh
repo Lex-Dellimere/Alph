@@ -1083,7 +1083,8 @@ step_message() {
 # programs that must not build, each with the text its error holds on its first line.
 step_refused() {
   local name count
-  count=$(find tests/refused -name '*.mettle' | wc -l)
+  # the programs alone: one may bring a port part or a layer in a folder beside it
+  count=$(find tests/refused -maxdepth 1 -name '*.mettle' | wc -l)
   if built refused; then
     echo "ok    refused [$count programs stop the build, each with the error it names]"
     return

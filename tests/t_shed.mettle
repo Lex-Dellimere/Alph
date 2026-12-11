@@ -1,0 +1,185 @@
+// a link that drops the mail of an actor that does not read keeps dropping it once its park has
+// room again: mail parked for a second actor leaves, and the first actor's is still not parked.
+
+import "std/io";
+import "std/thread";
+import "alph/actor/actor";
+import "alph/cores/cores";
+import "port/wire";
+import "alph/link/link";
+import "port/sys";
+
+const GO: Word = 1;
+const NOTE: Word = 2;
+const ROOM: Word = 8;
+// notes for the second actor: its mailbox takes ROOM of them and the link parks the rest
+const SECOND: Word = 20;
+// notes a turn of the sender tries
+const BURST: Word = 200;
+// notes for the first actor once the park has room again
+const LATE: Word = 30;
+
+// machine a is place 0, machine b is places 2 and 3. each link has a thread of its own.
+var g_a: AlphCores;
+var g_a_core: AlphCore[1];
+var g_a_actors: AlphActor[2];
+var g_a_mail: AlphMsg[16];
+var g_a_link: AlphLink;
+var g_a_peers: AlphPeer[1];
+
+var g_b: AlphCores;
+var g_b_core: AlphCore[2];
+var g_b_actors: AlphActor[4];
+var g_b_mail: AlphMsg[32];
+var g_b_link: AlphLink;
+var g_b_peers: AlphPeer[1];
+
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+// on machine b: while stuck is set it stays in its handler, so its mailbox fills.
+struct Held {
+  stuck: volatile int32;
+  inside: volatile int32;
+  got: volatile Word;
+}
+
+var g_held: Held[2];
+
+fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
+  var h: Held* = (Held*)a->state;
+  while (h->stuck != 0) {
+    h->inside = 1;
+    thread_sleep_ms(1);
+  }
+  h->got = h->got + 1;
+  return 0;
+}
+
+// on machine a: sends up to left notes to its target in one turn, then stops the cores.
+struct Burst {
+  to: Word;
+  left: Word;
+  sent: Word;
+}
+
+var g_burst: Burst;
+var g_burst_pid: Word = 0;
+
+fn burst(a: AlphActor*, m: AlphMsg*) -> Word {
+  var b: Burst* = (Burst*)a->state;
+  while (b->left > 0 && a->send(b->to, NOTE, b->sent) == ALPH_OK) {
+    b->left = b->left - 1;
+    b->sent = b->sent + 1;
+  }
+  a->cores()->stop();
+  return 0;
+}
+
+// how many of count notes for to the sender got out in one turn.
+fn send(to: Word, count: Word) -> Word {
+  g_burst.to = to;
+  g_burst.left = count;
+  g_burst.sent = 0;
+  g_a.send(g_burst_pid, GO, 0);
+  g_a.run();
+  return g_burst.sent;
+}
+
+fn b_main(arg: cstring) -> uint32 {
+  g_b.run();
+  return 0;
+}
+
+// waits up to ms for *word to pass above.
+fn until_above(word: volatile Word*, above: Word, ms: Word) -> bool {
+  var waited: Word = 0;
+  while (*word <= above && waited < ms) {
+    thread_sleep_ms(1);
+    waited = waited + 1;
+  }
+  return *word > above;
+}
+
+fn main() -> int32 {
+  var port_a: int64 = 30000 + (syscall(ALPH_NR_GETPID) % 1500) * 2;
+  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  g_a.init(&g_a_core[0], 1, &g_a_actors[0], 2, &g_a_mail[0], ROOM);
+  g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
+  g_a_link.peer(2, 2, here, port_a + 1);
+  g_burst_pid = g_a.spawn_on(0, &burst, (rawptr)&g_burst);
+  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], ROOM);
+  g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
+  g_b_link.peer(0, 1, here, port_a);
+  var first: Word = g_b.spawn_on(0, &holder, (rawptr)&g_held[0]);
+  var second: Word = g_b.spawn_on(1, &holder, (rawptr)&g_held[1]);
+  expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK,
+         "both machines listen");
+  var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);
+  var waited: Word = 0;
+  while (!g_a_link.reaches(2) && waited < 3000) {
+    thread_sleep_ms(1);
+    waited = waited + 1;
+  }
+  expect(g_a_link.reaches(2), "A hears B");
+
+  // both actors stop reading. the second gets SECOND notes: one in its handler, ROOM in its
+  // mailbox, the rest parked at B's link
+  g_held[0].stuck = 1;
+  g_held[1].stuck = 1;
+  expect(send(second, SECOND) == SECOND, "the notes for the second actor go out");
+  var parked: volatile Word* = (volatile Word*)&g_b_link.parked_count;
+  expect(until_above(parked, 0, 2000), "some of them wait at B's link ({g_b_link.parked_count})");
+
+  // notes for the first actor until B's park is full and one is refused, then dropped
+  var full: Word = g_b_link.full;
+  var tries: Word = 0;
+  while (g_b_link.full == full && tries < 2000) {
+    send(first, BURST);
+    thread_sleep_ms(1);
+    tries = tries + 1;
+  }
+  expect(g_b_link.full > full, "B's park fills with the first actor's mail");
+  var shed: volatile Word* = (volatile Word*)&g_b_link.shed;
+  expect(until_above(shed, 0, 3000),
+         "and after half a second B drops what that actor will not take");
+  var at_full: Word = g_b_link.parked_count;
+
+  // the second actor reads: its parked notes leave, so the park has room again
+  g_held[1].stuck = 0;
+  var got: volatile Word* = &g_held[1].got;
+  expect(until_above(got, SECOND - 1, 3000), "the second actor reads its {SECOND} notes ({*got})");
+  thread_sleep_ms(50);
+  var with_room: Word = g_b_link.parked_count;
+  expect(with_room < at_full, "which leaves room in B's park ({with_room} of {at_full})");
+
+  // more for the first actor, still not reading: dropped, though the park could take them
+  var dropped: Word = g_b_link.shed;
+  send(first, LATE);
+  expect(until_above(shed, dropped + LATE - 1, 3000),
+         "mail for the actor that does not read is still dropped ({g_b_link.shed - dropped})");
+  expect(g_b_link.parked_count <= with_room,
+         "and none of it is parked in the room that came free ({g_b_link.parked_count} " +
+         "parked, {with_room} before)");
+
+  g_held[0].stuck = 0;
+  g_a_link.stop();
+  g_b_link.stop();
+  g_b.stop();
+  thread_join_infinite(b_thread);
+  thread_close(b_thread);
+  g_a_link.close();
+  g_b_link.close();
+  if (g_failures != 0) {
+    return 1;
+  }
+  println("shed ok: {g_b_link.shed} notes dropped for an actor that did not read, " +
+          "{with_room} of {at_full} left parked once the other actor read");
+  return 0;
+}

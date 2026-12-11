@@ -60,8 +60,7 @@ const NR_EPOLL_PWAIT: int64 = 22;
 const AT_FDCWD: int64 = -100;
 const SIGCHLD: int64 = 17;
 
-// the kernel's epoll record, 16 bytes here: the 8 bytes it hands back start at
-// byte 8.
+// the kernel's epoll record, 16 bytes here: the 8 bytes it hands back start at byte 8.
 export struct AlphEpollEvent {
   events: uint32;
   pad: uint32;

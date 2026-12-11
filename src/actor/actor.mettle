@@ -961,8 +961,7 @@ export fn AlphActor_send_last__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word
   return n->put_words(to, tag, a->pid, arg, 0);
 }
 
-// sends a request. returns its ref (above 0), which the reply carries, or
-// ALPH_FULL or ALPH_GONE.
+// sends a request. returns its ref (above 0), which the reply carries, or ALPH_FULL or ALPH_GONE.
 export fn AlphActor_ask__ptr(
   a: AlphActor*,
   to: Word,
@@ -1036,8 +1035,7 @@ export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word provides
   return out;
 }
 
-// makes run return once the handler in progress is done. before run, the next
-// run returns at once.
+// makes run return once the handler in progress is done. before run, the next run returns at once.
 export fn AlphNode_stop__ptr(n: AlphNode*) provides AlphGated {
   var was: int32 = n->gate.enter();
   n->stopped = 1;

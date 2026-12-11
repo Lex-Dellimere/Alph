@@ -6,8 +6,7 @@ import "alph/actor/actor";
 
 const NONE: Word = -1;
 
-// one timer on the wheel: the message it will send, when, and its neighbours in
-// its spoke.
+// one timer on the wheel: the message it will send, when, and its neighbours in its spoke.
 export struct AlphWheelTimer {
   at: Word;  // in the port's ticks
   to: Word;

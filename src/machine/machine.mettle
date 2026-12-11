@@ -106,8 +106,7 @@ export struct AlphMachine {
   door: AlphDoor;
   time: AlphTime;
   places: AlphPlaces;
-  // the place that sends work to the first other machine, and to each in the
-  // order they were added.
+  // the place that sends work to the first other machine, and to each in the order they were added.
   far_place: Word;
   far_places: Word[32];
   peer_count: Word;
@@ -127,8 +126,7 @@ export struct AlphMachine {
   taken: AlphTaken[32];
   done: AlphOnce[8];
   done_rows: AlphOnceRow[320];  // 40 askers a kind: the other machines and their boards
-  // the line to the first board on this machine's own lines, and to the second,
-  // third and fourth.
+  // the line to the first board on this machine's own lines, and to the second, third and fourth.
   tether: AlphTether;
   more: AlphTether[3];
   lines: Word;
@@ -173,8 +171,7 @@ export struct AlphMachine {
   run_took: fn(Word, Word, rawptr) -> void;  // the program's function for each answer
   run_ctx: rawptr;
   run_outs: Word*;      // pieces_into's answers by piece, 0 with run_took
-  // pieces with bytes: every piece's bytes one after another, 0 for none, and
-  // how many a piece has.
+  // pieces with bytes: every piece's bytes one after another, 0 for none, and how many a piece has.
   run_bytes: uint8*;
   run_each: Word;
   rows_actor: Word;
@@ -200,8 +197,7 @@ export struct AlphMachine {
   rows_again_from: Word[130];
   rows_again_len: Word[130];
   rows_by: Word[3];       // pieces done by ALPH_CPU, ALPH_GPU, ALPH_FAR
-  // by kind: the program's memory for the gpu's answers (piece_gpu), and how
-  // many fit there.
+  // by kind: the program's memory for the gpu's answers (piece_gpu), and how many fit there.
   gpu_outs: Word*[8];
   gpu_room: Word[8];
   gpu_used: Word[2];
@@ -217,8 +213,7 @@ export struct AlphMachine {
   time_seq: int32;
   // the way there and back of the asking it came from, in ns: -1 before any.
   time_trip: Word;
-  // the ref of the asking that is out, 0 for none, and when it went, by this
-  // machine's own clock.
+  // the ref of the asking that is out, 0 for none, and when it went, by this machine's own clock.
   time_asked: Word;
   time_sent: Word;
   time_rounds: Word;
@@ -280,8 +275,7 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
       }
     }
   }
-  // jobs out to the board are looked at here too, in case the places had no
-  // timer free.
+  // jobs out to the board are looked at here too, in case the places had no timer free.
   m->places.look(a, b->place);
 }
 
@@ -497,8 +491,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     var t: AlphTaken* = (AlphTaken*)msg->arg;
     var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: t->job.out, ref: t->ref };
     var sent: Word = ALPH_OK;
-    // noted once: this message comes round again when the answer could not be
-    // sent.
+    // noted once: this message comes round again when the answer could not be sent.
     var spoilt: bool = t->job.status == ALPH_CRASHED || t->job.status == ALPH_LOST;
     if (t->once == 1 && t->job.status == ALPH_OK) {
       m->done[s->kind].done(t->from, t->ref, t->job.out);
@@ -931,8 +924,7 @@ export fn AlphMachine_board__ptr(m: AlphMachine*, first: Word, count: Word) -> W
   return out;
 }
 
-// the line to the n-th board added with board, counted from 0. 0 when n is not
-// 0 to 3.
+// the line to the n-th board added with board, counted from 0. 0 when n is not 0 to 3.
 export fn AlphMachine_line__ptr(m: AlphMachine*, n: Word) -> AlphTether* {
   if (n == 0) {
     return &m->tether;
@@ -952,8 +944,7 @@ export fn AlphMachine_beyond__ptr(m: AlphMachine*, peer: Word, first: Word, coun
   return alph_machine_board(m, first, count);
 }
 
-// says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way
-// it does not have.
+// says how a kind of job (0 to 7) is done on a core and on the gpu, 0 for a way it does not have.
 export fn AlphMachine_kind__ptr(
   m: AlphMachine*,
   kind: Word,
@@ -1024,8 +1015,7 @@ export fn AlphMachine_once__ptr(m: AlphMachine*, kind: Word) {
   }
 }
 
-// the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come
-// and go.
+// the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come and go.
 export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: Word) {
   m->told = pid;
 }
@@ -1302,8 +1292,7 @@ const GPU_NS: Word = 1000000;
 const ROWS_MORE: Word = 2;
 const ROWS: Word = 128;  // jobs of pieces out at once, each with its slot in the rows and outs
 
-// the job's bytes are its pieces' bytes one after another, the same number for
-// each.
+// the job's bytes are its pieces' bytes one after another, the same number for each.
 fn alph_machine_pieces_of(
   job: AlphJob*,
   with: fn(Word, uint8*, Word) -> Word,
@@ -2030,8 +2019,7 @@ export fn AlphMachine_stop__ptr(m: AlphMachine*) {
   m->cores.stop();
 }
 
-// ends the timers and leaves the other machines. call it after run has
-// returned.
+// ends the timers and leaves the other machines. call it after run has returned.
 export fn AlphMachine_shut__ptr(m: AlphMachine*) {
   m->time.stop();
   m->link.stop();

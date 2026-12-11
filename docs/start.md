@@ -449,6 +449,7 @@ g_boss_machine.door.watch(b->far_place, b->helper);
 ```
 
 - the worker gets `ALPH_WORK` with the job's `in` in `arg` and answers `ALPH_WORKED` with the out. in the `ALPH_DONE` answer, `way` is `ALPH_FAR`.
+- a job the other machine has not answered after eight times its usual time, and a second at least, is given up on and placed again. `g_places.patience(ms)` sets that least wait: a slow line or board wants more.
 - with long buffers on every machine, a job carries and gives back as many bytes as one buffer holds:
 
 ```mettle

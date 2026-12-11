@@ -122,8 +122,7 @@ export fn alph_line_put(byte: uint8) {
   l->have = l->have + 1;
 }
 
-// sends what was put without waiting: a line whose other end is gone or full
-// drops the rest.
+// sends what was put without waiting: a line whose other end is gone or full drops the rest.
 export fn alph_line_flush() {
   alph_line_send(alph_line_held());
 }
@@ -131,8 +130,7 @@ export fn alph_line_flush() {
 fn alph_line_send(l: Line*) {
   var sent: int64 = 0;
   while (sent < l->have) {
-    // MSG_NOSIGNAL: a plain write to a closed connection would end the process
-    // with sigpipe.
+    // MSG_NOSIGNAL: a plain write to a closed connection would end the process with sigpipe.
     var put: int64 = syscall(
       ALPH_NR_SENDTO,
       l->fd,
