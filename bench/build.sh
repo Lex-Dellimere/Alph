@@ -51,6 +51,15 @@ if command -v rustc > /dev/null; then
     rustc -C opt-level=3 -C target-cpu=native "$f" -o "$out/rs_$(basename "$f" .rs)" 2>&1 || bad=1
   done
 fi
+# a Rust program that needs a crate is a folder with a Cargo.toml and its lock file
+if command -v cargo > /dev/null; then
+  for d in rs/*/; do
+    n="$(basename "$d")"
+    RUSTFLAGS="-C target-cpu=native" cargo build --release --locked --quiet \
+      --manifest-path "$d/Cargo.toml" --target-dir "$out/cargo" || bad=1
+    cp "$out/cargo/release/$n" "$out/rs_$n" || bad=1
+  done
+fi
 if command -v erlc > /dev/null; then
   for f in erl/*.erl; do
     erlc -o "$out" "$f" || bad=1
