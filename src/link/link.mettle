@@ -1232,6 +1232,10 @@ fn alph_link_unstage(l: AlphLink*, st: AlphStage*, wait: bool) {
     }
     head = (head + 1) & (2 * STAGE - 1);
   }
+  // a node with work holds its mail while the link's thread keeps taking it in time
+  if (head != st->head) {
+    st->waiting_at = alph_link_ns();
+  }
   // the node may stage more while this sends
   alph_sys_publish(&st->head, head);
   if (p != 0) {
@@ -3433,12 +3437,21 @@ fn alph_link_open(l: AlphLink*, port: int64) -> Word {
     g->unsent = &st->waiting;
     g->unsent_at = &st->waiting_at;
     g->send = &alph_link_pass;
+    g->helper = 0;
     if (st->far == 0) {
       st->far = l->cores->cores[i].node.far;
       l->cores->cores[i].node.far = &alph_link_node_far;
     }
   }
   return ALPH_OK;
+}
+
+// tells the nodes with a stage whether the link's own thread sends what they hold back.
+fn alph_link_help(l: AlphLink*, helps: int32) {
+  var staged: Word = if (l->cores->count < STAGES) l->cores->count else STAGES;
+  for i in 0..staged {
+    l->cores->cores[i].node.gate.helper = helps;
+  }
 }
 
 // listens on a port and starts telling the peers this machine is alive. add the peers first.
@@ -3450,6 +3463,7 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
   var out: Word = alph_link_open(l, port);
   if (out == ALPH_OK) {
     l->thread = alph_thread(&alph_link_main, (cstring)l);
+    alph_link_help(l, 1);
   }
   return out;
 }
@@ -3537,6 +3551,7 @@ export fn AlphLink_stop__ptr(l: AlphLink*) {
     }
   } else {
     l->stopping = 1;
+    alph_link_help(l, 0);
     thread_join_infinite(l->thread);
     thread_close(l->thread);
     l->thread = 0;

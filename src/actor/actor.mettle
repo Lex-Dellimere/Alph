@@ -1366,7 +1366,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
       alph_hand_file(n);
     }
     if (ALPH_GATHER != 0 && n->held != 0 && *n->held != 0) {
-      was = n->gate.pass(was, n->first != 0 && since < ALPH_GATHER);
+      was = n->gate.pass(was, n->first != 0, since >= ALPH_GATHER);
     }
     if (ALPH_DIRECT != 0 && n->next_up != 0) {
       var ran: Word = n->ran;
@@ -1494,7 +1494,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
   }
   if (ALPH_GATHER != 0) {
     if (n->held != 0 && *n->held != 0) {
-      was = n->gate.pass(was, false);
+      was = n->gate.pass(was, false, false);
     }
     n->gate.done();
   }

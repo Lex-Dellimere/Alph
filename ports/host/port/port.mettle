@@ -86,6 +86,7 @@ export struct AlphGate {
   sender: rawptr;
   unsent: int32*;    // *unsent not 0: mail for other machines is held back
   unsent_at: Word*;  // when the oldest held mail was held, in ns
+  helper: int32;     // 1: another thread sends what this node holds back, as a link's own does
   stack: int64;
   // microseconds this node looks for mail before it sleeps, and the most ever:
   // 0 sleeps at once (AlphCores_look)
@@ -123,6 +124,7 @@ export fn AlphGate_init__ptr(g: AlphGate*) {
   g->sender = 0;
   g->unsent = 0;
   g->unsent_at = 0;
+  g->helper = 0;
   g->stack = 0;
   g->spins = IDLE_SPINS;
   g->most = MOST_SPINS;
@@ -183,14 +185,18 @@ export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
   return true;
 }
 
-// sends held-back mail to other machines, several to a datagram, at once when hold is false,
-// else once the oldest has waited 50 microseconds. runs inside the gate and opens it meanwhile.
-export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, hold: bool) -> int32 {
+// sends held-back mail to other machines, several to a datagram, inside the gate, which it opens
+// meanwhile. a busy node waits until the oldest is 50 microseconds old, or late with no helper.
+export fn AlphGate_pass__ptr(g: AlphGate*, was: int32, busy: bool, late: bool) -> int32 {
   if (g->send == 0 || *g->unsent == 0) {
     return was;
   }
-  if (hold) {
-    if ((Word)alph_ns() - *g->unsent_at < 50000) {
+  if (busy) {
+    // with a helper the clock is read only when late is set: the helper sends meanwhile
+    if (g->helper != 0 && !late) {
+      return was;
+    }
+    if ((!late || g->helper != 0) && (Word)alph_ns() - *g->unsent_at < 50000) {
       return was;
     }
   }
