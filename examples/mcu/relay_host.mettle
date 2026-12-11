@@ -37,7 +37,7 @@ var g_time: AlphTime;
 var g_timers: AlphTimer[2];
 
 struct Asker {
-  board: Word;
+  board: AlphPid;
   ref: Word;
   rounds: Word;
   bad: Word;
@@ -110,7 +110,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_tether.relay(&g_mid_link, 1, 1);
 
   var p: Asker;
-  p.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+  p.board = alph_pid_of(1, 1, 0);
   p.rounds = 0;
   p.bad = 0;
   p.late = 0;
@@ -118,7 +118,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_far_link.init(&g_far, 2, &g_far_peers[0], 1);
   g_far_link.peer(0, 1, here, port + 1);
   g_far_link.through(0, 1, 1);
-  var me: Word = g_far.spawn(&asker, (rawptr)&p);
+  var me: AlphPid = g_far.spawn(&asker, (rawptr)&p);
   g_far_link.watch(me);
   g_time.init(&g_far_core[0].node, &g_timers[0], 2);
   g_time.after(15000, me, LATE, 0);

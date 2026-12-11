@@ -21,7 +21,7 @@ fn main() -> int32 {
   var before: int64 = bench_held_kb();
   g_node.init(&g_actors[0], N, &g_mail[0], ROOM);
   for i in 0..N {
-    var pid: Word = g_node.spawn(&waiter, (rawptr)0);
+    var pid: AlphPid = g_node.spawn(&waiter, (rawptr)0);
     if (pid == 0 || g_node.send(pid, WAIT, 0) != ALPH_OK) {
       println("FAIL actor {i} did not start");
       return 1;

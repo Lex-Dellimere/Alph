@@ -64,13 +64,13 @@ fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // on machine a: sends up to left notes to its target in one turn, then stops the cores.
 struct Burst {
-  to: Word;
+  to: AlphPid;
   left: Word;
   sent: Word;
 }
 
 var g_burst: Burst;
-var g_burst_pid: Word = 0;
+var g_burst_pid: AlphPid = 0;
 
 fn burst(a: AlphActor*, m: AlphMsg*) -> Word {
   var b: Burst* = (Burst*)a->state;
@@ -83,7 +83,7 @@ fn burst(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 // how many of count notes for to the sender got out in one turn.
-fn send(to: Word, count: Word) -> Word {
+fn send(to: AlphPid, count: Word) -> Word {
   g_burst.to = to;
   g_burst.left = count;
   g_burst.sent = 0;
@@ -117,8 +117,8 @@ fn main() -> int32 {
   g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], ROOM);
   g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
   g_b_link.peer(0, 1, here, port_a);
-  var first: Word = g_b.spawn_on(0, &holder, (rawptr)&g_held[0]);
-  var second: Word = g_b.spawn_on(1, &holder, (rawptr)&g_held[1]);
+  var first: AlphPid = g_b.spawn_on(0, &holder, (rawptr)&g_held[0]);
+  var second: AlphPid = g_b.spawn_on(1, &holder, (rawptr)&g_held[1]);
   expect(g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_a + 1) == ALPH_OK,
          "both machines listen");
   var b_thread: int64 = CreateThread(0, 0, &b_main, 0, 0, 0);

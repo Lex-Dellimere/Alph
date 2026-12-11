@@ -46,7 +46,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 struct Boss {
-  workers: Word[4];
+  workers: AlphPid[4];
   next: Word;
   back: Word;
   primes: Word;

@@ -250,7 +250,7 @@ fn main() -> int32 {
   g_places.kind(GPU_ONLY, 0, &tile_on_gpu);
   g_places.kind(FETCH, &picture_here, 0);
   g_places.bring(FETCH, &bring_picture);
-  var boss_pid: Word = g_cores.spawn_on(0, &boss, (rawptr)&g_boss);
+  var boss_pid: AlphPid = g_cores.spawn_on(0, &boss, (rawptr)&g_boss);
   g_places.on_core(&g_cores, 1, ALPH_CPU);
   g_places.on_core(&g_cores, 2, ALPH_CPU);
   g_places.on_core(&g_cores, 3, ALPH_CPU);

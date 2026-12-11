@@ -55,7 +55,7 @@ fn now_ms() -> Word {
 }
 
 // sets a machine up as far as its door. first is its first place.
-fn machine(m: Machine*, first: Word, other: Word, other_port: int64) -> Word {
+fn machine(m: Machine*, first: Word, other: Word, other_port: int64) -> AlphPid {
   m->cores.init(&m->core[0], 2, &m->actors[0], 4, &m->mail[0], 8);
   m->link.init(&m->cores, first, &m->peers[0], 2);
   m->link.peer(other, 2, alph_ip4(127, 0, 0, 1), other_port);
@@ -75,7 +75,7 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
 // notes what it is sent and stops the cores at the tag it waits for.
 struct Driver {
   wait: Word;
-  from: Word;
+  from: AlphPid;
   arg: Word;
   ref: Word;
   ups: Word;
@@ -108,7 +108,7 @@ fn count_door(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
 }
 
 // how many watches m keeps of watcher on target, halves of ties when tie is 1.
-fn kept(m: Machine*, watcher: Word, target: Word, tie: Word) -> Word {
+fn kept(m: Machine*, watcher: AlphPid, target: AlphPid, tie: Word) -> Word {
   var count: Word = 0;
   for i in 0..4 {
     var w: AlphWatch* = &m->watches[i];
@@ -120,7 +120,7 @@ fn kept(m: Machine*, watcher: Word, target: Word, tie: Word) -> Word {
 }
 
 // waits up to two seconds for m to keep count such watches, turning A's first core when m is A.
-fn keeps(m: Machine*, watcher: Word, target: Word, tie: Word, count: Word) -> bool {
+fn keeps(m: Machine*, watcher: AlphPid, target: AlphPid, tie: Word, count: Word) -> bool {
   var from: Word = now_ms();
   while (kept(m, watcher, target, tie) != count && (Word)(now_ms() - from) < 2000) {
     if (m == &g_a) {
@@ -168,15 +168,15 @@ fn main() -> int32 {
     machine(&g_a, 0, 2, port_b) == alph_door_of(0),
     "A's door is where any machine can work out"
   );
-  var driver_pid: Word = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
+  var driver_pid: AlphPid = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
   var me: AlphActor* = &g_a.actors[1];
   expect(me->pid == driver_pid, "the driver is A's second actor");
   g_a.door.tell(driver_pid);
 
   expect(machine(&g_b, 2, 0, port_a) == alph_door_of(2), "B's door too");
-  var service: Word = g_b.cores.spawn_on(1, &ponger, 0);
-  var first_one: Word = g_b.cores.spawn_on(1, &ponger, 0);
-  var second_one: Word = g_b.cores.spawn_on(0, &ponger, 0);
+  var service: AlphPid = g_b.cores.spawn_on(1, &ponger, 0);
+  var first_one: AlphPid = g_b.cores.spawn_on(1, &ponger, 0);
+  var second_one: AlphPid = g_b.cores.spawn_on(0, &ponger, 0);
   expect(g_b.names.set(SERVICE, service) == ALPH_OK, "B names its service");
   g_b.core[0].node.on_run(&count_door, 0);
 
@@ -196,8 +196,9 @@ fn main() -> int32 {
   d.wait = ALPH_HERE;
   var asked: Word = g_a.door.find(me, 3, SERVICE);
   g_a.cores.run();
-  expect(asked > 0 && d.ref == asked && d.arg == service, "B's door says where the service is");
-  var found: Word = d.arg;
+  expect(asked > 0 && d.ref == asked && d.arg == (Word)service,
+         "B's door says where the service is");
+  var found: AlphPid = (AlphPid)d.arg;
   asked = g_a.door.find(me, 2, 77);
   g_a.cores.run();
   expect(d.ref == asked && d.arg == 0, "and that a name it does not have is nowhere");
@@ -230,7 +231,7 @@ fn main() -> int32 {
   g_a.link.deaf = 0;
   g_a.cores.run();
   expect(
-    d.ref == asked && d.arg == service,
+    d.ref == asked && d.arg == (Word)service,
     "an answer that found the way full comes once there is room"
   );
   expect(runs <= 2, "and the door did not run while it waited ({runs} times)");
@@ -259,8 +260,8 @@ fn main() -> int32 {
     "watching one already gone on its machine is told as an end"
   );
 
-  var near_one: Word = g_a.cores.spawn_on(1, &ponger, 0);
-  var far_one: Word = g_b.cores.spawn_on(1, &ponger, 0);
+  var near_one: AlphPid = g_a.cores.spawn_on(1, &ponger, 0);
+  var far_one: AlphPid = g_b.cores.spawn_on(1, &ponger, 0);
   expect(g_a.door.tie(near_one, far_one) == ALPH_OK, "an actor is tied to one on another machine");
   expect(
     g_a.door.tie(near_one, far_one) == ALPH_OK && kept(&g_a, near_one, far_one, 1) == 1,
@@ -279,8 +280,8 @@ fn main() -> int32 {
     "when the far one fails the near one ends with ALPH_TIED"
   );
 
-  var near_two: Word = g_a.cores.spawn_on(1, &ponger, 0);
-  var far_two: Word = g_b.cores.spawn_on(1, &ponger, 0);
+  var near_two: AlphPid = g_a.cores.spawn_on(1, &ponger, 0);
+  var far_two: AlphPid = g_b.cores.spawn_on(1, &ponger, 0);
   g_a.door.tie(near_two, far_two);
   expect(keeps(&g_a, alph_door_of(2), near_two, 0, 1), "a second tie is made on both machines");
   ref = g_a.door.watch(driver_pid, far_two);
@@ -298,7 +299,7 @@ fn main() -> int32 {
   for i in 0..3 {
     fillers[i] = g_b.life.watch(service, service);
   }
-  var near_three: Word = g_a.cores.spawn_on(1, &ponger, 0);
+  var near_three: AlphPid = g_a.cores.spawn_on(1, &ponger, 0);
   ref = g_a.door.watch(driver_pid, near_three);
   expect(g_a.door.tie(near_three, service) == ALPH_OK, "a tie to a machine with one watch free");
   g_a.cores.run();
@@ -314,7 +315,7 @@ fn main() -> int32 {
   // a door is a machine's first actor or nothing.
   var late: AlphDoor;
   expect(
-    late.init(&g_a.cores, &g_a.link, &g_a.names, &g_a.life) == ALPH_GONE,
+    late.init(&g_a.cores, &g_a.link, &g_a.names, &g_a.life) == 0,
     "a door opened after other actors is refused"
   );
   expect(
@@ -322,7 +323,7 @@ fn main() -> int32 {
     "and spawns nothing ({g_a.core[0].node.live} actors on A's first core)"
   );
 
-  var near_four: Word = g_a.cores.spawn_on(1, &ponger, 0);
+  var near_four: AlphPid = g_a.cores.spawn_on(1, &ponger, 0);
   g_a.door.tie(near_four, second_one);
   expect(
     keeps(&g_a, alph_door_of(2), near_four, 0, 1) && keeps(&g_b, second_one, near_four, 1, 1),

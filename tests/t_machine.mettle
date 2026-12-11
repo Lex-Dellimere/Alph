@@ -117,7 +117,7 @@ fn b_main(arg: cstring) -> uint32 {
 }
 
 // both machines hand out a batch at once, and both run until both are over.
-fn both(kind: Word, pid_a: Word, pid_b: Word) {
+fn both(kind: Word, pid_a: AlphPid, pid_b: AlphPid) {
   for i in 0..2 {
     g_sides[i].kind = kind;
     g_sides[i].wrong = 0;
@@ -153,8 +153,8 @@ fn main() -> int32 {
       g_sides[i].text[at] = (uint8)(at * 3 + i + 1);
     }
   }
-  var pid_a: Word = g_a.cores.spawn_on(0, &boss, (rawptr)&g_sides[0]);
-  var pid_b: Word = g_b.cores.spawn_on(0, &boss, (rawptr)&g_sides[1]);
+  var pid_a: AlphPid = g_a.cores.spawn_on(0, &boss, (rawptr)&g_sides[0]);
+  var pid_b: AlphPid = g_b.cores.spawn_on(0, &boss, (rawptr)&g_sides[1]);
   expect(g_a.start(port_a) == ALPH_OK && g_b.start(port_b) == ALPH_OK, "both machines listen");
 
   // let each find the other's workers before the work begins.

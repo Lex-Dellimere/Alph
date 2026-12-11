@@ -37,7 +37,7 @@ export struct AlphChild {
   fresh: fn(rawptr) -> void;  // sets state up before each start, or 0
   core: Word;     // the core it starts on, -1 for the one with fewest actors
   restart: Word;  // ALPH_PERMANENT, ALPH_TRANSIENT or ALPH_TEMPORARY
-  pid: Word;      // 0 while it is not running
+  pid: AlphPid;   // 0 while it is not running
   watch: Word;
   over: Word;     // 1 once it ended for good
   starts: Word;
@@ -55,7 +55,7 @@ export struct AlphSup {
   most: Word;       // at most 16
   period_ms: Word;
   stop_ms: Word;    // ms a child gets after ALPH_QUIT, except a supervisor, which is waited for
-  self: Word;
+  self: AlphPid;
   phase: Word;
   low: Word;        // the first child stopping and starting again
   at: Word;         // the child being stopped, -1 for none
@@ -113,8 +113,8 @@ export fn AlphSup_limit__ptr(s: AlphSup*, most: Word, period_ms: Word) {
 
 // spawns the supervisor on a core and starts its children. returns its pid, or 0 when the core is
 // full.
-export fn AlphSup_start__ptr(s: AlphSup*, core: Word) -> Word {
-  var pid: Word = s->cores->spawn_on(core, &alph_sup_run, (rawptr)s);
+export fn AlphSup_start__ptr(s: AlphSup*, core: Word) -> AlphPid {
+  var pid: AlphPid = s->cores->spawn_on(core, &alph_sup_run, (rawptr)s);
   if (pid != 0 && s->cores->send(pid, ALPH_BEGIN, 0) != ALPH_OK) {
     s->cores->end(pid, ALPH_STOPPED);
     return 0;
@@ -147,7 +147,7 @@ fn alph_sup_start_one(a: AlphActor*, s: AlphSup*, i: Word) -> bool {
   if (c->fresh != 0) {
     c->fresh(c->state);
   }
-  var pid: Word = 0;
+  var pid: AlphPid = 0;
   if (c->core >= 0) {
     pid = s->cores->spawn_on(c->core, c->handle, c->state);
   } else {

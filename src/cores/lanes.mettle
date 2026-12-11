@@ -10,7 +10,7 @@ import "alph/cores/cores";
 export struct AlphLetter {
   lap: int32;
   unused: int32;
-  to: Word;
+  to: AlphPid;
   msg: AlphMsg;
   after: int64[2];  // a letter fills one 64-byte line
 }
@@ -65,8 +65,8 @@ theorem alph_lane_steps(
 }
 
 // only the thread that runs n gets here.
-fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
-  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
+  var core: Word = alph_pid_place(to) - c->first;
   return alph_lane_post(c, alph_lane(c, n->place - c->first, core), core, to, m);
 }
 
@@ -76,7 +76,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
   c: AlphCores*,
   l: AlphLane*,
   core: Word,
-  to: Word,
+  to: AlphPid,
   m: AlphMsg*
 ) -> Word provides AlphGated {
   var next: int32 = l->tail + 1;
@@ -114,7 +114,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var lap: int32 = l->lap_taken;
   while (alph_sys_seen(&l->box[head].lap) == lap) {
     var w: volatile Word* = (volatile Word*)&l->box[head];
-    var to: Word = (Word)w[1];
+    var to: AlphPid = (AlphPid)w[1];
     var queued: AlphActor* = n->turn->queued;
     if (queued != 0 && queued->pid == to) {
       break;
@@ -124,14 +124,14 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
       var count: Word = 1;
       var at: int32 = head + 1;
       while (count < RUN && at < l->box_room && alph_sys_seen(&l->box[at].lap) == lap &&
-             (Word)((volatile Word*)&l->box[at])[1] == to) {
+             (Word)((volatile Word*)&l->box[at])[1] == (Word)to) {
         count = count + 1;
         at = at + 1;
       }
       n->lane_turn(a, (rawptr)l, &l->box[head].msg, count);
       break;
     }
-    var m: AlphMsg = { tag: (Word)w[2], from: (Word)w[3], arg: (Word)w[4], ref: (Word)w[5] };
+    var m: AlphMsg = { tag: (Word)w[2], from: (AlphPid)w[3], arg: (Word)w[4], ref: (Word)w[5] };
     if (n->deliver(to, &m) == ALPH_FULL) {
       break;
     }
@@ -277,8 +277,8 @@ export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
 
 // from the guest's thread: sends m to an actor on one of the cores through the guest's lane, with
 // no gate. ALPH_FULL when the lane is full, ALPH_GONE for a place none of the cores has.
-export fn AlphCores_guest_send__ptr(c: AlphCores*, to: Word, m: AlphMsg*) -> Word {
-  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+export fn AlphCores_guest_send__ptr(c: AlphCores*, to: AlphPid, m: AlphMsg*) -> Word {
+  var core: Word = alph_pid_place(to) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return ALPH_GONE;
   }
@@ -289,12 +289,12 @@ export fn AlphCores_guest_send__ptr(c: AlphCores*, to: Word, m: AlphMsg*) -> Wor
 // how many the lane took, in order from the first.
 export fn AlphCores_guest_args__ptr(
   c: AlphCores*,
-  to: Word,
+  to: AlphPid,
   m: AlphMsg*,
   args: int64*,
   count: Word
 ) -> Word provides AlphGated {
-  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+  var core: Word = alph_pid_place(to) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return 0;
   }

@@ -58,7 +58,7 @@ export fn AlphBoard_share_once__ptr(
   once->board = b;
   once->run = run;
   once->memory.init(&once->rows[0], 8);
-  var pid: Word = b->node.spawn(&alph_board_serve_once, (rawptr)once);
+  var pid: AlphPid = b->node.spawn(&alph_board_serve_once, (rawptr)once);
   if (pid == 0) {
     return ALPH_FULL;
   }

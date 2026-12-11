@@ -35,7 +35,7 @@ fn expect(ok: bool, what: string) {
 
 // each answer must bring back the ref of its ask, the ponger's pid and an arg made from the round
 struct Pinger {
-  ponger: Word;
+  ponger: AlphPid;
   round: Word;
   ref: Word;
   bad: Word;
@@ -69,7 +69,7 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
 // sends ROOM numbered items each time the counter took the last, so each burst finds the
 // counter's node looking for mail, and waits for room on ALPH_FULL
 struct Sender {
-  counter: Word;
+  counter: AlphPid;
   next: Word;
   end: Word;
   bad: Word;
@@ -107,7 +107,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 struct Counter {
-  sender: Word;
+  sender: AlphPid;
   expect: Word;
   bad: Word;
 }
@@ -126,7 +126,7 @@ fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // sends KILL to the victim, then mail to it each turn until it is gone and LATE times after
 struct Prober {
-  victim: Word;
+  victim: AlphPid;
   gone: Word;
   bad: Word;
 }
@@ -164,7 +164,7 @@ fn main() -> int32 {
   p.round = 0;
   p.bad = 0;
   p.ponger = g_cores.spawn_on(0, &ponger, (rawptr)0);
-  var ping: Word = g_cores.spawn_on(1, &pinger, (rawptr)&p);
+  var ping: AlphPid = g_cores.spawn_on(1, &pinger, (rawptr)&p);
   g_cores.send(ping, GO, 0);
   g_cores.run();
   expect(p.round == ROUNDS, "every ask was answered ({p.round} of {ROUNDS})");
@@ -189,7 +189,7 @@ fn main() -> int32 {
   r.gone = 0;
   r.bad = 0;
   r.victim = g_cores.spawn_on(0, &victim, (rawptr)0);
-  var probe: Word = g_cores.spawn_on(1, &prober, (rawptr)&r);
+  var probe: AlphPid = g_cores.spawn_on(1, &prober, (rawptr)&r);
   g_cores.send(probe, GO, 0);
   g_cores.run();
   expect(g_victim_ran == 1, "the victim ran once ({g_victim_ran})");

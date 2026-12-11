@@ -47,7 +47,7 @@ var g_conns: Conn[8];
 var g_clients: Client[8];
 var g_accepted: Word = 0;
 var g_done: Word = 0;
-var g_boss: Word = 0;
+var g_boss: AlphPid = 0;
 var g_ok: Text;
 var g_not_found: Text;
 var g_get: Text;
@@ -142,7 +142,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
     var c: Conn* = &g_conns[g_accepted];
     c->fd = fd;
     c->have = 0;
-    var pid: Word = a->cores()->spawn_on((Word)(g_accepted % CORES), &conn, (rawptr)c);
+    var pid: AlphPid = a->cores()->spawn_on((Word)(g_accepted % CORES), &conn, (rawptr)c);
     g_accepted = g_accepted + 1;
     if (pid == 0 || a->send(pid, START, 0) != ALPH_OK) {
       alph_close(fd);

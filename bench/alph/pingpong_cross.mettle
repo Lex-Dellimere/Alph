@@ -18,7 +18,7 @@ const LANES: Word = 0;
 const LOOK: Word = -1;
 
 struct Pinger {
-  ponger: Word;
+  ponger: AlphPid;
   n: Word;
   at: int64;
   bad: Word;
@@ -93,7 +93,7 @@ fn main() -> int32 {
   g_p.n = 0;
   g_p.bad = 0;
   g_p.ponger = g_cores.spawn_on(1, &ponger, (rawptr)0);
-  var pinger_pid: Word = g_cores.spawn_on(0, &pinger, (rawptr)&g_p);
+  var pinger_pid: AlphPid = g_cores.spawn_on(0, &pinger, (rawptr)&g_p);
   g_cores.send(pinger_pid, GO, 0);
   g_cores.run();
   if (g_p.bad != 0 || g_p.n != WARM + K || g_p.core == g_pong.core) {

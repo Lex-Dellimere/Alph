@@ -18,7 +18,7 @@ const PING: Word = 1;
 const PONG: Word = 2;
 
 struct Client {
-  echo: Word;
+  echo: AlphPid;
   n: Word;
   at: int64;
   gap: int64;
@@ -104,9 +104,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   if (server) {
     g_cores.spawn_on(0, &echo, (rawptr)0);
   } else {
-    g_c.echo = (Word)(((Word)2 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+    g_c.echo = alph_pid_of(2, 1, 0);
     g_c.gap = gap * 1000;
-    var pid: Word = g_cores.spawn_on(0, &client, (rawptr)&g_c);
+    var pid: AlphPid = g_cores.spawn_on(0, &client, (rawptr)&g_c);
     g_link.watch(pid);
   }
   var on: bool = argv[3][0] == 111;

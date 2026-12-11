@@ -31,7 +31,7 @@ var g_b_link: AlphLink;
 var g_b_peers: AlphPeer[1];
 var g_b_parcels: AlphParcel[4];
 
-var g_checker: Word = 0;
+var g_checker: AlphPid = 0;
 var g_rooms: Word = 0;
 var g_failures: int32 = 0;
 
@@ -100,7 +100,7 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // on machine A: sends the parcels, at most four not yet answered, and checks the answers.
 struct Sender {
-  to: Word;
+  to: AlphPid;
   total: Word;
   sent: Word;
   back: Word;
@@ -185,7 +185,7 @@ fn main() -> int32 {
   g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
   g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
   g_a_link.peer(2, 2, here, port_b);
-  var sender_pid: Word = g_a.spawn_on(0, &sender, (rawptr)&s);
+  var sender_pid: AlphPid = g_a.spawn_on(0, &sender, (rawptr)&s);
   g_a_link.on_room(g_a.spawn_on(0, &roomer, 0));
 
   g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
@@ -291,7 +291,7 @@ fn main() -> int32 {
     waited = waited + 1;
   }
 
-  var near: Word = g_a.spawn_on(1, &checker, (rawptr)&local);
+  var near: AlphPid = g_a.spawn_on(1, &checker, (rawptr)&local);
   var bytes: uint8[1024];
   for i in 0..size_of(0) {
     bytes[i] = byte_of(0, (Word)i);

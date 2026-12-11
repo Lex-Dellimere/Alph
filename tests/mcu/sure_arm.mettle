@@ -68,7 +68,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       g_batch.begin(a, PRIMES, CHUNKS, &each, &answered, 0);
     } else {
       g_on_board = g_batch.by_way[ALPH_FAR];
-      a->send((Word)((BOARD << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1), QUIT, 0);
+      a->send(alph_pid_of(BOARD, 1, 1), QUIT, 0);
       g_m.time.after(50, a->pid, DONE, 0);
     }
   }
@@ -116,7 +116,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
   g_batch.init(&g_m.places);
-  var pid: Word = g_m.cores.spawn_on(0, &boss, 0);
+  var pid: AlphPid = g_m.cores.spawn_on(0, &boss, 0);
   g_m.tell(pid);
   g_m.time.after(40000, pid, LATE, 0);
   g_m.run();

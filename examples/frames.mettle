@@ -187,7 +187,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
   machine(&g_boss, 0, 3, helper_ip, HELPER_PORT, false, &g_boss_longs[0]);
   g_batch.init(&g_boss.places);
   g_batch.wide(&g_slots[0], 8);
-  var pid: Word = g_boss.cores.spawn_on(0, &boss, 0);
+  var pid: AlphPid = g_boss.cores.spawn_on(0, &boss, 0);
   if (g_boss.start(BOSS_PORT) != ALPH_OK) {
     println("port {BOSS_PORT} is taken");
     return 1;
@@ -242,7 +242,7 @@ fn warm(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn start_helper(ip: uint32) -> bool {
   machine(&g_helper, 3, 0, ip, BOSS_PORT, true, &g_helper_longs[0]);
-  var pid: Word = g_helper.cores.spawn_on(0, &warm, 0);
+  var pid: AlphPid = g_helper.cores.spawn_on(0, &warm, 0);
   if (g_helper.start(HELPER_PORT) != ALPH_OK) {
     println("port {HELPER_PORT} is taken");
     return false;

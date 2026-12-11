@@ -36,25 +36,25 @@ var g_core: AlphCore[4];
 var g_actors: AlphActor[64];
 var g_mail: AlphMsg[1024];
 var g_workers: Worker[8];
-var g_pids: Word[8];
+var g_pids: AlphPid[8];
 var g_home: int32 = 0;
 var g_finished: int32 = 0;
 var g_sink: Word = 0;
 var g_failures: int32 = 0;
 var g_hog_busy: int32 = 0;
 var g_during: Word[4];   // by core: ran a free actor while core 0 was in one long handler
-var g_stopper: Word = 0;
+var g_stopper: AlphPid = 0;
 var g_stopped: Word = 0;
 var g_long_began: int32 = 0;
 var g_short_ran: int32 = 0;
 var g_long_done: int32 = 0;
 var g_waited: Word = 0;
 var g_trials: Word = 0;
-var g_victims: Word[4];
-var g_witnesses: Word[4];
+var g_victims: AlphPid[4];
+var g_witnesses: AlphPid[4];
 var g_lent_on: int32 = 0;   // the core that ran away_crash
 var g_went_on: int32 = 0;
-var g_ponger: Word = 0;
+var g_ponger: AlphPid = 0;
 var g_near: Word = 0;  // turns of a free actor of core 1 run on core 0's thread
 var g_order: Word = 0;  // messages it got out of order
 var g_got: Word = 0;
@@ -63,7 +63,7 @@ var g_lanes: AlphLane[16];
 var g_letters: AlphLetter[1088];
 var g_own: Word = 0;   // turns of core 0's own work
 var g_own_before: Word = 0;  // how many of those ran before a free actor ran on core 0, or -1
-var g_lasts: Word[4];  // a free actor on each core
+var g_lasts: AlphPid[4];  // a free actor on each core
 var g_late_ran: int32 = 0;
 var g_far_ran: int32 = 0;
 var g_far_waited: Word = 0;
@@ -187,7 +187,7 @@ fn run(free: bool) -> Word {
   if (free) {
     g_finished = 1;  // the one that crashes never finishes
   }
-  var start: Word = g_cores.spawn_on(0, &starter, 0);
+  var start: AlphPid = g_cores.spawn_on(0, &starter, 0);
   var began: Word = alph_now();
   g_cores.send(start, NEXT, 0);
   g_cores.run();
@@ -230,9 +230,9 @@ fn short_free(a: AlphActor*, m: AlphMsg*) -> Word {
 // on core 3, which it keeps busy: gives the blocker and the long one work, then the short one, a
 // free actor of core 0, its mail while the long one runs on core 0 or 2
 struct Conductor {
-  blocker: Word;
-  long: Word;
-  short: Word;
+  blocker: AlphPid;
+  long: AlphPid;
+  short: AlphPid;
 }
 
 fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -383,7 +383,7 @@ fn both(a: AlphActor*, m: AlphMsg*) -> Word {
   while (alph_now() - began < alph_ms(2)) {
     g_sink = g_sink + 1;
   }
-  a->send(m->arg, NEXT, 0);
+  a->send((AlphPid)m->arg, NEXT, 0);
   a->send_last(g_lasts[1], NEXT, 0);
   a->send_last(g_lasts[2], NEXT, 0);
   return 0;
@@ -505,7 +505,7 @@ fn main() -> int32 {
   g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
   g_cores.spawn_free_on(2, &worker, (rawptr)&g_workers[0]);
   g_stopper = g_cores.spawn_on(0, &stopper, 0);
-  var passer_pid: Word = g_cores.spawn_on(1, &passer, 0);
+  var passer_pid: AlphPid = g_cores.spawn_on(1, &passer, 0);
   for i in 0..STOPS {
     g_cores.send(passer_pid, NEXT, (Word)i);
     g_cores.run();
@@ -528,7 +528,7 @@ fn main() -> int32 {
     g_victims[i] = g_cores.spawn_on((Word)i, &victim, 0);
     g_witnesses[i] = g_cores.spawn_on((Word)i, &witness, 0);
   }
-  var lent: Word = g_cores.spawn_free_on(0, &away_crash, 0);
+  var lent: AlphPid = g_cores.spawn_free_on(0, &away_crash, 0);
   for i in 0..2 {
     g_cores.send(g_cores.spawn_on(0, &busy, 0), NEXT, 0);
   }
@@ -553,8 +553,8 @@ fn main() -> int32 {
   g_late_ran = 0;
   g_lasts[1] = g_cores.spawn_free_on(1, &behind, 0);
   g_lasts[2] = g_cores.spawn_free_on(2, &beside, 0);
-  var mine: Word = g_cores.spawn_on(0, &own, 0);
-  g_cores.send(g_cores.spawn_on(0, &both, 0), NEXT, mine);
+  var mine: AlphPid = g_cores.spawn_on(0, &own, 0);
+  g_cores.send(g_cores.spawn_on(0, &both, 0), NEXT, (Word)mine);
   g_cores.run();
   expect(g_own_before == 0, "it runs before the sender's next own work ({g_own_before} before)");
   expect(g_late_ran != 0, "and a second core given mail in the same turn is woken");

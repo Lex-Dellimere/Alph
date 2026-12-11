@@ -8,6 +8,6 @@ export const ALPH_WHERE: Word = -10;
 export const ALPH_HERE: Word = -11;
 
 // the pid of the door on the machine whose places start at first.
-export fn alph_door_of(first: Word) -> Word {
-  return (Word)((first << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+export fn alph_door_of(first: Word) -> AlphPid {
+  return (AlphPid)((first << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
 }

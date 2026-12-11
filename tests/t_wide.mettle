@@ -91,7 +91,7 @@ fn main() -> int32 {
   }
   // room for two pieces for each of the seventeen cores at work, and sixteen answers
   g_m[0].batch(&g_batch);
-  var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
+  var pid: AlphPid = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper1: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[1], 0, 0);
   var helper2: int64 = CreateThread(0, 0, &helper_main, (cstring)&g_m[2], 0, 0);
   var waited: int32 = 0;

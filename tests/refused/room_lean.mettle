@@ -8,14 +8,14 @@ var g_actors: AlphActor[4];
 var g_mail: AlphMsg[8];
 
 fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
-  if (a->send(m->arg, 1, 0) == ALPH_FULL) {
-    a->room(m->arg);
+  if (a->send((AlphPid)m->arg, 1, 0) == ALPH_FULL) {
+    a->room((AlphPid)m->arg);
   }
   return 0;
 }
 
 fn main() -> int32 {
   g_node.init(&g_actors[0], 4, &g_mail[0], 2);
-  g_node.send(g_node.spawn(&sender, 0), 1, g_node.spawn(&sender, 0));
+  g_node.send(g_node.spawn(&sender, 0), 1, (Word)g_node.spawn(&sender, 0));
   return 0;
 }

@@ -33,7 +33,7 @@ var g_poll: AlphPoll;
 var g_ears: AlphEar[64];
 var g_echo: Echo[64];
 var g_listener: int64 = 0;
-var g_server: Word = 0;
+var g_server: AlphPid = 0;
 var g_notes: int32 = 0;
 var g_taken: Word = 0;
 var g_failures: int32 = 0;

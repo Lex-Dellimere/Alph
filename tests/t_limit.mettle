@@ -31,9 +31,9 @@ fn expect(ok: bool, what: string) {
 // hears of handlers past their time and of ends, and stops the cores at the end it waits for.
 struct Warden {
   overdue: Word;
-  overdue_pid: Word;
+  overdue_pid: AlphPid;
   ended: Word;
-  ended_pid: Word;
+  ended_pid: AlphPid;
   reason: Word;
   done: Word;
 }
@@ -44,7 +44,7 @@ fn warden(a: AlphActor*, m: AlphMsg*) -> Word {
   var w: Warden* = &g_warden;
   if (m->tag == ALPH_OVERDUE) {
     w->overdue = w->overdue + 1;
-    w->overdue_pid = m->arg;
+    w->overdue_pid = (AlphPid)m->arg;
   } else if (m->tag == ALPH_ENDED) {
     w->ended = w->ended + 1;
     w->ended_pid = m->from;
@@ -74,7 +74,7 @@ fn looper(a: AlphActor*, m: AlphMsg*) -> Word {
 // sends notes to an actor on another core for good.
 fn far_looper(a: AlphActor*, m: AlphMsg*) -> Word {
   while (true) {
-    a->send((Word)(int64)a->state, NOTE, 0);
+    a->send((AlphPid)(int64)a->state, NOTE, 0);
   }
   return 0;
 }
@@ -95,7 +95,7 @@ fn deaf(a: AlphActor*, m: AlphMsg*) -> Word {
 fn steady(a: AlphActor*, m: AlphMsg*) -> Word {
   Sleep((int32)(LIMIT_MS / 4));
   if (m->arg == 9) {
-    a->send((Word)(int64)a->state, DONE, 0);
+    a->send((AlphPid)(int64)a->state, DONE, 0);
   }
   return 0;
 }
@@ -108,7 +108,7 @@ fn napper(a: AlphActor*, m: AlphMsg*) -> Word {
     Sleep((int32)(LIMIT_MS * 3));
     g_napped = 1;
   } else if (m->tag == NOTE) {
-    a->send((Word)(int64)a->state, DONE, 0);
+    a->send((AlphPid)(int64)a->state, DONE, 0);
   }
   return 0;
 }
@@ -116,10 +116,10 @@ fn napper(a: AlphActor*, m: AlphMsg*) -> Word {
 fn main() -> int32 {
   g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 16);
   g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 1);
-  var w: Word = g_cores.spawn_on(0, &warden, 0);
+  var w: AlphPid = g_cores.spawn_on(0, &warden, 0);
   g_cores.limit(LIMIT_MS, w);
 
-  var loop: Word = g_cores.spawn_on(1, &looper, 0);
+  var loop: AlphPid = g_cores.spawn_on(1, &looper, 0);
   g_life.watch(w, loop);
   g_cores.send(loop, GO, 0);
   g_cores.run();
@@ -129,7 +129,7 @@ fn main() -> int32 {
          "a send of that handler ends it as stuck (reason {g_warden.reason})");
   expect(!g_cores.alive(loop), "and its actor is gone");
 
-  var far: Word = g_cores.spawn_on(1, &far_looper, (rawptr)(int64)g_cores.spawn_on(0, &deaf, 0));
+  var far: AlphPid = g_cores.spawn_on(1, &far_looper, (rawptr)(int64)g_cores.spawn_on(0, &deaf, 0));
   g_life.watch(w, far);
   g_cores.send(far, GO, 0);
   g_cores.run();
@@ -138,7 +138,7 @@ fn main() -> int32 {
          "one that sends to another core for good is ended the same way (reason " +
          "{g_warden.reason})");
 
-  var s: Word = g_cores.spawn_on(1, &steady, (rawptr)(int64)w);
+  var s: AlphPid = g_cores.spawn_on(1, &steady, (rawptr)(int64)w);
   for i in 0..10 {
     g_cores.send(s, NOTE, (Word)i);
   }
@@ -149,7 +149,7 @@ fn main() -> int32 {
 
   // a handler asleep past the limit sends nothing: the warden is told, a message from this
   // thread to its core changes nothing, and its next turn's send goes through
-  var n: Word = g_cores.spawn_on(1, &napper, (rawptr)(int64)w);
+  var n: AlphPid = g_cores.spawn_on(1, &napper, (rawptr)(int64)w);
   g_cores.send(n, NAP, 0);
   var poker: int64 = CreateThread(0, 0, &poke, (cstring)(int64)n, 0, 0);
   g_cores.run();
@@ -160,7 +160,7 @@ fn main() -> int32 {
   expect(g_warden.done == 2 && g_warden.ended == 2 && g_cores.alive(n),
          "that handler ends by itself, and a send in its next turn goes through");
 
-  var p: Word = g_cores.spawn_on(1, &pacer, 0);
+  var p: AlphPid = g_cores.spawn_on(1, &pacer, 0);
   g_life.watch(w, p);
   g_cores.send(p, GO, 0);
   g_cores.run();
@@ -177,7 +177,7 @@ fn main() -> int32 {
 
 // from another thread: a note for the napper once it is past its time, while it still sleeps.
 fn poke(arg: cstring) -> uint32 {
-  var to: Word = (Word)(int64)arg;
+  var to: AlphPid = (AlphPid)(int64)arg;
   var waited: Word = 0;
   while (g_warden.overdue < 3 && waited < 2000) {
     Sleep(1);

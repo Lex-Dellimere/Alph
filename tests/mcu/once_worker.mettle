@@ -60,7 +60,7 @@ fn main() -> int32 {
   g_board.init(1, 0, 1);
   g_time.init(&g_board.node, &g_timers[0], 2);
   g_board.share_once(MOVE, &move, &g_moves);
-  var me: Word = g_board.node.spawn(&ticker, 0);
+  var me: AlphPid = g_board.node.spawn(&ticker, 0);
   mettle_irq_enable();
   g_time.after(100, me, TICK, 0);
   g_board.run();

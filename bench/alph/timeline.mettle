@@ -34,7 +34,7 @@ fn took(piece: Word, out: Word, ctx: rawptr) {
 }
 
 // the worker of machine b for the kind, once a has heard of it.
-fn far_worker() -> Word {
+fn far_worker() -> AlphPid {
   for i in 0..g_m.places.count {
     if (g_m.seats[i].way == ALPH_FAR && g_m.seats[i].workers[MIX] != 0) {
       return g_m.seats[i].workers[MIX];

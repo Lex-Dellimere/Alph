@@ -27,8 +27,8 @@ var g_mail: AlphMsg[512];
 var g_groups: AlphGroups;
 var g_members: AlphMember[8];
 var g_ears: Ear[6];
-var g_pids: Word[6];
-var g_driver: Word = 0;
+var g_pids: AlphPid[6];
+var g_driver: AlphPid = 0;
 var g_sent: Word[2];
 var g_acks: Word = 0;
 var g_waiting: Word = 0;
@@ -72,7 +72,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn count_of(group: Word) -> Word {
-  var pids: Word[1];
+  var pids: AlphPid[1];
   return g_groups.members(group, &pids[0], 0);
 }
 
@@ -95,7 +95,7 @@ fn main() -> int32 {
   );
   expect(g_groups.join(OTHER, g_pids[0]) == ALPH_FULL, "a full table refuses a join");
   expect(g_groups.join(OTHER, 0) == ALPH_GONE, "pid 0 cannot join");
-  var some: Word[2];
+  var some: AlphPid[2];
   expect(
     g_groups.members(SECOND, &some[0], 2) == 4 && some[0] == g_pids[2] && some[1] == g_pids[3],
     "members copies as many as there is room for"

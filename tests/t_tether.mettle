@@ -26,7 +26,7 @@ fn expect(ok: bool, what: string) {
 
 struct Seen {
   notes: Word;
-  from: Word;
+  from: AlphPid;
   arg: Word;
   ref: Word;
 }
@@ -146,8 +146,8 @@ fn main() -> int32 {
   // this machine is place 5. the one on the line is places 0 and 1.
   g_node.init(&g_actors[0], 2, &g_mail[0], 8);
   g_tether.init(&g_node, 5, 0, 2);
-  var pid: Word = g_node.spawn(&sink, (rawptr)&s);
-  var gen: int64 = (int64)((pid >> ALPH_INDEX_BITS) & 16777215);
+  var pid: AlphPid = g_node.spawn(&sink, (rawptr)&s);
+  var gen: int64 = (int64)alph_pid_gen(pid);
 
   expect(
     syscall(ALPH_NR_READ, theirs, (int64)&back[0], 80) == 1 && back[0] == END,
@@ -159,7 +159,7 @@ fn main() -> int32 {
   settle(1, &s);
   expect(s.notes == 1 && s.arg == 41 && s.ref == 9, "a sound message arrives");
   expect(
-    s.from == (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)3 << ALPH_INDEX_BITS) | 7),
+    s.from == alph_pid_of(1, 3, 7),
     "from the pid its three parts make"
   );
 
@@ -212,9 +212,9 @@ fn main() -> int32 {
   expect(s.notes == 3, "none of six false messages arrives ({s.notes - 3} did)");
   expect(g_tether.dropped == 6, "all six are counted as dropped ({g_tether.dropped})");
 
-  var there: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)2 << ALPH_INDEX_BITS) | 4);
+  var there: AlphPid = alph_pid_of(1, 2, 4);
   expect(g_node.send(there, NOTE, 77) == ALPH_OK, "a message for the other machine is taken");
-  expect(g_node.send((Word)(((Word)3 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS)),
+  expect(g_node.send(alph_pid_of(3, 1, 0),
                      NOTE, 0) == ALPH_GONE,
          "a place the line does not lead to is gone");
   var got: int64 = syscall(ALPH_NR_READ, theirs, (int64)&back[0], 80);

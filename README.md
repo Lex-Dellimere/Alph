@@ -52,7 +52,7 @@ fn main() -> int32 {
   var c: Counter;
   c.total = 0;
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
-  var pid: Word = g_node.spawn(&counter, (rawptr)&c);
+  var pid: AlphPid = g_node.spawn(&counter, (rawptr)&c);
   for i in 1..4 {
     g_node.send(pid, ADD, (Word)i);
   }

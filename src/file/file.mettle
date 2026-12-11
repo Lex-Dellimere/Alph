@@ -41,7 +41,7 @@ export struct AlphFileAsk {
   bytes: uint8*;
   count: Word;
   at: Word;
-  to: Word;
+  to: AlphPid;
   tag: Word;
   ref: Word;
   next: Word;
@@ -104,7 +104,7 @@ fn alph_files_turn(h: AlphFileAsk*, turn: int32) {
   syscall(ALPH_NR_FUTEX, (int64)&h->held, FUTEX_WAKE, 1);
 }
 
-fn alph_files_answer(f: AlphFiles*, to: Word, tag: Word, result: Word, ref: Word) {
+fn alph_files_answer(f: AlphFiles*, to: AlphPid, tag: Word, result: Word, ref: Word) {
   var m: AlphMsg = { tag: tag, from: 0, arg: result, ref: ref };
   var nap: int64[2];
   nap[0] = 0;
@@ -177,7 +177,7 @@ fn alph_files_helper(arg: cstring) -> uint32 {
     if (hold != 0) {
       alph_files_turn(hold, 2);
     }
-    var to: Word = q->to;
+    var to: AlphPid = q->to;
     var tag: Word = q->tag;
     var ref: Word = q->ref;
     var fd: int64 = q->fd;

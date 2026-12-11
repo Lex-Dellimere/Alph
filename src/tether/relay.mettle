@@ -25,7 +25,7 @@ extern fn mettle_atomic_compare_exchange_i32(
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
 struct Waiting {
-  to: Word;
+  to: AlphPid;
   m: AlphMsg;
 }
 
@@ -82,8 +82,8 @@ fn alph_relay_main(arg: cstring) -> uint32 {
 }
 
 // mail for a place the link does not know goes to the board that has it, if any.
-fn alph_relay_beyond(l: AlphLink*, to: Word, m: AlphMsg*) -> Word {
-  var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
+fn alph_relay_beyond(l: AlphLink*, to: AlphPid, m: AlphMsg*) -> Word {
+  var place: Word = alph_pid_place(to);
   var out: Word = ALPH_FULL;
   var r: Relay* = 0;
   for i in 0..g_relay_count {

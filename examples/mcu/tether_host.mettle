@@ -25,7 +25,7 @@ var g_time: AlphTime;
 var g_timers: AlphTimer[2];
 
 struct Pinger {
-  board: Word;
+  board: AlphPid;
   ref: Word;
   rounds: Word;
   bad: Word;
@@ -61,14 +61,14 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
 
   var p: Pinger;
-  p.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+  p.board = alph_pid_of(1, 1, 0);
   p.rounds = 0;
   p.bad = 0;
   p.late = 0;
   g_node.init(&g_actors[0], 2, &g_mail[0], 8);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, &g_timers[0], 2);
-  var me: Word = g_node.spawn(&pinger, (rawptr)&p);
+  var me: AlphPid = g_node.spawn(&pinger, (rawptr)&p);
   g_time.after(10000, me, LATE, 0);
   Sleep(200);
   g_node.send(me, GO, 0);

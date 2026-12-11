@@ -97,7 +97,7 @@ fn main() -> int32 {
   g_node.init(&g_actors[0], 4, &g_mail[0], 64);
   g_time.init(&g_node, &g_timers[0], 1024);
   var l: Log;
-  var log: Word = g_node.spawn(&logger, (rawptr)&l);
+  var log: AlphPid = g_node.spawn(&logger, (rawptr)&l);
 
   fresh(&l, 5);
   var r50: Word = g_time.after(50, log, DUE, 50);
@@ -182,7 +182,7 @@ fn main() -> int32 {
 
   var b: Beat;
   b.count = 0;
-  var beat: Word = g_node.spawn(&beater, (rawptr)&b);
+  var beat: AlphPid = g_node.spawn(&beater, (rawptr)&b);
   var began: Word = now_us();
   g_time.after(2, beat, DUE, 0);
   g_node.run();

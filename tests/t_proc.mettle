@@ -310,7 +310,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_forks = forks(argv + argc + 1);
   g_node.init(&g_actors[0], 4, &g_mail[0], 32);
   expect(g_poll.init(&g_node, &g_ears[0], 32) == ALPH_OK, "the poll starts");
-  var pid: Word = g_node.spawn(&runner, (rawptr)&r);
+  var pid: AlphPid = g_node.spawn(&runner, (rawptr)&r);
 
   r.commands[0] = "true";
   r.commands[1] = "exit 3";

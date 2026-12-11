@@ -52,7 +52,7 @@ var g_m_peers: AlphPeer[1];
 var g_m_pair: AlphPair[1];
 var g_m_pairs: AlphSealPairs;
 
-var g_ponger: Word = 0;
+var g_ponger: AlphPid = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -150,7 +150,7 @@ fn main() -> int32 {
   g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
   g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
   g_a_link.peer(2, 2, here, port_b);
-  var driver_pid: Word = g_a.spawn_on(0, &driver, (rawptr)&d);
+  var driver_pid: AlphPid = g_a.spawn_on(0, &driver, (rawptr)&d);
   g_a_link.watch(driver_pid);
   expect(g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_OK, "A's link is sealed");
   expect(g_a_pairs.add(2, &public_b[0]) == ALPH_OK, "A takes B's key");

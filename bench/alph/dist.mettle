@@ -25,8 +25,8 @@ const WORD: Word = 3;
 const ACKED: Word = 4;
 
 struct Client {
-  echo: Word;
-  sink: Word;
+  echo: AlphPid;
+  sink: AlphPid;
   n: Word;
   at: int64;
   sent: Word;
@@ -154,10 +154,10 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     g_cores.spawn_on(0, &echo, (rawptr)0);
     g_cores.spawn_on(0, &sink, (rawptr)0);
   } else {
-    var there: Word = (Word)(((Word)2 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+    var there: AlphPid = alph_pid_of(2, 1, 0);
     g_c.echo = there;
     g_c.sink = there + 1;
-    var pid: Word = g_cores.spawn_on(0, &client, (rawptr)&g_c);
+    var pid: AlphPid = g_cores.spawn_on(0, &client, (rawptr)&g_c);
     g_link.watch(pid);
     g_link.on_room(pid);
   }

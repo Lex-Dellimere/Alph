@@ -34,7 +34,7 @@ const ENOENT: int64 = -2;
 // that is free (constant time), else any free ear, found by search.
 export struct AlphEar {
   fd: int64;  // -1 while the slot is free
-  to: Word;
+  to: AlphPid;
   tag: Word;
   owed: Word;  // what was ready when its actor had no room for the word
   // goes up each time the slot is given to a descriptor or taken back
@@ -66,7 +66,7 @@ export struct AlphPoll {
 
 // with own set a poll runs on its node's thread, inside the node's gate, where deliver is
 // allowed. the one place that says so to the compiler, which cannot read the flag.
-fn alph_poll_deliver(n: AlphNode*, to: Word, m: AlphMsg*) -> Word provides AlphGated {
+fn alph_poll_deliver(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word provides AlphGated {
   return n->deliver(to, m);
 }
 
@@ -76,8 +76,8 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool requires AlphGated {
   var m: AlphMsg = { tag: e->tag, from: 0, arg: (Word)e->fd, ref: e->owed };
   var out: Word = ALPH_OK;
   var n: AlphNode* = p->node;
-  if (p->own != 0 && (Word)(e->to >> ALPH_PLACE_SHIFT) == n->place) {
-    var i: Word = (Word)(e->to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  if (p->own != 0 && alph_pid_place(e->to) == n->place) {
+    var i: Word = alph_pid_slot(e->to);
     if (i < n->slots && (Word)n->actors[i].count * 4 >= n->room) {
       return false;
     }
@@ -368,13 +368,13 @@ export fn AlphPoll_init_own__ptr(
 
 // asks for one message when fd is ready for reading, writing or both (what): fd in arg, the ready
 // bits in ref. ALPH_FULL: no ear is free. ALPH_GONE: the kernel refuses fd. fd is then to's.
-export fn AlphPoll_want__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word) -> Word {
+export fn AlphPoll_want__ptr(p: AlphPoll*, fd: int64, what: Word, to: AlphPid, tag: Word) -> Word {
   return alph_poll_ask(p, fd, what, to, tag, EPOLLONESHOT);
 }
 
 // as want, but a message every time fd becomes ready (edge triggered). the actor must take all
 // there is: read until a read comes up short, write until a write takes less than it was given.
-export fn AlphPoll_hear__ptr(p: AlphPoll*, fd: int64, what: Word, to: Word, tag: Word) -> Word {
+export fn AlphPoll_hear__ptr(p: AlphPoll*, fd: int64, what: Word, to: AlphPid, tag: Word) -> Word {
   return alph_poll_ask(p, fd, what, to, tag, EPOLLET);
 }
 
@@ -382,7 +382,7 @@ fn alph_poll_ask(
   p: AlphPoll*,
   fd: int64,
   what: Word,
-  to: Word,
+  to: AlphPid,
   tag: Word,
   how: uint32
 ) -> Word provides AlphGated {

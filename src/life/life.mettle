@@ -12,8 +12,8 @@ export const ALPH_TIED: Word = -35;
 // one watch: who is told when which actor ends.
 export struct AlphWatch {
   ref: Word;      // 0 while the slot is free
-  watcher: Word;
-  target: Word;
+  watcher: AlphPid;
+  target: AlphPid;
   owed: Word;     // the target ended and the watcher's mailbox was full
   reason: Word;
   far: Word;      // made for a watcher on another machine, with its ref
@@ -22,7 +22,7 @@ export struct AlphWatch {
 
 // one kept actor: how its state is set up again, and its restarts left.
 export struct AlphKeep {
-  pid: Word;      // 0 while the slot is free
+  pid: AlphPid;   // 0 while the slot is free
   reset: fn(rawptr) -> void;
   left: Word;
   restarts: Word;
@@ -42,8 +42,9 @@ export struct AlphLife {
   marks: int32[64];
 }
 
-fn alph_life_hash(pid: Word) -> Word {
-  return (Word)((pid ^ (pid >> 24) ^ (pid >> 48)) & 63);
+fn alph_life_hash(pid: AlphPid) -> Word {
+  var w: Word = (Word)pid;
+  return (Word)((w ^ (w >> 24) ^ (w >> 48)) & 63);
 }
 
 // counts a watch's two actors in marks, or out with by -1. called inside the gate.
@@ -83,8 +84,8 @@ fn alph_life_free(l: AlphLife*, i: Word) -> Word requires AlphGated {
 fn alph_life_set_far(
   l: AlphLife*,
   w: AlphWatch*,
-  watcher: Word,
-  target: Word,
+  watcher: AlphPid,
+  target: AlphPid,
   ref: Word
 ) requires AlphGated {
   w->watcher = watcher;
@@ -220,11 +221,11 @@ export fn AlphLife_init__ptr(
 // (above 0), ALPH_GONE when target is already gone, ALPH_FULL when every watch is in use.
 export fn AlphLife_watch__ptr(
   l: AlphLife*,
-  watcher: Word,
-  target: Word
+  watcher: AlphPid,
+  target: AlphPid
 ) -> Word provides AlphGated {
   var out: Word = ALPH_FULL;
-  var core: Word = (Word)(target >> ALPH_PLACE_SHIFT) - l->cores->first;
+  var core: Word = alph_pid_place(target) - l->cores->first;
   var was: int32 = l->gate.enter();
   if (core >= 0 && core < l->cores->count && !l->cores->alive(target)) {
     out = ALPH_GONE;
@@ -258,8 +259,8 @@ export fn AlphLife_watch__ptr(
 // returns ALPH_OK, ALPH_GONE when the target is already gone, ALPH_FULL when every watch is in use.
 export fn AlphLife_watch_as__ptr(
   l: AlphLife*,
-  watcher: Word,
-  target: Word,
+  watcher: AlphPid,
+  target: AlphPid,
   ref: Word
 ) -> Word provides AlphGated {
   var out: Word = ALPH_FULL;
@@ -278,7 +279,7 @@ export fn AlphLife_watch_as__ptr(
 // an actor watched on another machine ended there: its door says so.
 export fn AlphLife_ended_far__ptr(
   l: AlphLife*,
-  target: Word,
+  target: AlphPid,
   ref: Word,
   reason: Word
 ) provides AlphGated {
@@ -331,7 +332,11 @@ export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool provides AlphGate
 }
 
 // the half of a tie that ends watcher when target ends, 0 for none. called inside the gate.
-fn alph_life_half(l: AlphLife*, watcher: Word, target: Word) -> AlphWatch* requires AlphGated {
+fn alph_life_half(
+  l: AlphLife*,
+  watcher: AlphPid,
+  target: AlphPid
+) -> AlphWatch* requires AlphGated {
   for i in 0..l->watch_room {
     var w: AlphWatch* = &l->watches[i];
     if (w->ref != 0 && w->tie != 0 && w->watcher == watcher && w->target == target) {
@@ -341,7 +346,7 @@ fn alph_life_half(l: AlphLife*, watcher: Word, target: Word) -> AlphWatch* requi
   return 0;
 }
 
-fn alph_life_set_half(l: AlphLife*, w: AlphWatch*, watcher: Word, target: Word) {
+fn alph_life_set_half(l: AlphLife*, w: AlphWatch*, watcher: AlphPid, target: AlphPid) {
   l->refs = l->refs + 1;
   if (l->refs <= 0) {
     l->refs = 1;
@@ -358,7 +363,7 @@ fn alph_life_set_half(l: AlphLife*, w: AlphWatch*, watcher: Word, target: Word) 
 
 // ties a and b, two actors on these cores: when one ends with any reason but ALPH_END, the other
 // ends with ALPH_TIED. ALPH_GONE: one is not alive here. ALPH_FULL: two watches are not free.
-export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides AlphGated {
+export fn AlphLife_tie__ptr(l: AlphLife*, a: AlphPid, b: AlphPid) -> Word provides AlphGated {
   var out: Word = ALPH_OK;
   var was: int32 = l->gate.enter();
   if (!l->cores->alive(a) || !l->cores->alive(b)) {
@@ -379,7 +384,7 @@ export fn AlphLife_tie__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides Alp
 
 // the half of a tie that ends a, alive here, when b on another machine ends. returns its ref for
 // b's door, ALPH_OK when a is tied to b already, ALPH_GONE when a is not alive here, or ALPH_FULL.
-export fn AlphLife_tie_near__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides AlphGated {
+export fn AlphLife_tie_near__ptr(l: AlphLife*, a: AlphPid, b: AlphPid) -> Word provides AlphGated {
   var out: Word = ALPH_OK;
   var was: int32 = l->gate.enter();
   var i: Word = alph_life_free(l, 0);
@@ -397,7 +402,7 @@ export fn AlphLife_tie_near__ptr(l: AlphLife*, a: Word, b: Word) -> Word provide
 }
 
 // drops a half from AlphLife_tie_near whose ask could not go, unless b's end is on its way.
-export fn AlphLife_untie_near__ptr(l: AlphLife*, a: Word, b: Word) provides AlphGated {
+export fn AlphLife_untie_near__ptr(l: AlphLife*, a: AlphPid, b: AlphPid) provides AlphGated {
   var was: int32 = l->gate.enter();
   var w: AlphWatch* = alph_life_half(l, a, b);
   if (w != 0 && w->owed == 0) {
@@ -410,9 +415,9 @@ export fn AlphLife_untie_near__ptr(l: AlphLife*, a: Word, b: Word) provides Alph
 // near for door under ref. returns the half's ref, made now or before, or ALPH_GONE or ALPH_FULL.
 export fn AlphLife_tie_far__ptr(
   l: AlphLife*,
-  near: Word,
-  far: Word,
-  door: Word,
+  near: AlphPid,
+  far: AlphPid,
+  door: AlphPid,
   ref: Word
 ) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
@@ -435,7 +440,7 @@ export fn AlphLife_tie_far__ptr(
 }
 
 // unties a and b. ALPH_GONE when they are not tied, or one has ended and the other is being told.
-export fn AlphLife_untie__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides AlphGated {
+export fn AlphLife_untie__ptr(l: AlphLife*, a: AlphPid, b: AlphPid) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
   var was: int32 = l->gate.enter();
   var one: AlphWatch* = alph_life_half(l, a, b);
@@ -453,7 +458,7 @@ export fn AlphLife_untie__ptr(l: AlphLife*, a: Word, b: Word) -> Word provides A
 // times times. an end with ALPH_STOPPED is not kept. ALPH_FULL: no keep free. ALPH_GONE: not alive.
 export fn AlphLife_keep__ptr(
   l: AlphLife*,
-  pid: Word,
+  pid: AlphPid,
   reset: fn(rawptr) -> void,
   times: Word
 ) -> Word provides AlphGated {
@@ -495,8 +500,8 @@ export fn AlphLife_lost__ptr(l: AlphLife*, first: Word, count: Word) provides Al
   var was: int32 = l->gate.enter();
   for i in 0..l->watch_room {
     var w: AlphWatch* = &l->watches[i];
-    var place: Word = (Word)(w->target >> ALPH_PLACE_SHIFT);
-    var from: Word = (Word)(w->watcher >> ALPH_PLACE_SHIFT);
+    var place: Word = alph_pid_place(w->target);
+    var from: Word = alph_pid_place(w->watcher);
     if (w->ref == 0) {
       continue;
     }

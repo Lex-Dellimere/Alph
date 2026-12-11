@@ -6,7 +6,7 @@ import "alph/actor/actor";
 // one name and the pid behind it.
 export struct AlphName {
   name: Word;
-  pid: Word;  // 0 while the slot is free
+  pid: AlphPid;  // 0 while the slot is free
 }
 
 // the names of one machine.
@@ -28,7 +28,7 @@ export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName*, room: Word) {
 
 // gives a pid a name, or moves the name to another pid. returns ALPH_FULL when
 // every name is in use.
-export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word provides AlphGated {
+export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: AlphPid) -> Word provides AlphGated {
   var mine: AlphName* = 0;
   var was: int32 = n->gate.enter();
   for i in 0..n->room {
@@ -53,8 +53,8 @@ export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: Word) -> Word provi
 }
 
 // the pid with this name, or 0.
-export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> Word provides AlphGated {
-  var pid: Word = 0;
+export fn AlphNames_get__ptr(n: AlphNames*, name: Word) -> AlphPid provides AlphGated {
+  var pid: AlphPid = 0;
   var was: int32 = n->gate.enter();
   for i in 0..n->room {
     if (n->slots[i].pid != 0 && n->slots[i].name == name) {

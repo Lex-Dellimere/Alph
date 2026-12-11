@@ -33,8 +33,8 @@ var g_b_mail: AlphMsg[128];
 var g_b_link: AlphLink;
 var g_b_peers: AlphPeer[1];
 
-var g_sinks: Word[2];
-var g_source: Word = 0;
+var g_sinks: AlphPid[2];
+var g_source: AlphPid = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -90,7 +90,7 @@ fn shaped(i: Word) -> AlphMsg {
   return m;
 }
 
-fn sink_of(i: Word) -> Word {
+fn sink_of(i: Word) -> AlphPid {
   return if (g_src.mixed == 0) g_sinks[0] else g_sinks[(i / 56) % 2];
 }
 

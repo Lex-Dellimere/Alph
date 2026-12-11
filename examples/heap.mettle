@@ -58,7 +58,7 @@ fn main() -> int32 {
   g_m.memory(&g_memory[0], 65536, 4096);
   var l: List;
   again((rawptr)&l);
-  var pid: Word = g_m.cores.spawn_on(1, &lister, (rawptr)&l);
+  var pid: AlphPid = g_m.cores.spawn_on(1, &lister, (rawptr)&l);
   g_m.life.keep(pid, &again, 3);
   g_m.cores.send(pid, ADD, 500);
   g_m.cores.send(pid, SHOW, 0);

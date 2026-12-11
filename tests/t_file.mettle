@@ -276,7 +276,7 @@ fn main() -> int32 {
   path(&g_b[0], 98);
   g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 16);
   g_files.init(&g_cores, &g_asks[0], 128, 2);
-  var pid: Word = g_cores.spawn_on(1, &walker, (rawptr)&g_walk);
+  var pid: AlphPid = g_cores.spawn_on(1, &walker, (rawptr)&g_walk);
   g_cores.send(pid, GO, 0);
   g_cores.run();
   g_files.stop();

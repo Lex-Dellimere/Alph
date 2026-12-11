@@ -70,7 +70,7 @@ fn core_of(cpu: Word) -> Word {
 }
 
 var g_seen: Cpus[4];
-var g_teller: Word = 0;
+var g_teller: AlphPid = 0;
 var g_told: Word = 0;
 
 // notes where its thread may run and tells the teller.
@@ -89,7 +89,7 @@ fn teller(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-fn look(pids: Word*) {
+fn look(pids: AlphPid*) {
   g_told = 0;
   for i in 0..CORES {
     g_cores.send(pids[i], WHERE, 0);
@@ -98,7 +98,7 @@ fn look(pids: Word*) {
 }
 
 fn main() -> int32 {
-  var pids: Word[4];
+  var pids: AlphPid[4];
   var before: Cpus;
   var after: Cpus;
   g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], 8);

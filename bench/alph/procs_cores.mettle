@@ -34,7 +34,7 @@ var g_ears: AlphEar[512];
 var g_argv: cstring[2];
 var g_l: Launcher[8];
 var g_done: Word = 0;
-var g_boss: Word = 0;
+var g_boss: AlphPid = 0;
 
 fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
   var l: Launcher* = (Launcher*)a->state;

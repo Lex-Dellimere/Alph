@@ -16,7 +16,7 @@ const KINDS: Word = 6;
 var g_m: AlphMachine[12];
 var g_lone: AlphMachine;
 var g_batch: AlphBatch[12];
-var g_bosses: Word[12];
+var g_bosses: AlphPid[12];
 var g_done: Word[12];
 var g_pieces: Word = PIECES;
 var g_all: Word = 0;  // set while every machine runs a batch

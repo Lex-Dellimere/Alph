@@ -26,29 +26,29 @@ export struct AlphCores {
   cores: AlphCore*;
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
-  far: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
+  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
-  cross: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word;
+  cross: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word;
   ways: rawptr;
   guests: rawptr;  // a lane to each core for one thread that runs none, 0 for none (guest)
   // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
   limit_ns: Word;
-  limit_to: Word;
+  limit_to: AlphPid;
   watching: int32;
 }
 
 // read outside the gate: a free actor's pid stays free while it lives, and a stale read only takes
 // the gate's way, which delivers too.
-fn alph_cores_free(home: AlphNode*, to: Word) -> bool {
-  var slot: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+fn alph_cores_free(home: AlphNode*, to: AlphPid) -> bool {
+  var slot: Word = alph_pid_slot(to);
   return home->frees != 0 && slot < home->slots && home->actors[slot].alive == 2;
 }
 
-fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+fn alph_cores_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var c: AlphCores* = (AlphCores*)n->world;
-  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+  var core: Word = alph_pid_place(to) - c->first;
   if (core >= 0 && core < c->count) {
     var home: AlphNode* = &c->cores[core].node;
     if (ALPH_GATHER != 0 && c->cross != 0) {
@@ -75,9 +75,9 @@ fn alph_cores_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 
 // far for send_last: only the thread that runs n may leave a free actor's core asleep, as n's
 // loop runs the actor after the turn.
-fn alph_cores_near(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+fn alph_cores_near(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var c: AlphCores* = (AlphCores*)n->world;
-  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+  var core: Word = alph_pid_place(to) - c->first;
   if (core >= 0 && core < c->count && alph_cores_free(&c->cores[core].node, to)) {
     var self: int32 = c->cores[n->place - c->first].self;
     if (self != 0 && self == alph_cpu_self()) {
@@ -88,9 +88,9 @@ fn alph_cores_near(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
 }
 
 // a sender waits for room with the core that holds to.
-fn alph_cores_room(n: AlphNode*, to: Word, waiter: Word) -> Word {
+fn alph_cores_room(n: AlphNode*, to: AlphPid, waiter: AlphPid) -> Word {
   var c: AlphCores* = (AlphCores*)n->world;
-  var core: Word = (Word)(to >> ALPH_PLACE_SHIFT) - c->first;
+  var core: Word = alph_pid_place(to) - c->first;
   if (core < 0 || core >= c->count) {
     return ALPH_FULL;
   }
@@ -102,7 +102,7 @@ fn alph_cores_room(n: AlphNode*, to: Word, waiter: Word) -> Word {
 export fn AlphCores_join__ptr(
   c: AlphCores*,
   first: Word,
-  far: fn(AlphCores*, AlphNode*, Word, AlphMsg*) -> Word,
+  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word,
   world: rawptr
 ) {
   c->first = first;
@@ -164,7 +164,7 @@ export fn AlphCores_spawn_on__ptr(
   core: Word,
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr
-) -> Word {
+) -> AlphPid {
   return c->cores[core].node.spawn(handle, state);
 }
 
@@ -173,14 +173,14 @@ export fn AlphCores_spawn__ptr(
   c: AlphCores*,
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr
-) -> Word {
+) -> AlphPid {
   var best: Word = 0;
   for i in 1..c->count {
     if (c->cores[i].node.live < c->cores[best].node.live) {
       best = (Word)i;
     }
   }
-  var pid: Word = c->cores[best].node.spawn(handle, state);
+  var pid: AlphPid = c->cores[best].node.spawn(handle, state);
   var i: Word = 0;
   while (pid == 0 && i < c->count) {
     pid = c->cores[i].node.spawn(handle, state);
@@ -195,7 +195,7 @@ export fn AlphCores_spawn_free__ptr(
   c: AlphCores*,
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr
-) -> Word {
+) -> AlphPid {
   alph_cores_lending(c);
   var best: Word = 0;
   for i in 1..c->count {
@@ -203,7 +203,7 @@ export fn AlphCores_spawn_free__ptr(
       best = (Word)i;
     }
   }
-  var pid: Word = c->cores[best].node.spawn_free(handle, state);
+  var pid: AlphPid = c->cores[best].node.spawn_free(handle, state);
   var i: Word = 0;
   while (pid == 0 && i < c->count) {
     pid = c->cores[i].node.spawn_free(handle, state);
@@ -218,7 +218,7 @@ export fn AlphCores_spawn_free_on__ptr(
   core: Word,
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr
-) -> Word {
+) -> AlphPid {
   alph_cores_lending(c);
   return c->cores[core].node.spawn_free(handle, state);
 }
@@ -273,8 +273,8 @@ fn alph_cores_offer(ctx: rawptr) {
 }
 
 // whether a pid names a live actor on one of these cores.
-export fn AlphCores_alive__ptr(c: AlphCores*, pid: Word) -> bool {
-  var core: Word = (Word)(pid >> ALPH_PLACE_SHIFT) - c->first;
+export fn AlphCores_alive__ptr(c: AlphCores*, pid: AlphPid) -> bool {
+  var core: Word = alph_pid_place(pid) - c->first;
   if (core < 0 || core >= c->count) {
     return false;
   }
@@ -282,8 +282,8 @@ export fn AlphCores_alive__ptr(c: AlphCores*, pid: Word) -> bool {
 }
 
 // ends actor pid at its next turn with reason why, as AlphNode_end does, on whichever core it is.
-export fn AlphCores_end__ptr(c: AlphCores*, pid: Word, why: Word) -> Word {
-  var core: Word = (Word)(pid >> ALPH_PLACE_SHIFT) - c->first;
+export fn AlphCores_end__ptr(c: AlphCores*, pid: AlphPid, why: Word) -> Word {
+  var core: Word = alph_pid_place(pid) - c->first;
   if (core < 0 || core >= c->count) {
     return ALPH_GONE;
   }
@@ -291,8 +291,8 @@ export fn AlphCores_end__ptr(c: AlphCores*, pid: Word, why: Word) -> Word {
 }
 
 // calls AlphNode_urgent on the core that holds pid.
-export fn AlphCores_urgent__ptr(c: AlphCores*, pid: Word, on: bool) -> Word {
-  var core: Word = (Word)(pid >> ALPH_PLACE_SHIFT) - c->first;
+export fn AlphCores_urgent__ptr(c: AlphCores*, pid: AlphPid, on: bool) -> Word {
+  var core: Word = alph_pid_place(pid) - c->first;
   if (core < 0 || core >= c->count) {
     return ALPH_GONE;
   }
@@ -300,7 +300,7 @@ export fn AlphCores_urgent__ptr(c: AlphCores*, pid: Word, on: bool) -> Word {
 }
 
 // sends from outside an actor.
-export fn AlphCores_send__ptr(c: AlphCores*, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphCores_send__ptr(c: AlphCores*, to: AlphPid, tag: Word, arg: Word) -> Word {
   return c->cores[0].node.send(to, tag, arg);
 }
 
@@ -346,7 +346,7 @@ fn alph_cores_watch(arg: cstring) -> uint32 {
         // told before the mark, so the actor hears of it before it hears of the end
         if (core->told != at) {
           core->told = at;
-          c->send(c->limit_to, ALPH_OVERDUE, n->running->pid);
+          c->send(c->limit_to, ALPH_OVERDUE, (Word)n->running->pid);
         }
         n->overdue = at;
       }
@@ -401,7 +401,7 @@ export fn AlphCores_pin__ptr(c: AlphCores*) -> bool {
 
 // tells the actor to, with ALPH_OVERDUE and the pid, of a handler that has run for ms or up to half
 // as long again. its next send ends its turn with ALPH_STUCK. linux only. call it before run.
-export fn AlphCores_limit__ptr(c: AlphCores*, ms: Word, to: Word) {
+export fn AlphCores_limit__ptr(c: AlphCores*, ms: Word, to: AlphPid) {
   c->limit_ns = (Word)(ms * 1000000);
   c->limit_to = to;
 }

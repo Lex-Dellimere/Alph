@@ -1,6 +1,9 @@
 // one hart, no os: a microcontroller. the gate masks interrupts.
 
 export type Word = int32;
+// an actor's address: its place, a generation and its slot. a type of its own, so the compiler
+// refuses a tag or an arg where a pid goes. (Word)pid and (AlphPid)word convert.
+export type AlphPid = int32;
 export const ALPH_INDEX_BITS: Word = 10;
 
 // 13 bits of generation, then 8 of place
@@ -103,9 +106,9 @@ export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
 // one core takes no mail in a hand: a sender files it.
 @inline export fn AlphGate_give__ptr(
   g: AlphGate*,
-  to: Word,
+  to: AlphPid,
   tag: Word,
-  from: Word,
+  from: AlphPid,
   arg: Word,
   ref: Word
 ) -> bool {
@@ -115,10 +118,10 @@ export fn AlphGate_poke__ptr(g: AlphGate*) -> bool {
 @inline export fn AlphGate_up__ptr(g: AlphGate*) {
 }
 
-@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word {
+@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> AlphPid {
   return 0;
 }
 
-export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> Word {
+export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> AlphPid {
   return 0;
 }

@@ -24,7 +24,7 @@ export const ALPH_ROOMY: Word = -40;
 // a message is four words.
 export struct AlphMsg {
   tag: Word;
-  from: Word;
+  from: AlphPid;
   arg: Word;
   ref: Word;
 }
@@ -37,9 +37,30 @@ export struct AlphMsg {
   to->ref = from->ref;
 }
 
+// the slot a pid names in its node.
+@inline export fn alph_pid_slot(pid: AlphPid) -> Word {
+  return (Word)((Word)pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
+}
+
+// the place of the node a pid's actor lives on.
+@inline export fn alph_pid_place(pid: AlphPid) -> Word {
+  return (Word)((Word)pid >> ALPH_PLACE_SHIFT);
+}
+
+// how many times a pid's slot was used before it.
+@inline export fn alph_pid_gen(pid: AlphPid) -> Word {
+  var gens: Word = (Word)(((Word)1 << (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) - 1);
+  return (Word)(((Word)pid >> ALPH_INDEX_BITS) & gens);
+}
+
+// the pid made of a place, a generation and a slot.
+@inline export fn alph_pid_of(place: Word, gen: Word, slot: Word) -> AlphPid {
+  return (AlphPid)((place << ALPH_PLACE_SHIFT) | (gen << ALPH_INDEX_BITS) | slot);
+}
+
 // an actor: a state, a handler and a mailbox.
 export struct AlphActor {
-  pid: Word;     // this slot's pid, the next one's once the actor is gone
+  pid: AlphPid;  // this slot's pid, the next one's once the actor is gone
   node: AlphNode*;
   handle: fn(AlphActor*, AlphMsg*) -> Word;
   state: rawptr;
@@ -155,14 +176,14 @@ export struct AlphClear {
 
 // an actor told tag once its node has nothing else to run (AlphActor_when_idle).
 export struct AlphIdle {
-  to: Word;
+  to: AlphPid;
   tag: Word;
 }
 
 // a sender waiting for room in the mailbox of the actor to (AlphNode_rooms).
 export struct AlphRoom {
-  to: Word;
-  waiter: Word;  // its pid, 0 while the entry is free
+  to: AlphPid;
+  waiter: AlphPid;  // its pid, 0 while the entry is free
 }
 
 // a turn of letters a lane holds for one actor that waits for no turn, which reads them in place.
@@ -185,8 +206,8 @@ export struct AlphNode {
   slots: Word;
   room: Word;
   place: Word;
-  far: fn(AlphNode*, Word, AlphMsg*) -> Word;
-  near: fn(AlphNode*, Word, AlphMsg*) -> Word;  // far for send_last, or 0
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;
+  near: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;  // far for send_last, or 0
   world: rawptr;
   frees: Word;  // 1 once a free actor was spawned here
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
@@ -199,7 +220,7 @@ export struct AlphNode {
   idles: AlphIdle*;
   idle_room: Word;
   idle_count: Word;
-  far_room: fn(AlphNode*, Word, Word) -> Word;
+  far_room: fn(AlphNode*, AlphPid, AlphPid) -> Word;
   // set by src/link: while *held is not 0, mail for other machines waits for this node to send it.
   held: int32*;
   seen: fn(AlphNode*, AlphActor*, AlphMsg*) -> void;
@@ -260,7 +281,7 @@ const RESTS: Word = 256;
 // frees the slot of an actor that ended, whose pid is the next one already: at the front, where
 // the next spawn finds its lines in the cache, or at the back for its rest.
 fn alph_release(n: AlphNode*, a: AlphActor*) {
-  if (n->free == 0 || (Word)((a->pid >> ALPH_INDEX_BITS) & (RESTS - 1)) == 0) {
+  if (n->free == 0 || (Word)(((Word)a->pid >> ALPH_INDEX_BITS) & (RESTS - 1)) == 0) {
     alph_release_last(n, a);
     return;
   }
@@ -325,7 +346,7 @@ export fn AlphNode_init__ptr(
   for i in 0..slots {
     var a: AlphActor* = &actors[i];
     a->node = n;
-    a->pid = (Word)(((Word)1 << ALPH_INDEX_BITS) | i);
+    a->pid = (AlphPid)(((Word)1 << ALPH_INDEX_BITS) | i);
     a->alive = 0;
     a->mail = &mail[i * room];
     alph_release_last(n, a);
@@ -337,7 +358,7 @@ export fn AlphNode_init__ptr(
 export fn AlphNode_join__ptr(
   n: AlphNode*,
   place: Word,
-  far: fn(AlphNode*, Word, AlphMsg*) -> Word,
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word,
   world: rawptr
 ) {
   n->place = place;
@@ -345,7 +366,7 @@ export fn AlphNode_join__ptr(
   n->world = world;
   var low: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - 1);
   for i in 0..n->slots {
-    n->actors[i].pid = (Word)((n->actors[i].pid & low) | (place << ALPH_PLACE_SHIFT));
+    n->actors[i].pid = (AlphPid)(((Word)n->actors[i].pid & low) | (place << ALPH_PLACE_SHIFT));
   }
 }
 
@@ -407,8 +428,8 @@ export fn AlphNode_bury__ptr(n: AlphNode*, a: AlphActor*) provides AlphGated {
 }
 
 // whether a pid names an actor here that is alive.
-export fn AlphNode_alive__ptr(n: AlphNode*, pid: Word) -> bool provides AlphGated {
-  var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
+export fn AlphNode_alive__ptr(n: AlphNode*, pid: AlphPid) -> bool provides AlphGated {
+  var i: Word = alph_pid_slot(pid);
   if (i >= n->slots) {
     return false;
   }
@@ -423,7 +444,7 @@ export fn AlphNode_spawn__ptr(
   n: AlphNode*,
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr
-) -> Word {
+) -> AlphPid {
   return alph_spawn(n, handle, state, 1);
 }
 
@@ -433,7 +454,7 @@ export fn AlphNode_spawn_free__ptr(
   n: AlphNode*,
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr
-) -> Word {
+) -> AlphPid {
   return alph_spawn(n, handle, state, 2);
 }
 
@@ -443,10 +464,10 @@ fn alph_spawn(
   handle: fn(AlphActor*, AlphMsg*) -> Word,
   state: rawptr,
   alive: Word
-) -> Word provides AlphGated {
+) -> AlphPid provides AlphGated {
   var was: int32 = n->gate.enter();
   var a: AlphActor* = n->free;
-  var pid: Word = 0;
+  var pid: AlphPid = 0;
   if (a != 0) {
     n->free = a->next;
     if (n->free == 0) {
@@ -500,8 +521,8 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) requires AlphGated {
 @noinline fn alph_hand_file(n: AlphNode*) requires AlphGated {
   if (ALPH_GATHER != 0) {
     var m: AlphMsg;
-    var to: Word = n->gate.take((Word*)(rawptr)&m);
-    var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+    var to: AlphPid = n->gate.take((Word*)(rawptr)&m);
+    var i: Word = alph_pid_slot(to);
     if (i >= n->slots) {
       return;
     }
@@ -537,20 +558,20 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) requires AlphGated {
 }
 
 // delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
-export fn AlphNode_put__ptr(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+export fn AlphNode_put__ptr(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   return n->put_words(to, m->tag, m->from, m->arg, m->ref);
 }
 
 // as put, with the message's four words passed alone, so a sender builds no message to copy.
 export fn AlphNode_put_words__ptr(
   n: AlphNode*,
-  to: Word,
+  to: AlphPid,
   tag: Word,
-  from: Word,
+  from: AlphPid,
   arg: Word,
   ref: Word
 ) -> Word provides AlphGated {
-  if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place) {
+  if (alph_pid_place(to) != n->place) {
     if (n->far == 0) {
       return ALPH_GONE;
     }
@@ -560,7 +581,7 @@ export fn AlphNode_put_words__ptr(
     var m: AlphMsg = { tag: tag, from: from, arg: arg, ref: ref };
     return n->far(n, to, &m);
   }
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  var i: Word = alph_pid_slot(to);
   if (i >= n->slots) {
     return ALPH_GONE;
   }
@@ -621,13 +642,13 @@ export fn AlphNode_put_words__ptr(
 // delivered, in order up to the first that is refused or for another node.
 export fn AlphNode_put_run__ptr(
   n: AlphNode*,
-  to: Word*,
+  to: AlphPid*,
   m: AlphMsg*,
   count: Word
 ) -> Word provides AlphGated {
   var took: Word = 0;
   var was: int32 = n->gate.enter();
-  while (took < count && (Word)(to[took] >> ALPH_PLACE_SHIFT) == n->place &&
+  while (took < count && alph_pid_place(to[took]) == n->place &&
          n->deliver(to[took], &m[took]) == ALPH_OK) {
     took = took + 1;
   }
@@ -645,11 +666,11 @@ export fn AlphNode_put_run__ptr(
 export fn AlphNode_put_near__ptr(
   n: AlphNode*,
   by: AlphNode*,
-  to: Word,
+  to: AlphPid,
   m: AlphMsg*
 ) -> Word provides AlphGated {
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+  var i: Word = alph_pid_slot(to);
+  if (alph_pid_place(to) != n->place || i >= n->slots) {
     return ALPH_GONE;
   }
   var a: AlphActor* = &n->actors[i];
@@ -687,13 +708,13 @@ export fn AlphNode_put_near__ptr(
 // many it delivered, in order up to the first its mailbox has no room for.
 export fn AlphNode_put_args__ptr(
   n: AlphNode*,
-  to: Word,
+  to: AlphPid,
   m: AlphMsg*,
   args: int64*,
   count: Word
 ) -> Word provides AlphGated {
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+  var i: Word = alph_pid_slot(to);
+  if (alph_pid_place(to) != n->place || i >= n->slots) {
     return 0;
   }
   var took: Word = 0;
@@ -729,12 +750,12 @@ export fn AlphNode_put_args__ptr(
 // may while it waits for no turn, so it has no mail and no end due, and the hand is empty. else 0.
 @inline export fn AlphNode_lane_actor__ptr(
   n: AlphNode*,
-  to: Word
+  to: AlphPid
 ) -> AlphActor* requires AlphGated {
   if (n->turn->queued != 0 || n->gate.handed() != 0) {
     return 0;
   }
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  var i: Word = alph_pid_slot(to);
   if (i >= n->slots) {
     return 0;
   }
@@ -766,13 +787,13 @@ export fn AlphNode_lane_turn__ptr(
 // ALPH_OK, ALPH_FULL or ALPH_GONE.
 @noinline export fn AlphNode_deliver__ptr(
   n: AlphNode*,
-  to: Word,
+  to: AlphPid,
   m: AlphMsg*
 ) -> Word requires AlphGated {
   if (ALPH_GATHER != 0 && n->gate.handed() != 0) {
     alph_hand_file(n);
   }
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  var i: Word = alph_pid_slot(to);
   if (i >= n->slots) {
     return ALPH_GONE;
   }
@@ -855,8 +876,8 @@ export fn AlphNode_rooms__ptr(n: AlphNode*, rooms: AlphRoom*, count: Word) {
 
 // whether a put for to, a pid here, would not meet a full mailbox, read without the gate: a hint
 // that may be stale by the time it returns.
-export fn AlphNode_has_room__ptr(n: AlphNode*, to: Word) -> bool {
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
+export fn AlphNode_has_room__ptr(n: AlphNode*, to: AlphPid) -> bool {
+  var i: Word = alph_pid_slot(to);
   if (i >= n->slots) {
     return true;
   }
@@ -866,12 +887,16 @@ export fn AlphNode_has_room__ptr(n: AlphNode*, to: Word) -> bool {
 
 // notes that waiter waits for room in the mailbox of to, an actor here: ALPH_OK (then ALPH_ROOMY
 // comes), ALPH_ROOMY when to has room now, ALPH_GONE, or ALPH_FULL with no entry free.
-export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word provides AlphGated {
+export fn AlphNode_wait_room__ptr(
+  n: AlphNode*,
+  to: AlphPid,
+  waiter: AlphPid
+) -> Word provides AlphGated {
   if (ALPH_ROOMS == 0) {
     return ALPH_FULL;
   }
-  var i: Word = (Word)(to & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  if ((Word)(to >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+  var i: Word = alph_pid_slot(to);
+  if (alph_pid_place(to) != n->place || i >= n->slots) {
     return ALPH_GONE;
   }
   var a: AlphActor* = &n->actors[i];
@@ -903,10 +928,10 @@ export fn AlphNode_wait_room__ptr(n: AlphNode*, to: Word, waiter: Word) -> Word 
 }
 
 // sends ALPH_ROOMY from pid to each sender waiting for room in its mailbox, outside the gate.
-fn alph_rooms_wake(n: AlphNode*, pid: Word) provides AlphGated {
-  var wake: Word[8];
+fn alph_rooms_wake(n: AlphNode*, pid: AlphPid) provides AlphGated {
+  var wake: AlphPid[8];
   var count: Word = 8;
-  var m: AlphMsg = { tag: ALPH_ROOMY, from: pid, arg: pid, ref: 0 };
+  var m: AlphMsg = { tag: ALPH_ROOMY, from: pid, arg: (Word)pid, ref: 0 };
   while (count == 8) {
     count = 0;
     var was: int32 = n->gate.enter();
@@ -928,9 +953,9 @@ fn alph_rooms_wake(n: AlphNode*, pid: Word) provides AlphGated {
 
 // after a send to `to` came back ALPH_FULL: a is sent ALPH_ROOMY once to's mailbox is half empty
 // or to ends. returns as AlphNode_wait_room, and ALPH_FULL for an actor on another machine.
-export fn AlphActor_room__ptr(a: AlphActor*, to: Word) -> Word {
+export fn AlphActor_room__ptr(a: AlphActor*, to: AlphPid) -> Word {
   var n: AlphNode* = a->node;
-  if ((Word)(to >> ALPH_PLACE_SHIFT) == n->place) {
+  if (alph_pid_place(to) == n->place) {
     return n->wait_room(to, a->pid);
   }
   if (n->far_room == 0) {
@@ -940,21 +965,21 @@ export fn AlphActor_room__ptr(a: AlphActor*, to: Word) -> Word {
 }
 
 // sends from outside an actor: another thread, an interrupt, main.
-export fn AlphNode_send__ptr(n: AlphNode*, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphNode_send__ptr(n: AlphNode*, to: AlphPid, tag: Word, arg: Word) -> Word {
   return n->put_words(to, tag, 0, arg, 0);
 }
 
 // sends a message from this actor. returns ALPH_OK, ALPH_FULL when the
 // mailbox it is for is full, ALPH_GONE when there is no such actor.
-export fn AlphActor_send__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphActor_send__ptr(a: AlphActor*, to: AlphPid, tag: Word, arg: Word) -> Word {
   return a->node->put_words(to, tag, a->pid, arg, 0);
 }
 
 // as send, as the last thing a handler does: a free actor's core is not woken, and the actor runs
 // on this thread once this turn ends unless its core runs it first.
-export fn AlphActor_send_last__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphActor_send_last__ptr(a: AlphActor*, to: AlphPid, tag: Word, arg: Word) -> Word {
   var n: AlphNode* = a->node;
-  if (ALPH_LEND != 0 && n->near != 0 && (Word)(to >> ALPH_PLACE_SHIFT) != n->place) {
+  if (ALPH_LEND != 0 && n->near != 0 && alph_pid_place(to) != n->place) {
     var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: 0 };
     return n->near(n, to, &m);
   }
@@ -964,7 +989,7 @@ export fn AlphActor_send_last__ptr(a: AlphActor*, to: Word, tag: Word, arg: Word
 // sends a request. returns its ref (above 0), which the reply carries, or ALPH_FULL or ALPH_GONE.
 export fn AlphActor_ask__ptr(
   a: AlphActor*,
-  to: Word,
+  to: AlphPid,
   tag: Word,
   arg: Word
 ) -> Word provides AlphGated {
@@ -996,9 +1021,9 @@ export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word)
 
 // on: from its next wait the actor runs before every waiting actor that is not urgent, and one that
 // always has mail keeps them from running. ALPH_GONE when pid is not alive here.
-export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word provides AlphGated {
-  var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  if ((Word)(pid >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+export fn AlphNode_urgent__ptr(n: AlphNode*, pid: AlphPid, on: bool) -> Word provides AlphGated {
+  var i: Word = alph_pid_slot(pid);
+  if (alph_pid_place(pid) != n->place || i >= n->slots) {
     return ALPH_GONE;
   }
   var a: AlphActor* = &n->actors[i];
@@ -1014,9 +1039,9 @@ export fn AlphNode_urgent__ptr(n: AlphNode*, pid: Word, on: bool) -> Word provid
 
 // ends actor pid at its next turn with reason why, not 0: its mail is dropped and its watchers are
 // told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
-export fn AlphNode_end__ptr(n: AlphNode*, pid: Word, why: Word) -> Word provides AlphGated {
-  var i: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  if (ALPH_ENDS == 0 || why == 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != n->place || i >= n->slots) {
+export fn AlphNode_end__ptr(n: AlphNode*, pid: AlphPid, why: Word) -> Word provides AlphGated {
+  var i: Word = alph_pid_slot(pid);
+  if (ALPH_ENDS == 0 || why == 0 || alph_pid_place(pid) != n->place || i >= n->slots) {
     return ALPH_GONE;
   }
   var a: AlphActor* = &n->actors[i];
@@ -1045,13 +1070,14 @@ export fn AlphNode_stop__ptr(n: AlphNode*) provides AlphGated {
 
 // the generation wraps to 1, never 0, so no pid is 0. a pid kept that long
 // would then name the slot's next actor.
-fn alph_next_pid(pid: Word) -> Word {
+fn alph_next_pid(pid: AlphPid) -> AlphPid {
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
   var last: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - step);
-  if ((Word)(pid & last) == last) {
-    return pid - last + step;
+  var word: Word = (Word)pid;
+  if ((Word)(word & last) == last) {
+    return (AlphPid)(word - last + step);
   }
-  return pid + step;
+  return (AlphPid)(word + step);
 }
 
 // whether home has a free actor among the first few waiting, behind another or while home's thread
@@ -1126,7 +1152,7 @@ fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool provides AlphGa
     }
     alph_mail_take(home->room, a, &m);
     var roomy: bool = home->waiting != 0 && a->count <= home->room / 2;
-    var pid: Word = a->pid;
+    var pid: AlphPid = a->pid;
     home->gate.leave(was);
     if (ALPH_ROOMS != 0 && roomy) {
       alph_rooms_wake(home, pid);
@@ -1152,7 +1178,7 @@ fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool provides AlphGa
     ran = ran + 1;
   }
   n->guard = outer;
-  var gone: Word = a->pid;
+  var gone: AlphPid = a->pid;
   was = home->gate.enter();
   var waited: bool = end != 0 && home->waiting != 0;
   if (end != 0) {
@@ -1206,7 +1232,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
   n->gate.leave(was);
   alph_cleared(n, a, why);
   var going: bool = n->ended == 0 || n->ended(n, a, why) == 0;
-  var gone: Word = a->pid;
+  var gone: AlphPid = a->pid;
   was = n->gate.enter();
   if (going) {
     a->alive = 0;
@@ -1239,7 +1265,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
 // after a's turn, which ended with end: frees its slot, or puts it back in the queue when it has
 // mail or an end due. enters the gate and returns inside it.
 @inline fn alph_turn_tail(n: AlphNode*, a: AlphActor*, end: Word) -> int32 provides AlphGated {
-  var gone: Word = a->pid;
+  var gone: AlphPid = a->pid;
   var was: int32 = n->gate.enter();
   if (ALPH_DIRECT != 0) {
     n->take = 0;
@@ -1559,7 +1585,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
       alph_mail_take(n->room, a, &n->batch[i]);
     }
     var roomy: bool = n->waiting != 0 && a->count <= n->room / 2;
-    var pid: Word = a->pid;
+    var pid: AlphPid = a->pid;
     n->running = a;
     n->take = take;
     since = since + take;

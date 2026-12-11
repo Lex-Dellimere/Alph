@@ -26,7 +26,7 @@ var g_time: AlphTime;
 var g_timers: AlphTimer[4];
 
 struct Asker {
-  board: Word;
+  board: AlphPid;
   rounds: Word;
   quit: bool;
   sent: Word;
@@ -133,7 +133,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var port: int64 = number(argv[1]);
   var mode: uint8 = (uint8)argv[2][0];
   var s: Asker;
-  s.board = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+  s.board = alph_pid_of(1, 1, 0);
   s.rounds = 150;
   s.quit = mode == 115;  // second: a new run after first, 150 answers, then stop it
   var listening: int64 = -1;
@@ -169,7 +169,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, &g_timers[0], 4);
-  var me: Word = g_node.spawn(&asker, (rawptr)&s);
+  var me: AlphPid = g_node.spawn(&asker, (rawptr)&s);
   // a fourth word keeps the line whole, to look at the rest alone.
   if (argc < 4) {
     g_sure.lose = 4;

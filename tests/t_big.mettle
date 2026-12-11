@@ -191,7 +191,7 @@ fn main() -> int32 {
   }
   g_batch.init(&g_m[0].places);
   g_batch.wide(&g_slots[0], 4);
-  var pid: Word = g_m[0].cores.spawn_on(0, &boss, 0);
+  var pid: AlphPid = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;
   while ((g_m[0].seats[1].workers[FLIP] == 0 || g_m[0].seats[1].workers[BOTH] == 0 ||

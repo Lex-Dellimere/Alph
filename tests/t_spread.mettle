@@ -121,7 +121,7 @@ fn chunks_run(t: Tally*) -> Word {
 }
 
 // one spread of count in chunks of chunk, run to its end.
-fn one(watch: Word, count: Word, chunk: Word, what: cstring) {
+fn one(watch: AlphPid, count: Word, chunk: Word, what: cstring) {
   clear(&g_a);
   g_dones = 0;
   g_waiting = 1;
@@ -184,7 +184,7 @@ fn main() -> int32 {
   alph_cpu_join(alph_cpu_start(0, &climber, (cstring)0));
   expect(g_climbed == DEEP / 2, "a thread alph starts has the stack asked for");
   g_cores.init(&g_core[0], CORES, &g_actors[0], 8, &g_mail[0], 16);
-  var watch: Word = g_cores.spawn_on(0, &watcher, (rawptr)0);
+  var watch: AlphPid = g_cores.spawn_on(0, &watcher, (rawptr)0);
   one(watch, N, 7, "a spread starts a runner on each core");
   one(watch, N, 1, "chunks of one");
   one(watch, 5, 100, "a chunk larger than the range");

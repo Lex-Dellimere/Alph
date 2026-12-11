@@ -29,7 +29,7 @@ var g_b_link: AlphLink;
 var g_b_peers: AlphPeer[2];
 var g_b_thread: int64 = 0;
 
-var g_ponger: Word = 0;
+var g_ponger: AlphPid = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -107,13 +107,13 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
 // for down, sends again and notes what that send returned.
 fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
   var late: Word* = (Word*)a->state;
-  a->send(m->arg, PING, 0);
+  a->send((AlphPid)m->arg, PING, 0);
   var waited: Word = 0;
   while (g_a_link.reaches(2) && waited < 2000) {
     thread_sleep_ms(1);
     waited = waited + 1;
   }
-  *late = a->send(m->arg, PING, 0);
+  *late = a->send((AlphPid)m->arg, PING, 0);
   return 1;
 }
 
@@ -152,7 +152,7 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-var g_slow: Word = 0;
+var g_slow: AlphPid = 0;
 var g_slow_got: Word = 0;
 var g_slow_bad: Word = 0;
 var g_slow_stuck: int32 = 0;
@@ -184,7 +184,7 @@ fn slow(a: AlphActor*, m: AlphMsg*) -> Word {
   return 0;
 }
 
-var g_tally: Word = 0;
+var g_tally: AlphPid = 0;
 var g_tally_got: Word = 0;
 var g_tally_bad: Word = 0;
 
@@ -242,9 +242,9 @@ fn main() -> int32 {
   expect(g_a_link.start(port_a) == ALPH_OK, "machine A listens");
 
   // the ponger of machine b will be the first actor on b's second core.
-  var there: Word = (Word)(((Word)3 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+  var there: AlphPid = alph_pid_of(3, 1, 0);
   expect(g_a.send(there, PING, 0) == ALPH_GONE, "a machine not yet heard is gone");
-  expect(g_a.send((Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS)),
+  expect(g_a.send(alph_pid_of(9, 1, 0),
                   PING, 0) == ALPH_GONE,
          "a place no machine has is gone");
   expect(!g_a_link.reaches(2), "B is not reachable before it starts");
@@ -276,7 +276,7 @@ fn main() -> int32 {
   d.want = 0;
   // no actor of B has the slot after the ponger's
   var late: Word = ALPH_OK;
-  g_a.send(g_a.spawn_on(1, &holder, (rawptr)&late), PING, there + 1);
+  g_a.send(g_a.spawn_on(1, &holder, (rawptr)&late), PING, (Word)there + 1);
   var quiet: Word = now_ms();
   stop_b();
   g_a.run();
@@ -598,7 +598,7 @@ fn main() -> int32 {
 
   // what a faulty machine might send, from a third socket claiming to be machine b.
   var notes: Word = 0;
-  var sink_pid: Word = g_a.spawn_on(1, &sink, (rawptr)&notes);
+  var sink_pid: AlphPid = g_a.spawn_on(1, &sink, (rawptr)&notes);
   var third: AlphWire;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   var f: Forged;
@@ -615,8 +615,8 @@ fn main() -> int32 {
   f.ack = 0;
   f.seq = g_a_peers[0].got + 1;
   f.to_place = 1;
-  f.to_gen = (uint32)((sink_pid >> ALPH_INDEX_BITS) & 16777215);
-  f.to_index = (uint32)(sink_pid & 16777215);
+  f.to_gen = (uint32)alph_pid_gen(sink_pid);
+  f.to_index = (uint32)alph_pid_slot(sink_pid);
   f.src_place = 0;
   f.src_gen = 0;
   f.src_index = 0;

@@ -101,7 +101,7 @@ fn beater(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 // nanoseconds per after and cancel with MANY minus one timers waiting far off.
-fn cost_wheel(pairs: Word, log: Word) -> Word {
+fn cost_wheel(pairs: Word, log: AlphPid) -> Word {
   for i in 0..(MANY - 1) {
     g_wheel.after(100000, log, DUE, 0);
   }
@@ -112,7 +112,7 @@ fn cost_wheel(pairs: Word, log: Word) -> Word {
   return (Word)((now_us() - began) * 1000 / pairs);
 }
 
-fn cost_time(pairs: Word, log: Word) -> Word {
+fn cost_time(pairs: Word, log: AlphPid) -> Word {
   for i in 0..(MANY - 1) {
     g_time.after(100000, log, DUE, 0);
   }
@@ -127,7 +127,7 @@ fn main() -> int32 {
   g_node.init(&g_actors[0], 4, &g_mail[0], 64);
   g_wheel.init(&g_node, &g_timers[0], MANY, &g_spokes[0], SPOKES);
   var l: Log;
-  var log: Word = g_node.spawn(&logger, (rawptr)&l);
+  var log: AlphPid = g_node.spawn(&logger, (rawptr)&l);
 
   fresh(&l, 5);
   var r50: Word = g_wheel.after(50, log, DUE, 50);
@@ -225,7 +225,7 @@ fn main() -> int32 {
 
   var b: Beat;
   b.count = 0;
-  var beat: Word = g_node.spawn(&beater, (rawptr)&b);
+  var beat: AlphPid = g_node.spawn(&beater, (rawptr)&b);
   var began: Word = now_us();
   g_wheel.after(2, beat, DUE, 0);
   g_node.run();

@@ -123,7 +123,7 @@ fn main() -> int32 {
   g_board.init(0, 1, 1);
   g_time.init(&g_board.node, &g_timers[0], 2);
   g_asks.init(&g_board, MOVE);
-  var me: Word = g_board.node.spawn(&asker, (rawptr)&g_test);
+  var me: AlphPid = g_board.node.spawn(&asker, (rawptr)&g_test);
   mettle_irq_enable();
   g_time.after(150, me, TICK, 0);
   g_board.run();

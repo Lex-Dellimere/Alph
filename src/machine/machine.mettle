@@ -56,11 +56,11 @@ extern fn mettle_atomic_compare_exchange_i32(
 struct AlphOnLine {
   first: Word;
   count: Word;
-  place: Word;
+  place: AlphPid;
   up: Word;
   heard: Word;      // it answered since the last round
   quiet: Word;
-  workers: Word[8]; // by kind: its actor that does it, 0 for none
+  workers: AlphPid[8];  // by kind: its actor that does it, 0 for none
   asked: Word[8];   // by kind: the ref of the question out to it
   asked_at: Word;
   ticks: Word;       // the board's clock in the answer its time is taken from, 0 for none
@@ -70,7 +70,7 @@ struct AlphOnLine {
 
 struct AlphTaken {
   job: AlphJob;
-  from: Word;
+  from: AlphPid;
   ref: Word;
   busy: Word;
   once: Word;   // it must not be done twice: its end is remembered
@@ -107,19 +107,19 @@ export struct AlphMachine {
   time: AlphTime;
   places: AlphPlaces;
   // the place that sends work to the first other machine, and to each in the order they were added.
-  far_place: Word;
-  far_places: Word[32];
+  far_place: AlphPid;
+  far_places: AlphPid[32];
   peer_count: Word;
   found: AlphFound[32];
   found_count: Word;
-  steward: Word;
-  told: Word;        // the program's actor told of machines up and down
+  steward: AlphPid;
+  told: AlphPid;     // the program's actor told of machines up and down
   served: Word;
   shared: Word[8];
   // by other machine and kind: the ref of the question to its door.
   asked: Word[256];
   asked_round: Word[256];  // the sweep the question out was asked in
-  watched: Word[256];  // by other machine and kind: the worker watched, 0 for none
+  watched: AlphPid[256];  // by other machine and kind: the worker watched, 0 for none
   watch_refs: Word[256];  // the ref of the watch on each worker in watched
   sweeps: Word;
   serving: AlphServing[8];
@@ -156,7 +156,7 @@ export struct AlphMachine {
   longs: AlphLong[16];
   // the batch of the last work (work): its counts are the program's to read.
   worked: AlphBatch;
-  work_actor: Word;
+  work_actor: AlphPid;
   work_kind: Word;
   work_total: Word;
   work_fill: fn(AlphBatch*, AlphJob*, Word) -> void;
@@ -174,7 +174,7 @@ export struct AlphMachine {
   // pieces with bytes: every piece's bytes one after another, 0 for none, and how many a piece has.
   run_bytes: uint8*;
   run_each: Word;
-  rows_actor: Word;
+  rows_actor: AlphPid;
   rows_on: Word;
   rows_out: Word;
   rows_free: Word;
@@ -204,7 +204,7 @@ export struct AlphMachine {
   gpu_run: Word;
   // what each job of several pieces gives back: 4096 bytes a slot.
   outs: uint8[589824];
-  timekeeper: Word;
+  timekeeper: AlphPid;
   // what is added to this machine's own clock to give that time, in ns.
   time_off: Word;
   // the time when the offset last moved, and that clock reading. odd seq while they move.
@@ -282,7 +282,7 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
 // any answer from a board says it is there, one to an earlier round's question
 // too: a busy board answers late.
 fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> bool {
-  var place: Word = (Word)(msg->from >> ALPH_PLACE_SHIFT);
+  var place: Word = alph_pid_place(msg->from);
   for i in 0..m->board_count {
     var b: AlphOnLine* = &m->boards[i];
     if (place < b->first || place >= b->first + b->count) {
@@ -294,7 +294,7 @@ fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> boo
         continue;
       }
       b->asked[k] = 0;
-      var worker: Word = 0;
+      var worker: AlphPid = 0;
       if (msg->arg != 0 && m->shared[k] != 0) {
         worker = msg->from;
       }
@@ -349,7 +349,7 @@ fn alph_machine_round_on(m: AlphMachine*) {
 
 // watches the worker at at, of other machine i, once: a worker found again keeps the watch it has
 // while that holds. a watch ends with its worker or its machine.
-fn alph_machine_watch(m: AlphMachine*, i: Word, at: Word, worker: Word) {
+fn alph_machine_watch(m: AlphMachine*, i: Word, at: Word, worker: AlphPid) {
   if (m->watched[at] == worker && m->life.holds(m->watch_refs[at])) {
     return;
   }
@@ -380,7 +380,7 @@ fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
       }
       // a worker whose watch found no room or ended with its machine is watched again
       if (worker > 0) {
-        alph_machine_watch(m, (Word)i, at, worker);
+        alph_machine_watch(m, (Word)i, at, (AlphPid)worker);
       }
     }
   }
@@ -452,8 +452,8 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
           m->asked[i * 8 + k] = ALPH_GONE;
           if (msg->arg != 0) {
             m->asked[i * 8 + k] = 0;
-            m->places.far_at(m->far_places[i], (Word)k, msg->arg);
-            alph_machine_watch(m, (Word)i, (Word)i * 8 + (Word)k, msg->arg);
+            m->places.far_at(m->far_places[i], (Word)k, (AlphPid)msg->arg);
+            alph_machine_watch(m, (Word)i, (Word)i * 8 + (Word)k, (AlphPid)msg->arg);
           }
         }
       }
@@ -604,7 +604,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   // a job from a board on this machine's line may go on to another machine. one from another
   // machine stays here, refused if this machine cannot do the kind itself.
   var from_board: bool = false;
-  var asker_place: Word = (Word)(msg->from >> ALPH_PLACE_SHIFT);
+  var asker_place: Word = alph_pid_place(msg->from);
   for i in 0..m->board_count {
     if (asker_place >= m->boards[i].first &&
         asker_place < m->boards[i].first + m->boards[i].count) {
@@ -902,7 +902,7 @@ fn alph_machine_serves(m: AlphMachine*, kind: Word) -> Word {
   m->serving[kind].kind = kind;
   m->serving[kind].owed = 0;
   m->done[kind].init(&m->done_rows[kind * 40], 40);
-  var pid: Word = m->cores.spawn_on(0, &alph_machine_serve, (rawptr)&m->serving[kind]);
+  var pid: AlphPid = m->cores.spawn_on(0, &alph_machine_serve, (rawptr)&m->serving[kind]);
   if (pid == 0) {
     return ALPH_FULL;
   }
@@ -1016,7 +1016,7 @@ export fn AlphMachine_once__ptr(m: AlphMachine*, kind: Word) {
 }
 
 // the program's actor that is told ALPH_UP and ALPH_DOWN as other machines come and go.
-export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: Word) {
+export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: AlphPid) {
   m->told = pid;
 }
 
@@ -1212,7 +1212,8 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
       m->time_trip = m->time_trip + (Word)(m->time_trip / 8) + 1;
     }
     m->time_sent = alph_machine_clock(m);
-    m->time_asked = a->ask((Word)(a->pid - ((mine - lead) << ALPH_PLACE_SHIFT)), ALPH_TIME, 0);
+    var keeper: AlphPid = alph_pid_of(lead, alph_pid_gen(a->pid), alph_pid_slot(a->pid));
+    m->time_asked = a->ask(keeper, ALPH_TIME, 0);
     if (m->time_asked < 0) {
       m->time_asked = 0;
     }

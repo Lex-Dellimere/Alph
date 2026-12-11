@@ -38,9 +38,9 @@ fn alph_message_tag(name: string) -> int64 {
   text_add(&o, "  return m->tag == {n}__tag;\n}\n\n");
   text_add(&o, "export fn {n}__of(m: AlphMsg*) -> {n} {{\n");
   text_add(&o, "  var w: Word = m->arg;\n  return *({n}*)&w;\n}\n\n");
-  text_add(&o, "export fn {n}_send__ptr(v: {n}*, a: AlphActor*, to: Word) -> Word {{\n");
+  text_add(&o, "export fn {n}_send__ptr(v: {n}*, a: AlphActor*, to: AlphPid) -> Word {{\n");
   text_add(&o, "  return a->send(to, {n}__tag, {n}__word(*v));\n}\n\n");
-  text_add(&o, "export fn {n}_ask__ptr(v: {n}*, a: AlphActor*, to: Word) -> Word {{\n");
+  text_add(&o, "export fn {n}_ask__ptr(v: {n}*, a: AlphActor*, to: AlphPid) -> Word {{\n");
   text_add(&o, "  return a->ask(to, {n}__tag, {n}__word(*v));\n}\n\n");
   text_add(&o, "export fn {n}_reply__ptr(v: {n}*, a: AlphActor*, m: AlphMsg*) -> Word {{\n");
   text_add(&o, "  return a->reply(m, {n}__tag, {n}__word(*v));\n}\n\n");

@@ -56,7 +56,7 @@ const ECANCELED: Word = -125;
 
 // a descriptor's place in the ring, found by its number.
 export struct AlphRingFd {
-  to: Word;
+  to: AlphPid;
   tag: Word;
   turn: Word;       // goes up each time the descriptor is closed
   starved: Word;    // 1 while its reads wait for a buffer to come back
@@ -72,13 +72,13 @@ export struct AlphRingNote {
   next: Word;
   bytes: uint8*;
   count: Word;
-  to: Word;
+  to: AlphPid;
   tag: Word;
 }
 
 // a message that found its actor's mailbox full, sent again at the next turn.
 export struct AlphRingHeld {
-  to: Word;
+  to: AlphPid;
   what: Word;
   msg: AlphMsg;
 }
@@ -358,7 +358,7 @@ fn alph_ring_publish_buffers(r: AlphRing*) {
 
 // a descriptor whose actor ended is closed here, and a buffer its message held goes back. a send
 // tells its sender only, so a lost notice of one closes nothing.
-fn alph_ring_orphan(r: AlphRing*, to: Word, what: Word, m: AlphMsg*) {
+fn alph_ring_orphan(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
   if (what == RECV && m->ref > 0) {
     r->give(m->ref);
   }
@@ -378,7 +378,7 @@ fn alph_ring_orphan(r: AlphRing*, to: Word, what: Word, m: AlphMsg*) {
 }
 
 // reap reads a completion only while held has room for the message it makes.
-fn alph_ring_tell(r: AlphRing*, to: Word, what: Word, m: AlphMsg*) {
+fn alph_ring_tell(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
   if (r->held_count == 0) {
     var out: Word = r->node->deliver(to, m);
     if (out == ALPH_GONE) {
@@ -567,8 +567,8 @@ fn alph_ring_cancel_all(r: AlphRing*) {
 }
 
 // whether pid is an actor's of the ring's node, the only ones it tells.
-fn alph_ring_here(r: AlphRing*, pid: Word) -> bool {
-  return (Word)(pid >> ALPH_PLACE_SHIFT) == r->node->place;
+fn alph_ring_here(r: AlphRing*, pid: AlphPid) -> bool {
+  return alph_pid_place(pid) == r->node->place;
 }
 
 fn alph_ring_rouse(napper: rawptr) {
@@ -705,7 +705,7 @@ export fn AlphRing_init__ptr(
 
 // to hears tag per connection: arg its descriptor, with TCP_NODELAY, or a failure that ends the
 // accepts. ref listener. asked again, to and tag change. ALPH_GONE: listener past room, to away
-export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: Word, tag: Word) -> Word {
+export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: AlphPid, tag: Word) -> Word {
   var fd: Word = (Word)listener;
   if (fd < 0 || fd >= r->room || !alph_ring_here(r, to)) {
     return ALPH_GONE;
@@ -724,7 +724,7 @@ export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: Word, tag: Wor
 
 // to hears tag with fd in arg and in ref a handle for bytes and give, 0 at the peer's close or a
 // failure below 0. asked again, what comes after goes to the new to. ALPH_GONE as for accept.
-export fn AlphRing_recv__ptr(r: AlphRing*, fd: int64, to: Word, tag: Word) -> Word {
+export fn AlphRing_recv__ptr(r: AlphRing*, fd: int64, to: AlphPid, tag: Word) -> Word {
   if (fd < 0 || (Word)fd >= r->room || !alph_ring_here(r, to)) {
     return ALPH_GONE;
   }
@@ -772,7 +772,7 @@ export fn AlphRing_send__ptr(
   fd: int64,
   bytes: uint8*,
   count: Word,
-  to: Word,
+  to: AlphPid,
   tag: Word
 ) -> Word {
   if (fd < 0 || (Word)fd >= r->room || (to != 0 && !alph_ring_here(r, to))) {

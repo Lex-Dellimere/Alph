@@ -73,7 +73,7 @@ fn alph_asks_tell(s: AlphBoardAsks*, at: Word, status: Word, out: Word) {
 // or ALPH_FULL while the worker is unknown or four jobs are out: ask again after the next tick.
 export fn AlphBoardAsks_ask__ptr(s: AlphBoardAsks*, a: AlphActor*, in: Word) -> Word {
   var b: AlphBoard* = s->board;
-  var to: Word = b->helpers[s->kind];
+  var to: AlphPid = b->helpers[s->kind];
   if (to == 0) {
     var where_is: AlphMsg = { tag: ALPH_WHERE, from: b->door, arg: ALPH_SHARED + s->kind,
       ref: s->kind + 1 };
@@ -151,7 +151,7 @@ export fn AlphBoardAsks_took__ptr(s: AlphBoardAsks*, a: AlphActor*, m: AlphMsg*)
 // call it a few times a second, no more often than four job times: it resends every job with the
 // same ref, which the worker answers from memory if done, and repeats an unanswered hello.
 export fn AlphBoardAsks_tick__ptr(s: AlphBoardAsks*, a: AlphActor*) {
-  var to: Word = s->board->helpers[s->kind];
+  var to: AlphPid = s->board->helpers[s->kind];
   var open: bool = false;
   if (to == 0) {
     return;

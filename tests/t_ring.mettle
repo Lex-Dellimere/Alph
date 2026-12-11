@@ -103,7 +103,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     g_ring.give(m->ref);
     var small: int32 = 4096;
     syscall(ALPH_NR_SETSOCKOPT, c->fd, 1, 7, (int64)&small, 4);
-    var to: Word = if (c->kind == 3) a->pid else 0;
+    var to: AlphPid = if (c->kind == 3) a->pid else 0;
     for i in 0..STREAM {
       var at: uint8* = &g_pattern[i * PIECE];
       expect(g_ring.send(c->fd, at, PIECE, to, SENT) == ALPH_OK, "a send takes a note");
@@ -125,7 +125,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     next->kind = 0;
     next->held_count = 0;
     next->bytes = 0;
-    var pid: Word = a->node->spawn(&conn, (rawptr)next);
+    var pid: AlphPid = a->node->spawn(&conn, (rawptr)next);
     expect(g_ring.recv(c->fd, pid, GOT) == ALPH_OK, "reads move to another actor");
     return ALPH_END;
   }
@@ -165,7 +165,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
   c->held_count = 0;
   c->bytes = 0;
   g_conn_count = g_conn_count + 1;
-  var pid: Word = a->node->spawn(&conn, (rawptr)c);
+  var pid: AlphPid = a->node->spawn(&conn, (rawptr)c);
   expect(m->ref == (Word)g_listen, "an accept names its listener");
   expect(g_ring.recv(c->fd, pid, GOT) == ALPH_OK, "a connection is read");
   return 0;
@@ -391,10 +391,10 @@ fn main() -> int32 {
   }
   g_listen = alph_tcp_listen_on(0, g_port, 64);
   expect(g_listen >= 0, "the server listens");
-  var pid: Word = g_cores.spawn_on(0, &acceptor, (rawptr)0);
+  var pid: AlphPid = g_cores.spawn_on(0, &acceptor, (rawptr)0);
   expect(g_ring.accept(g_listen, pid, ACCEPTED) == ALPH_OK, "the listener is asked for");
   expect(g_ring.accept(-1, pid, ACCEPTED) == ALPH_GONE, "a descriptor past the table is refused");
-  var far: Word = pid + ((Word)1 << ALPH_PLACE_SHIFT);
+  var far: AlphPid = pid + ((Word)1 << ALPH_PLACE_SHIFT);
   expect(g_ring.recv(g_listen, far, GOT) == ALPH_GONE, "an actor of another node is refused");
   alph_thread(&clients, (cstring)0);
   g_cores.run();

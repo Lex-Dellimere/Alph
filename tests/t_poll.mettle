@@ -253,7 +253,7 @@ fn main() -> int32 {
   // a handler that fails has the descriptors it was to be told about closed.
   var pair: int32[2];
   syscall(ALPH_NR_PIPE2, (int64)&pair[0], 0);
-  var weak: Word = g_cores.spawn_on(0, &fragile, 0);
+  var weak: AlphPid = g_cores.spawn_on(0, &fragile, 0);
   expect(g_poll.want((int64)pair[0], ALPH_READ, weak, READY) == ALPH_OK, "a pipe is asked about");
   g_cores.send(weak, GO, 5);
   g_core[0].node.turn();

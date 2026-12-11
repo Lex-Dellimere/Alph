@@ -47,7 +47,7 @@ fn main() -> int32 {
   alph_board_start();
   g_board.init(8, 0, 8);
   g_time.init(&g_board.node, &g_timers[0], 2);
-  var me: Word = g_board.node.spawn(&watch, 0);
+  var me: AlphPid = g_board.node.spawn(&watch, 0);
   g_board.share(PRIMES, &count_primes);
   mettle_irq_enable();
   g_time.after(100, me, TICK, 0);

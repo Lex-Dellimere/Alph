@@ -228,8 +228,8 @@ fn main() -> int32 {
   // this machine is place 5. the one on the line is places 0 and 1.
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
   g_tether.init(&g_node, 5, 0, 2);
-  var pid: Word = g_node.spawn(&sink, (rawptr)&s);
-  g_gen = (int64)((pid >> ALPH_INDEX_BITS) & 16777215);
+  var pid: AlphPid = g_node.spawn(&sink, (rawptr)&s);
+  g_gen = (int64)alph_pid_gen(pid);
   expect(g_tether.sure(&g_sure, &g_kept[0], 4) == ALPH_OK, "the line is made sure");
   settle();
 
@@ -237,7 +237,7 @@ fn main() -> int32 {
     expect(h[0] == (uint8)CHASE && h[3] == 0 && h[4] == 0, "it has no life yet and knows none");
   }
 
-  var there: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)2 << ALPH_INDEX_BITS) | 4);
+  var there: AlphPid = alph_pid_of(1, 2, 4);
   for i in 1..5 {
     expect(g_node.send(there, NOTE, (Word)(i * 10)) == ALPH_OK, "a message is kept");
     settle();

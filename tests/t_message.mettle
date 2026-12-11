@@ -19,7 +19,7 @@ var g_actors: AlphActor[4];
 var g_mail: AlphMsg[32];
 var g_failures: int32 = 0;
 var g_answers: Word = 0;
-var g_walker: Word = 0;
+var g_walker: AlphPid = 0;
 
 fn expect(ok: bool, what: string) {
   if (!ok) {
@@ -65,7 +65,7 @@ fn main() -> int32 {
   expect(back.x == -5 && back.y == 9, "a move comes back as it went ({back.x}, {back.y})");
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
   g_walker = g_node.spawn(&walker, 0);
-  var asker_pid: Word = g_node.spawn(&asker, 0);
+  var asker_pid: AlphPid = g_node.spawn(&asker, 0);
   g_node.send(asker_pid, 0, 0);
   g_node.run();
   expect(g_answers == 2, "both moves are answered ({g_answers})");

@@ -16,7 +16,7 @@ const BYTES: Word = 37056;
 const SIGKILL: int64 = 9;
 
 var g_m: AlphMachine;
-var g_packer: Word = 0;
+var g_packer: AlphPid = 0;
 
 fn feeder(a: AlphActor*, m: AlphMsg*) -> Word {
   a->send(g_packer, ORDER, m->arg + 1);
@@ -39,7 +39,7 @@ fn work(file: cstring) {
   }
   g_m.init(3, 0, false);
   g_m.record(memory, length);
-  var first: Word = g_m.cores.spawn_on(1, &feeder, 0);
+  var first: AlphPid = g_m.cores.spawn_on(1, &feeder, 0);
   g_packer = g_m.cores.spawn_on(2, &packer, 0);
   g_m.cores.send(first, DONE, 0);
   g_m.run();

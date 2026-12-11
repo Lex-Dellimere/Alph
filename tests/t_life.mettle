@@ -69,7 +69,7 @@ fn mortal_reset(state: rawptr) {
 struct Probe {
   want: Word;
   ended: Word;
-  from: Word;
+  from: AlphPid;
   reason: Word;
   ref: Word;
   notes: Word;
@@ -113,13 +113,13 @@ var g_rounds: Word = 0;
 
 // sends its one letter through the lane to the watcher, then ends.
 fn last_word(a: AlphActor*, m: AlphMsg*) -> Word {
-  a->send((Word)(int64)a->state, RESULT, 0);
+  a->send((AlphPid)(int64)a->state, RESULT, 0);
   return ALPH_END;
 }
 
 fn round(a: AlphActor*) {
   g_result = false;
-  var w: Word = g_laned.spawn_on(1, &last_word, (rawptr)(int64)a->pid);
+  var w: AlphPid = g_laned.spawn_on(1, &last_word, (rawptr)(int64)a->pid);
   g_laned_life.watch(a->pid, w);
   a->send(w, NOTE, 0);
 }
@@ -147,7 +147,7 @@ fn in_lanes() {
   g_laned.init(&g_laned_core[0], 3, &g_laned_actors[0], 8, &g_laned_mail[0], 8);
   g_laned.lanes(&g_lanes[0], &g_letters[0], 64);
   g_laned_life.init(&g_laned, &g_laned_watches[0], 8, &g_laned_keeps[0], 2);
-  var w: Word = g_laned.spawn_on(2, &waits, 0);
+  var w: AlphPid = g_laned.spawn_on(2, &waits, 0);
   g_laned.send(w, NOTE, 0);
   g_laned.run();
   expect(g_rounds == ROUNDS && g_early == 0,
@@ -173,14 +173,14 @@ var g_release: volatile int32 = 0;
 
 // keeps core 1 busy until the writer is done, so the reader's letters wait in the lane together.
 fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
-  a->send(m->arg, NOTE, 0);
+  a->send((AlphPid)m->arg, NOTE, 0);
   while (g_release == 0) {
   }
   return 0;
 }
 
 fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
-  var to: Word = (Word)(int64)a->state;
+  var to: AlphPid = (AlphPid)(int64)a->state;
   for i in 0..LETTERS {
     a->send(to, if ((Word)i == CRASHES) CRASH else NOTE, (Word)i);
   }
@@ -215,7 +215,7 @@ fn reader_reset(state: rawptr) {
 const PASSES: Word = 40;
 const TRIPS: Word = 17;
 
-var g_passers: Word[2];
+var g_passers: AlphPid[2];
 var g_pass_next: Word = 0;
 var g_pass_bad: Word = 0;
 var g_pass_resets: Word = 0;
@@ -258,10 +258,10 @@ fn turns_in_lanes() {
   g_reader.bad = 0;
   g_reader.got = 0;
   g_reader.resets = 0;
-  var r: Word = g_laned.spawn_on(1, &reader, 0);
+  var r: AlphPid = g_laned.spawn_on(1, &reader, 0);
   expect(g_laned_life.keep(r, &reader_reset, 2) == ALPH_OK, "the reader is kept");
-  var w: Word = g_laned.spawn_on(0, &writer, (rawptr)(int64)r);
-  g_laned.send(g_laned.spawn_on(1, &hog, 0), NOTE, w);
+  var w: AlphPid = g_laned.spawn_on(0, &writer, (rawptr)(int64)r);
+  g_laned.send(g_laned.spawn_on(1, &hog, 0), NOTE, (Word)w);
   g_laned.run();
   expect(g_reader.got == STOPS + 1,
          "a stop in a turn of letters leaves the rest in the lane ({g_reader.got} ran)");
@@ -313,15 +313,15 @@ fn ties() {
   p.want = 1;
   p.ended = 0;
   p.notes = 0;
-  var watcher: Word = g_tied.spawn_on(0, &probe, (rawptr)&p);
+  var watcher: AlphPid = g_tied.spawn_on(0, &probe, (rawptr)&p);
   var s: Mortal[8];
   for i in 0..8 {
     s[i].notes = 0;
     s[i].resets = 0;
   }
 
-  var a: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
-  var b: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[1]);
+  var a: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var b: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[1]);
   expect(g_tied_life.tie(a, b) == ALPH_OK && free_watches() == 6, "a tie takes two watches");
   expect(
     g_tied_life.tie(b, a) == ALPH_OK && g_tied_life.tie(a, a) == ALPH_OK && free_watches() == 6,
@@ -336,8 +336,8 @@ fn ties() {
   );
   expect(!g_tied.alive(a) && !g_tied.alive(b) && free_watches() == 8, "both are gone, and the tie");
 
-  var c: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[2]);
-  var d: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[3]);
+  var c: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[2]);
+  var d: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[3]);
   g_tied_life.tie(c, d);
   ref = g_tied_life.watch(watcher, c);
   g_tied.send(c, DIE, ALPH_END);
@@ -349,7 +349,7 @@ fn ties() {
     "one that ends with ALPH_END undoes the tie and leaves the other running"
   );
 
-  var e: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[4]);
+  var e: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[4]);
   g_tied_life.tie(e, d);
   expect(
     g_tied_life.untie(d, e) == ALPH_OK && free_watches() == 8,
@@ -364,8 +364,8 @@ fn ties() {
   g_tied.run();
   expect(p.from == e && p.reason == 5 && noted(&s[3]), "untied, the other goes on");
 
-  var f: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[5]);
-  var g: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[6]);
+  var f: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[5]);
+  var g: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[6]);
   g_tied_life.tie(d, f);
   g_tied_life.tie(f, g);
   ref = g_tied_life.watch(watcher, g);
@@ -378,9 +378,9 @@ fn ties() {
   );
   expect(free_watches() == 8, "and frees its watches ({free_watches()} free)");
 
-  var h: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[7]);
+  var h: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[7]);
   expect(g_tied_life.tie(h, g) == ALPH_GONE, "an actor that is gone cannot be tied");
-  var k: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var k: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
   for i in 0..7 {
     g_tied_life.watch(watcher, k);
   }
@@ -395,7 +395,7 @@ fn ties() {
   s[0].notes = 0;
   s[7].notes = 0;
   expect(g_tied_life.keep(k, &mortal_reset, 1) == ALPH_GONE, "k is gone");
-  var kept: Word = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var kept: AlphPid = g_tied.spawn_on(1, &mortal, (rawptr)&s[0]);
   g_tied_life.keep(kept, &mortal_reset, 1);
   g_tied_life.tie(kept, h);
   g_tied.send(kept, DIE, 9);
@@ -414,14 +414,14 @@ fn main() -> int32 {
   p.want = 1;
   p.ended = 0;
   p.notes = 0;
-  var watcher: Word = g_cores.spawn_on(0, &probe, (rawptr)&p);
+  var watcher: AlphPid = g_cores.spawn_on(0, &probe, (rawptr)&p);
   var s: Mortal[4];
   for i in 0..4 {
     s[i].notes = 0;
     s[i].resets = 0;
   }
 
-  var far: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var far: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   var ref: Word = g_life.watch(watcher, far);
   expect(ref > 0, "watch gives a ref");
   g_cores.send(far, DIE, 7);
@@ -433,8 +433,8 @@ fn main() -> int32 {
   expect(g_life.watch(watcher, far) == ALPH_GONE, "watching an actor that is gone says so");
   expect(g_life.unwatch(ref) == ALPH_GONE, "a watch is over once it has told");
 
-  var near: Word = g_cores.spawn_on(0, &mortal, (rawptr)&s[1]);
-  var quiet: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
+  var near: AlphPid = g_cores.spawn_on(0, &mortal, (rawptr)&s[1]);
+  var quiet: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
   var dropped: Word = g_life.watch(watcher, quiet);
   ref = g_life.watch(watcher, near);
   expect(g_life.unwatch(dropped) == ALPH_OK, "a watch can be dropped");
@@ -452,7 +452,7 @@ fn main() -> int32 {
   g_core[1].node.turn();
   expect(!g_cores.alive(quiet) && !g_cores.alive(near), "both are gone");
 
-  var kept: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[3]);
+  var kept: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[3]);
   expect(g_life.keep(kept, &mortal_reset, 2) == ALPH_OK, "an actor can be kept");
   expect(g_life.keep(far, &mortal_reset, 2) == ALPH_GONE, "one that is gone cannot");
   expect(
@@ -487,7 +487,7 @@ fn main() -> int32 {
   expect(s[3].resets == 2, "it was set up again twice in all ({s[3].resets})");
   expect(!g_cores.alive(kept), "then it is gone");
 
-  var late: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var late: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   ref = g_life.watch(watcher, late);
   p.notes = 0;
   for i in 0..3 {
@@ -505,7 +505,7 @@ fn main() -> int32 {
     "a watcher with a full mailbox is still told"
   );
 
-  var a1: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
+  var a1: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
   for i in 0..4 {
     expect(g_life.watch(watcher, a1) > 0, "four watches fit");
   }
@@ -516,7 +516,7 @@ fn main() -> int32 {
   expect(p.ended == 8, "each watch of one actor is told ({p.ended - 4} of 4)");
 
   for how in 0..3 {
-    var doomed: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
+    var doomed: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
     ref = g_life.watch(watcher, doomed);
     g_cores.send(doomed, CRASH, (Word)how);
     p.want = p.ended + 1;
@@ -531,8 +531,8 @@ fn main() -> int32 {
   s[1].notes = 0;
   s[1].resets = 0;
   s[2].notes = 0;
-  var sturdy: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[1]);
-  var bystander: Word = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
+  var sturdy: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[1]);
+  var bystander: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
   expect(g_life.keep(sturdy, &mortal_reset, 3) == ALPH_OK, "the sturdy one is kept");
   for how in 0..3 {
     g_cores.send(sturdy, NOTE, 0);
@@ -551,7 +551,7 @@ fn main() -> int32 {
   expect(s[2].notes == 3, "the actor beside it never noticed ({s[2].notes} notes)");
   var crashes: Word = p.ended;
 
-  var remote: Word = (Word)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 3);
+  var remote: AlphPid = (AlphPid)(((Word)9 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 3);
   ref = g_life.watch(watcher, remote);
   expect(ref > 0, "an actor on another machine can be watched");
   g_life.lost(8, 4);

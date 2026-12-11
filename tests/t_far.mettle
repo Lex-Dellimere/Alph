@@ -62,7 +62,7 @@ fn now_ns() -> Word {
   return (Word)(ts[0] * 1000000000 + ts[1]);
 }
 
-fn machine(m: Machine*, first: Word, other: Word, other_port: int64) -> Word {
+fn machine(m: Machine*, first: Word, other: Word, other_port: int64) -> AlphPid {
   m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
   m->link.init(&m->cores, first, &m->peers[0], 2);
   m->link.peer(other, 3, alph_ip4(127, 0, 0, 1), other_port);
@@ -150,7 +150,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 var g_boss: Boss;
-var g_boss_pid: Word = 0;
+var g_boss_pid: AlphPid = 0;
 
 fn run(total: Word) {
   g_boss.total = total;
@@ -182,7 +182,7 @@ fn main() -> int32 {
   g_places.kind(DOUBLE, &double_here, 0);
   g_places.on_core(&g_a.cores, 1, ALPH_CPU);
   g_places.on_core(&g_a.cores, 2, ALPH_CPU);
-  var far_place: Word = g_places.on_core(&g_a.cores, 0, ALPH_FAR);
+  var far_place: AlphPid = g_places.on_core(&g_a.cores, 0, ALPH_FAR);
   expect(far_place > 0, "a place for work sent to B");
   g_boss.free = 0;
   for i in 0..8 {
@@ -192,7 +192,7 @@ fn main() -> int32 {
 
   // machine b, places 3 to 5: one worker.
   expect(machine(&g_b, 3, 0, port_a) > 0, "B's door");
-  var worker_pid: Word = g_b.cores.spawn_on(1, &worker, 0);
+  var worker_pid: AlphPid = g_b.cores.spawn_on(1, &worker, 0);
   g_b.names.set(WORKER, worker_pid);
 
   // with no worker named, everything is done here.

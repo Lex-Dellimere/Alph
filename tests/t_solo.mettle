@@ -11,7 +11,7 @@ const TOKEN: Word = 1;
 var g_node: AlphNode;
 var g_actors: AlphActor[16];
 var g_mail: AlphMsg[64];
-var g_pids: Word[8];
+var g_pids: AlphPid[8];
 var g_briefs: Word = 0;
 var g_hops: Word = 0;
 var g_failures: int32 = 0;

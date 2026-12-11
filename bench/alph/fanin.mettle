@@ -41,7 +41,7 @@ var g_lanes: AlphLane[64];
 var g_letters: AlphLetter[65536];
 var g_rooms: AlphRoom[64];
 var g_producers: Producer[7];
-var g_consumer: Word;
+var g_consumer: AlphPid;
 var g_tally: Tally;
 var g_wall: int64;
 var g_cpu: int64;
@@ -85,7 +85,7 @@ fn main() -> int32 {
     g_cores.rooms(&g_rooms[0], 8);
   }
   g_consumer = g_cores.spawn_on(0, &consumer, (rawptr)0);
-  var pids: Word[7];
+  var pids: AlphPid[7];
   for i in 0..P {
     g_producers[i].index = (Word)i;
     g_producers[i].sent = 0;

@@ -41,7 +41,7 @@ var g_other_link: AlphLink;  // the link g_other_seal seals for, in place of B's
 var g_old_seal: AlphSeal;
 var g_old_link: AlphLink;
 
-var g_ponger: Word = 0;
+var g_ponger: AlphPid = 0;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {
@@ -146,7 +146,7 @@ fn main() -> int32 {
   g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
   g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
   g_a_link.peer(2, 2, here, port_b);
-  var driver_pid: Word = g_a.spawn_on(0, &driver, (rawptr)&d);
+  var driver_pid: AlphPid = g_a.spawn_on(0, &driver, (rawptr)&d);
   g_a_link.watch(driver_pid);
   g_a_link.parcels(&g_a_parcels[0], 2);
   expect(g_a_seal.init(&g_a_link, &key[0]) == ALPH_OK, "A's link is sealed");
@@ -239,8 +239,8 @@ fn main() -> int32 {
   k.ack = 0;
   k.seq = g_a_peers[0].got + 1;
   k.to_place = 0;
-  k.to_gen = (uint32)((driver_pid >> ALPH_INDEX_BITS) & 16777215);
-  k.to_index = (uint32)(driver_pid & 16777215);
+  k.to_gen = (uint32)alph_pid_gen(driver_pid);
+  k.to_index = (uint32)alph_pid_slot(driver_pid);
   k.src_place = 0;
   k.src_gen = 0;
   k.src_index = 0;

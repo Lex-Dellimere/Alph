@@ -12,7 +12,7 @@ var g_actors: AlphActor[2];
 var g_mail: AlphMsg[8];
 var g_time: AlphTime;
 var g_timers: AlphTimer[2];
-var g_lamp: Word = 0;
+var g_lamp: AlphPid = 0;
 var g_count: Word = 0;
 
 @interrupt fn mettle_trap() {
@@ -41,7 +41,7 @@ fn main() -> int32 {
   g_node.init(&g_actors[0], 2, &g_mail[0], 4);
   g_time.init(&g_node, &g_timers[0], 2);
   g_lamp = g_node.spawn(&lamp, 0);
-  var clock_pid: Word = g_node.spawn(&clock, (rawptr)&g_count);
+  var clock_pid: AlphPid = g_node.spawn(&clock, (rawptr)&g_count);
   mettle_irq_enable();
   g_time.after(1, clock_pid, TICK, 0);
   g_node.run();

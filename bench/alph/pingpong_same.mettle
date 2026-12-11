@@ -12,7 +12,7 @@ const PING: Word = 2;
 const PONG: Word = 3;
 
 struct Pinger {
-  ponger: Word;
+  ponger: AlphPid;
   n: Word;
   at: int64;
   bad: Word;
@@ -67,7 +67,7 @@ fn main() -> int32 {
   g_p.n = 0;
   g_p.bad = 0;
   g_p.ponger = g_node.spawn(&ponger, (rawptr)0);
-  var pinger_pid: Word = g_node.spawn(&pinger, (rawptr)&g_p);
+  var pinger_pid: AlphPid = g_node.spawn(&pinger, (rawptr)&g_p);
   g_node.send(pinger_pid, GO, 0);
   g_node.run();
   if (g_p.bad != 0 || g_p.n != WARM + K) {

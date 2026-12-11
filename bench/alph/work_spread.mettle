@@ -1,5 +1,5 @@
-// pieces of integer work spread over CORES cores with alph/cores/spread. argv: iterations per piece,
-// pieces, pieces per chunk.
+// integer work spread over CORES cores with alph/cores/spread. argv: iterations per piece, pieces,
+// pieces per chunk.
 
 import "std/io";
 import "port/clock";
@@ -68,7 +68,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     per = number(argv[3]);
   }
   g_cores.init(&g_core[0], CORES, &g_actors[0], 4, &g_mail[0], 32);
-  var told: Word = g_cores.spawn_on(0, &done, (rawptr)0);
+  var told: AlphPid = g_cores.spawn_on(0, &done, (rawptr)0);
   g_wall = alph_ns();
   g_cpu = bench_cpu_ns();
   if (g_cores.spread(&g_spread, g_pieces, per, &work, (rawptr)0, told, DONE) != CORES) {

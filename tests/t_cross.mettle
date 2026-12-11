@@ -58,10 +58,10 @@ fn place_of(pid: Word) -> Word {
 var g_release: volatile int32 = 0;
 
 struct Fill {
-  filler: Word;
-  gone: Word;
-  y: Word;
-  z: Word;
+  filler: AlphPid;
+  gone: AlphPid;
+  y: AlphPid;
+  z: AlphPid;
   oks: Word;
   gone_out: Word;
   y_got: Word;
@@ -156,7 +156,7 @@ struct Talker {
 }
 
 var g_talkers: Talker[48];
-var g_pids: Word[48];
+var g_pids: AlphPid[48];
 var g_got: int32 = 0;
 var g_total: int32 = 0;
 
@@ -216,7 +216,7 @@ struct Listener {
 }
 
 var g_listener: Listener;
-var g_listener_pid: Word = 0;
+var g_listener_pid: AlphPid = 0;
 var g_outside_full: Word = 0;
 
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -254,7 +254,7 @@ var g_guest_lanes: AlphLane[4];
 // the letters of four lanes of LANE, 72 bytes to start them where no line does and 8 words behind
 var g_guest_bytes: int32[1058];
 var g_guests: Listener[2];
-var g_guest_pids: Word[2];
+var g_guest_pids: AlphPid[2];
 
 fn guest(arg: cstring) -> uint32 {
   var args: int64[GUEST_RUN];
@@ -291,7 +291,7 @@ fn sleeper(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // two actors on one core pass a token back and forth for good, each the other's next turn. told
 // through a lane from another core, one of them stops the cores.
-var g_pair: Word[2];
+var g_pair: AlphPid[2];
 var g_passes: Word = 0;
 
 fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -355,7 +355,7 @@ fn main() -> int32 {
 
   g_fill.filler = g_cores.spawn_on(1, &filler, 0);
   g_fill.gone = g_cores.spawn_on(2, &ender, 0);
-  var hog_pid: Word = g_cores.spawn_on(2, &hog, 0);
+  var hog_pid: AlphPid = g_cores.spawn_on(2, &hog, 0);
   g_fill.y = g_cores.spawn_on(2, &catcher, 0);
   g_fill.z = g_cores.spawn_on(2, &catcher, 0);
   g_cores.send(g_fill.gone, END, 0);
@@ -428,7 +428,7 @@ fn main() -> int32 {
   g_got = 0;
   g_total = (int32)(2 * GUESTED);
   var nowhere: AlphMsg = { tag: NOTE, from: 0, arg: 0, ref: 0 };
-  expect(g_cores.guest_send((Word)(((Word)9 << ALPH_PLACE_SHIFT) | 1), &nowhere) == ALPH_GONE,
+  expect(g_cores.guest_send((AlphPid)(((Word)9 << ALPH_PLACE_SHIFT) | 1), &nowhere) == ALPH_GONE,
          "a guest's letter for a place no core has is gone");
   var guest_thread: int64 = CreateThread(0, 0, &guest, (cstring)0, 0, 0);
   g_cores.run();

@@ -28,14 +28,14 @@ fn expect(ok: bool, what: string) {
 // three members pass rising numbers round a ring, each the next one's turn, and now and then a
 // second number behind the first. a member reads its message again after it has sent.
 struct Member {
-  next: Word;
+  next: AlphPid;
   last: Word;
   got: Word;
   bad: Word;
 }
 
 var g_members: Member[3];
-var g_pids: Word[3];
+var g_pids: AlphPid[3];
 var g_number: Word = 0;
 var g_passes: Word = 0;
 var g_most: Word = 0;
@@ -155,12 +155,12 @@ fn later(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
-  a->send((Word)(int64)a->state, NOTE, 0);
+  a->send((AlphPid)(int64)a->state, NOTE, 0);
   return ALPH_END;
 }
 
 fn waiting() {
-  var to: Word = g_node.spawn(&later, 0);
+  var to: AlphPid = g_node.spawn(&later, 0);
   g_node.send(g_node.spawn(&sender, (rawptr)(int64)to), GO, 0);
   g_node.send(g_node.spawn(&first, 0), NOTE, 0);
   g_node.run();
@@ -184,7 +184,7 @@ fn ender(a: AlphActor*, m: AlphMsg*) -> Word {
     a->node->stop();
     return ALPH_END;
   }
-  var to: Word = (Word)(int64)a->state;
+  var to: AlphPid = (AlphPid)(int64)a->state;
   a->send(to, NOTE, 0);
   g_ended = a->node->end(to, WHY);
   a->send(a->pid, NOTE, 0);
@@ -192,7 +192,7 @@ fn ender(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn ended() {
-  var to: Word = g_node.spawn(&doomed, 0);
+  var to: AlphPid = g_node.spawn(&doomed, 0);
   g_node.send(g_node.spawn(&ender, (rawptr)(int64)to), GO, 0);
   g_node.run();
   expect(g_ended == ALPH_OK && g_doomed_ran == 0 && !g_node.alive(to),
@@ -202,7 +202,7 @@ fn ended() {
 
 // an asker and an answerer: each answer carries its request's ref back.
 struct Asker {
-  to: Word;
+  to: AlphPid;
   ref: Word;
   round: Word;
   bad: Word;

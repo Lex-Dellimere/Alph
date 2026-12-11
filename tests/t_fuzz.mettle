@@ -51,7 +51,7 @@ var g_a: Machine;
 var g_c: Machine;
 var g_phantom: Machine;
 var g_c_thread: int64 = 0;
-var g_ponger: Word = 0;
+var g_ponger: AlphPid = 0;
 var g_port_a: int64 = 0;
 var g_sealed: bool = false;
 var g_rand: uint64 = 88172645463325252;
@@ -227,7 +227,7 @@ fn round(sealed: bool, port: int64, key: uint8*) {
   g_a.link.init(&g_a.cores, 0, &g_a.peers[0], 2);
   g_a.link.peer(2, 2, here, port + 2);
   g_a.link.peer(4, 2, here, port + 1);
-  var driver_pid: Word = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
+  var driver_pid: AlphPid = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
   g_c.cores.init(&g_c.core[0], 2, &g_c.actors[0], 2, &g_c.mail[0], 8);
   g_c.link.init(&g_c.cores, 4, &g_c.peers[0], 1);
   g_c.link.peer(0, 2, here, port);

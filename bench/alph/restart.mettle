@@ -24,7 +24,7 @@ var g_keeps: AlphKeep[1];
 var g_sup: AlphSup;
 var g_children: AlphChild[1];
 var g_took: int64[2000];
-var g_driver: Word;
+var g_driver: AlphPid;
 var g_n: Word = 0;
 var g_at: int64 = 0;
 var g_last: Word = 0;
@@ -32,7 +32,7 @@ var g_bad: Word = 0;
 
 fn child(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_BEGIN) {
-    a->send(g_driver, UP, a->pid);
+    a->send(g_driver, UP, (Word)a->pid);
     return 0;
   }
   if (m->tag == CRASH) {
@@ -56,7 +56,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     g_at = alph_ns();
-    a->send(m->arg, CRASH, 0);
+    a->send((AlphPid)m->arg, CRASH, 0);
   }
   return 0;
 }

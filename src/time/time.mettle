@@ -7,7 +7,7 @@ import "alph/actor/actor";
 // one timer: the message it will send and when.
 export struct AlphTimer {
   at: Word;  // in the port's ticks
-  to: Word;
+  to: AlphPid;
   tag: Word;
   arg: Word;
   ref: Word;  // 0 while the slot is free
@@ -88,7 +88,7 @@ export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, 
 fn alph_time_add(
   t: AlphTime*,
   ms: Word,
-  to: Word,
+  to: AlphPid,
   tag: Word,
   arg: Word,
   leave: Word
@@ -129,12 +129,18 @@ fn alph_time_add(
 
 // sends tag and arg to an actor ms milliseconds after the call, up to a tick late, from pid 0 with
 // the ref this returns (above 0). returns ALPH_FULL when every timer but the kept ones is in use.
-export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphTime_after__ptr(t: AlphTime*, ms: Word, to: AlphPid, tag: Word, arg: Word) -> Word {
   return alph_time_add(t, ms, to, tag, arg, t->kept);
 }
 
 // as after, and may take the kept timers.
-export fn AlphTime_after_kept__ptr(t: AlphTime*, ms: Word, to: Word, tag: Word, arg: Word) -> Word {
+export fn AlphTime_after_kept__ptr(
+  t: AlphTime*,
+  ms: Word,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word {
   return alph_time_add(t, ms, to, tag, arg, 0);
 }
 

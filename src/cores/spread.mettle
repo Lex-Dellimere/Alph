@@ -33,7 +33,7 @@ export struct AlphSpread {
   parts: Word;
   work: fn(rawptr, Word, Word, Word) -> void;
   ctx: rawptr;
-  to: Word;
+  to: AlphPid;
   tag: Word;
   part: AlphPart[32];
 }
@@ -136,7 +136,7 @@ export fn AlphCores_spread__ptr(
   chunk: Word,
   work: fn(rawptr, Word, Word, Word) -> void,
   ctx: rawptr,
-  to: Word,
+  to: AlphPid,
   tag: Word
 ) -> Word {
   if (chunk < 1) {
@@ -162,7 +162,7 @@ export fn AlphCores_spread__ptr(
   var started: Word = 0;
   var last: bool = false;
   for i in 0..c->count {
-    var pid: Word = c->cores[i].node.spawn(&alph_spread_run, (rawptr)s);
+    var pid: AlphPid = c->cores[i].node.spawn(&alph_spread_run, (rawptr)s);
     if (pid != 0 && c->send(pid, GO, started) == ALPH_OK) {
       started = started + 1;
     } else {

@@ -6,6 +6,9 @@ import "port/solo";
 import "port/lean";
 
 export type Word = int64;
+// an actor's address: its place, a generation and its slot. a type of its own, so the compiler
+// refuses a tag or an arg where a pid goes. (Word)pid and (AlphPid)word convert.
+export type AlphPid = int64;
 export const ALPH_INDEX_BITS: Word = 24;
 // 24 bits of generation, then 15 of place
 export const ALPH_PLACE_SHIFT: Word = 48;
@@ -535,9 +538,9 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
 // message there, so it crosses with the lock's line, and wakes the node. false changes nothing.
 @inline export fn AlphGate_give__ptr(
   g: AlphGate*,
-  to: Word,
+  to: AlphPid,
   tag: Word,
-  from: Word,
+  from: AlphPid,
   arg: Word,
   ref: Word
 ) -> bool requires AlphGated {
@@ -549,10 +552,10 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
     return false;
   }
   h->hand[1] = tag;
-  h->hand[2] = from;
+  h->hand[2] = (Word)from;
   h->hand[3] = arg;
   h->hand[4] = ref;
-  h->hand[0] = to;
+  h->hand[0] = (Word)to;
   h->state = AWAKE;
   return true;
 }
@@ -564,17 +567,17 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
 }
 
 // the pid of the message in the hand, 0 when it is empty. called inside the gate.
-@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> Word requires AlphGated {
+@inline export fn AlphGate_handed__ptr(g: AlphGate*) -> AlphPid requires AlphGated {
   if (ALPH_SOLO != 0) {
     return 0;
   }
-  return alph_hot(g)->hand[0];
+  return (AlphPid)alph_hot(g)->hand[0];
 }
 
 // empties the hand: its tag, from, arg and ref go to out[0] to out[3]. returns its pid.
-export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> Word requires AlphGated {
+export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> AlphPid requires AlphGated {
   var h: AlphHot* = alph_hot(g);
-  var to: Word = h->hand[0];
+  var to: AlphPid = (AlphPid)h->hand[0];
   out[0] = h->hand[1];
   out[1] = h->hand[2];
   out[2] = h->hand[3];

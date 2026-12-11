@@ -73,7 +73,7 @@ fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
 struct Taken {
   job: AlphJob;
   text: uint8[1024];
-  from: Word;
+  from: AlphPid;
   ref: Word;
   busy: bool;
 }
@@ -129,8 +129,8 @@ struct Boss {
   here: Word;
   there: Word;
   status: Word[12];
-  far_place: Word;
-  helper: Word;
+  far_place: AlphPid;
+  helper: AlphPid;
   jobs: AlphJob[4];
   free: AlphJob*;
 }
@@ -141,7 +141,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_UP) {
     mine->door.find(a, m->arg, HELPER);
   } else if (m->tag == ALPH_HERE && m->arg != 0) {
-    b->helper = m->arg;
+    b->helper = (AlphPid)m->arg;
     mine->places.far(RUN, b->helper);
     mine->door.watch(b->far_place, b->helper);
   } else if (m->tag == ALPH_DONE) {
@@ -202,7 +202,7 @@ var g_timers: AlphTimer[2];
 fn run_boss(helper_ip: uint32) -> int32 {
   var m: Machine* = &g_boss_machine;
   machine(m, 0, 3, helper_ip, HELPER_PORT);
-  var boss_pid: Word = m->cores.spawn_on(0, &boss, (rawptr)&g_boss);
+  var boss_pid: AlphPid = m->cores.spawn_on(0, &boss, (rawptr)&g_boss);
   m->door.tell(boss_pid);
   g_boss.far_place = m->places.on_core(&m->cores, 0, ALPH_FAR);
   g_time.init(&m->core[0].node, &g_timers[0], 2);

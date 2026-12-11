@@ -23,7 +23,7 @@ var g_timers: AlphTimer[2];
 }
 
 struct Asker {
-  other: Word;
+  other: AlphPid;
   number: Word;
   ref: Word;
   answered: Word;
@@ -62,14 +62,14 @@ var g_asker: Asker;
 
 fn main() -> int32 {
   alph_board_start();
-  g_asker.other = (Word)(((Word)1 << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+  g_asker.other = alph_pid_of(1, 1, 0);
   g_asker.number = 0;
   g_asker.answered = 0;
   g_asker.wrong = 0;
   g_node.init(&g_actors[0], 2, &g_mail[0], 4);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, &g_timers[0], 2);
-  var me: Word = g_node.spawn(&asker, (rawptr)&g_asker);
+  var me: AlphPid = g_node.spawn(&asker, (rawptr)&g_asker);
   mettle_irq_enable();
   g_time.after(100, me, TICK, 0);
   g_node.run();

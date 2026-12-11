@@ -9,7 +9,7 @@ const NONE: Word = -1;
 // one timer on the wheel: the message it will send, when, and its neighbours in its spoke.
 export struct AlphWheelTimer {
   at: Word;  // in the port's ticks
-  to: Word;
+  to: AlphPid;
   tag: Word;
   arg: Word;
   ref: Word;  // 0 while the slot is free
@@ -197,7 +197,7 @@ export fn AlphWheel_init__ptr(
 export fn AlphWheel_after__ptr(
   w: AlphWheel*,
   ms: Word,
-  to: Word,
+  to: AlphPid,
   tag: Word,
   arg: Word
 ) -> Word provides AlphGated {

@@ -18,7 +18,7 @@ struct Boss {
   back: Word;
   pieces: Word;
   sum: uint64;
-  workers: Word[8];
+  workers: AlphPid[8];
 }
 
 var g_cores: AlphCores;
@@ -96,7 +96,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   for i in 0..CORES {
     g_boss.workers[i] = g_cores.spawn_on((Word)i, &worker, (rawptr)0);
   }
-  var pid: Word = g_cores.spawn_on(0, &boss, (rawptr)&g_boss);
+  var pid: AlphPid = g_cores.spawn_on(0, &boss, (rawptr)&g_boss);
   g_wall = alph_ns();
   g_cpu = bench_cpu_ns();
   g_cores.send(pid, GO, 0);

@@ -10,7 +10,7 @@ const T: Word = 100;
 const TOKEN: Word = 1;
 
 struct Member {
-  next: Word;
+  next: AlphPid;
   laps: Word;
 }
 
@@ -18,7 +18,7 @@ var g_node: AlphNode;
 var g_actors: AlphActor[10000];
 var g_mail: AlphMsg[20000];
 var g_members: Member[10000];
-var g_head: Word;
+var g_head: AlphPid;
 var g_hops: Word;
 
 fn member(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -37,7 +37,7 @@ fn member(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   g_node.init(&g_actors[0], R, &g_mail[0], 2);
-  var pids: Word[10000];
+  var pids: AlphPid[10000];
   for i in 0..R {
     g_members[i].laps = 0;
     pids[i] = g_node.spawn(&member, (rawptr)&g_members[i]);

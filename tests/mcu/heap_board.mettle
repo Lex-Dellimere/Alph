@@ -27,7 +27,7 @@ fn main() -> int32 {
   g_node.init(&g_actors[0], 2, &g_mail[0], 4);
   g_heaps.init(&g_heap[0], 2, &g_memory[0], 2048, 256);
   g_heaps.add(&g_node);
-  var pid: Word = g_node.spawn(&user, 0);
+  var pid: AlphPid = g_node.spawn(&user, 0);
   g_node.send(pid, 1, 0);
   g_node.turn();
   if (g_ok == 1 && g_heaps.left == g_heaps.pages) {

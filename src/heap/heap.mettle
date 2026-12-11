@@ -37,7 +37,7 @@ export struct AlphHeaps {
 // a node added to the pool points to the heap of its first actor slot. a pid's low bits are its
 // slot.
 fn alph_heap_of(a: AlphActor*) -> AlphHeap* {
-  var index: Word = (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
+  var index: Word = alph_pid_slot(a->pid);
   return &((AlphHeap*)a->node->heaps)[index];
 }
 

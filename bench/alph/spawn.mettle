@@ -34,7 +34,7 @@ fn child(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn more(a: AlphActor*, p: Parent*) {
   while (p->spawned < N && p->spawned - p->back < WINDOW) {
-    var pid: Word = a->node->spawn(&child, (rawptr)0);
+    var pid: AlphPid = a->node->spawn(&child, (rawptr)0);
     if (pid == 0 || a->send(pid, GO, 0) != ALPH_OK) {
       p->bad = p->bad + 1;
       return;
@@ -58,7 +58,7 @@ fn parent(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   g_node.init(&g_actors[0], 260, &g_mail[0], 512);
-  var pid: Word = g_node.spawn(&parent, (rawptr)&g_p);
+  var pid: AlphPid = g_node.spawn(&parent, (rawptr)&g_p);
   var cpu: int64 = bench_cpu_ns();
   var at: int64 = alph_ns();
   g_node.send(pid, START, 0);

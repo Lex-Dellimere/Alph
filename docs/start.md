@@ -2,7 +2,7 @@
 
 alph is an actor runtime written in Mettle. each layer below comes with a short program cut from a file in `examples/` or `tests/`. names and arguments are in [reference.md](reference.md).
 
-an actor is a state and a handler that runs once for each message. a message has `tag`, `from` (the sender's pid), `arg` and `ref` (ties a reply to its request). a handler returns 0 to go on, `ALPH_END` when finished, or any other value as the reason it failed. any non-zero return ends the actor. the program owns all memory: you hand alph arrays for actor slots and mailboxes.
+an actor is a state and a handler that runs once for each message. a message has `tag`, `from` (the sender's pid), `arg` and `ref` (ties a reply to its request). a pid has a type of its own, `AlphPid`, so the compiler refuses a tag or an arg where a pid goes: one that rides in a message's `arg` is written `(Word)pid` going in and `(AlphPid)m->arg` coming out, and `alph_pid_place(pid)`, `alph_pid_gen(pid)`, `alph_pid_slot(pid)` and `alph_pid_of(place, gen, slot)` take one apart and put one together. a handler returns 0 to go on, `ALPH_END` when finished, or any other value as the reason it failed. any non-zero return ends the actor. the program owns all memory: you hand alph arrays for actor slots and mailboxes.
 
 ```mermaid
 flowchart TD
@@ -138,7 +138,7 @@ fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   g_node.init(&g_actors[0], 4, &g_mail[0], 8);
-  var pid: Word = g_node.spawn(&counter, (rawptr)&c);
+  var pid: AlphPid = g_node.spawn(&counter, (rawptr)&c);
   for i in 1..4 {
     g_node.send(pid, ADD, (Word)i);
   }

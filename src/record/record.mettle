@@ -7,9 +7,9 @@ const MARK: Word = 0x616c7068;
 
 // one message that was run.
 export struct AlphSeen {
-  to: Word;
+  to: AlphPid;
   tag: Word;
-  from: Word;
+  from: AlphPid;
   arg: Word;
   ref: Word;
   at: Word;  // by the record's clock, 0 without one

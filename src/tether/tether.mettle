@@ -24,7 +24,7 @@ const OWE_CHASE: Word = 2;  // shifted down, it is the kind CHASE
 
 // a message kept on a sure line until the other side acks it.
 export struct AlphKept {
-  to: Word;
+  to: AlphPid;
   m: AlphMsg;
 }
 
@@ -65,7 +65,7 @@ export struct AlphSure {
   ask: Word;
   // one came early, and the other side was asked to send again
   gap: Word;
-  helper: Word;
+  helper: AlphPid;
   next: Word;     // 128 and its number while a message's header has come
   gate: AlphGate;
   frames: Word;
@@ -136,12 +136,10 @@ export struct AlphSure {
 
 // writes a pid's three parts (they differ between a 32-bit board and a 64-bit server) and returns
 // the byte count. a bigger machine's pid needs place below 256, slot 1,024, generation 8,192.
-@noinline fn alph_tether_pack(out: uint8*, pid: Word) -> Word {
-  var gens: Word = (Word)(((Word)1 << (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) - 1);
-  var slots: Word = (Word)(((Word)1 << ALPH_INDEX_BITS) - 1);
-  var n: Word = alph_tether_small(out, (Word)(pid >> ALPH_PLACE_SHIFT));
-  n = n + alph_tether_small(&out[n], (Word)((pid >> ALPH_INDEX_BITS) & gens));
-  return n + alph_tether_small(&out[n], (Word)(pid & slots));
+@noinline fn alph_tether_pack(out: uint8*, pid: AlphPid) -> Word {
+  var n: Word = alph_tether_small(out, alph_pid_place(pid));
+  n = n + alph_tether_small(&out[n], alph_pid_gen(pid));
+  return n + alph_tether_small(&out[n], alph_pid_slot(pid));
 }
 
 // reads a pid's three parts at *at. returns -1 when they do not fit a pid here.
@@ -173,7 +171,7 @@ fn alph_tether_byte(byte: int32) {
 }
 
 // puts a message on the line, whoever it is for.
-export fn AlphTether_send__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word {
+export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word {
   var out: uint8[47];
   var n: Word = alph_tether_pack(&out[0], to);
   n = n + alph_tether_pack(&out[n], m->from);
@@ -195,9 +193,9 @@ export fn AlphTether_send__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word {
   return ALPH_OK;
 }
 
-fn alph_tether_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+fn alph_tether_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var t: AlphTether* = (AlphTether*)n->world;
-  var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
+  var place: Word = alph_pid_place(to);
   if (place < t->first || place >= t->first + t->count) {
     return ALPH_GONE;
   }
@@ -249,7 +247,7 @@ fn alph_tether_take(ctx: rawptr, byte: int32) {
     m.tag = alph_tether_unfold(alph_tether_big(f, &at, end));
     m.arg = alph_tether_unfold(alph_tether_big(f, &at, end));
     m.ref = alph_tether_unfold(alph_tether_big(f, &at, end));
-    m.from = from;
+    m.from = (AlphPid)from;
     whole = at == end;
   }
   // for this node, or, on a machine that passes mail on, for anywhere but back down the line.
@@ -263,7 +261,7 @@ fn alph_tether_take(ctx: rawptr, byte: int32) {
     return;
   }
   t->full = 0;
-  if (t->node->put(to, &m) == ALPH_FULL) {
+  if (t->node->put((AlphPid)to, &m) == ALPH_FULL) {
     t->full = 1;
   }
 }
@@ -454,7 +452,11 @@ fn alph_sure_take(ctx: rawptr, byte: int32) provides AlphGated {
 
 // sends on a sure line: the message is kept and sent again until the other side has it. returns
 // ALPH_FULL when room messages are kept already. on a line that is not sure it is send.
-export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word provides AlphGated {
+export fn AlphTether_keep__ptr(
+  t: AlphTether*,
+  to: AlphPid,
+  m: AlphMsg*
+) -> Word provides AlphGated {
   var s: AlphSure* = t->sure;
   if (s == 0) {
     return t->send(to, m);
@@ -476,9 +478,9 @@ export fn AlphTether_keep__ptr(t: AlphTether*, to: Word, m: AlphMsg*) -> Word pr
   return ALPH_OK;
 }
 
-fn alph_sure_far(n: AlphNode*, to: Word, m: AlphMsg*) -> Word {
+fn alph_sure_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var t: AlphTether* = (AlphTether*)n->world;
-  var place: Word = (Word)(to >> ALPH_PLACE_SHIFT);
+  var place: Word = alph_pid_place(to);
   if (place < t->first || place >= t->first + t->count) {
     return ALPH_GONE;
   }

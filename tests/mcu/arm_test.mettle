@@ -80,7 +80,7 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn quit_board(a: AlphActor*) {
-  a->send((Word)((BOARD << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1), QUIT, 0);
+  a->send(alph_pid_of(BOARD, 1, 1), QUIT, 0);
   g_quit = 1;
 }
 
@@ -105,7 +105,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     } else if (g_batch.took(a, m) && g_batch.over()) {
       quit_board(a);
       a->send(
-        (Word)(((BOARD + 1) << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1),
+        alph_pid_of(BOARD + 1, 1, 1),
         QUIT,
         0
       );
@@ -277,7 +277,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
   }
   g_batch.init(&asking->places);
-  var pid: Word = asking->cores.spawn_on(0, &boss, 0);
+  var pid: AlphPid = asking->cores.spawn_on(0, &boss, 0);
   asking->tell(pid);
   asking->time.after(25000, pid, LATE, 0);
   if (g_asks || g_passes) {

@@ -35,7 +35,7 @@ var g_rounds: Word = 0;
 var g_bad_ref: Word = 0;
 var g_notes: Word = 0;
 var g_out_of_order: Word = 0;
-var g_sink: Word = 0;
+var g_sink: AlphPid = 0;
 var g_refused: int32 = 0;
 var g_idles: AlphIdle[2];
 var g_pending: Word = 0;
@@ -60,14 +60,14 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 struct Pinger {
-  ponger: Word;
+  ponger: AlphPid;
   ref: Word;
 }
 
 fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   var p: Pinger* = (Pinger*)a->state;
   if (m->tag == GO) {
-    p->ponger = m->arg;
+    p->ponger = (AlphPid)m->arg;
     p->ref = a->ask(p->ponger, PING, 0);
     return 0;
   }
@@ -217,7 +217,7 @@ fn main() -> int32 {
   g_node.init(&g_actors[0], 8, &g_mail[0], 8);
   g_node.idles(&g_idles[0], 2);
 
-  var quiet: Word = g_node.spawn(&idle, 0);
+  var quiet: AlphPid = g_node.spawn(&idle, 0);
   for i in 0..8 {
     expect(g_node.send(quiet, NOTE, 0) == ALPH_OK, "a mailbox takes its 8 messages");
   }
@@ -227,13 +227,13 @@ fn main() -> int32 {
 
   g_node.run();
   expect(g_node.send(quiet, NOTE, 0) == ALPH_GONE, "an exited actor is gone");
-  var again: Word = g_node.spawn(&idle, 0);
+  var again: AlphPid = g_node.spawn(&idle, 0);
   expect(again != quiet, "the next actor has a new pid");
   expect(g_node.send(quiet, NOTE, 0) == ALPH_GONE, "the old pid stays gone");
   expect(g_node.send(again, NOTE, 0) == ALPH_OK, "the new one takes mail");
   g_node.run();
 
-  var halting: Word = g_node.spawn(&halter, 0);
+  var halting: AlphPid = g_node.spawn(&halter, 0);
   for i in 0..6 {
     g_node.send(halting, NOTE, (Word)i);
   }
@@ -246,7 +246,7 @@ fn main() -> int32 {
          "and the actor's other mail runs at the next, in order ({g_halted} ran, " +
          "{g_halt_bad} out of order)");
 
-  var batching: Word = g_node.spawn(&batcher, 0);
+  var batching: AlphPid = g_node.spawn(&batcher, 0);
   for i in 0..5 {
     g_node.send(batching, NOTE, 0);
   }
@@ -265,17 +265,16 @@ fn main() -> int32 {
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
   var last_gen: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - step);
   g_one.init(&g_one_actor[0], 1, &g_one_mail[0], 2);
-  g_one_actor[0].pid = last_gen - 3 * step;
-  var before: Word = 0;
+  g_one_actor[0].pid = (AlphPid)(last_gen - 3 * step);
+  var before: AlphPid = 0;
   var bad_pids: Word = 0;
   var wrapped: Word = 0;
   for i in 0..8 {
-    var pid: Word = g_one.spawn(&idle, 0);
-    if (pid <= 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != 0 || (Word)(pid & (step - 1)) != 0 ||
-        pid == before) {
+    var pid: AlphPid = g_one.spawn(&idle, 0);
+    if (pid <= 0 || alph_pid_place(pid) != 0 || alph_pid_slot(pid) != 0 || pid == before) {
       bad_pids = bad_pids + 1;
     }
-    if (pid == step) {
+    if ((Word)pid == step) {
       wrapped = wrapped + 1;
     }
     before = pid;
@@ -291,7 +290,7 @@ fn main() -> int32 {
 
   // a stop in a turn on several messages puts the rest back in front of one sent meanwhile
   g_back.init(&g_back_actor[0], 1, &g_back_mail[0], 8);
-  var c: Word = g_back.spawn(&counter, 0);
+  var c: AlphPid = g_back.spawn(&counter, 0);
   for i in 1..6 {
     g_back.send(c, NOTE, (Word)i);
   }
@@ -302,7 +301,7 @@ fn main() -> int32 {
          "(the next would be {g_seq_next}, {g_seq_bad} out of order)");
 
   g_back.init(&g_back_actor[0], 1, &g_back_mail[0], 2);
-  var r: Word = g_back.spawn(&rounder, 0);
+  var r: AlphPid = g_back.spawn(&rounder, 0);
   g_seq_next = 1;
   g_back.send(r, NOTE, 1);
   g_back.send(r, NOTE, 2);
@@ -316,7 +315,7 @@ fn main() -> int32 {
   // a room above what a mailbox counts is cut to it
   g_deep.init(&g_deep_actor[0], 1, &g_deep_mail[0], 40000);
   var reader: Reader = { next: 0, bad: 0, stop_at: 0 };
-  var deep: Word = g_deep.spawn(&reader_of, (rawptr)&reader);
+  var deep: AlphPid = g_deep.spawn(&reader_of, (rawptr)&reader);
   var took: Word = 0;
   while (took < 40000 && g_deep.send(deep, NOTE, took) == ALPH_OK) {
     took = took + 1;
@@ -345,8 +344,8 @@ fn main() -> int32 {
   }
   var slot_before: Word = -1;
   for i in 0..2000 {
-    var few: Word = g_few.spawn(&idle, 0);
-    var slot: Word = (Word)(few & (step - 1));
+    var few: AlphPid = g_few.spawn(&idle, 0);
+    var slot: Word = alph_pid_slot(few);
     if (slot == slot_before) {
       same = same + 1;
     }
@@ -360,9 +359,9 @@ fn main() -> int32 {
          "every free slot takes its turn ({used[0]}, {used[1]}, {used[2]}, {used[3]})");
 
   var state: Pinger;
-  var po: Word = g_node.spawn(&ponger, 0);
-  var pi: Word = g_node.spawn(&pinger, (rawptr)&state);
-  g_node.send(pi, GO, po);
+  var po: AlphPid = g_node.spawn(&ponger, 0);
+  var pi: AlphPid = g_node.spawn(&pinger, (rawptr)&state);
+  g_node.send(pi, GO, (Word)po);
   g_node.run();
   expect(g_rounds == ROUNDS, "every round ran ({g_rounds})");
   expect(g_bad_ref == 0, "every reply carried its request's ref ({g_bad_ref} did not)");

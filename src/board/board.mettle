@@ -22,10 +22,10 @@ export struct AlphBoard {
   // counts each ask to this board's door. a sharing machine asks twice a second, so a count
   // unchanged for a second or two means the machine is gone or the line is cut: the board stops.
   heard: Word;
-  workers: Word[8];   // by kind: the actor that does it, 0 for none
+  workers: AlphPid[8];  // by kind: the actor that does it, 0 for none
   // by kind: the actor down the line that does it, 0 while not known
-  helpers: Word[8];
-  door: Word;
+  helpers: AlphPid[8];
+  door: AlphPid;
   // the board's own clock, 0 for none: its door says what it reads, so the machine at the other
   // end can turn the board's stamps into shared time (AlphMachine_board_now).
   clock: fn() -> Word;
@@ -93,7 +93,7 @@ export fn AlphBoard_share__ptr(b: AlphBoard*, kind: Word, run: fn(Word) -> Word)
   }
   b->kinds[kind].board = b;
   b->kinds[kind].run = run;
-  var pid: Word = b->node.spawn(&alph_board_serve, (rawptr)&b->kinds[kind]);
+  var pid: AlphPid = b->node.spawn(&alph_board_serve, (rawptr)&b->kinds[kind]);
   if (pid == 0) {
     return ALPH_FULL;
   }

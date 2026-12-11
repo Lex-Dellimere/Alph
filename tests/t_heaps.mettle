@@ -168,13 +168,13 @@ fn main() -> int32 {
   var p: Probe;
   p.ended = 0;
   p.want = 1;
-  var watcher: Word = g_cores.spawn_on(0, &probe, (rawptr)&p);
+  var watcher: AlphPid = g_cores.spawn_on(0, &probe, (rawptr)&p);
   var u: User[6];
   for i in 0..6 {
     fresh(&u[i], &g_heaps);
   }
 
-  var crasher: Word = g_cores.spawn_on(1, &user, (rawptr)&u[0]);
+  var crasher: AlphPid = g_cores.spawn_on(1, &user, (rawptr)&u[0]);
   g_life.watch(watcher, crasher);
   g_cores.send(crasher, FILL, 100);
   g_cores.send(crasher, FILL, 1000);
@@ -185,7 +185,7 @@ fn main() -> int32 {
   expect(u[0].fills == 2 && u[0].held > 0, "an actor holds pages while it lives");
   expect(p.reason == ALPH_CRASHED && g_heaps.left == all, "a crash gives all its pages back");
 
-  var capped: Word = g_cores.spawn_on(1, &user, (rawptr)&u[1]);
+  var capped: AlphPid = g_cores.spawn_on(1, &user, (rawptr)&u[1]);
   g_life.watch(watcher, capped);
   g_cores.send(capped, HOG, 2 * PAGE - 1);
   g_cores.send(capped, END, 0);
@@ -194,7 +194,7 @@ fn main() -> int32 {
   expect(u[1].got == 2, "a limit holds an actor to its pages");
   expect(p.reason == 5 && g_heaps.left == all, "an end gives all its pages back");
 
-  var hog: Word = g_cores.spawn_on(0, &user, (rawptr)&u[2]);
+  var hog: AlphPid = g_cores.spawn_on(0, &user, (rawptr)&u[2]);
   g_life.watch(watcher, hog);
   g_cores.send(hog, HOG, 0);
   g_cores.send(hog, END, 0);
@@ -205,7 +205,7 @@ fn main() -> int32 {
     "one actor may take every page, and gives them back"
   );
 
-  var kept: Word = g_cores.spawn_on(1, &user, (rawptr)&u[3]);
+  var kept: AlphPid = g_cores.spawn_on(1, &user, (rawptr)&u[3]);
   expect(g_life.keep(kept, &user_reset, 2) == ALPH_OK, "an actor can be kept");
   g_cores.send(kept, FILL, 100);
   g_cores.send(kept, CRASH, 0);
@@ -220,8 +220,8 @@ fn main() -> int32 {
   expect(g_heaps.left == all - 1 && u[3].after == PAGE, "it holds what it took since");
 
   var left: Word = g_heaps.left;
-  var one: Word = g_cores.spawn_on(0, &user, (rawptr)&u[4]);
-  var two: Word = g_cores.spawn_on(1, &user, (rawptr)&u[5]);
+  var one: AlphPid = g_cores.spawn_on(0, &user, (rawptr)&u[4]);
+  var two: AlphPid = g_cores.spawn_on(1, &user, (rawptr)&u[5]);
   g_life.watch(watcher, one);
   g_life.watch(watcher, two);
   g_cores.send(one, CHURN, 0);
@@ -247,7 +247,7 @@ fn main() -> int32 {
   expect(huge.page == (Word)(16 << 23) && huge.pages == 0, "a page is 128 MB at most");
   var b: User;
   fresh(&b, &node_heaps);
-  var lone: Word = node.spawn(&user, (rawptr)&b);
+  var lone: AlphPid = node.spawn(&user, (rawptr)&b);
   node.send(lone, FILL, 40);
   node.send(lone, END, 0);
   node.turn();
@@ -260,10 +260,10 @@ fn main() -> int32 {
   var mp: Probe;
   mp.ended = 0;
   mp.want = 1;
-  var m_watcher: Word = g_machine.cores.spawn_on(0, &probe, (rawptr)&mp);
+  var m_watcher: AlphPid = g_machine.cores.spawn_on(0, &probe, (rawptr)&mp);
   var mu: User;
   fresh(&mu, &g_machine.heaps);
-  var on_machine: Word = g_machine.cores.spawn_on(1, &user, (rawptr)&mu);
+  var on_machine: AlphPid = g_machine.cores.spawn_on(1, &user, (rawptr)&mu);
   g_machine.life.watch(m_watcher, on_machine);
   g_machine.cores.send(on_machine, FILL, 1000);
   g_machine.cores.send(on_machine, CRASH, 0);

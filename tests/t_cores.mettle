@@ -36,13 +36,9 @@ fn expect(ok: bool, what: string) {
   }
 }
 
-fn place_of(pid: Word) -> Word {
-  return (Word)(pid >> ALPH_PLACE_SHIFT);
-}
-
 // the token's arg counts hops. each core must see every fourth one.
 struct Hop {
-  next: Word;
+  next: AlphPid;
   expect: Word;
   bad: Word;
 }
@@ -65,7 +61,7 @@ fn hop(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // sends NOTES numbered notes. a full mailbox is tried again on the next turn.
 struct Source {
-  sink: Word;
+  sink: AlphPid;
   sent: Word;
   refused: Word;
 }
@@ -91,7 +87,7 @@ struct Sink {
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   var s: Sink* = (Sink*)a->state;
-  var from: Word = place_of(m->from);
+  var from: Word = alph_pid_place(m->from);
   if (m->arg != s->next[from]) {
     s->bad = s->bad + 1;
   }
@@ -110,7 +106,7 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 struct Pinger {
-  ponger: Word;
+  ponger: AlphPid;
   ref: Word;
   rounds: Word;
   bad: Word;
@@ -122,7 +118,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
     p->ref = a->ask(p->ponger, PING, 0);
     return 0;
   }
-  if (m->ref != p->ref || place_of(m->from) != place_of(p->ponger)) {
+  if (m->ref != p->ref || alph_pid_place(m->from) != alph_pid_place(p->ponger)) {
     p->bad = p->bad + 1;
   }
   p->rounds = m->arg;
@@ -164,12 +160,12 @@ fn main() -> int32 {
   g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
 
   var hops: Hop[4];
-  var ring: Word[4];
+  var ring: AlphPid[4];
   for i in 0..CORES {
     hops[i].expect = (Word)i;
     hops[i].bad = 0;
     ring[i] = g_cores.spawn_on((Word)i, &hop, (rawptr)&hops[i]);
-    expect(place_of(ring[i]) == i, "spawn_on puts the actor on its core");
+    expect(alph_pid_place(ring[i]) == i, "spawn_on puts the actor on its core");
   }
   for i in 0..CORES {
     hops[i].next = ring[(i + 1) % CORES];
@@ -194,7 +190,7 @@ fn main() -> int32 {
   drain.total = 0;
   drain.bad = 0;
   var sources: Source[4];
-  var sink_pid: Word = g_cores.spawn_on(0, &sink, (rawptr)&drain);
+  var sink_pid: AlphPid = g_cores.spawn_on(0, &sink, (rawptr)&drain);
   for i in 1..CORES {
     sources[i].sink = sink_pid;
     sources[i].sent = 0;
@@ -242,13 +238,13 @@ fn main() -> int32 {
   }
   expect(most - least <= 1, "spawn evens the cores out (fewest {least}, most {most})");
 
-  var nowhere: Word = (Word)((CORES << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
+  var nowhere: AlphPid = (AlphPid)((CORES << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS));
   expect(g_cores.send(nowhere, NOTE, 0) == ALPH_GONE, "a core that does not exist is gone");
   expect(g_cores.send(-5, NOTE, 0) == ALPH_GONE, "a negative pid is gone");
 
   // a core keeps its thread, so thread-bound state lasts from one run to the next.
   var thread: int32 = 0;
-  var asked: Word = g_cores.spawn_on(2, &whose, (rawptr)&thread);
+  var asked: AlphPid = g_cores.spawn_on(2, &whose, (rawptr)&thread);
   g_cores.send(asked, GO, 0);
   g_cores.run();
   var first_thread: int32 = thread;

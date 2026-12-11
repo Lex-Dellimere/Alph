@@ -106,7 +106,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   var core: Word = a->node->place;
-  var pid: Word = 0;
+  var pid: AlphPid = 0;
   if (fd < FDS) {
     pid = g_cores.spawn_on(core, &conn, (rawptr)0);
   }

@@ -4,15 +4,12 @@ import "std/io";
 import "port/port";
 import "alph/record/record";
 
-fn alph_record_pid(pid: Word) {
+fn alph_record_pid(pid: AlphPid) {
   if (pid == 0) {
     print("-");
     return;
   }
-  var slot: Word = (Word)(pid & (((Word)1 << ALPH_INDEX_BITS) - 1));
-  var turn: Word = (Word)((pid >> ALPH_INDEX_BITS) &
-                          (((Word)1 << (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) - 1));
-  print("{(Word)(pid >> ALPH_PLACE_SHIFT)}:{slot}.{turn}");
+  print("{alph_pid_place(pid)}:{alph_pid_slot(pid)}.{alph_pid_gen(pid)}");
 }
 
 // prints the last most messages of up to 64 records, oldest first: microseconds before the last,

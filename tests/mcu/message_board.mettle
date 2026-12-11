@@ -14,7 +14,7 @@ const GO: Word = 1;
 var g_node: AlphNode;
 var g_actors: AlphActor[2];
 var g_mail: AlphMsg[8];
-var g_walker: Word = 0;
+var g_walker: AlphPid = 0;
 var g_ok: Word = 0;
 
 fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
@@ -36,7 +36,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
 fn main() -> int32 {
   g_node.init(&g_actors[0], 2, &g_mail[0], 4);
   g_walker = g_node.spawn(&walker, 0);
-  var pid: Word = g_node.spawn(&sender, 0);
+  var pid: AlphPid = g_node.spawn(&sender, 0);
   g_node.send(pid, GO, 0);
   g_node.turn();
   g_node.turn();

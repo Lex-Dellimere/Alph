@@ -62,7 +62,7 @@ fn main() -> int32 {
   expect(g_fd >= 0, "the signal descriptor opens ({g_fd})");
   g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 8);
   g_poll.init(&g_core[1].node, &g_ears[0], 16);
-  var pid: Word = g_cores.spawn_on(1, &listener, 0);
+  var pid: AlphPid = g_cores.spawn_on(1, &listener, 0);
   g_poll.want(g_fd, ALPH_READ, pid, SIGNAL);
   var thread: int64 = CreateThread(0, 0, &sender, 0, 0, 0);
   g_cores.run();

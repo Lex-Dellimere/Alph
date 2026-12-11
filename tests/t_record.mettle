@@ -67,7 +67,7 @@ fn player(a: AlphActor*, m: AlphMsg*) -> Word {
     a->cores()->stop();
     return 0;
   }
-  a->send((Word)(g_other ^ a->pid), BALL, m->arg + 1);
+  a->send((AlphPid)(g_other ^ (Word)a->pid), BALL, m->arg + 1);
   return 0;
 }
 
@@ -95,7 +95,7 @@ fn path(to: uint8*) {
 fn main() -> int32 {
   // room for eight: 64 bytes, then 48 a message.
   g_node.init(&g_actors[0], 4, &g_mail[0], 16);
-  var who: Word = g_node.spawn(&taker, 0);
+  var who: AlphPid = g_node.spawn(&taker, 0);
   expect(g_record.init(&g_memory[0], 500) == 8, "500 bytes hold eight messages");
   expect(g_record.init(&g_memory[0], 100) == 0, "100 bytes hold none");
   g_record.on(&g_node);
@@ -192,8 +192,8 @@ fn main() -> int32 {
     g_m.record(&g_m_memory[0], 147648) == 1024,
     "a machine keeps 1,024 messages a core in 147,648 bytes"
   );
-  var one: Word = g_m.cores.spawn_on(1, &player, 0);
-  var two: Word = g_m.cores.spawn_on(2, &player, 0);
+  var one: AlphPid = g_m.cores.spawn_on(1, &player, 0);
+  var two: AlphPid = g_m.cores.spawn_on(2, &player, 0);
   g_other = (Word)(one ^ two);
   g_m.cores.send(one, BALL, 0);
   g_m.run();

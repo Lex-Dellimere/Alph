@@ -11,7 +11,7 @@ var g_node: AlphNode;
 var g_actors: AlphActor[8];
 var g_mail: AlphMsg[64];
 var g_ids: Word[8];
-var g_pids: Word[8];
+var g_pids: AlphPid[8];
 var g_order: Word[32];
 var g_ran: Word = 0;
 var g_failures: int32 = 0;
@@ -121,7 +121,7 @@ fn main() -> int32 {
   want[2] = 1;
   check(&sends[0], 3, &want[0], 3, "an urgent actor sent to last still runs first");
 
-  var gone: Word = g_pids[2];
+  var gone: AlphPid = g_pids[2];
   g_node.end(gone, ALPH_STOPPED);
   g_node.turn();
   expect(g_node.urgent(gone, true) == ALPH_GONE, "an actor that ended cannot be made urgent");
@@ -133,7 +133,7 @@ fn main() -> int32 {
   var actors: AlphActor[4];
   var mail: AlphMsg[16];
   cores.init(&core[0], 2, &actors[0], 2, &mail[0], 4);
-  var far: Word = cores.spawn_on(1, &worker, (rawptr)&g_ids[0]);
+  var far: AlphPid = cores.spawn_on(1, &worker, (rawptr)&g_ids[0]);
   expect(cores.urgent(far, true) == ALPH_OK, "cores find an actor's core to make it urgent");
   expect(cores.urgent(far + ((Word)5 << ALPH_PLACE_SHIFT), true) == ALPH_GONE,
          "cores refuse a pid on no core of theirs");

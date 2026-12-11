@@ -188,7 +188,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 var g_boss: Boss;
-var g_boss_pid: Word = 0;
+var g_boss_pid: AlphPid = 0;
 
 fn run_at(home: Word, kind: Word, size: Word, total: Word, window: Word) {
   g_boss.home = home;

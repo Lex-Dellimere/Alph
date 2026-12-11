@@ -59,7 +59,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   } else if (m->tag == ALPH_UP && m->arg == BOARD) {
     g_batch.begin(a, STAMP, JOBS, &each, &answered, 0);
   } else if (g_batch.took(a, m) && g_batch.over()) {
-    a->send((Word)((BOARD << ALPH_PLACE_SHIFT) | ((Word)1 << ALPH_INDEX_BITS) | 1), QUIT, 0);
+    a->send(alph_pid_of(BOARD, 1, 1), QUIT, 0);
     a->cores()->stop();
   }
   return 0;
@@ -75,7 +75,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_m.share(STAMP);
   g_m.board(BOARD, 1);
   g_m.batch(&g_batch);
-  var pid: Word = g_m.cores.spawn_on(0, &boss, 0);
+  var pid: AlphPid = g_m.cores.spawn_on(0, &boss, 0);
   g_m.tell(pid);
   g_m.time.after(20000, pid, LATE, 0);
   g_m.run();

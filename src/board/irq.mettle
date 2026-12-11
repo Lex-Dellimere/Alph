@@ -7,7 +7,7 @@ import "alph/actor/actor";
 // one source: who is told, and how.
 export struct AlphIrq {
   source: Word;
-  to: Word;
+  to: AlphPid;
   tag: Word;
   count: Word;
   quiet: fn(Word) -> void;
@@ -45,7 +45,7 @@ export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word) {
 
 // each interrupt from `source` sends `to` a message with this tag. quiet, if not 0, runs in the
 // interrupt first. a full mailbox loses the message but ref counts it. ALPH_FULL: no source free.
-export fn alph_irq(source: Word, to: Word, tag: Word, quiet: fn(Word) -> void) -> Word {
+export fn alph_irq(source: Word, to: AlphPid, tag: Word, quiet: fn(Word) -> void) -> Word {
   if (g_count >= g_room) {
     return ALPH_FULL;
   }
