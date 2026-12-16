@@ -1,6 +1,5 @@
-// P producers, one per core, each send M words to one consumer on core 0. a producer that finds
-// the consumer's mailbox full sends itself a word and tries again on its next turn.
-// LANES = 1 sends through the lock-free lanes between cores.
+// P producers, one per core, send M words each to one consumer on core 0. a full mailbox is tried
+// again next turn. LANES = 1 sends through the lanes.
 
 import "std/io";
 import "port/clock";
@@ -73,9 +72,9 @@ fn consumer(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], ROOM);
+  g_cores.init(g_core, g_actors, g_mail);
   if (LANES != 0) {
-    g_cores.lanes(&g_lanes[0], &g_letters[0], ROOM);
+    g_cores.lanes(g_lanes, g_letters);
   }
   g_consumer = g_cores.spawn_on(0, &consumer, (rawptr)0);
   var pids: AlphPid[7];

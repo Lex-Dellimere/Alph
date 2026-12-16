@@ -217,7 +217,7 @@ fn main() -> int32 {
   clear(&t);
   s.total = PIECES;
   g_most = 0;
-  g_batch.wide(&g_slots[0], 40);
+  g_batch.wide(g_slots);
   g_m.cores.send(pid, GO, 0);
   g_m.run();
   answered = 0;

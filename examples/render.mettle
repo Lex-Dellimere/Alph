@@ -243,8 +243,8 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 var g_boss: Boss;
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 5, &g_actors[0], 1, &g_mail[0], 16);
-  g_places.init(&g_seats[0], 4, &g_kinds[0], 4);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_places.init(g_seats, g_kinds);
   g_places.kind(EITHER, &tile_on_core, &tile_on_gpu);
   g_places.kind(CORES_ONLY, &tile_on_core, 0);
   g_places.kind(GPU_ONLY, 0, &tile_on_gpu);

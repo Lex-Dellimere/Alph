@@ -60,7 +60,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
 fn main() -> int32 {
   alph_board_start();
   g_board.init(8, 0, 8);
-  g_time.init(&g_board.node, &g_timers[0], 2);
+  g_time.init(&g_board.node, g_timers);
   var me: AlphPid = g_board.node.spawn(&asker, 0);
   mettle_irq_enable();
   g_time.after(100, me, TICK, 0);

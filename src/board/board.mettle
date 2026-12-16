@@ -80,7 +80,7 @@ export fn AlphBoard_init__ptr(b: AlphBoard*, place: Word, first: Word, count: Wo
     b->workers[k] = 0;
     b->helpers[k] = 0;
   }
-  b->node.init(&b->actors[0], SLOTS, &b->mail[0], ROOM);
+  alph_node_lay(&b->node, &b->actors[0], SLOTS, &b->mail[0], ROOM);
   b->tether.init(&b->node, place, first, count);
   b->door = b->node.spawn(&alph_board_door, (rawptr)b);
 }

@@ -19,7 +19,7 @@ fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   var before: int64 = bench_held_kb();
-  g_node.init(&g_actors[0], N, &g_mail[0], ROOM);
+  g_node.init(g_actors, g_mail);
   for i in 0..N {
     var pid: AlphPid = g_node.spawn(&waiter, (rawptr)0);
     if (pid == 0 || g_node.send(pid, WAIT, 0) != ALPH_OK) {

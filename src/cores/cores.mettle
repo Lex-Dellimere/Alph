@@ -113,17 +113,25 @@ export fn AlphCores_join__ptr(
   }
 }
 
-// actors holds count * slots actors, mail holds count * slots * room messages.
+// cores share actors evenly, actors share mail evenly.
 export fn AlphCores_init__ptr(
   c: AlphCores*,
-  cores: AlphCore*,
-  count: Word,
-  actors: AlphActor*,
-  slots: Word,
-  mail: AlphMsg*,
-  room: Word
+  cores: AlphCore[],
+  actors: AlphActor[],
+  mail: AlphMsg[]
 ) {
-  c->cores = cores;
+  var count: Word = (Word)cores.length;
+  var held: Word = (Word)actors.length;
+  var cells: Word = (Word)mail.length;
+  var slots: Word = 0;
+  var room: Word = 0;
+  if (count > 0) {
+    slots = (Word)(held / count);
+  }
+  if (slots > 0) {
+    room = (Word)(cells / (count * slots));
+  }
+  c->cores = cores.data;
   c->count = count;
   c->first = 0;
   c->far = 0;
@@ -137,7 +145,9 @@ export fn AlphCores_init__ptr(
   for i in 0..count {
     var n: AlphNode* = &cores[i].node;
     cores[i].cpu = -1;
-    n->init(&actors[i * slots], slots, &mail[i * slots * room], room);
+    var own: AlphActor[] = { data: &actors[i * slots], length: slots };
+    var box: AlphMsg[] = { data: &mail[i * slots * room], length: slots * room };
+    n->init(own, box);
     n->join((Word)i, &alph_cores_far, (rawptr)c);
     if (ALPH_LEND != 0 && ALPH_GATHER != 0) {
       n->near = &alph_cores_near;
@@ -149,11 +159,13 @@ export fn AlphCores_init__ptr(
   }
 }
 
-// gives each core count entries for senders that wait for room there (AlphActor_room). rooms holds
-// count times the number of cores. call it before run.
-export fn AlphCores_rooms__ptr(c: AlphCores*, rooms: AlphRoom*, count: Word) {
+// rooms shared evenly by the cores, for senders waiting for room (AlphActor_room). call before run.
+export fn AlphCores_rooms__ptr(c: AlphCores*, rooms: AlphRoom[]) {
+  var all: Word = (Word)rooms.length;
+  var count: Word = (Word)(all / c->count);
   for i in 0..c->count {
-    c->cores[i].node.rooms(&rooms[(Word)i * count], count);
+    var share: AlphRoom[] = { data: &rooms[(Word)i * count], length: count };
+    c->cores[i].node.rooms(share);
     c->cores[i].node.far_room = &alph_cores_room;
   }
 }

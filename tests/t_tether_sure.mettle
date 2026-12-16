@@ -226,11 +226,11 @@ fn main() -> int32 {
   alph_line_open(mine);
 
   // this machine is place 5. the one on the line is places 0 and 1.
-  g_node.init(&g_actors[0], 4, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 5, 0, 2);
   var pid: AlphPid = g_node.spawn(&sink, (rawptr)&s);
   g_gen = (int64)alph_pid_gen(pid);
-  expect(g_tether.sure(&g_sure, &g_kept[0], 4) == ALPH_OK, "the line is made sure");
+  expect(g_tether.sure(&g_sure, g_kept) == ALPH_OK, "the line is made sure");
   settle();
 
   if (hear_header(&h[0], "a header when the line is made sure")) {

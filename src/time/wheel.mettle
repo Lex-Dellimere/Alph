@@ -166,16 +166,16 @@ fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
 export fn AlphWheel_init__ptr(
   w: AlphWheel*,
   node: AlphNode*,
-  timers: AlphWheelTimer*,
-  room: Word,
-  spokes: Word*,
-  spoke_count: Word
+  timers: AlphWheelTimer[],
+  spokes: Word[]
 ) {
+  var room: Word = (Word)timers.length;
+  var spoke_count: Word = (Word)spokes.length;
   w->gate.init();
   w->node = node;
-  w->slots = timers;
+  w->slots = timers.data;
   w->room = room;
-  w->spokes = spokes;
+  w->spokes = spokes.data;
   var n: Word = 1;
   while (n <= spoke_count - n) {
     n = n + n;

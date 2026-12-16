@@ -1821,7 +1821,8 @@ fn alph_link_unpark(l: AlphLink*, due: bool) {
       }
       if (n > 1) {
         args[0] = (int64)q->m.arg;
-        took = l->cores->cores[q->core].node.put_args(q->to, &q->m, &args[0], n);
+        var run: int64[] = { data: &args[0], length: n };
+        took = l->cores->cores[q->core].node.put_args(q->to, &q->m, run);
         if (took > 0) {
           alph_link_unshed(l, q->to);
         }
@@ -2602,7 +2603,8 @@ fn alph_link_same(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, run: AlphMany*, at
     waits = l->parked_count != 0 && alph_link_waits_for(l, to);
   }
   if (!waits) {
-    took = l->cores->cores[c].node.put_args(to, &m, &args[at], n);
+    var rest: int64[] = { data: &args[at], length: n };
+    took = l->cores->cores[c].node.put_args(to, &m, rest);
   }
   // what finds the mailbox full waits here behind what waits already, unless p's mail is shed
   if (took < n && p->shedding != (Word)to + 1 && (waits || !l->cores->cores[c].node.has_room(to))) {
@@ -3088,17 +3090,12 @@ export fn AlphLink_carries__ptr(l: AlphLink*, tag: Word) -> Word {
   return ALPH_OK;
 }
 
-// makes the cores one machine among several. its places start at first. peers
-// holds room peers. call it before the first spawn.
-export fn AlphLink_init__ptr(
-  l: AlphLink*,
-  cores: AlphCores*,
-  first: Word,
-  peers: AlphPeer*,
-  room: Word
-) {
+// makes the cores one machine among several, its places from first. a peer for each other machine.
+// call before the first spawn.
+export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer[]) {
+  var room: Word = (Word)peers.length;
   l->cores = cores;
-  l->peers = peers;
+  l->peers = peers.data;
   l->room = room;
   l->count = 0;
   l->life = 0;
@@ -3227,10 +3224,10 @@ export fn AlphLink_peer__ptr(
   return ALPH_OK;
 }
 
-// gives the link its parcels: room of them. without any, no message can carry
-// bytes. call it before start.
-export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel*, room: Word) {
-  l->parcels = parcels;
+// without parcels no message can carry bytes. call before start.
+export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel[]) {
+  var room: Word = (Word)parcels.length;
+  l->parcels = parcels.data;
   l->parcel_room = room;
   l->parcel_free = room;
   l->parcel_next = 0;
@@ -3294,22 +3291,21 @@ fn alph_link_bytes(
   return alph_link_send(l, p, to, &m, bytes, count);
 }
 
-// gives the link its long buffers: room of them, each of `each` bytes, in `memory`, which must hold
-// room times each. without any, nothing over ALPH_PARCEL_BYTES is carried. call it before start.
-export fn AlphLink_longs__ptr(
-  l: AlphLink*,
-  longs: AlphLong*,
-  room: Word,
-  memory: uint8*,
-  each: Word
-) {
-  l->longs = longs;
+// each long buffer gets an even share of memory. without any, nothing over ALPH_PARCEL_BYTES is
+// carried. call before start.
+export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong[], memory: uint8[]) {
+  var room: Word = (Word)longs.length;
+  var each: Word = 0;
+  if (room > 0) {
+    each = (Word)((Word)memory.length / room);
+  }
+  l->longs = longs.data;
   l->long_room = room;
   for i in 0..room {
     longs[i].used = 0;
     longs[i].count = 0;
     longs[i].room = each;
-    longs[i].bytes = memory + (Word)(i * each);
+    longs[i].bytes = &memory[(Word)i * each];
   }
 }
 

@@ -308,8 +308,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var r: Runner;
   alph_proc_env(argv + argc + 1);
   g_forks = forks(argv + argc + 1);
-  g_node.init(&g_actors[0], 4, &g_mail[0], 32);
-  expect(g_poll.init(&g_node, &g_ears[0], 32) == ALPH_OK, "the poll starts");
+  g_node.init(g_actors, g_mail);
+  expect(g_poll.init(&g_node, g_ears) == ALPH_OK, "the poll starts");
   var pid: AlphPid = g_node.spawn(&runner, (rawptr)&r);
 
   r.commands[0] = "true";

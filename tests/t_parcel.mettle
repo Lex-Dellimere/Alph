@@ -182,16 +182,16 @@ fn main() -> int32 {
   local.hoard = 0;
   local.keeping = 0;
 
-  g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
-  g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
+  g_a.init(g_a_core, g_a_actors, g_a_mail);
+  g_a_link.init(&g_a, 0, g_a_peers);
   g_a_link.peer(2, 2, here, port_b);
   var sender_pid: AlphPid = g_a.spawn_on(0, &sender, (rawptr)&s);
   g_a_link.on_room(g_a.spawn_on(0, &roomer, 0));
 
-  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
-  g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
+  g_b.init(g_b_core, g_b_actors, g_b_mail);
+  g_b_link.init(&g_b, 2, g_b_peers);
   g_b_link.peer(0, 2, here, port_a);
-  g_b_link.parcels(&g_b_parcels[0], 4);
+  g_b_link.parcels(g_b_parcels);
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
   var few: uint8[8];
@@ -199,7 +199,7 @@ fn main() -> int32 {
     g_a_link.send_bytes(0, g_checker, DATA, 0, &few[0], 8) == ALPH_GONE,
     "bytes for a machine not yet heard are refused"
   );
-  g_a_link.parcels(&g_a_parcels[0], 8);
+  g_a_link.parcels(g_a_parcels);
   expect(
     g_a_link.send_bytes(0, sender_pid, DATA, 0, &few[0], 1025) == ALPH_GONE,
     "more bytes than a parcel holds are refused"

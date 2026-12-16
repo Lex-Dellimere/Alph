@@ -175,8 +175,8 @@ fn main() -> int32 {
   g_m[0].kind(ONCE, 0, 0);
   g_m[1].kind(ONCE, &sum_once, 0);
   g_m[1].kind(FLIP, &flip, 0);
-  g_m[0].longs(&g_long_a[0], 80000, 8);
-  g_m[1].longs(&g_long_b[0], 40000, 8);
+  g_m[0].longs(g_long_a, 80000);
+  g_m[1].longs(g_long_b, 40000);
   for i in 0..2 {
     g_m[i].kind(BOTH, &flip, 0);
     g_m[i].kind(MUCH, &flip, 0);
@@ -190,7 +190,7 @@ fn main() -> int32 {
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");
   }
   g_batch.init(&g_m[0].places);
-  g_batch.wide(&g_slots[0], 4);
+  g_batch.wide(g_slots);
   var pid: AlphPid = g_m[0].cores.spawn_on(0, &boss, 0);
   var helper: int64 = CreateThread(0, 0, &helper_main, 0, 0, 0);
   var waited: int32 = 0;

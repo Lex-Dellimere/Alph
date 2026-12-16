@@ -1,7 +1,5 @@
-// an HTTP/1.1 keep-alive server on up to 4 cores: each core's acceptor takes connections on a
-// listener of its own and hands each to an actor on its core, which hears its socket through that
-// core's own poll and answers every "\r\n\r\n" with the same 13-byte body. argv: port, cores (at
-// most 4).
+// an HTTP/1.1 keep-alive server, an acceptor and a poll on each core, every "\r\n\r\n" answered
+// with a 13-byte body. argv: port, cores (at most 4).
 
 import "std/io";
 import "std/mem";
@@ -154,7 +152,10 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       return 1;
     }
   }
-  g_cores.init(&g_core[0], g_count, &g_actors[0], SLOTS, &g_mail[0], 8);
+  var cores: AlphCore[] = { data: &g_core[0], length: g_count };
+  var actors: AlphActor[] = { data: &g_actors[0], length: g_count * SLOTS };
+  var mail: AlphMsg[] = { data: &g_mail[0], length: g_count * SLOTS * 8 };
+  g_cores.init(cores, actors, mail);
   for k in 0..g_count {
     if (g_polls[k].init_own(&g_core[k].node, &g_ears[k * EARS], EARS) != ALPH_OK) {
       println("FAIL no poll");

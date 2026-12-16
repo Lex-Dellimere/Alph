@@ -56,14 +56,18 @@ fn run_here(job: AlphJob*) -> Word {
 }
 
 fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
-  m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
-  m->link.init(&m->cores, first, &m->peers[0], 1);
+  m->cores.init(
+    { data: &m->core[0], length: 3 },
+    { data: &m->actors[0], length: 12 },
+    { data: &m->mail[0], length: 192 }
+  );
+  m->link.init(&m->cores, first, { data: &m->peers[0], length: 1 });
   m->link.peer(other, 3, ip, port);
-  m->link.parcels(&m->parcels[0], 8);
-  m->names.init(&m->name_slots[0], 2);
-  m->life.init(&m->cores, &m->watches[0], 2, &m->keeps[0], 1);
+  m->link.parcels({ data: &m->parcels[0], length: 8 });
+  m->names.init({ data: &m->name_slots[0], length: 2 });
+  m->life.init(&m->cores, { data: &m->watches[0], length: 2 }, { data: &m->keeps[0], length: 1 });
   m->door.init(&m->cores, &m->link, &m->names, &m->life);
-  m->places.init(&m->seats[0], 3, &m->kinds[0], 1);
+  m->places.init({ data: &m->seats[0], length: 3 }, { data: &m->kinds[0], length: 1 });
   m->places.kind(RUN, &run_here, 0);
   m->places.net(&m->link);
   m->places.on_core(&m->cores, 1, ALPH_CPU);
@@ -205,7 +209,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
   var boss_pid: AlphPid = m->cores.spawn_on(0, &boss, (rawptr)&g_boss);
   m->door.tell(boss_pid);
   g_boss.far_place = m->places.on_core(&m->cores, 0, ALPH_FAR);
-  g_time.init(&m->core[0].node, &g_timers[0], 2);
+  g_time.init(&m->core[0].node, g_timers);
   m->places.clock(&g_time);
   g_boss.free = 0;
   for i in 0..4 {

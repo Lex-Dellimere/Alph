@@ -60,7 +60,7 @@ var g_order: Word = 0;  // messages it got out of order
 var g_got: Word = 0;
 var g_pairs: bool = false;  // ping sends one plain message before each last one
 var g_lanes: AlphLane[16];
-var g_letters: AlphLetter[1088];
+var g_letters: AlphLetter[1024];
 var g_own: Word = 0;   // turns of core 0's own work
 var g_own_before: Word = 0;  // how many of those ran before a free actor ran on core 0, or -1
 var g_lasts: AlphPid[4];  // a free actor on each core
@@ -169,7 +169,7 @@ fn stopper(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn run(free: bool) -> Word {
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_finished = 0;
   for i in 0..WORKERS {
     g_workers[i].last = 0;
@@ -330,10 +330,10 @@ fn ping(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn pingpong(pairs: bool) {
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_cores.look(0);
   if (pairs) {
-    g_cores.lanes(&g_lanes[0], &g_letters[0], 64);
+    g_cores.lanes(g_lanes, g_letters);
   }
   g_pairs = pairs;
   g_near = 0;
@@ -481,7 +481,7 @@ fn main() -> int32 {
     g_workers[3].last == CRASH_AT && !g_cores.alive(g_pids[3]),
     "a free actor that crashes ends, wherever it ran ({g_workers[3].last})"
   );
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_finished = (int32)(WORKERS - WORKERS / 2 - 1);
   for i in 0..4 {
     g_during[i] = 0;
@@ -502,7 +502,7 @@ fn main() -> int32 {
     "and two or more idle cores run them while their core is in a long handler ({helped})"
   );
   // a run that missed its stop never returns, and the test times out
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_cores.spawn_free_on(2, &worker, (rawptr)&g_workers[0]);
   g_stopper = g_cores.spawn_on(0, &stopper, 0);
   var passer_pid: AlphPid = g_cores.spawn_on(1, &passer, 0);
@@ -511,7 +511,7 @@ fn main() -> int32 {
     g_cores.run();
   }
   expect(g_stopped == STOPS - 1, "every run ends at its stop ({g_stopped})");
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   var d: Conductor;
   d.blocker = g_cores.spawn_on(1, &blocker, 0);
   d.long = g_cores.spawn_free_on(1, &long_free, 0);
@@ -523,7 +523,7 @@ fn main() -> int32 {
     g_waited == 0,
     "a free actor first in line on a core away with another's is lent too ({g_waited} waited)"
   );
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   for i in 1..4 {
     g_victims[i] = g_cores.spawn_on((Word)i, &victim, 0);
     g_witnesses[i] = g_cores.spawn_on((Word)i, &witness, 0);
@@ -546,7 +546,7 @@ fn main() -> int32 {
   // with lanes between the cores, its mail takes the gate's way, as send_last's does
   pingpong(true);
   expect(g_got == 2 * TRIPS && g_order == 0, "sent and sent last, it comes in order ({g_order})");
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_cores.look(0);
   g_own = 0;
   g_own_before = -1;
@@ -559,7 +559,7 @@ fn main() -> int32 {
   expect(g_own_before == 0, "it runs before the sender's next own work ({g_own_before} before)");
   expect(g_late_ran != 0, "and a second core given mail in the same turn is woken");
   // a lent actor's last send wakes the core, as the thread of its own core would not run it
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_cores.look(0);
   g_far_ran = 0;
   g_far_waited = 0;
@@ -572,7 +572,7 @@ fn main() -> int32 {
   g_cores.run();
   expect(g_far_waited == 0, "a lent actor's last send wakes a sleeping core");
   // a run that leaves this mail waiting never ends, and the test times out
-  g_cores.init(&g_core[0], 4, &g_actors[0], 16, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   g_cores.look(0);
   g_late_ran = 0;
   g_lasts[1] = g_cores.spawn_free_on(1, &wake_up, 0);

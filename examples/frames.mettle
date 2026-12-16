@@ -128,7 +128,7 @@ fn machine(
   ip: uint32,
   port: int64,
   gpu: bool,
-  longs: uint8*
+  longs: uint8[]
 ) {
   m->init(3, first, gpu);
   m->peer(other, 3, ip, port);
@@ -137,7 +137,7 @@ fn machine(
   } else {
     m->kind(SMOOTH, &smooth, 0);
   }
-  m->longs(longs, 70000, 8);
+  m->longs(longs, 70000);
   m->gives(SMOOTH, FRAME);
   m->share(SMOOTH);
 }
@@ -184,9 +184,9 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn run_boss(helper_ip: uint32) -> int32 {
-  machine(&g_boss, 0, 3, helper_ip, HELPER_PORT, false, &g_boss_longs[0]);
+  machine(&g_boss, 0, 3, helper_ip, HELPER_PORT, false, g_boss_longs);
   g_batch.init(&g_boss.places);
-  g_batch.wide(&g_slots[0], 8);
+  g_batch.wide(g_slots);
   var pid: AlphPid = g_boss.cores.spawn_on(0, &boss, 0);
   if (g_boss.start(BOSS_PORT) != ALPH_OK) {
     println("port {BOSS_PORT} is taken");
@@ -241,7 +241,7 @@ fn warm(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn start_helper(ip: uint32) -> bool {
-  machine(&g_helper, 3, 0, ip, BOSS_PORT, true, &g_helper_longs[0]);
+  machine(&g_helper, 3, 0, ip, BOSS_PORT, true, g_helper_longs);
   var pid: AlphPid = g_helper.cores.spawn_on(0, &warm, 0);
   if (g_helper.start(HELPER_PORT) != ALPH_OK) {
     println("port {HELPER_PORT} is taken");

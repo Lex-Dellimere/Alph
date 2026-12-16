@@ -223,17 +223,29 @@ fn round(sealed: bool, port: int64, key: uint8*) {
   g_port_a = port;
   g_sent = 0;
 
-  g_a.cores.init(&g_a.core[0], 2, &g_a.actors[0], 2, &g_a.mail[0], 8);
-  g_a.link.init(&g_a.cores, 0, &g_a.peers[0], 2);
+  g_a.cores.init(
+    { data: &g_a.core[0], length: 2 },
+    { data: &g_a.actors[0], length: 4 },
+    { data: &g_a.mail[0], length: 32 }
+  );
+  g_a.link.init(&g_a.cores, 0, { data: &g_a.peers[0], length: 2 });
   g_a.link.peer(2, 2, here, port + 2);
   g_a.link.peer(4, 2, here, port + 1);
   var driver_pid: AlphPid = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
-  g_c.cores.init(&g_c.core[0], 2, &g_c.actors[0], 2, &g_c.mail[0], 8);
-  g_c.link.init(&g_c.cores, 4, &g_c.peers[0], 1);
+  g_c.cores.init(
+    { data: &g_c.core[0], length: 2 },
+    { data: &g_c.actors[0], length: 4 },
+    { data: &g_c.mail[0], length: 32 }
+  );
+  g_c.link.init(&g_c.cores, 4, { data: &g_c.peers[0], length: 1 });
   g_c.link.peer(0, 2, here, port);
   g_ponger = g_c.cores.spawn_on(1, &ponger, 0);
-  g_phantom.cores.init(&g_phantom.core[0], 2, &g_phantom.actors[0], 2, &g_phantom.mail[0], 8);
-  g_phantom.link.init(&g_phantom.cores, 2, &g_phantom.peers[0], 1);
+  g_phantom.cores.init(
+    { data: &g_phantom.core[0], length: 2 },
+    { data: &g_phantom.actors[0], length: 4 },
+    { data: &g_phantom.mail[0], length: 32 }
+  );
+  g_phantom.link.init(&g_phantom.cores, 2, { data: &g_phantom.peers[0], length: 1 });
   g_phantom.link.born = 1000000 + (Word)below(1000000);
   g_phantom.link.life = (uint32)(g_phantom.link.born & 4294967295);
   if (sealed) {

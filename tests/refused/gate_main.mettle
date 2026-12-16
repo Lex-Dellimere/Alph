@@ -12,7 +12,7 @@ fn quiet(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_node.init(g_actors, g_mail);
   var m: AlphMsg = { tag: 1, from: 0, arg: 0, ref: 0 };
   g_node.deliver(g_node.spawn(&quiet, 0), &m);
   return 0;

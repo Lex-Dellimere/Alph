@@ -214,8 +214,8 @@ fn crowded(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 8, &g_mail[0], 8);
-  g_node.idles(&g_idles[0], 2);
+  g_node.init(g_actors, g_mail);
+  g_node.idles(g_idles);
 
   var quiet: AlphPid = g_node.spawn(&idle, 0);
   for i in 0..8 {
@@ -264,7 +264,7 @@ fn main() -> int32 {
 // pids never reach 0 or go negative: the generation wraps to 1.
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
   var last_gen: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - step);
-  g_one.init(&g_one_actor[0], 1, &g_one_mail[0], 2);
+  g_one.init(g_one_actor, g_one_mail);
   g_one_actor[0].pid = (AlphPid)(last_gen - 3 * step);
   var before: AlphPid = 0;
   var bad_pids: Word = 0;
@@ -289,7 +289,7 @@ fn main() -> int32 {
   expect(wrapped == 1, "after its last generation the slot starts again at 1");
 
   // a stop in a turn on several messages puts the rest back in front of one sent meanwhile
-  g_back.init(&g_back_actor[0], 1, &g_back_mail[0], 8);
+  g_back.init(g_back_actor, g_back_mail);
   var c: AlphPid = g_back.spawn(&counter, 0);
   for i in 1..6 {
     g_back.send(c, NOTE, (Word)i);
@@ -300,7 +300,7 @@ fn main() -> int32 {
          "messages put back at a stop run before one sent in that turn " +
          "(the next would be {g_seq_next}, {g_seq_bad} out of order)");
 
-  g_back.init(&g_back_actor[0], 1, &g_back_mail[0], 2);
+  g_back.init(g_back_actor, { data: &g_back_mail[0], length: 2 });
   var r: AlphPid = g_back.spawn(&rounder, 0);
   g_seq_next = 1;
   g_back.send(r, NOTE, 1);
@@ -313,7 +313,7 @@ fn main() -> int32 {
          "(the next would be {g_seq_next}, {g_seq_bad} out of order, head {head})");
 
   // a room above what a mailbox counts is cut to it
-  g_deep.init(&g_deep_actor[0], 1, &g_deep_mail[0], 40000);
+  g_deep.init(g_deep_actor, g_deep_mail);
   var reader: Reader = { next: 0, bad: 0, stop_at: 0 };
   var deep: AlphPid = g_deep.spawn(&reader_of, (rawptr)&reader);
   var took: Word = 0;
@@ -336,7 +336,7 @@ fn main() -> int32 {
          "{sent}, {reader.bad} out of order)");
 
   // a slot that was just freed is used again next, and now and then it rests behind the others
-  g_few.init(&g_few_actors[0], 4, &g_few_mail[0], 2);
+  g_few.init(g_few_actors, g_few_mail);
   var same: Word = 0;
   var used: Word[4];
   for i in 0..4 {

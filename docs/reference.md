@@ -235,12 +235,12 @@ returns ALPH_FULL when core 0 has no room for an actor, ALPH_GONE for a kind not
 ### `AlphMachine_longs__ptr`
 
 ```mettle
-export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8*, each: Word, count: Word)
+export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8[], each: Word)
 ```
 
-Call it as `m->longs(memory, each, count)`, or `m.longs(memory, each, count)` on a value.
+Call it as `m->longs(memory, each)`, or `m.longs(memory, each)` on a value.
 
-count long buffers (up to 16) of each bytes in memory, for jobs too big for a parcel. a job's
+memory cut in long buffers of each bytes, 16 at most, for jobs too big for a parcel. a job's
 bytes, or its answer and 8 more, must fit one. call it on every machine, before start.
 
 ### `AlphMachine_gives__ptr`
@@ -311,15 +311,10 @@ the port cannot be had. a machine with no peers need not call it.
 ### `AlphMachine_memory__ptr`
 
 ```mettle
-export fn AlphMachine_memory__ptr(
-  m: AlphMachine*,
-  memory: uint8*,
-  bytes: Word,
-  page: Word
-) -> Word
+export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8[], page: Word) -> Word
 ```
 
-Call it as `m->memory(memory, bytes, page)`, or `m.memory(memory, bytes, page)` on a value.
+Call it as `m->memory(memory, page)`, or `m.memory(memory, page)` on a value.
 
 gives each actor of every core pages of memory, page bytes each, for m->heaps.alloc in its
 handler. call it after init, before run. returns the pages.
@@ -327,10 +322,10 @@ handler. call it after init, before run. returns the pages.
 ### `AlphMachine_record__ptr`
 
 ```mettle
-export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8*, bytes: Word) -> Word
+export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8[]) -> Word
 ```
 
-Call it as `m->record(memory, bytes)`, or `m.record(memory, bytes)` on a value.
+Call it as `m->record(memory)`, or `m.record(memory)` on a value.
 
 keeps a record of the last messages every core ran, in memory or a file (alph_record_file).
 call it after init, before run. returns the messages kept per core, 0 for too little memory.
@@ -615,13 +610,12 @@ ties a batch to the places its pieces will go to. call it once, before begin.
 ### `AlphBatch_wide__ptr`
 
 ```mettle
-export fn AlphBatch_wide__ptr(b: AlphBatch*, slots: AlphBatchSlot*, count: Word)
+export fn AlphBatch_wide__ptr(b: AlphBatch*, slots: AlphBatchSlot[])
 ```
 
-Call it as `b->wide(slots, count)`, or `b.wide(slots, count)` on a value.
+Call it as `b->wide(slots)`, or `b.wide(slots)` on a value.
 
-gives a batch room for `count` pieces out at once, in place of its own
-sixteen. call it after init, while no batch is running.
+a slot for each piece out at once, in place of the own 16. call after init, no batch running.
 
 ### `AlphBatch_begin__ptr`
 
@@ -1169,18 +1163,20 @@ a node: the actors of one place.
 ### `AlphNode_init__ptr`
 
 ```mettle
-export fn AlphNode_init__ptr(
-  n: AlphNode*,
-  actors: AlphActor*,
-  slots: Word,
-  mail: AlphMsg*,
-  room: Word
-)
+export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor[], mail: AlphMsg[])
 ```
 
-Call it as `n->init(actors, slots, mail, room)`, or `n.init(actors, slots, mail, room)` on a value.
+Call it as `n->init(actors, mail)`, or `n.init(actors, mail)` on a value.
 
-mail holds slots * room messages. a mailbox takes ALPH_ROOM_MOST of them at most.
+every actor gets an even share of mail as its mailbox, ALPH_ROOM_MOST messages at most.
+
+### `alph_node_lay`
+
+```mettle
+export fn alph_node_lay(n: AlphNode*, actors: AlphActor*, slots: Word, mail: AlphMsg*, room: Word)
+```
+
+init without slices, for the board: slots actors, slots * room messages.
 
 ### `AlphNode_join__ptr`
 
@@ -1380,15 +1376,14 @@ export fn AlphNode_put_args__ptr(
   n: AlphNode*,
   to: AlphPid,
   m: AlphMsg*,
-  args: int64*,
-  count: Word
+  args: int64[]
 ) -> Word provides AlphGated
 ```
 
-Call it as `n->put_args(to, m, args, count)`, or `n.put_args(to, m, args, count)` on a value.
+Call it as `n->put_args(to, m, args)`, or `n.put_args(to, m, args)` on a value.
 
-as put_run for count messages to one actor that differ only in arg: m with args[i]. returns how
-many it delivered, in order up to the first its mailbox has no room for.
+as put_run, a copy of m for each of args, with it as arg. returns how many it delivered, in order
+up to the first its mailbox has no room for.
 
 ### `AlphNode_lane_actor__ptr`
 
@@ -1438,12 +1433,12 @@ ALPH_OK, ALPH_FULL or ALPH_GONE.
 ### `AlphNode_idles__ptr`
 
 ```mettle
-export fn AlphNode_idles__ptr(n: AlphNode*, idles: AlphIdle*, count: Word)
+export fn AlphNode_idles__ptr(n: AlphNode*, idles: AlphIdle[])
 ```
 
-Call it as `n->idles(idles, count)`, or `n.idles(idles, count)` on a value.
+Call it as `n->idles(idles)`, or `n.idles(idles)` on a value.
 
-gives the node count entries for actors that wait for it to run out of work. call it before run.
+an entry for each actor that waits for the node to idle. call before run.
 
 ### `AlphActor_when_idle__ptr`
 
@@ -1459,12 +1454,12 @@ ALPH_FULL with no entry free. asked again before then, the first tag stays.
 ### `AlphNode_rooms__ptr`
 
 ```mettle
-export fn AlphNode_rooms__ptr(n: AlphNode*, rooms: AlphRoom*, count: Word)
+export fn AlphNode_rooms__ptr(n: AlphNode*, rooms: AlphRoom[])
 ```
 
-Call it as `n->rooms(rooms, count)`, or `n.rooms(rooms, count)` on a value.
+Call it as `n->rooms(rooms)`, or `n.rooms(rooms)` on a value.
 
-gives the node count entries for senders that wait for room here. call it before run.
+an entry for each sender that waits for room here. call before run.
 
 ### `AlphNode_has_room__ptr`
 
@@ -1720,29 +1715,25 @@ and far takes the mail for the rest. call it before the first spawn.
 ```mettle
 export fn AlphCores_init__ptr(
   c: AlphCores*,
-  cores: AlphCore*,
-  count: Word,
-  actors: AlphActor*,
-  slots: Word,
-  mail: AlphMsg*,
-  room: Word
+  cores: AlphCore[],
+  actors: AlphActor[],
+  mail: AlphMsg[]
 )
 ```
 
-Call it as `c->init(cores, count, actors, slots, mail, room)`, or `c.init(cores, count, actors, slots, mail, room)` on a value.
+Call it as `c->init(cores, actors, mail)`, or `c.init(cores, actors, mail)` on a value.
 
-actors holds count * slots actors, mail holds count * slots * room messages.
+cores share actors evenly, actors share mail evenly.
 
 ### `AlphCores_rooms__ptr`
 
 ```mettle
-export fn AlphCores_rooms__ptr(c: AlphCores*, rooms: AlphRoom*, count: Word)
+export fn AlphCores_rooms__ptr(c: AlphCores*, rooms: AlphRoom[])
 ```
 
-Call it as `c->rooms(rooms, count)`, or `c.rooms(rooms, count)` on a value.
+Call it as `c->rooms(rooms)`, or `c.rooms(rooms)` on a value.
 
-gives each core count entries for senders that wait for room there (AlphActor_room). rooms holds
-count times the number of cores. call it before run.
+rooms shared evenly by the cores, for senders waiting for room (AlphActor_room). call before run.
 
 ### `AlphCores_spawn_on__ptr`
 
@@ -1953,24 +1944,24 @@ the array starts. a core's lane to itself carries none: its tail says the core s
 ### `AlphCores_lanes__ptr`
 
 ```mettle
-export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word)
+export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane[], mail: AlphLetter[]) -> bool
 ```
 
-Call it as `c->lanes(lanes, mail, room)`, or `c.lanes(lanes, mail, room)` on a value.
+Call it as `c->lanes(lanes, mail)`, or `c.lanes(lanes, mail)` on a value.
 
-turns on lock-free lanes before run: lanes holds count * count lanes, mail count * count * room
-letters, a lane holds room minus 1. mail for a gone actor drops, for a full mailbox waits.
+lanes: one for each pair of cores, count * count. each lane gets an even share of mail and holds
+one letter less. false when lanes is short or a share is under 2. call before run.
 
 ### `AlphCores_guest__ptr`
 
 ```mettle
-export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word)
+export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane[], mail: AlphLetter[]) -> bool
 ```
 
-Call it as `c->guest(lanes, mail, room)`, or `c.guest(lanes, mail, room)` on a value.
+Call it as `c->guest(lanes, mail)`, or `c.guest(lanes, mail)` on a value.
 
-gives one thread that runs no core a lane to each core. lanes holds one lane a core and mail
-count * room letters. call it after lanes and before run.
+lanes from one thread that runs no core, one to each core, with an even share of mail each.
+false when lanes is short or a share is under 2. call after lanes, before run.
 
 ### `AlphCores_guest_send__ptr`
 
@@ -1990,15 +1981,14 @@ export fn AlphCores_guest_args__ptr(
   c: AlphCores*,
   to: AlphPid,
   m: AlphMsg*,
-  args: int64*,
-  count: Word
+  args: int64[]
 ) -> Word provides AlphGated
 ```
 
-Call it as `c->guest_args(to, m, args, count)`, or `c.guest_args(to, m, args, count)` on a value.
+Call it as `c->guest_args(to, m, args)`, or `c.guest_args(to, m, args)` on a value.
 
-from the guest's thread: sends count messages, each m with the next of args as its arg. returns
-how many the lane took, in order from the first.
+from the guest's thread: a copy of m for each of args, with it as arg. returns how many the lane
+took, from the first.
 
 ## alph/cores/spread
 
@@ -2093,12 +2083,12 @@ the timers of one node.
 ### `AlphTime_init__ptr`
 
 ```mettle
-export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, room: Word)
+export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer[])
 ```
 
-Call it as `t->init(node, timers, room)`, or `t.init(node, timers, room)` on a value.
+Call it as `t->init(node, timers)`, or `t.init(node, timers)` on a value.
 
-timers holds room timers. messages go out through node.
+a timer for each element of timers. messages go out through node.
 
 ### `AlphTime_after__ptr`
 
@@ -2207,14 +2197,12 @@ the timers and the spokes they wait in.
 export fn AlphWheel_init__ptr(
   w: AlphWheel*,
   node: AlphNode*,
-  timers: AlphWheelTimer*,
-  room: Word,
-  spokes: Word*,
-  spoke_count: Word
+  timers: AlphWheelTimer[],
+  spokes: Word[]
 )
 ```
 
-Call it as `w->init(node, timers, room, spokes, spoke_count)`, or `w.init(node, timers, room, spokes, spoke_count)` on a value.
+Call it as `w->init(node, timers, spokes)`, or `w.init(node, timers, spokes)` on a value.
 
 timers holds room timers, and spokes holds spoke_count list heads (at least 1, rounded down to a
 power of two). make a turn longer than most delays, or the alarm rings once a turn for nothing.
@@ -2445,18 +2433,10 @@ the places of one machine and the kinds of job they run.
 ### `AlphPlaces_init__ptr`
 
 ```mettle
-export fn AlphPlaces_init__ptr(
-  p: AlphPlaces*,
-  places: AlphPlace*,
-  room: Word,
-  kinds: AlphKind*,
-  count: Word
-)
+export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace[], kinds: AlphKind[])
 ```
 
-Call it as `p->init(places, room, kinds, count)`, or `p.init(places, room, kinds, count)` on a value.
-
-places holds room places, kinds holds count kinds.
+Call it as `p->init(places, kinds)`, or `p.init(places, kinds)` on a value.
 
 ### `AlphPlaces_kind__ptr`
 
@@ -2600,15 +2580,14 @@ machine its cores, 0 when not known. returns ALPH_GONE when there is no such pla
 export fn AlphPlaces_own__ptr(
   p: AlphPlaces*,
   place: AlphPid,
-  times: AlphTimes*,
-  kinds: Word
+  times: AlphTimes[]
 ) -> Word provides AlphGated
 ```
 
-Call it as `p->own(place, times, kinds)`, or `p.own(place, times, kinds)` on a value.
+Call it as `p->own(place, times)`, or `p.own(place, times)` on a value.
 
-gives a far place times of its own: one entry of `times` for each of the
-first `kinds` kinds. returns ALPH_GONE when there is no such far place.
+gives a far place times of its own, one for each of the first kinds. ALPH_GONE when there is no
+such far place.
 
 ### `AlphPlaces_look__ptr`
 
@@ -2862,12 +2841,20 @@ no asker is known after this.
 ### `AlphOnce_init__ptr`
 
 ```mettle
-export fn AlphOnce_init__ptr(o: AlphOnce*, rows: AlphOnceRow*, room: Word)
+export fn AlphOnce_init__ptr(o: AlphOnce*, rows: AlphOnceRow[])
 ```
 
-Call it as `o->init(rows, room)`, or `o.init(rows, room)` on a value.
+Call it as `o->init(rows)`, or `o.init(rows)` on a value.
 
-rows holds room askers at once.
+a row for each asker at once.
+
+### `alph_once_lay`
+
+```mettle
+export fn alph_once_lay(o: AlphOnce*, rows: AlphOnceRow*, room: Word)
+```
+
+init without a slice, for the board.
 
 ### `AlphOnce_hello__ptr`
 
@@ -3013,17 +3000,14 @@ or is watched. nothing calls it when a mailbox empties, so a program that fills 
 export fn AlphLife_init__ptr(
   l: AlphLife*,
   cores: AlphCores*,
-  watches: AlphWatch*,
-  watch_room: Word,
-  keeps: AlphKeep*,
-  keep_room: Word
+  watches: AlphWatch[],
+  keeps: AlphKeep[]
 )
 ```
 
-Call it as `l->init(cores, watches, watch_room, keeps, keep_room)`, or `l.init(cores, watches, watch_room, keeps, keep_room)` on a value.
+Call it as `l->init(cores, watches, keeps)`, or `l.init(cores, watches, keeps)` on a value.
 
-watches holds watch_room watches, keeps holds keep_room keeps. call it after the cores are set up
-and before they run.
+call after the cores are set up and before they run.
 
 ### `AlphLife_watch__ptr`
 
@@ -3272,16 +3256,15 @@ export fn AlphSup_init__ptr(
   cores: AlphCores*,
   life: AlphLife*,
   time: AlphTime*,
-  children: AlphChild*,
-  count: Word,
+  children: AlphChild[],
   strategy: Word
 )
 ```
 
-Call it as `s->init(cores, life, time, children, count, strategy)`, or `s.init(cores, life, time, children, count, strategy)` on a value.
+Call it as `s->init(cores, life, time, children, strategy)`, or `s.init(cores, life, time, children, strategy)` on a value.
 
-children holds count children with handle, state, fresh, core and restart set. life watches
-them: it needs a free watch for each. time may be 0.
+each child comes with handle, state, fresh, core and restart set. life needs a free watch for
+each. time may be 0.
 
 ### `AlphSup_limit__ptr`
 
@@ -3356,18 +3339,16 @@ a pool of pages and the heaps of the actors of the nodes added to it.
 ```mettle
 export fn AlphHeaps_init__ptr(
   h: AlphHeaps*,
-  heaps: AlphHeap*,
-  room: Word,
-  memory: uint8*,
-  bytes: Word,
+  heaps: AlphHeap[],
+  memory: uint8[],
   page: Word
 )
 ```
 
-Call it as `h->init(heaps, room, memory, bytes, page)`, or `h.init(heaps, room, memory, bytes, page)` on a value.
+Call it as `h->init(heaps, memory, page)`, or `h.init(heaps, memory, page)` on a value.
 
 memory gives the pages, page bytes each (raised to a power of two, 64 to 128 MB), and heaps
-gives room heaps, one for each actor slot of the nodes added.
+gives a heap for each actor slot of the nodes added.
 
 ### `AlphHeaps_add__ptr`
 
@@ -3475,21 +3456,21 @@ one node's record.
 ### `AlphRecord_init__ptr`
 
 ```mettle
-export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> Word
+export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8[]) -> Word
 ```
 
-Call it as `r->init(memory, bytes)`, or `r.init(memory, bytes)` on a value.
+Call it as `r->init(memory)`, or `r.init(memory)` on a value.
 
-sets up an empty record in memory of that many bytes. returns the messages it
-holds (a power of two, 48 bytes each after the first 64), 0 when none fits.
+an empty record in memory. returns the messages it holds (a power of two, 48 bytes each after
+the first 64), 0 when none fits.
 
 ### `AlphRecord_open__ptr`
 
 ```mettle
-export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> Word
+export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8[]) -> Word
 ```
 
-Call it as `r->open(memory, bytes)`, or `r.open(memory, bytes)` on a value.
+Call it as `r->open(memory)`, or `r.open(memory)` on a value.
 
 reads a record left in memory by an earlier run. returns its messages, or -1
 when the memory is not a record.
@@ -3578,19 +3559,18 @@ the message run back messages before the last (0 is the last). back must be belo
 ### `alph_records_init`
 
 ```mettle
-export fn alph_records_init(r: AlphRecord*, count: Word, memory: uint8*, bytes: Word) -> Word
+export fn alph_records_init(r: AlphRecord[], memory: uint8[]) -> Word
 ```
 
-sets up count records one after another in memory, each with the same room.
-returns the room, 0 when the memory is too small.
+records one after another in memory, the same room each. returns it, 0 if memory is too small.
 
 ### `alph_records_open`
 
 ```mettle
-export fn alph_records_open(r: AlphRecord*, most: Word, memory: uint8*, bytes: Word) -> Word
+export fn alph_records_open(r: AlphRecord[], memory: uint8[]) -> Word
 ```
 
-reads the records one after another, up to most. returns how many there are.
+reads the records one after another, up to r's length. returns how many there are.
 
 ## alph/record/file
 
@@ -3599,11 +3579,11 @@ a record in a file that outlives the program (in /dev/shm until a restart), time
 ### `alph_record_file`
 
 ```mettle
-export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8*
+export fn alph_record_file(path: cstring, bytes: Word) -> uint8[]
 ```
 
-opens a file as memory, making it when missing. bytes above 0 sets its length, 0 keeps it. puts
-the length in *length. returns 0 when the file cannot be opened.
+opens a file as memory, making it when missing. bytes above 0 sets its length, 0 keeps it. empty
+when the file cannot be opened.
 
 ### `alph_record_stamp`
 
@@ -3628,7 +3608,7 @@ prints what records hold.
 ### `alph_record_show`
 
 ```mettle
-export fn alph_record_show(r: AlphRecord*, records: Word, most: Word)
+export fn alph_record_show(r: AlphRecord[], most: Word)
 ```
 
 prints the last most messages of up to 64 records, oldest first: microseconds before the last,
@@ -3664,10 +3644,10 @@ the names of one machine.
 ### `AlphNames_init__ptr`
 
 ```mettle
-export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName*, room: Word)
+export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName[])
 ```
 
-Call it as `n->init(slots, room)`, or `n.init(slots, room)` on a value.
+Call it as `n->init(slots)`, or `n.init(slots)` on a value.
 
 slots holds room names.
 
@@ -3733,10 +3713,10 @@ the groups of one machine.
 ### `AlphGroups_init__ptr`
 
 ```mettle
-export fn AlphGroups_init__ptr(g: AlphGroups*, slots: AlphMember*, room: Word)
+export fn AlphGroups_init__ptr(g: AlphGroups*, slots: AlphMember[])
 ```
 
-Call it as `g->init(slots, room)`, or `g.init(slots, room)` on a value.
+Call it as `g->init(slots)`, or `g.init(slots)` on a value.
 
 slots holds room members, counted over all groups.
 
@@ -3781,15 +3761,14 @@ takes pid out of every group.
 export fn AlphGroups_members__ptr(
   g: AlphGroups*,
   group: Word,
-  pids: AlphPid*,
-  room: Word
+  pids: AlphPid[]
 ) -> Word provides AlphGated
 ```
 
-Call it as `g->members(group, pids, room)`, or `g.members(group, pids, room)` on a value.
+Call it as `g->members(group, pids)`, or `g.members(group, pids)` on a value.
 
-how many pids are in group, the first room of them copied to pids. an actor that ended stays
-until a send finds it gone.
+how many pids are in group, as many as fit copied to pids. an actor that ended stays until a send
+finds it gone.
 
 ### `AlphGroups_send__ptr`
 
@@ -3857,10 +3836,10 @@ a table over the caller's groups.
 ### `AlphTable_init__ptr`
 
 ```mettle
-export fn AlphTable_init__ptr(t: AlphTable*, groups: AlphTableGroup*, count: Word)
+export fn AlphTable_init__ptr(t: AlphTable*, groups: AlphTableGroup[])
 ```
 
-Call it as `t->init(groups, count)`, or `t.init(groups, count)` on a value.
+Call it as `t->init(groups)`, or `t.init(groups)` on a value.
 
 groups holds count groups of 8 slots, count at least 1. 7 slots in 8 may hold keys. a count that
 is not a power of two is cut to one.
@@ -4379,19 +4358,13 @@ refused. ALPH_FULL past 16 tags.
 ### `AlphLink_init__ptr`
 
 ```mettle
-export fn AlphLink_init__ptr(
-  l: AlphLink*,
-  cores: AlphCores*,
-  first: Word,
-  peers: AlphPeer*,
-  room: Word
-)
+export fn AlphLink_init__ptr(l: AlphLink*, cores: AlphCores*, first: Word, peers: AlphPeer[])
 ```
 
-Call it as `l->init(cores, first, peers, room)`, or `l.init(cores, first, peers, room)` on a value.
+Call it as `l->init(cores, first, peers)`, or `l.init(cores, first, peers)` on a value.
 
-makes the cores one machine among several. its places start at first. peers
-holds room peers. call it before the first spawn.
+makes the cores one machine among several, its places from first. a peer for each other machine.
+call before the first spawn.
 
 ### `AlphLink_peer__ptr`
 
@@ -4413,13 +4386,12 @@ listens. returns ALPH_FULL when there is no room.
 ### `AlphLink_parcels__ptr`
 
 ```mettle
-export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel*, room: Word)
+export fn AlphLink_parcels__ptr(l: AlphLink*, parcels: AlphParcel[])
 ```
 
-Call it as `l->parcels(parcels, room)`, or `l.parcels(parcels, room)` on a value.
+Call it as `l->parcels(parcels)`, or `l.parcels(parcels)` on a value.
 
-gives the link its parcels: room of them. without any, no message can carry
-bytes. call it before start.
+without parcels no message can carry bytes. call before start.
 
 ### `AlphLink_send_bytes__ptr`
 
@@ -4443,19 +4415,13 @@ ALPH_FULL: no parcel free or too much waits. ALPH_GONE: unreachable actor or too
 ### `AlphLink_longs__ptr`
 
 ```mettle
-export fn AlphLink_longs__ptr(
-  l: AlphLink*,
-  longs: AlphLong*,
-  room: Word,
-  memory: uint8*,
-  each: Word
-)
+export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong[], memory: uint8[])
 ```
 
-Call it as `l->longs(longs, room, memory, each)`, or `l.longs(longs, room, memory, each)` on a value.
+Call it as `l->longs(longs, memory)`, or `l.longs(longs, memory)` on a value.
 
-gives the link its long buffers: room of them, each of `each` bytes, in `memory`, which must hold
-room times each. without any, nothing over ALPH_PARCEL_BYTES is carried. call it before start.
+each long buffer gets an even share of memory. without any, nothing over ALPH_PARCEL_BYTES is
+carried. call before start.
 
 ### `AlphLink_long__ptr`
 
@@ -4758,15 +4724,14 @@ export fn AlphSealPairs_init__ptr(
   p: AlphSealPairs*,
   link: AlphLink*,
   secret: uint8*,
-  pairs: AlphPair*,
-  room: Word
+  pairs: AlphPair[]
 ) -> Word
 ```
 
-Call it as `p->init(link, secret, pairs, room)`, or `p.init(link, secret, pairs, room)` on a value.
+Call it as `p->init(link, secret, pairs)`, or `p.init(link, secret, pairs)` on a value.
 
-seals a link with this machine's 32 byte secret key. pairs has room for that many machines, each
-given with add. call it between the link's init and start. ALPH_GONE if sealed or the key fails.
+seals a link with this machine's 32 byte secret key, a pair for each machine given with add. call
+between the link's init and start. ALPH_GONE if sealed or the key fails.
 
 ### `AlphSealPairs_add__ptr`
 
@@ -4861,28 +4826,22 @@ the descriptors one node is waiting on.
 export fn AlphPoll_init__ptr(
   p: AlphPoll*,
   node: AlphNode*,
-  ears: AlphEar*,
-  room: Word
+  ears: AlphEar[]
 ) -> Word provides AlphGated
 ```
 
-Call it as `p->init(node, ears, room)`, or `p.init(node, ears, room)` on a value.
+Call it as `p->init(node, ears)`, or `p.init(node, ears)` on a value.
 
-ears holds room ears, one for each descriptor asked about at a time. a thread that sleeps in the
-kernel sends the messages through node. returns ALPH_GONE when the kernel gave no epoll.
+an ear for each descriptor asked about at a time. a thread that sleeps in the kernel sends the
+messages through node. ALPH_GONE when the kernel gave no epoll.
 
 ### `AlphPoll_init_wide__ptr`
 
 ```mettle
-export fn AlphPoll_init_wide__ptr(
-  p: AlphPoll*,
-  node: AlphNode*,
-  ears: AlphEar*,
-  room: Word
-) -> Word
+export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar[]) -> Word
 ```
 
-Call it as `p->init_wide(node, ears, room)`, or `p.init_wide(node, ears, room)` on a value.
+Call it as `p->init_wide(node, ears)`, or `p.init_wide(node, ears)` on a value.
 
 as init, for a great many descriptors: an ear is set up when first reached, so
 the array costs memory only as far as the descriptors go.
@@ -4890,15 +4849,10 @@ the array costs memory only as far as the descriptors go.
 ### `AlphPoll_init_own__ptr`
 
 ```mettle
-export fn AlphPoll_init_own__ptr(
-  p: AlphPoll*,
-  node: AlphNode*,
-  ears: AlphEar*,
-  room: Word
-) -> Word
+export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar[]) -> Word
 ```
 
-Call it as `p->init_own(node, ears, room)`, or `p.init_own(node, ears, room)` on a value.
+Call it as `p->init_own(node, ears)`, or `p.init_own(node, ears)` on a value.
 
 as init_wide, but the node sleeps on the descriptors itself: only its actors are told, want and
 forget are for its handlers. call before run, stop after. ALPH_GONE beside a ring or own poll.
@@ -5057,20 +5011,17 @@ export fn AlphRing_init__ptr(
   r: AlphRing*,
   node: AlphNode*,
   entries: Word,
-  fds: AlphRingFd*,
-  room: Word,
-  held: AlphRingHeld*,
-  held_room: Word,
-  bufs: uint8*,
-  count: Word,
+  fds: AlphRingFd[],
+  held: AlphRingHeld[],
+  bufs: uint8[],
   size: Word
 ) -> Word
 ```
 
-Call it as `r->init(node, entries, fds, room, held, held_room, bufs, count, size)`, or `r.init(node, entries, fds, room, held, held_room, bufs, count, size)` on a value.
+Call it as `r->init(node, entries, fds, held, bufs, size)`, or `r.init(node, entries, fds, held, bufs, size)` on a value.
 
-node's ring: entries requests, room descriptors, held_room held messages, count buffers of size
-bytes (a power of 2 to 32768). call before run. ALPH_GONE without io_uring or beside a poll.
+node's ring: entries requests, bufs cut in buffers of size bytes (a power of 2 to 32768), their
+count cut to a power of 2. call before run. ALPH_GONE without io_uring or beside a poll.
 
 ### `AlphRing_accept__ptr`
 
@@ -5135,19 +5086,13 @@ or a failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
 ### `AlphRing_outs__ptr`
 
 ```mettle
-export fn AlphRing_outs__ptr(
-  r: AlphRing*,
-  notes: AlphRingNote*,
-  count: Word,
-  bytes: uint8*,
-  size: Word
-)
+export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[])
 ```
 
-Call it as `r->outs(notes, count, bytes, size)`, or `r.outs(notes, count, bytes, size)` on a value.
+Call it as `r->outs(notes, slots)`, or `r.outs(notes, slots)` on a value.
 
-gives count notes, one for each send or write in flight or waiting, and for write a slot of size
-bytes for each note in bytes, which may be 0 when only send is used.
+a note for each send or write in flight or waiting, each with an even share of slots for write
+to copy into. slots may be empty when only send is used.
 
 ### `AlphRing_write__ptr`
 
@@ -5259,15 +5204,14 @@ files for actors: calls handed to helper threads, each answered by a message.
 export fn AlphFiles_init__ptr(
   f: AlphFiles*,
   cores: AlphCores*,
-  asks: AlphFileAsk*,
-  room: Word,
+  asks: AlphFileAsk[],
   helpers: Word
 )
 ```
 
-Call it as `f->init(cores, asks, room, helpers)`, or `f.init(cores, asks, room, helpers)` on a value.
+Call it as `f->init(cores, asks, helpers)`, or `f.init(cores, asks, helpers)` on a value.
 
-asks has room for that many calls in flight. helpers is at most 16.
+an ask for each call in flight. helpers is at most 16.
 
 ### `AlphFiles_stop__ptr`
 
@@ -6033,13 +5977,13 @@ message not acked for a tick is sent again, and a quiet tick asks for a resend.
 ### `AlphTether_sure__ptr`
 
 ```mettle
-export fn AlphTether_sure__ptr(t: AlphTether*, s: AlphSure*, kept: AlphKept*, room: Word) -> Word
+export fn AlphTether_sure__ptr(t: AlphTether*, s: AlphSure*, kept: AlphKept[]) -> Word
 ```
 
-Call it as `t->sure(s, kept, room)`, or `t.sure(s, kept, room)` on a value.
+Call it as `t->sure(s, kept)`, or `t.sure(s, kept)` on a value.
 
 makes the line sure: messages arrive once, in order. both ends call it after init or relay, one
-calls tick. s is all 0, kept holds room messages (a power of 2 to 64). ALPH_FULL: no actor left.
+calls tick. s is all 0. kept is cut to a power of 2, 64 at most. ALPH_FULL: no actor left.
 
 ## alph/tether/relay
 

@@ -243,7 +243,7 @@ fn asks() {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 8, &g_mail[0], 4);
+  g_node.init(g_actors, g_mail);
   rings();
   waiting();
   ended();

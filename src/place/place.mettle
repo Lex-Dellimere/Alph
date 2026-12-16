@@ -239,19 +239,13 @@ fn alph_place_size(size: Word) -> Word {
   return b;
 }
 
-// places holds room places, kinds holds count kinds.
-export fn AlphPlaces_init__ptr(
-  p: AlphPlaces*,
-  places: AlphPlace*,
-  room: Word,
-  kinds: AlphKind*,
-  count: Word
-) {
+export fn AlphPlaces_init__ptr(p: AlphPlaces*, places: AlphPlace[], kinds: AlphKind[]) {
+  var count: Word = (Word)kinds.length;
   p->gate.init();
-  p->places = places;
-  p->room = room;
+  p->places = places.data;
+  p->room = (Word)places.length;
   p->count = 0;
-  p->kinds = kinds;
+  p->kinds = kinds.data;
   p->kind_count = count;
   p->time = 0;
   p->link = 0;
@@ -463,14 +457,14 @@ export fn AlphPlaces_wide__ptr(
   return out;
 }
 
-// gives a far place times of its own: one entry of `times` for each of the
-// first `kinds` kinds. returns ALPH_GONE when there is no such far place.
+// gives a far place times of its own, one for each of the first kinds. ALPH_GONE when there is no
+// such far place.
 export fn AlphPlaces_own__ptr(
   p: AlphPlaces*,
   place: AlphPid,
-  times: AlphTimes*,
-  kinds: Word
+  times: AlphTimes[]
 ) -> Word provides AlphGated {
+  var kinds: Word = (Word)times.length;
   var out: Word = ALPH_GONE;
   for i in 0..kinds {
     alph_place_clear(&times[i]);
@@ -484,7 +478,7 @@ export fn AlphPlaces_own__ptr(
   for i in 0..p->count {
     var x: AlphPlace* = &p->places[i];
     if (x->way == ALPH_FAR && x->pid == place) {
-      x->own = times;
+      x->own = times.data;
       x->own_kinds = kinds;
       out = ALPH_OK;
     }

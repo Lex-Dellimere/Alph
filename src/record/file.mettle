@@ -10,12 +10,13 @@ const SEEK_END: int64 = 2;
 const READ_WRITE: int64 = 3;
 const MAP_SHARED: int64 = 1;
 
-// opens a file as memory, making it when missing. bytes above 0 sets its length, 0 keeps it. puts
-// the length in *length. returns 0 when the file cannot be opened.
-export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* {
+// opens a file as memory, making it when missing. bytes above 0 sets its length, 0 keeps it. empty
+// when the file cannot be opened.
+export fn alph_record_file(path: cstring, bytes: Word) -> uint8[] {
+  var none: uint8[] = { data: (uint8*)0, length: 0 };
   var fd: int64 = alph_sys_open(path, O_RDWR | O_CREAT, 420);
   if (fd < 0) {
-    return 0;
+    return none;
   }
   var size: int64 = (int64)bytes;
   if (size > 0) {
@@ -31,10 +32,10 @@ export fn alph_record_file(path: cstring, bytes: Word, length: Word*) -> uint8* 
   }
   syscall(ALPH_NR_CLOSE, fd);
   if (at < 0 && at > -4096) {
-    return 0;
+    return none;
   }
-  *length = (Word)size;
-  return (uint8*)at;
+  var memory: uint8[] = { data: (uint8*)at, length: size };
+  return memory;
 }
 
 // the cpu's cycle count.

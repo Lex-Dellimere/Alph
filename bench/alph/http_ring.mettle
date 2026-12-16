@@ -148,25 +148,23 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       return 1;
     }
   }
-  g_cores.init(&g_core[0], g_count, &g_actors[0], SLOTS, &g_mail[0], 8);
+  var cores: AlphCore[] = { data: &g_core[0], length: g_count };
+  var actors: AlphActor[] = { data: &g_actors[0], length: g_count * SLOTS };
+  var mail: AlphMsg[] = { data: &g_mail[0], length: g_count * SLOTS * 8 };
+  g_cores.init(cores, actors, mail);
   for k in 0..g_count {
     var r: AlphRing* = &g_rings[k];
-    var ok: Word = r->init(
-      &g_core[k].node,
-      256,
-      &g_fds[k * FDS],
-      FDS,
-      &g_held[k * HELD],
-      HELD,
-      &g_bufs[k * BUFS * SIZE],
-      BUFS,
-      SIZE
-    );
+    var fds: AlphRingFd[] = { data: &g_fds[k * FDS], length: FDS };
+    var held: AlphRingHeld[] = { data: &g_held[k * HELD], length: HELD };
+    var bufs: uint8[] = { data: &g_bufs[k * BUFS * SIZE], length: BUFS * SIZE };
+    var ok: Word = r->init(&g_core[k].node, 256, fds, held, bufs, SIZE);
     if (ok != ALPH_OK) {
       println("FAIL no io_uring");
       return 1;
     }
-    r->outs(&g_notes[k * WRITES], WRITES, &g_slot_bytes[k * WRITES * OUT], OUT);
+    var notes: AlphRingNote[] = { data: &g_notes[k * WRITES], length: WRITES };
+    var slots: uint8[] = { data: &g_slot_bytes[k * WRITES * OUT], length: WRITES * OUT };
+    r->outs(notes, slots);
   }
   for k in 0..g_count {
     g_rings[k].accept(g_listens[k], g_cores.spawn_on((Word)k, &acceptor, (rawptr)0), ACCEPTED);

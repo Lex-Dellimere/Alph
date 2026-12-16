@@ -1,7 +1,5 @@
-// two machines over loopback, a process each. the client times K round trips to an echo actor,
-// then streams N words to a sink that acks every ACK of them, with at most AHEAD acks owed.
-// argv: s (server) or c (client), then u (unsealed link) or k (sealed with a key per machine),
-// then t (the link's thread, the default) or o (the link on the core).
+// two machines over loopback, one process each: K timed round trips, then N words streamed.
+// argv: s or c, u (unsealed) or k (a key per machine), t (link thread) or o (link on the core).
 
 import "std/io";
 import "port/clock";
@@ -134,7 +132,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     port = PORT_S;
     port_other = PORT_C;
   }
-  g_cores.init(&g_core[0], 1, &g_actors[0], 4, &g_mail[0], 256);
+  g_cores.init(g_core, g_actors, g_mail);
   g_link.init(&g_cores, first, &g_peers[0], 1);
   g_link.peer(other, 1, alph_ip4(127, 0, 0, 1), port_other);
   if (argv[2][0] == 107) {

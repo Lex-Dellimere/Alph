@@ -577,21 +577,23 @@ fn alph_ring_rouse(napper: rawptr) {
   syscall(ALPH_NR_WRITE, r->rouser, (int64)&one, 8);
 }
 
-// node's ring: entries requests, room descriptors, held_room held messages, count buffers of size
-// bytes (a power of 2 to 32768). call before run. ALPH_GONE without io_uring or beside a poll.
+// node's ring: entries requests, bufs cut in buffers of size bytes (a power of 2 to 32768), their
+// count cut to a power of 2. call before run. ALPH_GONE without io_uring or beside a poll.
 export fn AlphRing_init__ptr(
   r: AlphRing*,
   node: AlphNode*,
   entries: Word,
-  fds: AlphRingFd*,
-  room: Word,
-  held: AlphRingHeld*,
-  held_room: Word,
-  bufs: uint8*,
-  count: Word,
+  fds: AlphRingFd[],
+  held: AlphRingHeld[],
+  bufs: uint8[],
   size: Word
 ) -> Word {
-  if (node->gate.nap != 0) {
+  var room: Word = (Word)fds.length;
+  var count: Word = 1;
+  while (count * 2 * size <= (Word)bufs.length) {
+    count = count * 2;
+  }
+  if (node->gate.nap != 0 || size == 0 || size > (Word)bufs.length) {
     r->fd = -1;
     return ALPH_GONE;
   }
@@ -633,10 +635,10 @@ export fn AlphRing_init__ptr(
   }
   r->node = node;
   r->enabled = 0;
-  r->fds = fds;
+  r->fds = fds.data;
   r->room = room;
-  r->held = held;
-  r->held_room = held_room;
+  r->held = held.data;
+  r->held_room = (Word)held.length;
   r->held_first = 0;
   r->held_count = 0;
   r->sq_head = (int32*)(rings + (int64)p.sq_head);
@@ -655,7 +657,7 @@ export fn AlphRing_init__ptr(
   r->cq_tail = (int32*)(rings + (int64)p.cq_tail);
   r->cq_mask = *(uint32*)(rings + (int64)p.cq_mask);
   r->cqes = (AlphCqe*)(rings + (int64)p.cq_cqes);
-  r->bufs = bufs;
+  r->bufs = bufs.data;
   r->buf_size = size;
   r->buf_count = count;
   r->lent = 0;
@@ -788,20 +790,15 @@ export fn AlphRing_send__ptr(
   return ALPH_OK;
 }
 
-// gives count notes, one for each send or write in flight or waiting, and for write a slot of size
-// bytes for each note in bytes, which may be 0 when only send is used.
-export fn AlphRing_outs__ptr(
-  r: AlphRing*,
-  notes: AlphRingNote*,
-  count: Word,
-  bytes: uint8*,
-  size: Word
-) {
-  r->notes = notes;
+// a note for each send or write in flight or waiting, each with an even share of slots for write
+// to copy into. slots may be empty when only send is used.
+export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[]) {
+  var count: Word = (Word)notes.length;
+  r->notes = notes.data;
   r->note_free = -1;
   r->notes_left = 0;
-  r->slot_bytes = bytes;
-  r->slot_size = if (bytes == 0) 0 else size;
+  r->slot_bytes = slots.data;
+  r->slot_size = if (count == 0) 0 else (Word)((Word)slots.length / count);
   var n: Word = count;
   while (n > 0) {
     n = n - 1;

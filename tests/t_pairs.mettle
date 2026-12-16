@@ -147,23 +147,23 @@ fn main() -> int32 {
   d.bad = 0;
   d.started = 0;
 
-  g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
-  g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
+  g_a.init(g_a_core, g_a_actors, g_a_mail);
+  g_a_link.init(&g_a, 0, g_a_peers);
   g_a_link.peer(2, 2, here, port_b);
   var driver_pid: AlphPid = g_a.spawn_on(0, &driver, (rawptr)&d);
   g_a_link.watch(driver_pid);
-  expect(g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_OK, "A's link is sealed");
+  expect(g_a_pairs.init(&g_a_link, &secret_a[0], g_a_pair) == ALPH_OK, "A's link is sealed");
   expect(g_a_pairs.add(2, &public_b[0]) == ALPH_OK, "A takes B's key");
 
-  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
-  g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
+  g_b.init(g_b_core, g_b_actors, g_b_mail);
+  g_b_link.init(&g_b, 2, g_b_peers);
   g_b_link.peer(0, 2, here, port_a);
   g_ponger = g_b.spawn_on(1, &ponger, 0);
-  expect(g_b_pairs.init(&g_b_link, &secret_b[0], &g_b_pair[0], 1) == ALPH_OK, "B's link is sealed");
+  expect(g_b_pairs.init(&g_b_link, &secret_b[0], g_b_pair) == ALPH_OK, "B's link is sealed");
   expect(g_b_pairs.add(0, &public_a[0]) == ALPH_OK, "B takes A's key");
 
   expect(
-    g_a_pairs.init(&g_a_link, &secret_a[0], &g_a_pair[0], 1) == ALPH_GONE,
+    g_a_pairs.init(&g_a_link, &secret_a[0], g_a_pair) == ALPH_GONE,
     "a link is sealed once"
   );
   expect(g_a_pairs.add(2, &public_b[0]) == ALPH_FULL, "a pair past the room is refused");
@@ -184,10 +184,10 @@ fn main() -> int32 {
   g_a_link.lose = 0;
   g_b_link.lose = 0;
 
-  g_m.init(&g_m_core[0], 1, &g_m_actors[0], 2, &g_m_mail[0], 8);
-  g_m_link.init(&g_m, 0, &g_m_peers[0], 1);
+  g_m.init(g_m_core, g_m_actors, g_m_mail);
+  g_m_link.init(&g_m, 0, g_m_peers);
   g_m_link.peer(2, 2, here, port_b);
-  expect(g_m_pairs.init(&g_m_link, &secret_m[0], &g_m_pair[0], 1) == ALPH_OK, "M's link is sealed");
+  expect(g_m_pairs.init(&g_m_link, &secret_m[0], g_m_pair) == ALPH_OK, "M's link is sealed");
   expect(g_m_pairs.add(2, &public_b[0]) == ALPH_OK, "M takes B's key");
   var refused: Word = g_b_pairs.refused;
   expect(g_m_link.start(port_m) == ALPH_OK, "M listens");
@@ -249,12 +249,12 @@ fn main() -> int32 {
   thread_sleep_ms(20);
   var stale: Word = g_a_peers[0].seen;
 
-  g_b2.init(&g_b2_core[0], 2, &g_b2_actors[0], 2, &g_b2_mail[0], 8);
-  g_b2_link.init(&g_b2, 2, &g_b2_peers[0], 1);
+  g_b2.init(g_b2_core, g_b2_actors, g_b2_mail);
+  g_b2_link.init(&g_b2, 2, g_b2_peers);
   g_b2_link.peer(0, 2, here, port_a);
   g_ponger = g_b2.spawn_on(1, &ponger, 0);
   expect(
-    g_b2_pairs.init(&g_b2_link, &secret_b[0], &g_b2_pair[0], 1) == ALPH_OK,
+    g_b2_pairs.init(&g_b2_link, &secret_b[0], g_b2_pair) == ALPH_OK,
     "B's second link is sealed"
   );
   expect(g_b2_pairs.add(0, &public_a[0]) == ALPH_OK, "B's second run takes A's key");

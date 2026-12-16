@@ -757,14 +757,13 @@ fn alph_pairs_open(
   return plain;
 }
 
-// seals a link with this machine's 32 byte secret key. pairs has room for that many machines, each
-// given with add. call it between the link's init and start. ALPH_GONE if sealed or the key fails.
+// seals a link with this machine's 32 byte secret key, a pair for each machine given with add. call
+// between the link's init and start. ALPH_GONE if sealed or the key fails.
 export fn AlphSealPairs_init__ptr(
   p: AlphSealPairs*,
   link: AlphLink*,
   secret: uint8*,
-  pairs: AlphPair*,
-  room: Word
+  pairs: AlphPair[]
 ) -> Word {
   if (link->sealer != 0) {
     return ALPH_GONE;
@@ -777,8 +776,8 @@ export fn AlphSealPairs_init__ptr(
     return ALPH_GONE;
   }
   p->link = link;
-  p->pairs = pairs;
-  p->room = room;
+  p->pairs = pairs.data;
+  p->room = (Word)pairs.length;
   p->count = 0;
   p->lock = 0;
   p->sealed = 0;

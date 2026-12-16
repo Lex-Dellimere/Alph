@@ -77,11 +77,15 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
-  m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
-  m->link.init(&m->cores, first, &m->peers[0], 1);
+  m->cores.init(
+    { data: &m->core[0], length: 3 },
+    { data: &m->actors[0], length: 12 },
+    { data: &m->mail[0], length: 192 }
+  );
+  m->link.init(&m->cores, first, { data: &m->peers[0], length: 1 });
   m->link.peer(other, 3, ip, port);
-  m->names.init(&m->name_slots[0], 2);
-  m->life.init(&m->cores, &m->watches[0], 2, &m->keeps[0], 1);
+  m->names.init({ data: &m->name_slots[0], length: 2 });
+  m->life.init(&m->cores, { data: &m->watches[0], length: 2 }, { data: &m->keeps[0], length: 1 });
   m->door.init(&m->cores, &m->link, &m->names, &m->life);
 }
 
@@ -149,7 +153,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
   machine(&g_boss_machine, 0, 3, helper_ip, HELPER_PORT);
   var boss_pid: AlphPid = g_boss_machine.cores.spawn_on(0, &boss, (rawptr)&g_boss);
   g_boss_machine.door.tell(boss_pid);
-  g_places.init(&g_seats[0], 3, &g_kinds[0], 1);
+  g_places.init(g_seats, g_kinds);
   g_places.kind(PRIMES, &primes_here, 0);
   g_places.on_core(&g_boss_machine.cores, 1, ALPH_CPU);
   g_places.on_core(&g_boss_machine.cores, 2, ALPH_CPU);

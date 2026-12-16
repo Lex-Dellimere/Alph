@@ -271,44 +271,42 @@ fn alph_poll_rouse(napper: rawptr) {
   syscall(ALPH_NR_WRITE, p->rouser, (int64)&one, 8);
 }
 
-// ears holds room ears, one for each descriptor asked about at a time. a thread that sleeps in the
-// kernel sends the messages through node. returns ALPH_GONE when the kernel gave no epoll.
-export fn AlphPoll_init__ptr(
-  p: AlphPoll*,
-  node: AlphNode*,
-  ears: AlphEar*,
-  room: Word
-) -> Word provides AlphGated {
-  var out: Word = p->init_wide(node, ears, room);
-  var was: int32 = p->gate.enter();
-  alph_poll_reach(p, room - 1);
-  p->gate.leave(was);
-  return out;
-}
-
-// as init, for a great many descriptors: an ear is set up when first reached, so
-// the array costs memory only as far as the descriptors go.
-export fn AlphPoll_init_wide__ptr(
-  p: AlphPoll*,
-  node: AlphNode*,
-  ears: AlphEar*,
-  room: Word
-) -> Word {
+fn alph_poll_setup(p: AlphPoll*, node: AlphNode*, ears: AlphEar[], own: Word) {
   p->gate.init();
   p->node = node;
-  p->ears = ears;
-  p->room = room;
+  p->ears = ears.data;
+  p->room = (Word)ears.length;
   p->stopping = 0;
   p->thread = 0;
   p->born = 0;
   p->strays = 0;
   p->owing = -1;
   p->owing_last = -1;
-  p->own = 0;
+  p->own = own;
   p->rouser = -1;
   p->got = 0;
   p->look = 0;
   p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, EPOLL_CLOEXEC);
+}
+
+// an ear for each descriptor asked about at a time. a thread that sleeps in the kernel sends the
+// messages through node. ALPH_GONE when the kernel gave no epoll.
+export fn AlphPoll_init__ptr(
+  p: AlphPoll*,
+  node: AlphNode*,
+  ears: AlphEar[]
+) -> Word provides AlphGated {
+  var out: Word = p->init_wide(node, ears);
+  var was: int32 = p->gate.enter();
+  alph_poll_reach(p, (Word)ears.length - 1);
+  p->gate.leave(was);
+  return out;
+}
+
+// as init, for a great many descriptors: an ear is set up when first reached, so
+// the array costs memory only as far as the descriptors go.
+export fn AlphPoll_init_wide__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar[]) -> Word {
+  alph_poll_setup(p, node, ears, 0);
   if (p->epoll < 0) {
     p->epoll = -1;
     return ALPH_GONE;
@@ -320,31 +318,13 @@ export fn AlphPoll_init_wide__ptr(
 
 // as init_wide, but the node sleeps on the descriptors itself: only its actors are told, want and
 // forget are for its handlers. call before run, stop after. ALPH_GONE beside a ring or own poll.
-export fn AlphPoll_init_own__ptr(
-  p: AlphPoll*,
-  node: AlphNode*,
-  ears: AlphEar*,
-  room: Word
-) -> Word {
+export fn AlphPoll_init_own__ptr(p: AlphPoll*, node: AlphNode*, ears: AlphEar[]) -> Word {
   var event: AlphEpollEvent;
   if (node->gate.nap != 0) {
     p->epoll = -1;
     return ALPH_GONE;
   }
-  p->gate.init();
-  p->node = node;
-  p->ears = ears;
-  p->room = room;
-  p->stopping = 0;
-  p->thread = 0;
-  p->born = 0;
-  p->strays = 0;
-  p->owing = -1;
-  p->owing_last = -1;
-  p->own = 1;
-  p->got = 0;
-  p->look = 0;
-  p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, EPOLL_CLOEXEC);
+  alph_poll_setup(p, node, ears, 1);
   p->rouser = syscall(ALPH_NR_EVENTFD2, 0, EFD_NONBLOCK | EFD_CLOEXEC);
   if (p->epoll < 0 || p->rouser < 0) {
     p->epoll = -1;

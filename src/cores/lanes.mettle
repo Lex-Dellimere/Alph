@@ -214,13 +214,21 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   return found;
 }
 
-// turns on lock-free lanes before run: lanes holds count * count lanes, mail count * count * room
-// letters, a lane holds room minus 1. mail for a gone actor drops, for a full mailbox waits.
-export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word) {
+// lanes: one for each pair of cores, count * count. each lane gets an even share of mail and holds
+// one letter less. false when lanes is short or a share is under 2. call before run.
+export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane[], mail: AlphLetter[]) -> bool {
+  var ways: Word = (Word)(c->count * c->count);
+  if (ways == 0 || (Word)lanes.length < ways) {
+    return false;
+  }
+  var room: Word = (Word)((Word)mail.length / ways);
+  if (room < 2) {
+    return false;
+  }
   // letters begin on a 64-byte line. the bytes skipped come out of the last lane's room, which is a
   // core's own and carries none
-  var at: AlphLetter* = (AlphLetter*)(((Word)mail + 63) & ~(Word)63);
-  for i in 0..c->count * c->count {
+  var at: AlphLetter* = (AlphLetter*)(((Word)mail.data + 63) & ~(Word)63);
+  for i in 0..ways {
     lanes[i].tail = 0;
     lanes[i].head_seen = 0;
     lanes[i].lap = 1;
@@ -232,10 +240,10 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
     lanes[i].box_room = (int32)room;
     lanes[i].box = lanes[i].mail;
   }
-  for i in 0..(c->count * c->count - 1) * room {
+  for i in 0..(ways - 1) * room {
     at[i].lap = 0;
   }
-  c->ways = (rawptr)lanes;
+  c->ways = (rawptr)lanes.data;
   c->cross = &alph_lane_put;
   for i in 0..c->count {
     var n: AlphNode* = &c->cores[i].node;
@@ -249,14 +257,22 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
     n->gate.look = &alph_lanes_look;
     n->gate.near = (rawptr)n;
   }
+  return true;
 }
 
-// gives one thread that runs no core a lane to each core. lanes holds one lane a core and mail
-// count * room letters. call it after lanes and before run.
-export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter*, room: Word) {
-  var at: AlphLetter* = (AlphLetter*)(((Word)mail + 63) & ~(Word)63);
+// lanes from one thread that runs no core, one to each core, with an even share of mail each.
+// false when lanes is short or a share is under 2. call after lanes, before run.
+export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane[], mail: AlphLetter[]) -> bool {
+  if (c->count == 0 || (Word)lanes.length < c->count) {
+    return false;
+  }
+  var room: Word = (Word)((Word)mail.length / c->count);
+  if (room < 2) {
+    return false;
+  }
+  var at: AlphLetter* = (AlphLetter*)(((Word)mail.data + 63) & ~(Word)63);
   // letters begin on a 64-byte line: when bytes are skipped for that, the last lane holds one less
-  var last: Word = if ((Word)at == (Word)mail) room else room - 1;
+  var last: Word = if ((Word)at == (Word)mail.data) room else room - 1;
   for i in 0..c->count {
     lanes[i].tail = 0;
     lanes[i].head_seen = 0;
@@ -272,7 +288,8 @@ export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane*, mail: AlphLetter
   for i in 0..(c->count - 1) * room + last {
     at[i].lap = 0;
   }
-  c->guests = (rawptr)lanes;
+  c->guests = (rawptr)lanes.data;
+  return true;
 }
 
 // from the guest's thread: sends m to an actor on one of the cores through the guest's lane, with
@@ -285,15 +302,15 @@ export fn AlphCores_guest_send__ptr(c: AlphCores*, to: AlphPid, m: AlphMsg*) -> 
   return alph_lane_post(c, alph_guest(c, core), core, to, m);
 }
 
-// from the guest's thread: sends count messages, each m with the next of args as its arg. returns
-// how many the lane took, in order from the first.
+// from the guest's thread: a copy of m for each of args, with it as arg. returns how many the lane
+// took, from the first.
 export fn AlphCores_guest_args__ptr(
   c: AlphCores*,
   to: AlphPid,
   m: AlphMsg*,
-  args: int64*,
-  count: Word
+  args: int64[]
 ) -> Word provides AlphGated {
+  var count: Word = (Word)args.length;
   var core: Word = alph_pid_place(to) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return 0;

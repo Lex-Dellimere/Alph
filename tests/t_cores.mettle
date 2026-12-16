@@ -157,7 +157,7 @@ fn whose(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
+  g_cores.init(g_core, g_actors, g_mail);
 
   var hops: Hop[4];
   var ring: AlphPid[4];
@@ -215,7 +215,7 @@ fn main() -> int32 {
   );
 
   var woke: Word = 0;
-  g_time.init(&g_core[0].node, &g_timers[0], 4);
+  g_time.init(&g_core[0].node, g_timers);
   g_time.after(3, g_cores.spawn_on(3, &sleeper, (rawptr)&woke), DUE, 7);
   g_cores.run();
   g_time.stop();

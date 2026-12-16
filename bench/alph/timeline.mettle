@@ -1,6 +1,5 @@
-// where pieces run over time: machine a has 4 cores, machine b 4 cores and the GPU, and a hands out
-// rounds of pieces that either may take. bench/timeline.sh stops b part way through.
-// argv: a and the ms to run, or b.
+// where pieces run over time: machine a has 4 cores, b 4 cores and the GPU. bench/timeline.sh
+// stops b part way. argv: a and the ms to run, or b.
 
 import "std/io";
 import "std/thread";
@@ -63,7 +62,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     g_m.init(4, 8, true);
     g_m.peer(0, 4, here, PORT_A);
   }
-  g_m.longs(&g_longs[0], 66000, 16);
+  g_m.longs(g_longs, 66000);
   mix__on(&g_m, MIX);
   var port: int64 = PORT_B;
   if (asker) {

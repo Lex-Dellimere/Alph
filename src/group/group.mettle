@@ -20,9 +20,10 @@ export struct AlphGroups {
 }
 
 // slots holds room members, counted over all groups.
-export fn AlphGroups_init__ptr(g: AlphGroups*, slots: AlphMember*, room: Word) {
+export fn AlphGroups_init__ptr(g: AlphGroups*, slots: AlphMember[]) {
+  var room: Word = (Word)slots.length;
   g->gate.init();
-  g->slots = slots;
+  g->slots = slots.data;
   g->room = room;
   for i in 0..room {
     slots[i].pid = 0;
@@ -85,14 +86,14 @@ export fn AlphGroups_leave_all__ptr(g: AlphGroups*, pid: AlphPid) provides AlphG
   g->gate.leave(was);
 }
 
-// how many pids are in group, the first room of them copied to pids. an actor that ended stays
-// until a send finds it gone.
+// how many pids are in group, as many as fit copied to pids. an actor that ended stays until a send
+// finds it gone.
 export fn AlphGroups_members__ptr(
   g: AlphGroups*,
   group: Word,
-  pids: AlphPid*,
-  room: Word
+  pids: AlphPid[]
 ) -> Word provides AlphGated {
+  var room: Word = (Word)pids.length;
   var count: Word = 0;
   var was: int32 = g->gate.enter();
   for i in 0..g->room {

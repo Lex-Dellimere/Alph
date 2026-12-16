@@ -225,9 +225,10 @@ fn main() -> int32 {
     println("port {PORT} is taken");
     return 1;
   }
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 24, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   for i in 0..CORES {
-    if (g_polls[i].init_own(&g_core[i].node, &g_ears[i * 64], 64) != ALPH_OK) {
+    var ears: AlphEar[] = { data: &g_ears[i * 64], length: 64 };
+    if (g_polls[i].init_own(&g_core[i].node, ears) != ALPH_OK) {
       println("no poll");
       return 1;
     }

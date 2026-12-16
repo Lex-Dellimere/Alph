@@ -530,15 +530,16 @@ export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
 }
 
 // makes the line sure: messages arrive once, in order. both ends call it after init or relay, one
-// calls tick. s is all 0, kept holds room messages (a power of 2 to 64). ALPH_FULL: no actor left.
-export fn AlphTether_sure__ptr(t: AlphTether*, s: AlphSure*, kept: AlphKept*, room: Word) -> Word {
+// calls tick. s is all 0. kept is cut to a power of 2, 64 at most. ALPH_FULL: no actor left.
+export fn AlphTether_sure__ptr(t: AlphTether*, s: AlphSure*, kept: AlphKept[]) -> Word {
+  var room: Word = (Word)kept.length;
   s->helper = t->node->spawn(&alph_sure_helper, (rawptr)s);
   if (s->helper == 0) {
     return ALPH_FULL;
   }
   s->gate.init();
   s->t = t;
-  s->kept = kept;
+  s->kept = kept.data;
   s->room = 64;
   while (s->room > room) {
     s->room = (Word)(s->room >> 1);

@@ -183,7 +183,7 @@ fn main() -> int32 {
   alph_thread_stack(8388608);
   alph_cpu_join(alph_cpu_start(0, &climber, (cstring)0));
   expect(g_climbed == DEEP / 2, "a thread alph starts has the stack asked for");
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 8, &g_mail[0], 16);
+  g_cores.init(g_core, g_actors, g_mail);
   var watch: AlphPid = g_cores.spawn_on(0, &watcher, (rawptr)0);
   one(watch, N, 7, "a spread starts a runner on each core");
   one(watch, N, 1, "chunks of one");

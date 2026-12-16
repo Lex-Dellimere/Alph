@@ -104,8 +104,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   syscall(ALPH_NR_FCNTL, line, 4, 0);
   alph_line_open(line);
 
-  g_mid.init(&g_mid_core[0], 1, &g_mid_actors[0], 2, &g_mid_mail[0], 8);
-  g_mid_link.init(&g_mid, 0, &g_mid_peers[0], 1);
+  g_mid.init(g_mid_core, g_mid_actors, g_mid_mail);
+  g_mid_link.init(&g_mid, 0, g_mid_peers);
   g_mid_link.peer(2, 1, here, port + 2);
   g_tether.relay(&g_mid_link, 1, 1);
 
@@ -114,13 +114,13 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   p.rounds = 0;
   p.bad = 0;
   p.late = 0;
-  g_far.init(&g_far_core[0], 1, &g_far_actors[0], 2, &g_far_mail[0], 8);
-  g_far_link.init(&g_far, 2, &g_far_peers[0], 1);
+  g_far.init(g_far_core, g_far_actors, g_far_mail);
+  g_far_link.init(&g_far, 2, g_far_peers);
   g_far_link.peer(0, 1, here, port + 1);
   g_far_link.through(0, 1, 1);
   var me: AlphPid = g_far.spawn(&asker, (rawptr)&p);
   g_far_link.watch(me);
-  g_time.init(&g_far_core[0].node, &g_timers[0], 2);
+  g_time.init(&g_far_core[0].node, g_timers);
   g_time.after(15000, me, LATE, 0);
 
   if (g_mid_link.start(port + 1) != ALPH_OK || g_far_link.start(port + 2) != ALPH_OK) {

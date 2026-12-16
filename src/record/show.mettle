@@ -14,8 +14,8 @@ fn alph_record_pid(pid: AlphPid) {
 
 // prints the last most messages of up to 64 records, oldest first: microseconds before the last,
 // actor as place:slot.turn, tag, arg, ref and sender. records with clocks merge in running order.
-export fn alph_record_show(r: AlphRecord*, records: Word, most: Word) {
-  var count: Word = records;
+export fn alph_record_show(r: AlphRecord[], most: Word) {
+  var count: Word = (Word)r.length;
   if (count > 64) {
     count = 64;
   }

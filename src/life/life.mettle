@@ -185,21 +185,20 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word provides A
   return kept;
 }
 
-// watches holds watch_room watches, keeps holds keep_room keeps. call it after the cores are set up
-// and before they run.
+// call after the cores are set up and before they run.
 export fn AlphLife_init__ptr(
   l: AlphLife*,
   cores: AlphCores*,
-  watches: AlphWatch*,
-  watch_room: Word,
-  keeps: AlphKeep*,
-  keep_room: Word
+  watches: AlphWatch[],
+  keeps: AlphKeep[]
 ) {
+  var watch_room: Word = (Word)watches.length;
+  var keep_room: Word = (Word)keeps.length;
   l->gate.init();
   l->cores = cores;
-  l->watches = watches;
+  l->watches = watches.data;
   l->watch_room = watch_room;
-  l->keeps = keeps;
+  l->keeps = keeps.data;
   l->keep_room = keep_room;
   l->refs = 0;
   l->owed = 0;

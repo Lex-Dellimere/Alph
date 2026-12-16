@@ -92,7 +92,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   if (argc > 3) {
     g_per = number(argv[3]);
   }
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 4, &g_mail[0], 32);
+  g_cores.init(g_core, g_actors, g_mail);
   for i in 0..CORES {
     g_boss.workers[i] = g_cores.spawn_on((Word)i, &worker, (rawptr)0);
   }

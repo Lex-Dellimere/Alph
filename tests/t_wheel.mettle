@@ -124,8 +124,8 @@ fn cost_time(pairs: Word, log: AlphPid) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 4, &g_mail[0], 64);
-  g_wheel.init(&g_node, &g_timers[0], MANY, &g_spokes[0], SPOKES);
+  g_node.init(g_actors, g_mail);
+  g_wheel.init(&g_node, g_timers, g_spokes);
   var l: Log;
   var log: AlphPid = g_node.spawn(&logger, (rawptr)&l);
 
@@ -167,7 +167,7 @@ fn main() -> int32 {
   expect(again > 0 && again != first, "and its place used again, under a new ref");
   expect(g_wheel.cancel(first) == ALPH_GONE, "the old ref does not reach the new timer");
   g_wheel.stop();
-  g_wheel.init(&g_node, &g_timers[0], MANY, &g_spokes[0], SPOKES);
+  g_wheel.init(&g_node, g_timers, g_spokes);
 
   fresh(&l, 1);
   for i in 0..64 {
@@ -183,7 +183,7 @@ fn main() -> int32 {
   );
 
   // on a wheel of 8 spokes, 3, 11 and 19 ms share a spoke a turn apart.
-  g_small.init(&g_node, &g_small_timers[0], 16, &g_small_spokes[0], 8);
+  g_small.init(&g_node, g_small_timers, g_small_spokes);
   fresh(&l, 3);
   g_small.after(19, log, DUE, 19);
   g_small.after(3, log, DUE, 3);
@@ -235,10 +235,10 @@ fn main() -> int32 {
 
   // what a set and a cancel cost with ten thousand waiting, printed with no bound to meet.
   g_wheel.stop();
-  g_wheel.init(&g_node, &g_timers[0], MANY, &g_spokes[0], SPOKES);
+  g_wheel.init(&g_node, g_timers, g_spokes);
   var wheel_ns: Word = cost_wheel(100000, log);
   g_wheel.stop();
-  g_time.init(&g_node, &g_time_timers[0], MANY);
+  g_time.init(&g_node, g_time_timers);
   var time_ns: Word = cost_time(2000, log);
   g_time.stop();
 

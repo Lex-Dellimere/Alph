@@ -62,7 +62,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 1, &g_actors[0], 8, &g_mail[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
   g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 1);
   g_driver = g_cores.spawn_on(0, &driver, (rawptr)0);
   g_children[0].handle = &child;

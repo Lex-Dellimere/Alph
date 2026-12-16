@@ -44,7 +44,7 @@ fn member(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 16, &g_mail[0], 4);
+  g_node.init(g_actors, g_mail);
   for i in 0..MEMBERS {
     g_pids[i] = g_node.spawn(&member, (rawptr)(int64)i);
   }

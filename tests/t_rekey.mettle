@@ -15,7 +15,7 @@ const PLAYS: Word = 50;
 var g_c: AlphCores;
 var g_c_core: AlphCore[1];
 var g_c_actors: AlphActor[2];
-var g_c_mail: AlphMsg[8];
+var g_c_mail: AlphMsg[16];
 var g_c_link: AlphLink;
 var g_c_peers: AlphPeer[1];
 var g_c_pair: AlphPair[1];
@@ -24,7 +24,7 @@ var g_c_pairs: AlphSealPairs;
 var g_d: AlphCores;
 var g_d_core: AlphCore[1];
 var g_d_actors: AlphActor[2];
-var g_d_mail: AlphMsg[8];
+var g_d_mail: AlphMsg[16];
 var g_d_link: AlphLink;
 var g_d_peers: AlphPeer[1];
 var g_d_pair: AlphPair[1];
@@ -92,20 +92,20 @@ fn main() -> int32 {
   alph_seal_public(&secret_d[0], &public_d[0]);
   expect(g_tap.open(g_tap_port, 100), "the tap listens");
 
-  g_c.init(&g_c_core[0], 1, &g_c_actors[0], 2, &g_c_mail[0], 8);
-  g_c_link.init(&g_c, 0, &g_c_peers[0], 1);
+  g_c.init(g_c_core, g_c_actors, g_c_mail);
+  g_c_link.init(&g_c, 0, g_c_peers);
   g_c_link.peer(2, 2, here, g_tap_port);
   g_c_link.born = 1000;
   expect(g_c_link.wire.open(0, 10), "C's wire opens");
-  g_c_pairs.init(&g_c_link, &secret_c[0], &g_c_pair[0], 1);
+  g_c_pairs.init(&g_c_link, &secret_c[0], g_c_pair);
   g_c_pairs.add(2, &public_d[0]);
 
-  g_d.init(&g_d_core[0], 1, &g_d_actors[0], 2, &g_d_mail[0], 8);
-  g_d_link.init(&g_d, 2, &g_d_peers[0], 1);
+  g_d.init(g_d_core, g_d_actors, g_d_mail);
+  g_d_link.init(&g_d, 2, g_d_peers);
   g_d_link.peer(0, 2, here, g_tap_port);
   g_d_link.born = 2000;
   expect(g_d_link.wire.open(0, 10), "D's wire opens");
-  g_d_pairs.init(&g_d_link, &secret_d[0], &g_d_pair[0], 1);
+  g_d_pairs.init(&g_d_link, &secret_d[0], g_d_pair);
   g_d_pairs.add(0, &public_c[0]);
 
   var hello1: uint8[1200];

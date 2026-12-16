@@ -49,8 +49,8 @@ fn main() -> int32 {
   g_m[1].init(4, 16, true);
   g_m[1].peer(0, 3, here, port);
   // the asker's long buffers hold 511 answers, the helper's 127.
-  g_m[0].longs(&g_longs[0], 4096, 16);
-  g_m[1].longs(&g_longs[65536], 1024, 4);
+  g_m[0].longs({ data: &g_longs[0], length: 65536 }, 4096);
+  g_m[1].longs({ data: &g_longs[65536], length: 4096 }, 1024);
   for i in 0..2 {
     g_m[i].piece(SQUARE, &square);
     if (i == 1) {

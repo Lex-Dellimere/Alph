@@ -65,9 +65,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   p.rounds = 0;
   p.bad = 0;
   p.late = 0;
-  g_node.init(&g_actors[0], 2, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 0, 1, 1);
-  g_time.init(&g_node, &g_timers[0], 2);
+  g_time.init(&g_node, g_timers);
   var me: AlphPid = g_node.spawn(&pinger, (rawptr)&p);
   g_time.after(10000, me, LATE, 0);
   Sleep(200);

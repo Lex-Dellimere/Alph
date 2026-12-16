@@ -83,12 +83,12 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
   if (LOOK >= 0) {
     g_cores.look(LOOK);
   }
   if (LANES != 0) {
-    g_cores.lanes(&g_lanes[0], &g_letters[0], 64);
+    g_cores.lanes(g_lanes, g_letters);
   }
   g_p.n = 0;
   g_p.bad = 0;

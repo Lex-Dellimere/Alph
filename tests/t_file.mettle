@@ -274,8 +274,8 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
 fn main() -> int32 {
   path(&g_a[0], 97);
   path(&g_b[0], 98);
-  g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 16);
-  g_files.init(&g_cores, &g_asks[0], 128, 2);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_files.init(&g_cores, g_asks, 2);
   var pid: AlphPid = g_cores.spawn_on(1, &walker, (rawptr)&g_walk);
   g_cores.send(pid, GO, 0);
   g_cores.run();
@@ -283,7 +283,7 @@ fn main() -> int32 {
   expect(g_walk.step == 12, "the walker reached its last answer (step {g_walk.step})");
 
   g_actors[15].pid = 1;
-  g_none.init(&g_cores, &g_one[0], 1, 0);
+  g_none.init(&g_cores, g_one, 0);
   expect(g_none.sync(&g_actors[15], 0, DONE) > 0, "a sync with room returns a ref");
   expect(g_none.sync(&g_actors[15], 0, DONE) == ALPH_FULL, "a sync with no room is full");
   g_none.stop();

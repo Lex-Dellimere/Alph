@@ -1,6 +1,5 @@
-// a parent spawns N actors, at most WINDOW alive at once. each is started by a message, answers the
-// parent and ends. alph actors run only on a message, so each spawn costs one message more than
-// in Go.
+// a parent spawns N actors, at most WINDOW alive at once. each is started by a message, answers
+// and ends, so each spawn costs one message more than in Go.
 
 import "std/io";
 import "port/clock";
@@ -57,7 +56,7 @@ fn parent(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 260, &g_mail[0], 512);
+  g_node.init(g_actors, g_mail);
   var pid: AlphPid = g_node.spawn(&parent, (rawptr)&g_p);
   var cpu: int64 = bench_cpu_ns();
   var at: int64 = alph_ns();

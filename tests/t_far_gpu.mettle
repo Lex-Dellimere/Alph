@@ -96,7 +96,7 @@ fn main() -> int32 {
   g_m[1].init(4, 8, true);
   g_m[1].peer(0, 2, here, port);
   for i in 0..2 {
-    g_m[i].longs(&g_longs[(Word)i * 1056000], 66000, 16);
+    g_m[i].longs({ data: &g_longs[(Word)i * 1056000], length: 1056000 }, 66000);
     g_m[i].piece(SQUARE, &square);
   }
   g_m[1].piece_gpu(SQUARE, &gpu, &g_outs[0], 16384);
@@ -150,7 +150,7 @@ fn main() -> int32 {
   g_n[0].peer(8, 3, here, port + 3);
   g_n[1].init(3, 8, false);
   g_n[1].peer(0, 2, here, port + 2);
-  g_n[0].longs(&g_longs[0], 66000, 16);
+  g_n[0].longs({ data: &g_longs[0], length: 1056000 }, 66000);
   for i in 0..2 {
     g_n[i].piece(SQUARE, &square);
     expect(g_n[i].share(SQUARE) == ALPH_OK, "the second pair shares the kind");

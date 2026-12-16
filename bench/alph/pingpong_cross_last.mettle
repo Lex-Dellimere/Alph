@@ -77,7 +77,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
   g_cores.look(0);
   g_p.n = 0;
   g_p.bad = 0;

@@ -62,8 +62,8 @@ fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   alph_board_start();
-  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
-  g_time.init(&g_node, &g_timers[0], 2);
+  g_node.init(g_actors, g_mail);
+  g_time.init(&g_node, g_timers);
   var me: AlphPid = g_node.spawn(&waiter, 0);
   alph_irqs(&g_node, &g_irqs[0], 2);
   if (alph_irq(RTC_IRQ, me, ALARM, &quiet) != ALPH_OK) {

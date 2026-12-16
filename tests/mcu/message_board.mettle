@@ -34,7 +34,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_node.init(g_actors, g_mail);
   g_walker = g_node.spawn(&walker, 0);
   var pid: AlphPid = g_node.spawn(&sender, 0);
   g_node.send(pid, GO, 0);

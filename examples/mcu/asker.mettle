@@ -66,9 +66,9 @@ fn main() -> int32 {
   g_asker.number = 0;
   g_asker.answered = 0;
   g_asker.wrong = 0;
-  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 0, 1, 1);
-  g_time.init(&g_node, &g_timers[0], 2);
+  g_time.init(&g_node, g_timers);
   var me: AlphPid = g_node.spawn(&asker, (rawptr)&g_asker);
   mettle_irq_enable();
   g_time.after(100, me, TICK, 0);

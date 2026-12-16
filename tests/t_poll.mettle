@@ -175,8 +175,8 @@ fn fragile(a: AlphActor*, m: AlphMsg*) -> Word {
 fn main() -> int32 {
   var listening: int64 = -1;
   g_port = 9000 + syscall(ALPH_NR_GETPID) % 900;
-  g_cores.init(&g_core[0], 2, &g_actors[0], 32, &g_mail[0], 8);
-  expect(g_poll.init(&g_core[0].node, &g_ears[0], 48) == ALPH_OK, "the poll starts");
+  g_cores.init(g_core, g_actors, g_mail);
+  expect(g_poll.init(&g_core[0].node, g_ears) == ALPH_OK, "the poll starts");
 
   expect(
     g_poll.want(-1, ALPH_READ, 1, READY) == ALPH_GONE,

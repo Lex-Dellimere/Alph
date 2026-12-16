@@ -55,7 +55,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   alph_proc_env(argv + argc + 1);
   g_argv[0] = "/usr/bin/true";
   g_argv[1] = 0;
-  g_node.init(&g_actors[0], 2, &g_mail[0], 64);
+  g_node.init(g_actors, g_mail);
   if (g_poll.init_own(&g_node, &g_ears[0], 256) != ALPH_OK) {
     println("FAIL no poll");
     return 1;

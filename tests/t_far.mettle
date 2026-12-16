@@ -63,11 +63,15 @@ fn now_ns() -> Word {
 }
 
 fn machine(m: Machine*, first: Word, other: Word, other_port: int64) -> AlphPid {
-  m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
-  m->link.init(&m->cores, first, &m->peers[0], 2);
+  m->cores.init(
+    { data: &m->core[0], length: 3 },
+    { data: &m->actors[0], length: 12 },
+    { data: &m->mail[0], length: 192 }
+  );
+  m->link.init(&m->cores, first, { data: &m->peers[0], length: 2 });
   m->link.peer(other, 3, alph_ip4(127, 0, 0, 1), other_port);
-  m->names.init(&m->name_slots[0], 4);
-  m->life.init(&m->cores, &m->watches[0], 4, &m->keeps[0], 2);
+  m->names.init({ data: &m->name_slots[0], length: 4 });
+  m->life.init(&m->cores, { data: &m->watches[0], length: 4 }, { data: &m->keeps[0], length: 2 });
   return m->door.init(&m->cores, &m->link, &m->names, &m->life);
 }
 
@@ -178,7 +182,7 @@ fn main() -> int32 {
   // take work, and the place that sends work to machine b.
   expect(machine(&g_a, 0, 3, port_b) > 0, "A's door");
   g_boss_pid = g_a.cores.spawn_on(0, &boss, (rawptr)&g_boss);
-  g_places.init(&g_seats[0], 3, &g_kinds[0], 1);
+  g_places.init(g_seats, g_kinds);
   g_places.kind(DOUBLE, &double_here, 0);
   g_places.on_core(&g_a.cores, 1, ALPH_CPU);
   g_places.on_core(&g_a.cores, 2, ALPH_CPU);
@@ -222,7 +226,7 @@ fn main() -> int32 {
   expect(g_boss.by_way[ALPH_CPU] > 0, "and some is still done here ({g_boss.by_way[ALPH_CPU]})");
 
 // the worker forgets three requests in four. a job not answered in a second is placed again.
-  g_time.init(&g_a.core[0].node, &g_timers[0], 4);
+  g_time.init(&g_a.core[0].node, g_timers);
   g_places.clock(&g_time);
   g_forgetful = 1;
   run(12);

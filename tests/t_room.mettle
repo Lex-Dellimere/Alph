@@ -108,8 +108,8 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn many() {
-  g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
-  g_cores.rooms(&g_rooms[0], ROOMS);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_cores.rooms(g_rooms);
   for j in 0..SENDERS {
     g_sink.next[j] = 0;
   }
@@ -178,8 +178,8 @@ fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
 // one node, a turn at a time: what room returns, the one entry, and a wake when the target ends.
 fn one() {
   var n: AlphNode* = &g_node;
-  n->init(&g_node_actors[0], 4, &g_node_mail[0], 2);
-  n->rooms(&g_node_rooms[0], 1);
+  n->init(g_node_actors, g_node_mail);
+  n->rooms(g_node_rooms);
   n->on_end(&keep, (rawptr)0);
   var target: AlphPid = n->spawn(&idle, (rawptr)0);
   var w: AlphPid = n->spawn(&waiter, (rawptr)0);

@@ -54,7 +54,7 @@ fn check(sends: Word*, count: Word, want: Word*, wanted: Word, what: string) {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 8, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   for i in 0..6 {
     g_ids[i] = (Word)i;
     g_pids[i] = g_node.spawn(&worker, (rawptr)&g_ids[i]);
@@ -132,7 +132,7 @@ fn main() -> int32 {
   var core: AlphCore[2];
   var actors: AlphActor[4];
   var mail: AlphMsg[16];
-  cores.init(&core[0], 2, &actors[0], 2, &mail[0], 4);
+  cores.init(core, actors, mail);
   var far: AlphPid = cores.spawn_on(1, &worker, (rawptr)&g_ids[0]);
   expect(cores.urgent(far, true) == ALPH_OK, "cores find an actor's core to make it urgent");
   expect(cores.urgent(far + ((Word)5 << ALPH_PLACE_SHIFT), true) == ALPH_GONE,

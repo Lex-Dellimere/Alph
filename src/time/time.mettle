@@ -71,11 +71,12 @@ fn alph_time_ring(ctx: rawptr) provides AlphGated {
   }
 }
 
-// timers holds room timers. messages go out through node.
-export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer*, room: Word) {
+// a timer for each element of timers. messages go out through node.
+export fn AlphTime_init__ptr(t: AlphTime*, node: AlphNode*, timers: AlphTimer[]) {
+  var room: Word = (Word)timers.length;
   t->gate.init();
   t->node = node;
-  t->slots = timers;
+  t->slots = timers.data;
   t->room = room;
   t->kept = 0;
   t->refs = 0;

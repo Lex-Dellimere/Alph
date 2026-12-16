@@ -63,7 +63,7 @@ fn main() -> int32 {
   var m: AlphMsg = { tag: Move__tag, from: 0, arg: Move__word(v), ref: 0 };
   var back: Move = Move__of(&m);
   expect(back.x == -5 && back.y == 9, "a move comes back as it went ({back.x}, {back.y})");
-  g_node.init(&g_actors[0], 4, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   g_walker = g_node.spawn(&walker, 0);
   var asker_pid: AlphPid = g_node.spawn(&asker, 0);
   g_node.send(asker_pid, 0, 0);

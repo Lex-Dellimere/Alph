@@ -144,7 +144,7 @@ fn main() -> int32 {
   alph_line_open(mine);
 
   // this machine is place 5. the one on the line is places 0 and 1.
-  g_node.init(&g_actors[0], 2, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 5, 0, 2);
   var pid: AlphPid = g_node.spawn(&sink, (rawptr)&s);
   var gen: int64 = (int64)alph_pid_gen(pid);

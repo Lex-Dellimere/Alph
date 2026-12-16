@@ -785,21 +785,27 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
     m->taken[i].busy = 0;
     m->taken[i].owed = 0;
   }
-  m->cores.init(&m->core[0], n, &m->actors[0], SLOTS, &m->mail[0], ROOM);
-  m->link.init(&m->cores, first, &m->peers[0], ALPH_PEERS);
+  var nodes: AlphCore[] = { data: &m->core[0], length: n };
+  var slots: AlphActor[] = { data: &m->actors[0], length: n * SLOTS };
+  var boxes: AlphMsg[] = { data: &m->mail[0], length: n * SLOTS * ROOM };
+  m->cores.init(nodes, slots, boxes);
+  m->link.init(&m->cores, first, { data: &m->peers[0], length: ALPH_PEERS });
   m->link.carries(ALPH_WORK_BYTES);
   m->link.carries(ALPH_WORKED_BYTES);
   m->link.carries(ALPH_WORK_LONG);
   m->link.carries(ALPH_WORKED_LONG);
   m->link.carries(ALPH_WORK_ONCE_BYTES);
   m->link.carries(ALPH_WORK_ONCE_LONG);
-  m->link.parcels(&m->parcels[0], 128);
-  m->names.init(&m->name_slots[0], 32);
-  m->life.init(&m->cores, &m->watches[0], 576, &m->keeps[0], 32);
+  m->link.parcels({ data: &m->parcels[0], length: 128 });
+  var names: AlphName[] = { data: &m->name_slots[0], length: 32 };
+  m->names.init(names);
+  var watches: AlphWatch[] = { data: &m->watches[0], length: 576 };
+  m->life.init(&m->cores, watches, { data: &m->keeps[0], length: 32 });
   m->door.init(&m->cores, &m->link, &m->names, &m->life);
   m->steward = m->cores.spawn_on(0, &alph_machine_steward, (rawptr)m);
   m->door.tell(m->steward);
-  m->time.init(&m->core[0].node, &m->timers[0], 128);
+  var timers: AlphTimer[] = { data: &m->timers[0], length: 128 };
+  m->time.init(&m->core[0].node, timers);
   m->time.keep(64);
   m->timekeeper = m->cores.spawn_on(0, &alph_machine_timekeeper, (rawptr)m);
   m->time_off = 0;
@@ -810,7 +816,7 @@ export fn AlphMachine_init__ptr(m: AlphMachine*, cores: Word, first: Word, gpu: 
   m->time_asked = 0;
   m->time_rounds = 0;
   m->time_skew = 0;
-  m->places.init(&m->seats[0], SEATS, &m->kinds[0], 8);
+  m->places.init({ data: &m->seats[0], length: SEATS }, { data: &m->kinds[0], length: 8 });
   m->places.clock(&m->time);
   m->places.net(&m->link);
   var workers: Word = n;
@@ -842,7 +848,8 @@ export fn AlphMachine_peer__ptr(
   if (m->far_places[m->peer_count] == 0 || m->link.peer(first, count, ip, port) != ALPH_OK) {
     return ALPH_FULL;
   }
-  m->places.own(m->far_places[m->peer_count], &m->far_times[m->peer_count * 8], 8);
+  var times: AlphTimes[] = { data: &m->far_times[m->peer_count * 8], length: 8 };
+  m->places.own(m->far_places[m->peer_count], times);
   var wide: Word = count;
   if (wide > 1) {
     wide = wide - 1;  // its first core hands the work out
@@ -883,7 +890,8 @@ fn alph_machine_board(m: AlphMachine*, first: Word, count: Word) -> Word {
     return ALPH_FULL;
   }
   m->places.limit(b->place, BOARD_JOBS);
-  m->places.own(b->place, &m->far_times[(ALPH_PEERS + m->board_count) * 8], 8);
+  var times: AlphTimes[] = { data: &m->far_times[(ALPH_PEERS + m->board_count) * 8], length: 8 };
+  m->places.own(b->place, times);
   m->board_count = m->board_count + 1;
   alph_machine_round_on(m);
   // a kind a board only sends is taken from it all the same.
@@ -901,7 +909,7 @@ fn alph_machine_serves(m: AlphMachine*, kind: Word) -> Word {
   }
   m->serving[kind].kind = kind;
   m->serving[kind].owed = 0;
-  m->done[kind].init(&m->done_rows[kind * 40], 40);
+  m->done[kind].init({ data: &m->done_rows[kind * 40], length: 40 });
   var pid: AlphPid = m->cores.spawn_on(0, &alph_machine_serve, (rawptr)&m->serving[kind]);
   if (pid == 0) {
     return ALPH_FULL;
@@ -969,14 +977,19 @@ export fn AlphMachine_share__ptr(m: AlphMachine*, kind: Word) -> Word {
   return alph_machine_serves(m, kind);
 }
 
-// count long buffers (up to 16) of each bytes in memory, for jobs too big for a parcel. a job's
+// memory cut in long buffers of each bytes, 16 at most, for jobs too big for a parcel. a job's
 // bytes, or its answer and 8 more, must fit one. call it on every machine, before start.
-export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8*, each: Word, count: Word) {
-  var n: Word = count;
+export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8[], each: Word) {
+  var n: Word = 0;
+  if (each > 0) {
+    n = (Word)((Word)memory.length / each);
+  }
   if (n > 16) {
     n = 16;
   }
-  m->link.longs(&m->longs[0], n, memory, each);
+  var longs: AlphLong[] = { data: &m->longs[0], length: n };
+  var used: uint8[] = { data: memory.data, length: n * each };
+  m->link.longs(longs, used);
 }
 
 // a job of this kind (0 to 7) gives back up to bytes. needed only past ALPH_BACK_BYTES, when a
@@ -1002,7 +1015,7 @@ export fn AlphMachine_batch__ptr(m: AlphMachine*, b: AlphBatch*) {
     room = 512 - m->slots_used;
   }
   if (room > 16) {
-    b->wide(&m->slots[m->slots_used], room);
+    b->wide({ data: &m->slots[m->slots_used], length: room });
     m->slots_used = m->slots_used + room;
   }
 }
@@ -1073,13 +1086,9 @@ fn alph_machine_recorded(m: AlphMachine*) {
 
 // gives each actor of every core pages of memory, page bytes each, for m->heaps.alloc in its
 // handler. call it after init, before run. returns the pages.
-export fn AlphMachine_memory__ptr(
-  m: AlphMachine*,
-  memory: uint8*,
-  bytes: Word,
-  page: Word
-) -> Word {
-  m->heaps.init(&m->heap[0], 1024, memory, bytes, page);
+export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8[], page: Word) -> Word {
+  var heaps: AlphHeap[] = { data: &m->heap[0], length: 1024 };
+  m->heaps.init(heaps, memory, page);
   for i in 0..m->cores.count {
     m->heaps.add(&m->core[i].node);
   }
@@ -1088,9 +1097,10 @@ export fn AlphMachine_memory__ptr(
 
 // keeps a record of the last messages every core ran, in memory or a file (alph_record_file).
 // call it after init, before run. returns the messages kept per core, 0 for too little memory.
-export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8*, bytes: Word) -> Word {
+export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8[]) -> Word {
   var n: Word = m->cores.count;
-  var room: Word = alph_records_init(&m->records[0], n, memory, bytes);
+  var records: AlphRecord[] = { data: &m->records[0], length: n };
+  var room: Word = alph_records_init(records, memory);
   if (room == 0) {
     return 0;
   }

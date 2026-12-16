@@ -193,16 +193,16 @@ fn alph_files_helper(arg: cstring) -> uint32 {
   return 0;
 }
 
-// asks has room for that many calls in flight. helpers is at most 16.
+// an ask for each call in flight. helpers is at most 16.
 export fn AlphFiles_init__ptr(
   f: AlphFiles*,
   cores: AlphCores*,
-  asks: AlphFileAsk*,
-  room: Word,
+  asks: AlphFileAsk[],
   helpers: Word
 ) {
+  var room: Word = (Word)asks.length;
   f->cores = cores;
-  f->asks = asks;
+  f->asks = asks.data;
   f->room = room;
   f->refs = 0;
   f->lock = 0;

@@ -66,21 +66,21 @@ export struct AlphSup {
   restarts: Word;
 }
 
-// children holds count children with handle, state, fresh, core and restart set. life watches
-// them: it needs a free watch for each. time may be 0.
+// each child comes with handle, state, fresh, core and restart set. life needs a free watch for
+// each. time may be 0.
 export fn AlphSup_init__ptr(
   s: AlphSup*,
   cores: AlphCores*,
   life: AlphLife*,
   time: AlphTime*,
-  children: AlphChild*,
-  count: Word,
+  children: AlphChild[],
   strategy: Word
 ) {
+  var count: Word = (Word)children.length;
   s->cores = cores;
   s->life = life;
   s->time = time;
-  s->children = children;
+  s->children = children.data;
   s->count = count;
   s->strategy = strategy;
   s->most = 3;

@@ -56,11 +56,15 @@ fn now_ms() -> Word {
 
 // sets a machine up as far as its door. first is its first place.
 fn machine(m: Machine*, first: Word, other: Word, other_port: int64) -> AlphPid {
-  m->cores.init(&m->core[0], 2, &m->actors[0], 4, &m->mail[0], 8);
-  m->link.init(&m->cores, first, &m->peers[0], 2);
+  m->cores.init(
+    { data: &m->core[0], length: 2 },
+    { data: &m->actors[0], length: 8 },
+    { data: &m->mail[0], length: 64 }
+  );
+  m->link.init(&m->cores, first, { data: &m->peers[0], length: 2 });
   m->link.peer(other, 2, alph_ip4(127, 0, 0, 1), other_port);
-  m->names.init(&m->name_slots[0], 4);
-  m->life.init(&m->cores, &m->watches[0], 4, &m->keeps[0], 2);
+  m->names.init({ data: &m->name_slots[0], length: 4 });
+  m->life.init(&m->cores, { data: &m->watches[0], length: 4 }, { data: &m->keeps[0], length: 2 });
   return m->door.init(&m->cores, &m->link, &m->names, &m->life);
 }
 

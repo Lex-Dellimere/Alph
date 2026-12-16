@@ -36,7 +36,7 @@ fn member(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], R, &g_mail[0], 2);
+  g_node.init(g_actors, g_mail);
   var pids: AlphPid[10000];
   for i in 0..R {
     g_members[i].laps = 0;

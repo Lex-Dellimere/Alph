@@ -144,9 +144,9 @@ fn waits(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn in_lanes() {
-  g_laned.init(&g_laned_core[0], 3, &g_laned_actors[0], 8, &g_laned_mail[0], 8);
-  g_laned.lanes(&g_lanes[0], &g_letters[0], 64);
-  g_laned_life.init(&g_laned, &g_laned_watches[0], 8, &g_laned_keeps[0], 2);
+  g_laned.init(g_laned_core, g_laned_actors, g_laned_mail);
+  g_laned.lanes(g_lanes, g_letters);
+  g_laned_life.init(&g_laned, g_laned_watches, g_laned_keeps);
   var w: AlphPid = g_laned.spawn_on(2, &waits, 0);
   g_laned.send(w, NOTE, 0);
   g_laned.run();
@@ -307,8 +307,8 @@ fn noted(s: Mortal*) -> bool {
 }
 
 fn ties() {
-  g_tied.init(&g_tied_core[0], 2, &g_tied_actors[0], 8, &g_tied_mail[0], 8);
-  g_tied_life.init(&g_tied, &g_tied_watches[0], 8, &g_tied_keeps[0], 2);
+  g_tied.init(g_tied_core, g_tied_actors, g_tied_mail);
+  g_tied_life.init(&g_tied, g_tied_watches, g_tied_keeps);
   var p: Probe;
   p.want = 1;
   p.ended = 0;
@@ -408,8 +408,8 @@ fn ties() {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 4);
-  g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 2);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_life.init(&g_cores, g_watches, g_keeps);
   var p: Probe;
   p.want = 1;
   p.ended = 0;

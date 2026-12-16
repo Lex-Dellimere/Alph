@@ -67,18 +67,17 @@ fn alph_heaps_clear(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) provides
 }
 
 // memory gives the pages, page bytes each (raised to a power of two, 64 to 128 MB), and heaps
-// gives room heaps, one for each actor slot of the nodes added.
+// gives a heap for each actor slot of the nodes added.
 export fn AlphHeaps_init__ptr(
   h: AlphHeaps*,
-  heaps: AlphHeap*,
-  room: Word,
-  memory: uint8*,
-  bytes: Word,
+  heaps: AlphHeap[],
+  memory: uint8[],
   page: Word
 ) {
+  var bytes: Word = (Word)memory.length;
   h->gate.init();
-  h->heaps = heaps;
-  h->room = room;
+  h->heaps = heaps.data;
+  h->room = (Word)heaps.length;
   h->used = 0;
   var size: Word = 64;
   while (size < page && size < (16 << (CLASSES - 1))) {
@@ -87,8 +86,8 @@ export fn AlphHeaps_init__ptr(
   h->page = size;
   // the links come first, then the pages, each on a 16-byte line. on a 32-bit board, memory above
   // 2^31 is a negative Word, which a division by 16 rounds toward 0: the mask rounds it up.
-  var start: Word = (Word)(((Word)(int64)memory + 15) & -16);
-  var end: Word = (Word)(int64)memory + bytes;
+  var start: Word = (Word)(((Word)(int64)memory.data + 15) & -16);
+  var end: Word = (Word)(int64)memory.data + bytes;
   var count: Word = 0;
   if (end > start + 16) {
     count = (Word)((end - start - 16) / (size + (Word)sizeof(Word)));

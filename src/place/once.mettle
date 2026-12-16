@@ -42,8 +42,13 @@ export fn AlphOnce_forget__ptr(o: AlphOnce*) {
   }
 }
 
-// rows holds room askers at once.
-export fn AlphOnce_init__ptr(o: AlphOnce*, rows: AlphOnceRow*, room: Word) {
+// a row for each asker at once.
+export fn AlphOnce_init__ptr(o: AlphOnce*, rows: AlphOnceRow[]) {
+  alph_once_lay(o, rows.data, (Word)rows.length);
+}
+
+// init without a slice, for the board.
+export fn alph_once_lay(o: AlphOnce*, rows: AlphOnceRow*, room: Word) {
   o->rows = rows;
   o->room = room;
   AlphOnce_forget__ptr(o);

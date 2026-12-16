@@ -39,7 +39,7 @@ fn main() -> int32 {
   g_board.share(ANGLE, &angle);
   g_sure.lose = 4;
   g_sure.damage = 9;
-  g_board.tether.sure(&g_sure, &g_kept[0], 8);
+  g_board.tether.sure(&g_sure, g_kept);
   mettle_irq_enable();
   g_board.run();
   return 0;

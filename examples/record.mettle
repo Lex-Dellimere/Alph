@@ -32,13 +32,12 @@ fn packer(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn work(file: cstring) {
-  var length: Word = 0;
-  var memory: uint8* = alph_record_file(file, BYTES, &length);
-  if (memory == 0) {
+  var memory: uint8[] = alph_record_file(file, BYTES);
+  if (memory.length == 0) {
     return;
   }
   g_m.init(3, 0, false);
-  g_m.record(memory, length);
+  g_m.record(memory);
   var first: AlphPid = g_m.cores.spawn_on(1, &feeder, 0);
   g_packer = g_m.cores.spawn_on(2, &packer, 0);
   g_m.cores.send(first, DONE, 0);
@@ -56,13 +55,12 @@ fn main() -> int32 {
   println("The program ended with {ended}: killed. Its last messages:");
 
   var records: AlphRecord[16];
-  var length: Word = 0;
-  var memory: uint8* = alph_record_file(file, 0, &length);
-  if (memory == 0) {
+  var memory: uint8[] = alph_record_file(file, 0);
+  if (memory.length == 0) {
     return 1;
   }
-  var count: Word = alph_records_open(&records[0], 16, memory, length);
-  alph_record_show(&records[0], count, 8);
+  var count: Word = alph_records_open(records, memory);
+  alph_record_show({ data: &records[0], length: count }, 8);
   alph_sys_unlink(file);
 
   if (ended != ALPH_KILLED + SIGKILL || count != 3 || records[2].held() == 0) {

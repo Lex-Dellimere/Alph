@@ -79,7 +79,7 @@ fn matches() -> bool {
 }
 
 fn model() {
-  g_table.init(&g_groups[0], 64);
+  g_table.init(g_groups);
   for i in 0..KEYS {
     g_in[i] = false;
   }
@@ -130,7 +130,7 @@ fn model() {
 fn tidy() {
   var t: AlphTable;
   var groups: AlphTableGroup[4];
-  t.init(&groups[0], 4);
+  t.init(groups);
   var put: Word = 0;
   var k: Word = 1;
   while (t.put(k, k) == ALPH_OK) {
@@ -195,7 +195,7 @@ fn reader(arg: cstring) -> uint32 {
 }
 
 fn shared() {
-  g_shared.init(&g_shared_groups[0], 16);
+  g_shared.init(g_shared_groups);
   for i in 0..STAYING {
     g_shared.put(key_of((Word)i), value_for(key_of((Word)i), 0));
   }
@@ -284,7 +284,7 @@ fn moves() {
   homes[1] = 0;
   var key: Word = 1;
   while (homes[0] < 9 || homes[1] < 6) {
-    probe.init(&probe_groups[0], 2);
+    probe.init(probe_groups);
     probe.put(key, key);
     if (probe_groups[0].ctrl != ~(uint64)0 && homes[0] < 9) {
       firsts[homes[0]] = key;
@@ -303,7 +303,7 @@ fn moves() {
   var moved: Word = 0;
   for r in 0..ROUNDS {
     var t: AlphTable* = &g_rounds[r];
-    t.init(&g_round_groups[r * 2], 2);
+    t.init({ data: &g_round_groups[r * 2], length: 2 });
     for i in 0..8 {
       t.put(firsts[i], firsts[i]);
     }

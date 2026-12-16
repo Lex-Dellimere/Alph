@@ -50,9 +50,10 @@ fn alph_record_seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
   h->count = h->count + 1;
 }
 
-// sets up an empty record in memory of that many bytes. returns the messages it
-// holds (a power of two, 48 bytes each after the first 64), 0 when none fits.
-export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> Word {
+// an empty record in memory. returns the messages it holds (a power of two, 48 bytes each after
+// the first 64), 0 when none fits.
+export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8[]) -> Word {
+  var bytes: Word = (Word)memory.length;
   var room: Word = 0;
   var fits: Word = (Word)((bytes - (Word)sizeof(AlphRecordHead)) / (Word)sizeof(AlphSeen));
   if (fits >= 1) {
@@ -61,8 +62,8 @@ export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> W
       room = room * 2;
     }
   }
-  r->head = (AlphRecordHead*)memory;
-  r->seen = (AlphSeen*)&memory[sizeof(AlphRecordHead)];
+  r->head = (AlphRecordHead*)memory.data;
+  r->seen = (AlphSeen*)&memory.data[sizeof(AlphRecordHead)];
   r->mask = room - 1;
   r->clock = 0;
   if (room != 0) {
@@ -82,9 +83,10 @@ export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> W
 
 // reads a record left in memory by an earlier run. returns its messages, or -1
 // when the memory is not a record.
-export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8*, bytes: Word) -> Word {
-  r->head = (AlphRecordHead*)memory;
-  r->seen = (AlphSeen*)&memory[sizeof(AlphRecordHead)];
+export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8[]) -> Word {
+  var bytes: Word = (Word)memory.length;
+  r->head = (AlphRecordHead*)memory.data;
+  r->seen = (AlphSeen*)&memory.data[sizeof(AlphRecordHead)];
   r->clock = 0;
   r->mask = 0;
   if (bytes < (Word)sizeof(AlphRecordHead) || r->head->mark != MARK) {
@@ -153,25 +155,35 @@ export fn AlphRecord_back__ptr(r: AlphRecord*, back: Word) -> AlphSeen* {
   return &r->seen[i];
 }
 
-// sets up count records one after another in memory, each with the same room.
-// returns the room, 0 when the memory is too small.
-export fn alph_records_init(r: AlphRecord*, count: Word, memory: uint8*, bytes: Word) -> Word {
-  var room: Word = r[0].init(memory, (Word)(bytes / count));
+// records one after another in memory, the same room each. returns it, 0 if memory is too small.
+export fn alph_records_init(r: AlphRecord[], memory: uint8[]) -> Word {
+  var count: Word = (Word)r.length;
+  if (count == 0) {
+    return 0;
+  }
+  var first: uint8[] = { data: memory.data, length: (Word)((Word)memory.length / count) };
+  var room: Word = r[0].init(first);
   if (room == 0) {
     return 0;
   }
   var each: Word = r[0].bytes();
   for i in 1..count {
-    r[i].init(&memory[i * each], each);
+    var part: uint8[] = { data: &memory[(Word)i * each], length: each };
+    r[i].init(part);
   }
   return room;
 }
 
-// reads the records one after another, up to most. returns how many there are.
-export fn alph_records_open(r: AlphRecord*, most: Word, memory: uint8*, bytes: Word) -> Word {
+// reads the records one after another, up to r's length. returns how many there are.
+export fn alph_records_open(r: AlphRecord[], memory: uint8[]) -> Word {
+  var bytes: Word = (Word)memory.length;
   var count: Word = 0;
   var at: Word = 0;
-  while (count < most && r[count].open(&memory[at], bytes - at) >= 0) {
+  while (count < (Word)r.length) {
+    var rest: uint8[] = { data: &memory.data[at], length: bytes - at };
+    if (r[count].open(rest) < 0) {
+      break;
+    }
     at = at + r[count].bytes();
     count = count + 1;
   }

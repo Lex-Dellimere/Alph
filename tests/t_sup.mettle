@@ -154,7 +154,7 @@ fn one_for_one() {
   kids(&children[0], &k[0], 3);
   children[1].restart = ALPH_TRANSIENT;
   children[2].restart = ALPH_TEMPORARY;
-  s.init(&g_cores, &g_life, 0, &children[0], 3, ALPH_ONE_FOR_ONE);
+  s.init(&g_cores, &g_life, 0, children, ALPH_ONE_FOR_ONE);
   var from: Word = g_logged;
   expect(s.start(0) != 0, "a supervisor starts");
   expect(until(&g_logged, from + 3), "its children begin");
@@ -192,7 +192,7 @@ fn one_for_all() {
   var k: Kid[3];
   var s: AlphSup;
   kids(&children[0], &k[0], 3);
-  s.init(&g_cores, &g_life, 0, &children[0], 3, ALPH_ONE_FOR_ALL);
+  s.init(&g_cores, &g_life, 0, children, ALPH_ONE_FOR_ALL);
   s.start(0);
   expect(until(&k[2].begins, 1), "one for all: the children begin");
   var from: Word = g_logged;
@@ -209,7 +209,7 @@ fn rest_for_one() {
   var k: Kid[4];
   var s: AlphSup;
   kids(&children[0], &k[0], 4);
-  s.init(&g_cores, &g_life, 0, &children[0], 4, ALPH_REST_FOR_ONE);
+  s.init(&g_cores, &g_life, 0, children, ALPH_REST_FOR_ONE);
   s.start(0);
   expect(until(&k[3].begins, 1), "rest for one: the children begin");
   var keep: AlphPid = children[0].pid;
@@ -228,7 +228,7 @@ fn gives_up(watcher: AlphPid) {
   var k: Kid[2];
   var s: AlphSup;
   kids(&children[0], &k[0], 2);
-  s.init(&g_cores, &g_life, 0, &children[0], 2, ALPH_ONE_FOR_ONE);
+  s.init(&g_cores, &g_life, 0, children, ALPH_ONE_FOR_ONE);
   s.limit(2, 60000);
   var sup: AlphPid = s.start(0);
   expect(g_life.watch(watcher, sup) > 0, "the probe watches the supervisor");
@@ -253,7 +253,7 @@ fn stops_in_order(watcher: AlphPid) {
   var s: AlphSup;
   kids(&children[0], &k[0], 3);
   k[1].stubborn = true;
-  s.init(&g_cores, &g_life, &g_time, &children[0], 3, ALPH_ONE_FOR_ONE);
+  s.init(&g_cores, &g_life, &g_time, children, ALPH_ONE_FOR_ONE);
   s.stop_ms = 30;
   var sup: AlphPid = s.start(0);
   g_life.watch(watcher, sup);
@@ -279,7 +279,7 @@ fn nested() {
   var k: Kid[1];
   var inner: AlphSup;
   kids(&inner_kids[0], &k[0], 1);
-  inner.init(&g_cores, &g_life, 0, &inner_kids[0], 1, ALPH_ONE_FOR_ONE);
+  inner.init(&g_cores, &g_life, 0, inner_kids, ALPH_ONE_FOR_ONE);
   inner.limit(0, 1000);
   var outer_kids: AlphChild[1];
   outer_kids[0].handle = &alph_sup_run;
@@ -288,7 +288,7 @@ fn nested() {
   outer_kids[0].core = 0;
   outer_kids[0].restart = ALPH_PERMANENT;
   var outer: AlphSup;
-  outer.init(&g_cores, &g_life, 0, &outer_kids[0], 1, ALPH_ONE_FOR_ONE);
+  outer.init(&g_cores, &g_life, 0, outer_kids, ALPH_ONE_FOR_ONE);
   outer.start(0);
   expect(until(&k[0].begins, 1), "nested: the inner supervisor's child begins");
   var first: AlphPid = outer_kids[0].pid;
@@ -318,7 +318,7 @@ fn waits_for_inner(watcher: AlphPid) {
   kids(&inner_kids[0], &k[0], 1);
   k[0].stubborn = true;
   var inner: AlphSup;
-  inner.init(&g_cores, &g_life, &g_time, &inner_kids[0], 1, ALPH_ONE_FOR_ONE);
+  inner.init(&g_cores, &g_life, &g_time, inner_kids, ALPH_ONE_FOR_ONE);
   inner.stop_ms = 60;
   var outer_kids: AlphChild[1];
   outer_kids[0].handle = &alph_sup_run;
@@ -327,7 +327,7 @@ fn waits_for_inner(watcher: AlphPid) {
   outer_kids[0].core = 0;
   outer_kids[0].restart = ALPH_PERMANENT;
   var outer: AlphSup;
-  outer.init(&g_cores, &g_life, &g_time, &outer_kids[0], 1, ALPH_ONE_FOR_ONE);
+  outer.init(&g_cores, &g_life, &g_time, outer_kids, ALPH_ONE_FOR_ONE);
   outer.stop_ms = 20;
   var sup: AlphPid = outer.start(0);
   g_life.watch(watcher, sup);
@@ -346,9 +346,9 @@ fn waits_for_inner(watcher: AlphPid) {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 2, &g_actors[0], 16, &g_mail[0], 16);
-  g_life.init(&g_cores, &g_watches[0], 32, &g_keeps[0], 2);
-  g_time.init(&g_core[0].node, &g_timers[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_life.init(&g_cores, g_watches, g_keeps);
+  g_time.init(&g_core[0].node, g_timers);
   var watcher: AlphPid = g_cores.spawn_on(0, &probe, (rawptr)0);
   ended_from_outside(watcher);
   one_for_one();

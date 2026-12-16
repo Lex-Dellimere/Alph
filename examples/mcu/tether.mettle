@@ -28,7 +28,7 @@ fn answerer(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   alph_board_start();
-  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+  g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 1, 0, 256);
   g_node.spawn(&answerer, 0);
   mettle_irq_enable();

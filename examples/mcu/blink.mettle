@@ -38,8 +38,8 @@ fn clock(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   alph_board_start();
-  g_node.init(&g_actors[0], 2, &g_mail[0], 4);
-  g_time.init(&g_node, &g_timers[0], 2);
+  g_node.init(g_actors, g_mail);
+  g_time.init(&g_node, g_timers);
   g_lamp = g_node.spawn(&lamp, 0);
   var clock_pid: AlphPid = g_node.spawn(&clock, (rawptr)&g_count);
   mettle_irq_enable();

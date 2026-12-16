@@ -54,12 +54,11 @@ export fn AlphBatch_init__ptr(b: AlphBatch*, places: AlphPlaces*) {
   b->room = OUT;
 }
 
-// gives a batch room for `count` pieces out at once, in place of its own
-// sixteen. call it after init, while no batch is running.
-export fn AlphBatch_wide__ptr(b: AlphBatch*, slots: AlphBatchSlot*, count: Word) {
-  if (b->out == 0 && count > 0) {
-    b->slots = slots;
-    b->room = count;
+// a slot for each piece out at once, in place of the own 16. call after init, no batch running.
+export fn AlphBatch_wide__ptr(b: AlphBatch*, slots: AlphBatchSlot[]) {
+  if (b->out == 0 && slots.length > 0) {
+    b->slots = slots.data;
+    b->room = (Word)slots.length;
   }
 }
 

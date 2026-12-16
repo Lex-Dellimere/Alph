@@ -158,9 +158,9 @@ fn fresh(u: User*, h: AlphHeaps*) {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 2, &g_actors[0], 8, &g_mail[0], 4);
-  g_life.init(&g_cores, &g_watches[0], 8, &g_keeps[0], 2);
-  g_heaps.init(&g_heap[0], 16, &g_memory[0], 140000, PAGE);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_life.init(&g_cores, g_watches, g_keeps);
+  g_heaps.init(g_heap, g_memory, PAGE);
   expect(g_heaps.add(&g_core[0].node) && g_heaps.add(&g_core[1].node), "both cores are added");
   expect(!g_heaps.add(&g_core[0].node), "a node finds no heaps left");
   var all: Word = g_heaps.pages;
@@ -238,12 +238,12 @@ fn main() -> int32 {
   var node_heaps: AlphHeaps;
   var node_heap: AlphHeap[2];
   var node_memory: uint8[5000];
-  node.init(&node_actors[0], 2, &node_mail[0], 4);
-  node_heaps.init(&node_heap[0], 2, &node_memory[0], 5000, 1000);
+  node.init(node_actors, node_mail);
+  node_heaps.init(node_heap, node_memory, 1000);
   node_heaps.add(&node);
   expect(node_heaps.page == 1024 && node_heaps.pages == 4, "a bare node cuts its pages");
   var huge: AlphHeaps;
-  huge.init(&node_heap[0], 2, &node_memory[0], 5000, (Word)(1 << 28));
+  huge.init(node_heap, node_memory, (Word)(1 << 28));
   expect(huge.page == (Word)(16 << 23) && huge.pages == 0, "a page is 128 MB at most");
   var b: User;
   fresh(&b, &node_heaps);
@@ -255,7 +255,7 @@ fn main() -> int32 {
 
   // a machine gives its actors heaps too.
   g_machine.init(2, 0, false);
-  var pages: Word = g_machine.memory(&g_machine_memory[0], 40000, PAGE);
+  var pages: Word = g_machine.memory(g_machine_memory, PAGE);
   expect(pages >= 8 && g_machine.heaps.left == pages, "a machine cuts its memory into pages");
   var mp: Probe;
   mp.ended = 0;

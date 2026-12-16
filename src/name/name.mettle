@@ -17,9 +17,10 @@ export struct AlphNames {
 }
 
 // slots holds room names.
-export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName*, room: Word) {
+export fn AlphNames_init__ptr(n: AlphNames*, slots: AlphName[]) {
+  var room: Word = (Word)slots.length;
   n->gate.init();
-  n->slots = slots;
+  n->slots = slots.data;
   n->room = room;
   for i in 0..room {
     slots[i].pid = 0;

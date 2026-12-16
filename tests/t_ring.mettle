@@ -361,18 +361,8 @@ fn clients(arg: cstring) -> uint32 {
 
 fn main() -> int32 {
   g_port = 5000 + syscall(ALPH_NR_GETPID) % 1000;
-  g_cores.init(&g_core[0], 1, &g_actors[0], 64, &g_mail[0], 16);
-  var ok: Word = g_ring.init(
-    &g_core[0].node,
-    64,
-    &g_fds[0],
-    256,
-    &g_held[0],
-    64,
-    &g_bufs[0],
-    BUFS,
-    SIZE
-  );
+  g_cores.init(g_core, { data: &g_actors[0], length: 64 }, g_mail);
+  var ok: Word = g_ring.init(&g_core[0].node, 64, g_fds, g_held, g_bufs, SIZE);
   if (ok == ALPH_GONE) {
     println("SKIP no io_uring");
     println("PASS ring");
@@ -380,12 +370,12 @@ fn main() -> int32 {
   }
   var other: AlphRing;
   var node: AlphNode* = &g_core[0].node;
-  var ring_again: Word = other.init(node, 8, &g_fds[0], 4, &g_held[0], 4, &g_bufs[0], 1, 8);
+  var ring_again: Word = other.init(node, 8, g_fds, g_held, g_bufs, 8);
   expect(ring_again == ALPH_GONE, "a node naps on one ring");
   var own: AlphPoll;
-  expect(own.init_own(node, &g_ears[0], 4) == ALPH_GONE, "or one poll of its own");
+  expect(own.init_own(node, g_ears) == ALPH_GONE, "or one poll of its own");
   var before: Word = open_fds();
-  g_ring.outs(&g_notes[0], 16, &g_slot_bytes[0], 128);
+  g_ring.outs(g_notes, g_slot_bytes);
   for i in 0..STREAM * PIECE {
     g_pattern[i] = (uint8)(i % 251);
   }
@@ -407,7 +397,7 @@ fn main() -> int32 {
   expect(g_ring.lent == 0, "every buffer came back ({g_ring.lent} out)");
   expect(g_ring.notes_left == 16, "every note came back ({g_ring.notes_left} free)");
   g_ring.stop();
-  expect(own.init_own(node, &g_ears[0], 4) == ALPH_OK, "a stopped ring leaves the node");
+  expect(own.init_own(node, g_ears) == ALPH_OK, "a stopped ring leaves the node");
   own.stop();
   // the ring and its rouser are closed, and the listener is open
   expect(open_fds() == before - 1, "no descriptor is left open ({open_fds() - before + 1} more)");

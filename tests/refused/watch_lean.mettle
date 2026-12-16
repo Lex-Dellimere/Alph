@@ -11,7 +11,7 @@ fn seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 4, &g_mail[0], 2);
+  g_node.init(g_actors, g_mail);
   g_node.on_run(&seen, 0);
   return 0;
 }

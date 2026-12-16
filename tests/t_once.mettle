@@ -176,7 +176,7 @@ fn main() -> int32 {
   var o: AlphOnce;
   var rows: AlphOnceRow[8];
   var out: Word = 0;
-  o.init(&rows[0], 8);
+  o.init(rows);
   expect(
     o.seen(7, 4097, &out) == ALPH_ONCE_STRANGER,
     "an asker that never said hello is a stranger"
@@ -232,14 +232,14 @@ fn main() -> int32 {
     "and the others stay"
   );
 
-  g_a.init(&g_a_core[0], 1, &g_a_actors[0], 4, &g_a_mail[0], 16);
+  g_a.init(g_a_core, g_a_actors, g_a_mail);
   g_a.join(0, &to_worker, 0);
-  g_b.init(&g_b_actors[0], 2, &g_b_mail[0], 16);
+  g_b.init(g_b_actors, g_b_mail);
   g_b.join(4, &to_asker, 0);
-  g_memory.init(&g_rows[0], 8);
+  g_memory.init(g_rows);
   g_worker = g_b.spawn(&worker, 0);
-  g_time.init(&g_a_core[0].node, &g_timers[0], 4);
-  g_places.init(&g_seats[0], 1, &g_kinds[0], 1);
+  g_time.init(&g_a_core[0].node, g_timers);
+  g_places.init(g_seats, g_kinds);
   g_places.kind(MOVE, 0, 0);
   g_places.once(MOVE);
   g_places.clock(&g_time);

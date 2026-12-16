@@ -197,7 +197,7 @@ fn main() -> int32 {
     }
   }
   for i in 0..2 {
-    g_m[i].longs(&g_longs[(Word)i * 65536], 4096, 16);
+    g_m[i].longs({ data: &g_longs[(Word)i * 65536], length: 65536 }, 4096);
     g_m[i].piece_of(ROWS, &row_sum);
     if (i == 0) {
       g_m[i].kind(ROWS_THERE, 0, 0);

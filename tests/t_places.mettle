@@ -223,8 +223,8 @@ fn run(kind: Word, size: Word, total: Word, window: Word, linger: Word) {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 4, &g_actors[0], 2, &g_mail[0], 8);
-  g_places.init(&g_seats[0], 4, &g_kinds[0], 6);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_places.init(g_seats, g_kinds);
   g_places.kind(TRADE, &trade_cpu, &trade_gpu);
   g_places.kind(NO_GPU, &slow_cpu, &no_gpu);
   g_places.kind(NOWHERE, 0, &no_gpu);

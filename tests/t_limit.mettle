@@ -114,8 +114,8 @@ fn napper(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], 2, &g_actors[0], 4, &g_mail[0], 16);
-  g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 1);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_life.init(&g_cores, g_watches, g_keeps);
   var w: AlphPid = g_cores.spawn_on(0, &warden, 0);
   g_cores.limit(LIMIT_MS, w);
 

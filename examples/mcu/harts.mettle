@@ -103,7 +103,7 @@ fn main() -> int32 {
   b.next = 0;
   b.back = 0;
   b.primes = 0;
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], 4);
+  g_cores.init(g_core, g_actors, g_mail);
   for i in 0..CORES {
     b.workers[i] = g_cores.spawn_on((Word)i, &worker, 0);
   }

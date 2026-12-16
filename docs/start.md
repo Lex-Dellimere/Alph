@@ -137,7 +137,7 @@ fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 4, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   var pid: AlphPid = g_node.spawn(&counter, (rawptr)&c);
   for i in 1..4 {
     g_node.send(pid, ADD, (Word)i);
@@ -195,7 +195,7 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
 ```mettle
 import "alph/cores/cores";
 
-g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], 8);
+g_cores.init(g_core, g_actors, g_mail);
 for i in 0..CORES {
   b.workers[i] = g_cores.spawn_on((Word)i, &worker, 0);
 }
@@ -205,12 +205,12 @@ g_cores.run();
 
 - `run()` runs the first core on this thread and the rest on threads of their own, until `stop()`. a thread keeps its stack from one `run` to the next: `alph_thread_stack(bytes)` from `port/cpu`, called before the first, sets it, 1 MB when not called. `alph_cpu_release()` ends the kept threads once a program is done with alph; a later `run` starts new ones.
 - `spawn_free(handler, state)` and `spawn_free_on(core, handler, state)` make an actor that an idle core may run while it waits behind others on its own core. its pid and mail stay where it was spawned, and it runs on one core at a time. a free actor must not keep state that belongs to a thread, such as a GPU context or a poll of its own. `send_last(to, tag, arg)` is a send for the end of a handler: a free actor it gives mail runs on the sender's thread once that turn ends, unless its own core runs it first, so a core that sleeps is not woken. the rest of the turn runs before it. see [tests/t_lend.mettle](../tests/t_lend.mettle) and [bench/alph/pingpong_cross_last.mettle](../bench/alph/pingpong_cross_last.mettle).
-- when cores send each other a lot, `g_cores.lanes(&g_lanes[0], &g_letters[0], 256)` (Linux only, from `alph/cores/lanes`, after `init` and before `run`) gives each pair of cores a ring with no lock.
+- when cores send each other a lot, `g_cores.lanes(g_lanes, g_letters)` (Linux only, from `alph/cores/lanes`, after `init` and before `run`) gives each pair of cores a ring with no lock. it needs a lane for each pair of cores, `count * count`, and shares the letters evenly between them. it returns false when the lanes are too few or a lane would hold no letter.
 - with lanes a send to another core returns `ALPH_OK` once the message is in the lane and `ALPH_FULL` when the lane is full, never `ALPH_GONE`. a message for a gone actor is dropped on arrival.
 - what needs a node's gate says so in its signature: `deliver` and the other calls for code inside the gate carry `requires AlphGated`, and what enters the gate carries `provides AlphGated`. the compiler follows every call, so a handler, which runs outside the gate, or a `main` that calls one of them stops the build with the chain of calls. it costs the built program nothing.
 - `import "alph/rule/rule";` makes the compiler check three claims about alph's own code on every build, at no cost to the built program. it asks the system for memory only in its named places: a thread's stack, memory the GPU shares, what `alph/record/show` prints and the functions that run while a program compiles, so a send, a turn, a lane or a link call allocates nothing. no function of it calls itself, directly or round a ring of calls, so a turn's stack has a depth the program can know. and its system calls sit in the ports and in the layers named for a device (`poll`, `ring`, `file`, `record/file`, `tether/relay`, `link`), so the layers that carry messages need nothing else from a new system. a change that broke one would stop the build with the line. the import brings the names of `std/rule` with it (`Program`, `Machine`, `Function` and others), so a program with a type of one of those names cannot use it. see [tests/t_rule.mettle](../tests/t_rule.mettle).
 - `g_cores.pin()` before `run` (Linux only) keeps each core's thread on a cpu of its own during every run: the cpus the calling thread may use, one of each physical core first. it returns false and places none when those are fewer than the cores. left alone, the kernel may run two cores' threads on one cpu while another cpu is idle. a placed core cannot leave a cpu that another program takes, so use it where the cpus are the program's own. see [tests/t_pin.mettle](../tests/t_pin.mettle).
-- one thread that runs no core, such as one that reads a device, can have lanes of its own: `g_cores.guest(&g_guest_lanes[0], &g_guest_letters[0], 256)` after `lanes`, with one lane a core and `count * 256` letters. from that thread `g_cores.guest_send(pid, &m)` sends with no lock and wakes a sleeping core, and `g_cores.guest_args(pid, &m, &args[0], n)` sends `n` messages that differ in `arg` alone and returns how many the lane took. see [tests/t_cross.mettle](../tests/t_cross.mettle).
+- one thread that runs no core, such as one that reads a device, can have lanes of its own: `g_cores.guest(g_guest_lanes, g_guest_letters)` after `lanes`, with one lane a core and the letters shared evenly. from that thread `g_cores.guest_send(pid, &m)` sends with no lock and wakes a sleeping core, and `g_cores.guest_args(pid, &m, args)` sends one message for each of `args`, that differ in `arg` alone, and returns how many the lane took. see [tests/t_cross.mettle](../tests/t_cross.mettle).
 - `g_cores.spread(&g_spread, count, chunk, &work, ctx, pid, tag)` (from `alph/cores/spread`) runs `work(ctx, from, to, runner)` over indices 0 to count - 1 on every core and sends `tag` to `pid` once all are done. `runner` numbers the runners from 0, so each can keep its own sum. each runner starts with an equal part of the chunks, takes them in order with a swap no other core touches, and once its part is empty takes the back half of the fullest part. a core does up to 64 chunks before its other actors run. see [tests/t_spread.mettle](../tests/t_spread.mettle).
 
 ## timers
@@ -218,7 +218,7 @@ g_cores.run();
 `AlphTime` sends a message later. from [examples/mcu/blink.mettle](../examples/mcu/blink.mettle):
 
 ```mettle
-g_time.init(&g_node, &g_timers[0], 2);
+g_time.init(&g_node, g_timers);
 g_time.after(1, clock_pid, TICK, 0);  // the clock actor sets its own next timer the same way
 ```
 
@@ -245,8 +245,8 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 
 - `want(fd, what, to, tag)` asks for one message when `fd` is ready for `ALPH_READ`, `ALPH_WRITE` or `ALPH_READ_WRITE`. `arg` is the descriptor and `ref` is what it is ready for, with `ALPH_ERROR` on failure. ask again for the next one. the descriptor is then `to`'s: alph closes it when `to` fails, if `to` is on the poll's node, and at its next event once `to` has ended without `forget`. `close(fd)` forgets and closes it in one system call, and `forget(fd)` only forgets.
 - `hear(fd, what, to, tag)` asks once for a message each time the descriptor becomes ready. the actor must then read until a read gives fewer bytes than it had room for, and write until a write takes fewer than it was given.
-- `init(node, ears, room)` gives the poll a thread of its own. `init_own(&core.node, ears, room)` gives a core a poll with no thread: the core waits in the kernel for its descriptors when it has nothing to run, and looks for them between turns when it has. [examples/web.mettle](../examples/web.mettle) serves HTTP from two cores this way, each connection's actor on the core whose poll hears its socket.
-- `AlphRing` gives a core an io_uring of its own in place of a poll, on Linux 6.1 and later. `accept(listener, to, tag)` and `recv(fd, to, tag)` stay asked for, so each connection and each read comes as a message with no further call. a read's bytes sit in a buffer the kernel chose: `bytes(ref)` names it and `give(ref)` hands it back. `write(fd, bytes, count)` sends a copy, and `send(fd, bytes, count, to, tag)` sends bytes that must stay until its message comes. each takes one of the notes `outs` gives, and the sends of one descriptor go out one at a time in the order asked, since two in flight can interleave their bytes. asking `recv` again for a descriptor sends what comes after to the new actor. `accept` sets `TCP_NODELAY` on the listener, and each connection it gives keeps it. close a descriptor the ring has asked for with `close`: closed elsewhere, its requests keep the socket open. the core sends a turn's writes and takes in what came with one system call. only the core's own actors, spawned without `spawn_free`, may use it. `init` returns `ALPH_GONE` on a kernel without io_uring. see [tests/t_ring.mettle](../tests/t_ring.mettle) and [bench/alph/http_ring.mettle](../bench/alph/http_ring.mettle).
+- `init(node, ears)` gives the poll a thread of its own, with an ear for each descriptor asked about at a time. `init_own(&core.node, ears)` gives a core a poll with no thread: the core waits in the kernel for its descriptors when it has nothing to run, and looks for them between turns when it has. [examples/web.mettle](../examples/web.mettle) serves HTTP from two cores this way, each connection's actor on the core whose poll hears its socket.
+- `AlphRing` gives a core an io_uring of its own in place of a poll, on Linux 6.1 and later. `accept(listener, to, tag)` and `recv(fd, to, tag)` stay asked for, so each connection and each read comes as a message with no further call. a read's bytes sit in a buffer the kernel chose: `bytes(ref)` names it and `give(ref)` hands it back. `write(fd, bytes, count)` sends a copy, and `send(fd, bytes, count, to, tag)` sends bytes that must stay until its message comes. each takes one of the notes `outs(notes, slots)` gives, and `write` copies into the note's even share of the slots, and the sends of one descriptor go out one at a time in the order asked, since two in flight can interleave their bytes. asking `recv` again for a descriptor sends what comes after to the new actor. `accept` sets `TCP_NODELAY` on the listener, and each connection it gives keeps it. close a descriptor the ring has asked for with `close`: closed elsewhere, its requests keep the socket open. the core sends a turn's writes and takes in what came with one system call. only the core's own actors, spawned without `spawn_free`, may use it. `init(node, entries, fds, held, bufs, size)` cuts `bufs` into buffers of `size` bytes and returns `ALPH_GONE` on a kernel without io_uring. see [tests/t_ring.mettle](../tests/t_ring.mettle) and [bench/alph/http_ring.mettle](../bench/alph/http_ring.mettle).
 - `alph_signal_fd(mask)` from `port/signal` blocks the signals in `mask` (bit n for signal n) and returns a descriptor that is ready when one comes, so a `SIGTERM` reaches an actor as a message and the program can shut down in order. alph's own threads never take these signals, so it may come after the `init` calls, but threads of your own started before it can still take them. `alph_signal_next(fd)` gives each signal that came, then 0.
 - `alph_proc_run(&p)` from `port/proc` starts the program `p.argv` names, found along `PATH` when its first word has no slash, and returns 0 or `ALPH_NO_PROGRAM`. `p.init(argv)` gives it this program's descriptors, environment and folder. set `p.envp`, `p.dir` and `p.io[0]` to `p.io[2]` (a descriptor, `ALPH_PROC_PIPE` or `ALPH_PROC_NULL`) to change them. after the start `p.ends` holds this program's nonblocking end of each pipe, and `p.ended` is a descriptor that is ready for reading when the program ends. `alph_proc_result(p.ended)` gives its exit status, `ALPH_KILLED` plus the signal that ended it, or `ALPH_RUNNING`. `p.group = true` puts it in a group of its own, and `alph_proc_kill(&p, signal)` then signals the whole group. `alph_proc_close(&p)` closes what the start gave. `alph_proc_start(command)` runs `/bin/sh -c command` and returns `ended` alone. programs get only a `PATH` unless you call `alph_proc_env(argv + argc + 1)` in `main`, and none of alph's descriptors.
 
@@ -258,7 +258,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 var g_files: AlphFiles;
 var g_asks: AlphFileAsk[64];
 
-g_files.init(&g_cores, &g_asks[0], 64, 2);  // 64 calls in flight, 2 helper threads
+g_files.init(&g_cores, g_asks, 2);  // 64 calls in flight, 2 helper threads
 var ref: Word = g_files.read(a, fd, &buf[0], 4096, 0, READ);
 ```
 
@@ -270,7 +270,7 @@ var ref: Word = g_files.read(a, fd, &buf[0], 4096, 0, READ);
 `AlphLife` tells an actor when another ends and why, and restarts a failed actor with the same pid. it works with `AlphCores`, so it is for the host port. set it up after the cores and before they run:
 
 ```mettle
-g_life.init(&g_cores, &g_watches[0], 4, &g_keeps[0], 2);
+g_life.init(&g_cores, g_watches, g_keeps);
 var ref: Word = g_life.watch(watcher, far);
 g_life.keep(kept, &mortal_reset, 2);
 g_life.tie(reader, parser);
@@ -291,7 +291,7 @@ g_life.tie(reader, parser);
 `AlphSup` starts a list of children in order, starts them again when they end, and stops them last first. it watches them through an `AlphLife`, which needs a free watch for each child:
 
 ```mettle
-g_sup.init(&g_cores, &g_life, &g_time, &g_children[0], 3, ALPH_ONE_FOR_ALL);
+g_sup.init(&g_cores, &g_life, &g_time, g_children, ALPH_ONE_FOR_ALL);
 g_sup.limit(3, 5000);
 var sup: Word = g_sup.start(0);
 ```
@@ -311,7 +311,7 @@ see [tests/t_sup.mettle](../tests/t_sup.mettle).
 ```mettle
 import "alph/group/group";
 
-g_groups.init(&g_members[0], 8);
+g_groups.init(g_members);
 g_groups.join(NEWS, pid);
 var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
 ```
@@ -319,7 +319,7 @@ var took: Word = g_groups.send(a, NEWS, TICK, 0);  // in the handler of actor a
 - `join(group, pid)` returns `ALPH_FULL` when every member slot is in use. a pid joins a group once however often it asks.
 - `send(a, group, tag, arg)` sends from `a` to each member and returns how many took it. a member whose actor ended leaves the group there. one with a full mailbox misses that message, as does one on a machine that has yet to ack 1,024 messages from this one, so a group with many members on one other machine needs a receiver there that passes the message on.
 - a mailbox holds `room` messages, so sending each piece of a stream to a group loses pieces once a member falls that far behind, and `send` does not say which member missed one. to fan out data, keep it where the members can read it and send each member at most one message until it answers, as `AlphPoll` folds what is ready into one message.
-- `leave(group, pid)` and `leave_all(pid)` take a pid out. `members(group, pids, room)` copies up to `room` pids and returns how many the group has.
+- `leave(group, pid)` and `leave_all(pid)` take a pid out. `members(group, pids)` copies as many pids as `pids` holds and returns how many the group has.
 - a member on another machine leaves when the link loses that machine. one whose actor there ended stays until it leaves, since the link takes the send without asking the actor.
 
 see [tests/t_group.mettle](../tests/t_group.mettle).
@@ -332,7 +332,7 @@ group. any thread or actor reads it without a lock, and writers take turns:
 ```mettle
 import "alph/table/table";
 
-g_sessions.init(&g_groups[0], 1024);  // 8,192 slots, 7,168 keys at most
+g_sessions.init(g_groups);  // 1,024 groups: 8,192 slots, 7,168 keys at most
 g_sessions.put(id, (Word)(int64)session);
 var at: Word = 0;
 if (g_sessions.get(id, &at)) {
@@ -358,7 +358,7 @@ if (g_sessions.get(id, &at)) {
 ```mettle
 import "alph/heap/heap";
 
-g_heaps.init(&g_heap[0], 16, &g_memory[0], 140000, 4096);
+g_heaps.init(g_heap, g_memory, 4096);
 g_heaps.add(&g_core[0].node);
 g_heaps.add(&g_core[1].node);
 
@@ -370,7 +370,7 @@ g_heaps.free(a, p);
 - `limit(a, bytes)` caps the pages the actor holds until it ends. `held(a)` is the bytes of pages it holds.
 - only the actor's own handler calls `alloc`, `free`, `limit` and `held`, and it frees only its own blocks, each once. a block freed twice or by another actor is given out twice.
 - a kept actor starts again with no pages.
-- `m.memory(&memory[0], bytes, page)` sets this up for every core of a machine, and a handler calls `g_m.heaps.alloc(a, size)`. see [examples/heap.mettle](../examples/heap.mettle).
+- `m.memory(memory, page)` sets this up for every core of a machine, and a handler calls `g_m.heaps.alloc(a, size)`. see [examples/heap.mettle](../examples/heap.mettle).
 
 ## message records
 
@@ -379,18 +379,18 @@ g_heaps.free(a, p);
 ```mettle
 import "alph/record/record";
 
-g_record.init(&g_memory[0], 4096);  // returns how many messages it holds
+g_record.init(g_memory);  // returns how many messages it holds
 g_record.on(&g_node);
 ```
 
-- `alph_record_file(path, bytes, &length)` from `alph/record/file` opens a file as the record's memory, so it survives a kill. `alph_records_open` reads it back. [examples/record.mettle](../examples/record.mettle) does both.
+- `alph_record_file(path, bytes)` from `alph/record/file` opens a file as the record's memory, so it survives a kill. `alph_records_open` reads it back. [examples/record.mettle](../examples/record.mettle) does both.
 
 ## places and jobs
 
 `AlphPlaces` sends a job to the place where it will finish first: a core, the GPU or another machine. it is for x86-64 Linux. a place is an actor that runs jobs one way on a core you give it, and a GPU place needs a core to itself. a GPU place takes jobs for the cores once every kind's GPU way has failed, as it does on a machine with no GPU.
 
 ```mettle
-g_places.init(&g_seats[0], 4, &g_kinds[0], 4);
+g_places.init(g_seats, g_kinds);
 g_places.kind(EITHER, &tile_on_core, &tile_on_gpu);
 g_places.on_core(&g_cores, 1, ALPH_CPU);
 g_places.on_core(&g_cores, 4, ALPH_GPU);
@@ -409,14 +409,20 @@ g_places.on_core(&g_cores, 4, ALPH_GPU);
 
 ```mettle
 fn machine(m: Machine*, first: Word, other: Word, ip: uint32, port: int64) {
-  m->cores.init(&m->core[0], 3, &m->actors[0], 4, &m->mail[0], 16);
-  m->link.init(&m->cores, first, &m->peers[0], 1);
+  m->cores.init(
+    { data: &m->core[0], length: 3 },
+    { data: &m->actors[0], length: 12 },
+    { data: &m->mail[0], length: 192 }
+  );
+  m->link.init(&m->cores, first, { data: &m->peers[0], length: 1 });
   m->link.peer(other, 3, ip, port);
-  m->names.init(&m->name_slots[0], 2);
-  m->life.init(&m->cores, &m->watches[0], 2, &m->keeps[0], 1);
+  m->names.init({ data: &m->name_slots[0], length: 2 });
+  m->life.init(&m->cores, { data: &m->watches[0], length: 2 }, { data: &m->keeps[0], length: 1 });
   m->door.init(&m->cores, &m->link, &m->names, &m->life);
 }
 ```
+
+an array that is a field of a struct is passed as a slice written out, `{ data: &m->core[0], length: 3 }`: passed as itself, Mettle gives the call a copy ([Mettle issue 335](https://github.com/The-Mettle-Project/Mettle/issues/335)).
 
 after this, spawn your actors and call `link.start(port)`.
 
@@ -430,9 +436,9 @@ after this, spawn your actors and call `link.start(port)`.
 - a link takes up to 1,024 messages for each machine and puts up to `cwnd` of them on the wire, as TCP does: 16 at first, more as acks come, half on a loss. a machine acks once it has read what came together and owes two acks or more, and within 1 ms a single message no answer carries.
 - several messages to one machine go in one system call as datagrams the kernel cuts apart (UDP GSO), and an unsealed link asks the kernel to join a sender's datagrams (UDP GRO), so one read takes several.
 - a message for a full mailbox waits at the link, up to 1,024 of them, while the machine's other mail goes on. each beat says how many more can wait, 64 at least, and the sender puts no more than that on the wire past the beat's ack. a message that still finds them full is sent again for half a second at most, then dropped.
-- call `parcels(pool, room)` and `longs(array, room, memory, each)` before `start`.
+- call `parcels(pool)` and `longs(buffers, memory)` before `start`. each long buffer gets an even share of the memory.
 - `AlphSeal` encrypts and signs every datagram with one 32-byte key held by every machine. call `g_a_seal.init(&g_a_link, &key[0])` after the link's `init` and before `start`. it needs the cryptex package in `mettle.deps`.
-- `AlphSealPairs` gives each machine a secret key of its own. two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. call `pairs.init(&link, &secret[0], &pair[0], room)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. when one side's keys stop opening the other's datagrams, the two agree new keys within 200 ms. a datagram that opens under a machine's key moves that machine's address to where it came from. see [tests/t_pairs.mettle](../tests/t_pairs.mettle).
+- `AlphSealPairs` gives each machine a secret key of its own. two machines agree their keys with a Noise KK handshake when one first has something to send, and a machine whose public key is not listed is refused. call `pairs.init(&link, &secret[0], pairs)` and then `pairs.add(first, &public[0])` for each other machine, before `start`. `alph_seal_public(secret, out)` gives the public key of a secret one. when one side's keys stop opening the other's datagrams, the two agree new keys within 200 ms. a datagram that opens under a machine's key moves that machine's address to where it came from. see [tests/t_pairs.mettle](../tests/t_pairs.mettle).
 - `door.find(a, place, name)` answers `ALPH_HERE` with the pid in `arg`, or 0 when there is no such name.
 - `door.watch(watcher, target)` works for an actor on any machine. if that machine is lost, the target ended with `ALPH_LOST`.
 - `door.tie(a, b)` ties `a`, an actor here, to `b` on any machine, as `tie` does. across machines either one also ends with `ALPH_TIED` when the other's machine is lost or has no room for its half.
@@ -453,7 +459,7 @@ g_boss_machine.door.watch(b->far_place, b->helper);
 - with long buffers on every machine, a job carries and gives back as many bytes as one buffer holds:
 
 ```mettle
-g_m.longs(&g_memory[0], 80000, 8);  // eight long buffers of 80,000 bytes
+g_m.longs(g_memory, 80000);  // long buffers of 80,000 bytes, as many as fit, 16 at most
 g_m.gives(BLUR, 64000);             // a BLUR job gives back up to 64,000 bytes
 ```
 
@@ -489,7 +495,7 @@ for both harts of a chip, build with `-I ports/harts -I ports/mcu` and use `Alph
 `AlphTether` ties a node to one other machine by a line of bytes, on a board its serial port. actors on each side reach the other's by pid. the board's side of [examples/mcu/tether.mettle](../examples/mcu/tether.mettle):
 
 ```mettle
-g_node.init(&g_actors[0], 2, &g_mail[0], 4);
+g_node.init(g_actors, g_mail);
 g_tether.init(&g_node, 1, 0, 256);  // this node is place 1, places 0 to 255 are down the line
 g_node.spawn(&answerer, 0);
 ```
@@ -497,7 +503,7 @@ g_node.spawn(&answerer, 0);
 - call `init` before the first spawn. the other end is the same layer on the host port after `alph_line_open(fd)`: [examples/mcu/tether_host.mettle](../examples/mcu/tether_host.mettle).
 - `relay(link, first, count)` from `alph/tether/relay` replaces `init` on the machine that passes the board's mail on to the network. the other machines call `link.through(peer, first, count)`. see [examples/mcu/relay_host.mettle](../examples/mcu/relay_host.mettle).
 - a pid from the bigger machine must fit the board's word: place below 256, slot below 1,024, generation below 8,192. a message whose pids do not fit is dropped.
-- a line sends a message once, so a lost byte loses it. `tether.sure(&sure, &kept[0], 8)` on both ends makes each message arrive once and in order, and resends what was lost. a send returns `ALPH_FULL` when all kept messages still wait for the other end.
+- a line sends a message once, so a lost byte loses it. `tether.sure(&sure, kept)` on both ends makes each message arrive once and in order, and resends what was lost. a send returns `ALPH_FULL` when all kept messages still wait for the other end.
 
 ### boards that share work
 

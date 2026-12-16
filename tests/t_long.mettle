@@ -222,16 +222,16 @@ fn main() -> int32 {
   c.hoard = 0;
   c.keeping = 0;
 
-  g_a.init(&g_a_core[0], 2, &g_a_actors[0], 2, &g_a_mail[0], 8);
-  g_a_link.init(&g_a, 0, &g_a_peers[0], 1);
+  g_a.init(g_a_core, g_a_actors, g_a_mail);
+  g_a_link.init(&g_a, 0, g_a_peers);
   g_a_link.peer(2, 2, here, port_b);
   var sender_pid: AlphPid = g_a.spawn_on(0, &sender, (rawptr)&s);
 
-  g_b.init(&g_b_core[0], 2, &g_b_actors[0], 2, &g_b_mail[0], 8);
-  g_b_link.init(&g_b, 2, &g_b_peers[0], 1);
+  g_b.init(g_b_core, g_b_actors, g_b_mail);
+  g_b_link.init(&g_b, 2, g_b_peers);
   g_b_link.peer(0, 2, here, port_a);
-  g_b_link.longs(&g_b_longs[0], 2, &g_b_memory[0], B_EACH);
-  g_b_link.parcels(&g_b_parcels[0], 8);
+  g_b_link.longs(g_b_longs, g_b_memory);
+  g_b_link.parcels(g_b_parcels);
   g_checker = g_b.spawn_on(1, &checker, (rawptr)&c);
 
   // no long buffers given to machine a's link yet, then more bytes than one holds.
@@ -239,7 +239,7 @@ fn main() -> int32 {
     g_a_link.send_much(0, g_checker, DATA, 0, &g_bytes[0], 2000) == ALPH_BIG,
     "with no long buffers more than a parcel's bytes are refused as too many"
   );
-  g_a_link.longs(&g_a_longs[0], 4, &g_a_memory[0], A_EACH);
+  g_a_link.longs(g_a_longs, g_a_memory);
   expect(
     g_a_link.send_much(0, g_checker, DATA, 0, &g_bytes[0], A_EACH + 1) == ALPH_BIG,
     "and so are more than a long buffer holds"
@@ -277,6 +277,12 @@ fn main() -> int32 {
          "every long message is answered with the right sum, in order ({s.back} of " +
          "{TOTAL}, {s.bad} bad)");
   expect(c.bad == 0, "each arrived once, whole and in its turn ({c.bad} did not)");
+  // the last note may still be on its way, or sent again, when A has every answer
+  waited = 0;
+  while (c.notes < TOTAL && waited < 2000) {
+    Sleep(1);
+    waited = waited + 1;
+  }
   expect(c.notes == TOTAL, "and so did the short message after each ({c.notes} of {TOTAL})");
   expect(g_a_link.resent > 0, "though some pieces were sent again ({g_a_link.resent})");
   var dropped: Word = (Word)(g_a_link.lost / 7 - lost / 7);

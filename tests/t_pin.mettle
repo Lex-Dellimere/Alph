@@ -101,7 +101,7 @@ fn main() -> int32 {
   var pids: AlphPid[4];
   var before: Cpus;
   var after: Cpus;
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
   g_teller = g_cores.spawn_on(0, &teller, 0);
   for i in 0..CORES {
     pids[i] = g_cores.spawn_on((Word)i, &placed, (rawptr)&g_seen[i]);

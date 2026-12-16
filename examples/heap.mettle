@@ -55,7 +55,7 @@ fn again(state: rawptr) {
 
 fn main() -> int32 {
   g_m.init(2, 0, false);
-  g_m.memory(&g_memory[0], 65536, 4096);
+  g_m.memory(g_memory, 4096);
   var l: List;
   again((rawptr)&l);
   var pid: AlphPid = g_m.cores.spawn_on(1, &lister, (rawptr)&l);

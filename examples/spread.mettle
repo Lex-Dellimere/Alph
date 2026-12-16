@@ -76,7 +76,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 2, &g_mail[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
   var b: Boss;
   b.next = 0;
   b.back = 0;

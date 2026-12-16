@@ -94,13 +94,13 @@ fn path(to: uint8*) {
 
 fn main() -> int32 {
   // room for eight: 64 bytes, then 48 a message.
-  g_node.init(&g_actors[0], 4, &g_mail[0], 16);
+  g_node.init(g_actors, g_mail);
   var who: AlphPid = g_node.spawn(&taker, 0);
-  expect(g_record.init(&g_memory[0], 500) == 8, "500 bytes hold eight messages");
-  expect(g_record.init(&g_memory[0], 100) == 0, "100 bytes hold none");
+  expect(g_record.init(g_memory) == 8, "500 bytes hold eight messages");
+  expect(g_record.init({ data: &g_memory[0], length: 100 }) == 0, "100 bytes hold none");
   g_record.on(&g_node);
   expect(g_node.seen == 0, "and a record that holds none is not put on a node");
-  g_record.init(&g_memory[0], 500);
+  g_record.init(g_memory);
   g_record.on(&g_node);
   for i in 0..3 {
     g_node.send(who, NOTE, (Word)i);
@@ -133,18 +133,18 @@ fn main() -> int32 {
          g_record.back(1)->arg == 100,
          "the message that crashed the actor is the last one held");
 
-  expect(g_again.open(&g_memory[0], 500) == 8 && g_again.back(0)->arg == 77 &&
+  expect(g_again.open(g_memory) == 8 && g_again.back(0)->arg == 77 &&
          g_again.count() == 25,
          "a record is read again from its memory");
   expect(
-    g_again.open(&g_three_memory[0], 1024) == -1,
+    g_again.open(g_three_memory) == -1,
     "memory that is no record is not read as one"
   );
-  expect(g_again.open(&g_memory[0], 400) == -1, "nor a record cut short");
+  expect(g_again.open({ data: &g_memory[0], length: 400 }) == -1, "nor a record cut short");
 
   g_node.on_end(0, 0);
   who = g_node.spawn(&taker, 0);
-  g_record.init(&g_memory[0], 500);
+  g_record.init(g_memory);
   g_record.timed(&tick, 1000);
   g_record.at(0, 5000000);
   g_record.on(&g_node);
@@ -157,29 +157,27 @@ fn main() -> int32 {
     "each message says when it ran"
   );
 
-  expect(alph_records_init(&g_three[0], 3, &g_three_memory[0], 1024) == 4 &&
+  expect(alph_records_init(g_three, g_three_memory) == 4 &&
          g_three[0].bytes() == 256,
          "three records share 1,024 bytes, four messages each");
   expect(
-    alph_records_open(&g_read[0], 4, &g_three_memory[0], 1024) == 3,
+    alph_records_open(g_read, g_three_memory) == 3,
     "and are found there again"
   );
 
   var name: uint8[64];
   path(&name[0]);
-  var length: Word = 0;
-  var file: uint8* = alph_record_file((cstring)&name[0], 500, &length);
-  expect(file != 0 && length == 500, "a file is opened as memory");
-  if (file != 0) {
-    g_record.init(file, 500);
+  var file: uint8[] = alph_record_file((cstring)&name[0], 500);
+  expect(file.length == 500, "a file is opened as memory");
+  if (file.length != 0) {
+    g_record.init(file);
     g_record.on(&g_node);
     for i in 0..5 {
       g_node.send(who, NOTE, (Word)(40 + i));
     }
     g_node.turn();
-    length = 0;
-    var there: uint8* = alph_record_file((cstring)&name[0], 0, &length);
-    expect(there != 0 && length == 500 && g_again.open(there, length) == 5 &&
+    var there: uint8[] = alph_record_file((cstring)&name[0], 0);
+    expect(there.length == 500 && g_again.open(there) == 5 &&
            g_again.back(0)->arg == 44,
            "what the record holds is in the file");
     alph_sys_unlink((cstring)&name[0]);
@@ -189,7 +187,7 @@ fn main() -> int32 {
   // one have every hop after the one before.
   g_m.init(3, 0, false);
   expect(
-    g_m.record(&g_m_memory[0], 147648) == 1024,
+    g_m.record(g_m_memory) == 1024,
     "a machine keeps 1,024 messages a core in 147,648 bytes"
   );
   var one: AlphPid = g_m.cores.spawn_on(1, &player, 0);
@@ -229,7 +227,7 @@ fn main() -> int32 {
     g_m.records[1].head->place == 1 && g_m.records[2].head->place == 2,
     "each record says which place it is of"
   );
-  alph_record_show(&g_m.records[0], g_m.recorded, 6);
+  alph_record_show({ data: &g_m.records[0], length: g_m.recorded }, 6);
 
   if (g_failures == 0) {
     println("ok");

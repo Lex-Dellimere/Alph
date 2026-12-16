@@ -111,7 +111,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_m.places.patience(20000);
   g_sure.lose = 4;
   g_sure.damage = 7;
-  if (g_m.tether.sure(&g_sure, &g_kept[0], 8) != ALPH_OK) {
+  if (g_m.tether.sure(&g_sure, g_kept) != ALPH_OK) {
     println("FAIL no actor left for the line");
     return 1;
   }

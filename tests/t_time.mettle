@@ -94,8 +94,8 @@ fn beater(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 4, &g_mail[0], 64);
-  g_time.init(&g_node, &g_timers[0], 1024);
+  g_node.init(g_actors, g_mail);
+  g_time.init(&g_node, g_timers);
   var l: Log;
   var log: AlphPid = g_node.spawn(&logger, (rawptr)&l);
 
@@ -141,7 +141,7 @@ fn main() -> int32 {
   );
   expect(g_time.after_kept(100000, log, DUE, 0) > 0, "and after_kept takes it");
   g_time.stop();
-  g_time.init(&g_node, &g_timers[0], 1024);
+  g_time.init(&g_node, g_timers);
 
   fresh(&l, 1);
   for i in 0..64 {

@@ -73,12 +73,12 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn count_of(group: Word) -> Word {
   var pids: AlphPid[1];
-  return g_groups.members(group, &pids[0], 0);
+  return g_groups.members(group, { data: &pids[0], length: 0 });
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], CORES, &g_actors[0], 8, &g_mail[0], 16);
-  g_groups.init(&g_members[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_groups.init(g_members);
   g_driver = g_cores.spawn_on(0, &driver, (rawptr)0);
   for i in 0..EARS {
     g_ears[i].got = 0;
@@ -97,7 +97,7 @@ fn main() -> int32 {
   expect(g_groups.join(OTHER, 0) == ALPH_GONE, "pid 0 cannot join");
   var some: AlphPid[2];
   expect(
-    g_groups.members(SECOND, &some[0], 2) == 4 && some[0] == g_pids[2] && some[1] == g_pids[3],
+    g_groups.members(SECOND, some) == 4 && some[0] == g_pids[2] && some[1] == g_pids[3],
     "members copies as many as there is room for"
   );
 

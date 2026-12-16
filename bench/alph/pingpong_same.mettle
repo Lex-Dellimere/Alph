@@ -63,7 +63,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_node.init(&g_actors[0], 4, &g_mail[0], 8);
+  g_node.init(g_actors, g_mail);
   g_p.n = 0;
   g_p.bad = 0;
   g_p.ponger = g_node.spawn(&ponger, (rawptr)0);

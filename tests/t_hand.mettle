@@ -157,8 +157,8 @@ fn victim(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  g_cores.init(&g_core[0], CORES, &g_actors[0], SLOTS, &g_mail[0], ROOM);
-  g_cores.rooms(&g_rooms[0], 8);
+  g_cores.init(g_core, g_actors, g_mail);
+  g_cores.rooms(g_rooms);
 
   var p: Pinger;
   p.round = 0;
