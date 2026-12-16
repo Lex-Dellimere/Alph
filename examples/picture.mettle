@@ -14,8 +14,8 @@ const GO: Word = 1;
 const BOSS_PORT: int64 = 7471;
 const HELPER_PORT: int64 = 7472;
 
-var g_boss: AlphMachine;
-var g_helper: AlphMachine;
+@align(64) var g_boss: AlphMachine;
+@align(64) var g_helper: AlphMachine;
 var g_batch: AlphBatch;
 var g_picture: uint8[1200000];
 var g_short: Word = 0;

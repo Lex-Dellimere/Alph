@@ -13,8 +13,8 @@ const GO: Word = 1;
 const BOSS_PORT: int64 = 7451;
 const HELPER_PORT: int64 = 7452;
 
-var g_boss: AlphMachine;
-var g_helper: AlphMachine;
+@align(64) var g_boss: AlphMachine;
+@align(64) var g_helper: AlphMachine;
 var g_batch: AlphBatch;
 var g_primes: Word = 0;
 

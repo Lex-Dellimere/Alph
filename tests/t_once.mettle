@@ -16,7 +16,7 @@ const JOBS: Word = 150;
 const OUT: Word = 4;
 
 var g_a: AlphCores;
-var g_a_core: AlphCore[1];
+@align(64) var g_a_core: AlphCore[1];
 var g_a_actors: AlphActor[4];
 var g_a_mail: AlphMsg[64];
 var g_b: AlphNode;

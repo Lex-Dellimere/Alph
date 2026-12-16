@@ -14,7 +14,7 @@ const MACHINES: Word = 12;
 const KINDS: Word = 6;
 
 var g_m: AlphMachine[12];
-var g_lone: AlphMachine;
+@align(64) var g_lone: AlphMachine;
 var g_batch: AlphBatch[12];
 var g_bosses: AlphPid[12];
 var g_done: Word[12];

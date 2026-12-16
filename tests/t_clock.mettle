@@ -8,7 +8,7 @@ import "alph/batch/batch";
 import "port/sys";
 
 var g_m: AlphMachine[3];
-var g_alone: AlphMachine;
+@align(64) var g_alone: AlphMachine;
 var g_failures: int32 = 0;
 
 fn expect(ok: bool, what: string) {

@@ -12,7 +12,7 @@ const HALF: Word = 3;
 const TOTAL: Word = 300000;
 const EACH: Word = 4;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_outs: Word[300000];
 var g_bytes: uint8[1200000];
 var g_failures: int32 = 0;

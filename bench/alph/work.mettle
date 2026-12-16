@@ -22,7 +22,7 @@ struct Boss {
 }
 
 var g_cores: AlphCores;
-var g_core: AlphCore[8];
+@align(64) var g_core: AlphCore[8];
 var g_actors: AlphActor[32];
 var g_mail: AlphMsg[1024];
 var g_iters: Word;

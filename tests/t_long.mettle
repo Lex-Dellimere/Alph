@@ -21,7 +21,7 @@ const A_EACH: Word = 100000;
 const B_EACH: Word = 70000;
 
 var g_a: AlphCores;
-var g_a_core: AlphCore[2];
+@align(64) var g_a_core: AlphCore[2];
 var g_a_actors: AlphActor[4];
 var g_a_mail: AlphMsg[32];
 var g_a_link: AlphLink;
@@ -30,7 +30,7 @@ var g_a_longs: AlphLong[4];
 var g_a_memory: uint8[400000];
 
 var g_b: AlphCores;
-var g_b_core: AlphCore[2];
+@align(64) var g_b_core: AlphCore[2];
 var g_b_actors: AlphActor[4];
 var g_b_mail: AlphMsg[32];
 var g_b_link: AlphLink;

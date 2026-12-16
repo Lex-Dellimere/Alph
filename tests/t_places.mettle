@@ -20,7 +20,7 @@ const HOMED: Word = 4;
 const TOUCH: Word = 5;
 
 var g_cores: AlphCores;
-var g_core: AlphCore[4];
+@align(64) var g_core: AlphCore[4];
 var g_actors: AlphActor[8];
 var g_mail: AlphMsg[64];
 var g_places: AlphPlaces;

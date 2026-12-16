@@ -11,7 +11,7 @@ import "port/sys";
 const ROUNDS: Word = 200000;
 
 var g_c: AlphCores;
-var g_c_core: AlphCore[1];
+@align(64) var g_c_core: AlphCore[1];
 var g_c_actors: AlphActor[2];
 var g_c_mail: AlphMsg[16];
 var g_c_link: AlphLink;
@@ -20,7 +20,7 @@ var g_c_pair: AlphPair[1];
 var g_c_pairs: AlphSealPairs;
 
 var g_d: AlphCores;
-var g_d_core: AlphCore[1];
+@align(64) var g_d_core: AlphCore[1];
 var g_d_actors: AlphActor[2];
 var g_d_mail: AlphMsg[16];
 var g_d_link: AlphLink;

@@ -15,7 +15,7 @@ const SETTLE: Word = 3;
 const CRASH: Word = 4;
 
 var g_cores: AlphCores;
-var g_core: AlphCore[2];
+@align(64) var g_core: AlphCore[2];
 var g_actors: AlphActor[16];
 var g_mail: AlphMsg[64];
 var g_life: AlphLife;
@@ -99,7 +99,7 @@ const RESULT: Word = 5;
 const ROUNDS: Word = 200;
 
 var g_laned: AlphCores;
-var g_laned_core: AlphCore[3];
+@align(64) var g_laned_core: AlphCore[3];
 var g_laned_actors: AlphActor[24];
 var g_laned_mail: AlphMsg[192];
 var g_lanes: AlphLane[9];
@@ -278,7 +278,7 @@ fn turns_in_lanes() {
 }
 
 var g_tied: AlphCores;
-var g_tied_core: AlphCore[2];
+@align(64) var g_tied_core: AlphCore[2];
 var g_tied_actors: AlphActor[16];
 var g_tied_mail: AlphMsg[128];
 var g_tied_life: AlphLife;

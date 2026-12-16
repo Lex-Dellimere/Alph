@@ -12,7 +12,7 @@ const CORES: Word = 8;
 const FINE: Word = 0;
 const COARSE: Word = 1;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_sum: uint64 = 0;
 
 @alph_piece fn fine(n: Word) -> Word {

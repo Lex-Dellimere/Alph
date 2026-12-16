@@ -36,7 +36,7 @@ struct Sink {
 }
 
 var g_cores: AlphCores;
-var g_core: AlphCore[5];
+@align(64) var g_core: AlphCore[5];
 var g_actors: AlphActor[20];
 var g_mail: AlphMsg[80];
 var g_rooms: AlphRoom[80];

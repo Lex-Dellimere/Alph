@@ -15,7 +15,7 @@ const ROUND: Word = 2000000;
 const PORT_A: int64 = 17511;
 const PORT_B: int64 = 17512;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_longs: uint8[1056000];
 var g_got: Word = 0;
 

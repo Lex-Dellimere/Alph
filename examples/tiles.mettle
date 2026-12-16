@@ -17,7 +17,7 @@ const RENDER: Word = 0;
 const FETCH: Word = 1;
 const GO: Word = 1;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_batch: AlphBatch;
 var g_fetch: AlphJob;
 var g_image: int32[262144];

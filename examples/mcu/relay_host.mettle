@@ -20,7 +20,7 @@ const LATE: Word = 4;
 const ROUNDS: Word = 100;
 
 var g_mid: AlphCores;
-var g_mid_core: AlphCore[1];
+@align(64) var g_mid_core: AlphCore[1];
 var g_mid_actors: AlphActor[2];
 var g_mid_mail: AlphMsg[16];
 var g_mid_link: AlphLink;
@@ -28,7 +28,7 @@ var g_mid_peers: AlphPeer[1];
 var g_tether: AlphTether;
 
 var g_far: AlphCores;
-var g_far_core: AlphCore[1];
+@align(64) var g_far_core: AlphCore[1];
 var g_far_actors: AlphActor[2];
 var g_far_mail: AlphMsg[16];
 var g_far_link: AlphLink;

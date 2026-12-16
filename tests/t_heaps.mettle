@@ -18,7 +18,7 @@ const STOP: Word = 6;
 const CHURN: Word = 7;
 
 var g_cores: AlphCores;
-var g_core: AlphCore[2];
+@align(64) var g_core: AlphCore[2];
 var g_actors: AlphActor[16];
 var g_mail: AlphMsg[64];
 var g_life: AlphLife;
@@ -28,7 +28,7 @@ var g_heaps: AlphHeaps;
 var g_heap: AlphHeap[16];
 var g_memory: uint8[140000];
 var g_failures: int32 = 0;
-var g_machine: AlphMachine;
+@align(64) var g_machine: AlphMachine;
 var g_machine_memory: uint8[40000];
 
 fn expect(ok: bool, what: string) {

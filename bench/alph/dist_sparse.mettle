@@ -25,7 +25,7 @@ struct Client {
 }
 
 var g_cores: AlphCores;
-var g_core: AlphCore[1];
+@align(64) var g_core: AlphCore[1];
 var g_actors: AlphActor[4];
 var g_mail: AlphMsg[256];
 var g_link: AlphLink;

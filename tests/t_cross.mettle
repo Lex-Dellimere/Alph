@@ -33,7 +33,7 @@ const DATA: Word = 100;
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
 var g_cores: AlphCores;
-var g_core: AlphCore[4];
+@align(64) var g_core: AlphCore[4];
 var g_actors: AlphActor[96];
 var g_mail: AlphMsg[768];
 var g_lanes: AlphLane[16];

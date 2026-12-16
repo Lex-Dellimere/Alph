@@ -11,15 +11,23 @@ extern fn mettle_atomic_compare_exchange_i32(
 
 // one core: its node and the thread or hart that runs it.
 export struct AlphCore {
-  before: int64[ALPH_APART];
+  before: int64[ALPH_CORE_BEFORE];
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
   cpu: int32;   // the cpu its thread keeps to during a run, -1 for none (pin)
   watched: Word;  // what cores.limit's watcher last found it at, and what it last told of
   told: Word;
-  after: int64[ALPH_APART];
+  after: int64[ALPH_CORE_AFTER];
 }
+
+// a core takes whole lines, so each in an array aligned to 64 lies alike. the word past
+// ALPH_APART keeps node.first off 24 bytes into 32: there pingpong_cross took 240 ns, elsewhere 175
+const ALPH_CORE_BEFORE: int64 = ALPH_APART + ALPH_APART / 8;
+const ALPH_CORE_LINE: int64 = ALPH_APART * 8;
+const ALPH_CORE_BODY: int64 = (int64)sizeof(AlphNode) + 32 + ALPH_CORE_BEFORE * 8;
+const ALPH_CORE_AFTER: int64 =
+  ALPH_APART + (ALPH_CORE_LINE - ALPH_CORE_BODY % ALPH_CORE_LINE) % ALPH_CORE_LINE / 8;
 
 // the cores of one machine, a node on each.
 export struct AlphCores {

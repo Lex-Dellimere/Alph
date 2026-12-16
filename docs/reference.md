@@ -17,6 +17,7 @@ export const ALPH_PEERS: Word = 32;
 
 ```mettle
 export struct AlphMachine {
+  core: AlphCore[16];
   cores: AlphCores;
   link: AlphLink;
   names: AlphNames;
@@ -56,7 +57,6 @@ export struct AlphMachine {
   round_on: Word;
   // refs for questions to boards: small, to fit the 32 bits a line carries.
   board_refs: Word;
-  core: AlphCore[16];
   actors: AlphActor[1024];
   mail: AlphMsg[16384];
   peers: AlphPeer[32];
@@ -1676,14 +1676,14 @@ many nodes, one per core: a thread each on linux, a hart each on a chip with sev
 
 ```mettle
 export struct AlphCore {
-  before: int64[ALPH_APART];
+  before: int64[ALPH_CORE_BEFORE];
   node: AlphNode;
   thread: int64;
   self: int32;  // the thread running this core, 0 when none
   cpu: int32;   // the cpu its thread keeps to during a run, -1 for none (pin)
   watched: Word;  // what cores.limit's watcher last found it at, and what it last told of
   told: Word;
-  after: int64[ALPH_APART];
+  after: int64[ALPH_CORE_AFTER];
 }
 ```
 

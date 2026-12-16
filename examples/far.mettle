@@ -20,8 +20,8 @@ const BOSS_PORT: int64 = 7401;
 const HELPER_PORT: int64 = 7402;
 
 struct Machine {
-  cores: AlphCores;
   core: AlphCore[3];
+  cores: AlphCores;
   actors: AlphActor[12];
   mail: AlphMsg[192];
   link: AlphLink;
@@ -34,8 +34,8 @@ struct Machine {
   door: AlphDoor;
 }
 
-var g_boss_machine: Machine;
-var g_helper_machine: Machine;
+@align(64) var g_boss_machine: Machine;
+@align(64) var g_helper_machine: Machine;
 var g_places: AlphPlaces;
 var g_seats: AlphPlace[3];
 var g_kinds: AlphKind[1];

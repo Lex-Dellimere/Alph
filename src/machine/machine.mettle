@@ -99,6 +99,7 @@ struct AlphFound {
 
 // one machine of a cluster: its cores, places, link, door and the work it shares.
 export struct AlphMachine {
+  core: AlphCore[16];
   cores: AlphCores;
   link: AlphLink;
   names: AlphNames;
@@ -138,7 +139,6 @@ export struct AlphMachine {
   round_on: Word;
   // refs for questions to boards: small, to fit the 32 bits a line carries.
   board_refs: Word;
-  core: AlphCore[16];
   actors: AlphActor[1024];
   mail: AlphMsg[16384];
   peers: AlphPeer[32];

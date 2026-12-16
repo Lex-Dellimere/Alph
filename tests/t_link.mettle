@@ -14,14 +14,14 @@ const ROUNDS: Word = 2000;
 
 // machine a is places 0 and 1, machine b is places 2 and 3.
 var g_a: AlphCores;
-var g_a_core: AlphCore[2];
+@align(64) var g_a_core: AlphCore[2];
 var g_a_actors: AlphActor[4];
 var g_a_mail: AlphMsg[32];
 var g_a_link: AlphLink;
 var g_a_peers: AlphPeer[2];
 
 var g_b: AlphCores;
-var g_b_core: AlphCore[2];
+@align(64) var g_b_core: AlphCore[2];
 var g_b_actors: AlphActor[4];
 const ROOM: Word = 8;  // each actor's mailbox
 var g_b_mail: AlphMsg[32];

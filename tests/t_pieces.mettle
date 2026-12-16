@@ -31,7 +31,7 @@ var g_failures: int32 = 0;
 var g_rows: uint8[480000];
 var g_big: uint8[80000];
 var g_longs: uint8[131072];
-var g_g: AlphMachine;          // a machine with a core for the gpu
+@align(64) var g_g: AlphMachine;          // a machine with a core for the gpu
 var g_gpu_outs: Word[4096];
 var g_gpu_jobs: Word = 0;
 var g_gpu_most: Word = 0;      // the most pieces one job for the gpu had

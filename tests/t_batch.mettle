@@ -14,7 +14,7 @@ const NOWHERE: Word = 1;
 const CRASHY: Word = 2;
 const PIECES: Word = 1000;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_batch: AlphBatch;
 var g_slots: AlphBatchSlot[40];
 var g_most: Word = 0;

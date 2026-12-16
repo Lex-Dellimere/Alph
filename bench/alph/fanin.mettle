@@ -33,7 +33,7 @@ struct Tally {
 }
 
 var g_cores: AlphCores;
-var g_core: AlphCore[8];
+@align(64) var g_core: AlphCore[8];
 var g_actors: AlphActor[16];
 var g_mail: AlphMsg[16384];
 var g_lanes: AlphLane[64];

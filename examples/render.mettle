@@ -25,7 +25,7 @@ struct Tile {
 }
 
 var g_cores: AlphCores;
-var g_core: AlphCore[5];
+@align(64) var g_core: AlphCore[5];
 var g_actors: AlphActor[5];
 var g_mail: AlphMsg[80];
 var g_places: AlphPlaces;

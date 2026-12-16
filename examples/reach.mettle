@@ -12,7 +12,7 @@ const TARGET_X: Word = 40;
 const TARGET_Y: Word = 55;
 const AT_ONCE: Word = 65536;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_poses: uint8[800000];
 var g_answers: Word[65536];
 var g_best: Word = -1;

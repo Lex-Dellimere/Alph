@@ -21,7 +21,7 @@ struct Kid {
 }
 
 var g_cores: AlphCores;
-var g_core: AlphCore[2];
+@align(64) var g_core: AlphCore[2];
 var g_actors: AlphActor[32];
 var g_mail: AlphMsg[512];
 var g_life: AlphLife;

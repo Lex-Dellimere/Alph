@@ -73,7 +73,7 @@ import "alph/actor/actor";
 import "alph/machine/machine";
 import "alph/gpu/gpu";
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 
 @alph_piece fn primes_in(chunk: Word) -> Word {
   ...
@@ -204,6 +204,7 @@ g_cores.send(g_cores.spawn(&boss, (rawptr)&b), GO, 0);
 g_cores.run();
 ```
 
+- declare the array of cores `@align(64) var g_core: AlphCore[n];`, or an AlphMachine `@align(64)`, so every core lies on its cache lines alike: a core array that starts elsewhere runs pingpong_cross 25% slower on some builds.
 - `init` starts a core for each entry of the array it is given. a count chosen at run time passes part of each array, `{ data: &g_core[0], length: count }` and the matching parts of actors and mail: the whole array starts every core it holds.
 - `run()` runs the first core on this thread and the rest on threads of their own, until `stop()`. a thread keeps its stack from one `run` to the next: `alph_thread_stack(bytes)` from `port/cpu`, called before the first, sets it, 1 MB when not called. `alph_cpu_release()` ends the kept threads once a program is done with alph; a later `run` starts new ones.
 - `spawn_free(handler, state)` and `spawn_free_on(core, handler, state)` make an actor that an idle core may run while it waits behind others on its own core. its pid and mail stay where it was spawned, and it runs on one core at a time. a free actor must not keep state that belongs to a thread, such as a GPU context or a poll of its own. `send_last(to, tag, arg)` is a send for the end of a handler: a free actor it gives mail runs on the sender's thread once that turn ends, unless its own core runs it first, so a core that sleeps is not woken. the rest of the turn runs before it. see [tests/t_lend.mettle](../tests/t_lend.mettle) and [bench/alph/pingpong_cross_last.mettle](../bench/alph/pingpong_cross_last.mettle).

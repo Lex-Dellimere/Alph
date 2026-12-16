@@ -9,7 +9,7 @@ const PRIMES: Word = 0;
 const CHUNKS: Word = 200;
 const CHUNK: Word = 5000;
 
-var g_m: AlphMachine;
+@align(64) var g_m: AlphMachine;
 var g_primes: Word = 0;
 
 @alph_piece fn primes_in(chunk: Word) -> Word {

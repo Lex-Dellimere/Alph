@@ -18,7 +18,7 @@ const SUM: Word = 6;     // the answer: the sum of its bytes
 const ROUNDS: Word = 500;
 
 var g_a: AlphCores;
-var g_a_core: AlphCore[2];
+@align(64) var g_a_core: AlphCore[2];
 var g_a_actors: AlphActor[4];
 var g_a_mail: AlphMsg[32];
 var g_a_link: AlphLink;
@@ -26,7 +26,7 @@ var g_a_peers: AlphPeer[1];
 var g_a_seal: AlphSeal;
 
 var g_b: AlphCores;
-var g_b_core: AlphCore[2];
+@align(64) var g_b_core: AlphCore[2];
 var g_b_actors: AlphActor[4];
 var g_b_mail: AlphMsg[32];
 var g_b_link: AlphLink;

@@ -21,14 +21,14 @@ const LATE: Word = 30;
 
 // machine a is place 0, machine b is places 2 and 3. each link has a thread of its own.
 var g_a: AlphCores;
-var g_a_core: AlphCore[1];
+@align(64) var g_a_core: AlphCore[1];
 var g_a_actors: AlphActor[2];
 var g_a_mail: AlphMsg[16];
 var g_a_link: AlphLink;
 var g_a_peers: AlphPeer[1];
 
 var g_b: AlphCores;
-var g_b_core: AlphCore[2];
+@align(64) var g_b_core: AlphCore[2];
 var g_b_actors: AlphActor[4];
 var g_b_mail: AlphMsg[32];
 var g_b_link: AlphLink;
