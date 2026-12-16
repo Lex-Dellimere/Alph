@@ -93,7 +93,7 @@ fn ping(a: AlphActor*, d: Driver*) {
 }
 
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
-  var d: Driver* = (Driver*)a->state;
+  var d = (Driver*)a->state;
   if (m->tag == GO || (m->tag == ALPH_UP && d->started == 0)) {
     d->started = 1;
     ping(a, d);

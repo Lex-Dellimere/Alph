@@ -45,7 +45,7 @@ fn tick() -> Word {
 
 fn taker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == CRASH) {
-    var nowhere: Word* = (Word*)a->state;
+    var nowhere = (Word*)a->state;
     nowhere = (Word*)((int64)nowhere - (int64)nowhere);
     *nowhere = m->arg;
   }
@@ -117,7 +117,7 @@ fn main() -> int32 {
     g_node.send(who, NOTE, (Word)i);
     g_node.turn();
   }
-  var in_order: bool = g_record.held() == 8 && g_record.count() == 23;
+  var in_order = g_record.held() == 8 && g_record.count() == 23;
   for i in 0..8 {
     if (g_record.back((Word)i)->arg != 22 - i) {
       in_order = false;
@@ -203,7 +203,7 @@ fn main() -> int32 {
   // a clock as coarse as qemu's ARM64 counter, a microsecond, gives hops the same time
   for back in 0..500 {
     var hop: Word = HOPS - back;
-    var r: AlphRecord* = &g_m.records[1];
+    var r = &g_m.records[1];
     if (hop % 2 == 1) {
       r = &g_m.records[2];
     }

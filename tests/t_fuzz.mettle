@@ -91,7 +91,7 @@ struct Driver {
 }
 
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
-  var d: Driver* = (Driver*)a->state;
+  var d = (Driver*)a->state;
   if (m->tag == GO) {
     d->ref = a->ask(g_ponger, PING, d->rounds);
     return 0;
@@ -160,7 +160,7 @@ fn fuzz_one(bytes: uint8*, last: int64, life: uint32) -> int64 {
     }
     count = shaped((Forged*)bytes, life);
     if (how == 2) {
-      var f: Forged* = (Forged*)bytes;
+      var f = (Forged*)bytes;
       f->kind = 9;
       count = 32 + (int64)below(1118);
     }
@@ -193,8 +193,8 @@ fn fuzz_main(arg: cstring) -> uint32 {
     }
     count = fuzz_one(&bytes[0], count, life);
     // in the clear, a datagram that names C's places in another life is taken for a new run of C
-    var f: Forged* = (Forged*)&bytes[0];
-    var names_c: bool = f->from_place == 4 || f->from_place == 5;
+    var f = (Forged*)&bytes[0];
+    var names_c = f->from_place == 4 || f->from_place == 5;
     if (!g_sealed && count >= 12 && f->magic == 1095520328 && names_c) {
       f->from_place = 2;
     }

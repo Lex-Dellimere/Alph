@@ -66,7 +66,7 @@ fn tell(to_place: int64, to_slot: int64, from_slot: int64, tag: int64, arg: int6
   f[n + 1] = (uint8)(s >> 8);
   print("bytes");
   for i in 0..(n + 2) {
-    var b: int64 = (int64)f[i];
+    var b = (int64)f[i];
     if (b == END) {
       print(" {ESC} 220");
     } else if (b == ESC) {
@@ -90,7 +90,7 @@ fn primes_in(c: int64) -> int64 {
   var end: int64 = n + 500;
   var found: int64 = 0;
   while (n < end) {
-    var prime: bool = n >= 2;
+    var prime = n >= 2;
     var d: int64 = 2;
     while (prime && d * d <= n) {
       if (n % d == 0) {
@@ -243,11 +243,11 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   var f: uint8[64];
   var n: int64 = 0;
-  var escaped: bool = false;
+  var escaped = false;
   var answers: int64 = 0;
   var wrong: int64 = 0;
   for i in 0..have {
-    var b: int64 = (int64)g_in[i];
+    var b = (int64)g_in[i];
     if (b != END) {
       if (escaped) {
         escaped = false;

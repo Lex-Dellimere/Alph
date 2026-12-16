@@ -86,13 +86,13 @@ fn model() {
   var live: Word = 0;
   var full: Word = 0;
   var wrong_full: Word = 0;
-  var same: bool = true;
+  var same = true;
   for n in 0..OPS {
     var r: uint64 = next();
     var i: Word = (Word)(r % (uint64)KEYS);
     // phases that fill toward the limit and drain, so gone slots pile up and are tidied
-    var filling: bool = (n / 20000) % 2 == 0;
-    var putting: bool = if (filling) (r >> 32) % 4 != 0 else (r >> 32) % 4 == 0;
+    var filling = (n / 20000) % 2 == 0;
+    var putting = if (filling) (r >> 32) % 4 != 0 else (r >> 32) % 4 == 0;
     if (putting) {
       var v: Word = (Word)(r >> 20);
       var got: Word = g_table.put(key_of(i), v);
@@ -150,7 +150,7 @@ fn tidy() {
   }
   expect(again == 28, "the slots of taken keys hold 28 new ones ({again})");
   var v: Word = 0;
-  var all: bool = true;
+  var all = true;
   for i in 0..28 {
     if (!t.get((Word)(1000 + i), &v) || v != (Word)i) {
       all = false;
@@ -167,7 +167,7 @@ fn value_for(key: Word, at: Word) -> Word {
 }
 
 fn reader(arg: cstring) -> uint32 {
-  var me: Word = (Word)(int64)arg;
+  var me = (Word)(int64)arg;
   var seed: uint64 = (uint64)(me + 1) * 2654435761;
   var reads: Word = 0;
   var wrong: Word = 0;
@@ -253,7 +253,7 @@ fn shared() {
 
 // reads the round's key, which is always there, while a tidy moves it.
 fn chaser(arg: cstring) -> uint32 {
-  var me: Word = (Word)(int64)arg;
+  var me = (Word)(int64)arg;
   var lost: Word = 0;
   var reads: Word = 0;
   var v: Word = 0;
@@ -302,7 +302,7 @@ fn moves() {
   }
   var moved: Word = 0;
   for r in 0..ROUNDS {
-    var t: AlphTable* = &g_rounds[r];
+    var t = &g_rounds[r];
     t.init({ data: &g_round_groups[r * 2], length: 2 });
     for i in 0..8 {
       t.put(firsts[i], firsts[i]);

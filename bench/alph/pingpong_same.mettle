@@ -34,7 +34,7 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Pinger* = (Pinger*)a->state;
+  var p = (Pinger*)a->state;
   var now: int64 = alph_ns();
   if (m->tag == PONG) {
     if (m->arg != p->n + 1) {

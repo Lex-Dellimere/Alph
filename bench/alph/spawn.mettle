@@ -43,7 +43,7 @@ fn more(a: AlphActor*, p: Parent*) {
 }
 
 fn parent(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Parent* = (Parent*)a->state;
+  var p = (Parent*)a->state;
   if (m->tag == HELLO) {
     p->back = p->back + 1;
     if (p->back == N) {

@@ -66,7 +66,7 @@ fn expect(ok: bool, what: string) {
 
 // sends PER notes. a full mailbox is waited for with room, or tried again on the next turn.
 fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Sender* = (Sender*)a->state;
+  var s = (Sender*)a->state;
   if (m->tag == ALPH_ROOMY) {
     s->woken = s->woken + 1;
     if (m->arg != (Word)s->sink) {
@@ -93,7 +93,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  var k: Sink* = &g_sink;
+  var k = &g_sink;
   var from: Word = m->tag - DATA;
   if (from < 0 || from >= SENDERS || m->arg != k->next[from]) {
     k->bad = k->bad + 1;
@@ -117,7 +117,7 @@ fn many() {
   g_sink.bad = 0;
   var sink_pid: AlphPid = g_cores.spawn_on(0, &sink, (rawptr)0);
   for i in 0..SENDERS {
-    var s: Sender* = &g_senders[i];
+    var s = &g_senders[i];
     s->index = (Word)i;
     s->sink = sink_pid;
     s->sent = 0;
@@ -134,7 +134,7 @@ fn many() {
   var waits: Word = 0;
   var retries: Word = 0;
   for i in 0..SENDERS {
-    var s: Sender* = &g_senders[i];
+    var s = &g_senders[i];
     expect(s->sent == PER, "sender {i} sent {s->sent}");
     expect(s->wrong == 0, "sender {i} got {s->wrong} wrong results");
     expect(s->woken == s->waits, "sender {i} waited {s->waits} times and was woken {s->woken}");
@@ -177,7 +177,7 @@ fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // one node, a turn at a time: what room returns, the one entry, and a wake when the target ends.
 fn one() {
-  var n: AlphNode* = &g_node;
+  var n = &g_node;
   n->init(g_node_actors, g_node_mail);
   n->rooms(g_node_rooms);
   n->on_end(&keep, (rawptr)0);

@@ -88,7 +88,7 @@ struct Driver {
 }
 
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
-  var d: Driver* = (Driver*)a->state;
+  var d = (Driver*)a->state;
   if (m->tag == ALPH_UP) {
     d->ups = d->ups + 1;
   }
@@ -115,7 +115,7 @@ fn count_door(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
 fn kept(m: Machine*, watcher: AlphPid, target: AlphPid, tie: Word) -> Word {
   var count: Word = 0;
   for i in 0..4 {
-    var w: AlphWatch* = &m->watches[i];
+    var w = &m->watches[i];
     if (w->ref != 0 && w->watcher == watcher && w->target == target && w->tie == tie) {
       count = count + 1;
     }
@@ -173,7 +173,7 @@ fn main() -> int32 {
     "A's door is where any machine can work out"
   );
   var driver_pid: AlphPid = g_a.cores.spawn_on(0, &driver, (rawptr)&d);
-  var me: AlphActor* = &g_a.actors[1];
+  var me = &g_a.actors[1];
   expect(me->pid == driver_pid, "the driver is A's second actor");
   g_a.door.tell(driver_pid);
 
@@ -202,7 +202,7 @@ fn main() -> int32 {
   g_a.cores.run();
   expect(asked > 0 && d.ref == asked && d.arg == (Word)service,
          "B's door says where the service is");
-  var found: AlphPid = (AlphPid)d.arg;
+  var found = (AlphPid)d.arg;
   asked = g_a.door.find(me, 2, 77);
   g_a.cores.run();
   expect(d.ref == asked && d.arg == 0, "and that a name it does not have is nowhere");

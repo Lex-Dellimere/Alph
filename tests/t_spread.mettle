@@ -45,7 +45,7 @@ fn expect(ok: bool, what: cstring) {
 }
 
 fn mark(ctx: rawptr, from: Word, to: Word, runner: Word) {
-  var t: Tally* = (Tally*)ctx;
+  var t = (Tally*)ctx;
   if (runner < 0 || runner >= CORES) {
     t->bad_runner = t->bad_runner + 1;
     return;
@@ -63,7 +63,7 @@ var g_spun: uint64 = 0;
 fn mark_slow(ctx: rawptr, from: Word, to: Word, runner: Word) {
   for i in from..to {
     if (i < g_slow_below) {
-      var x: uint64 = (uint64)i;
+      var x = (uint64)i;
       for k in 0..20000 {
         x = x * 6364136223846793005 + 1;
       }

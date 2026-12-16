@@ -50,7 +50,7 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var i: Word = (Word)(int64)a->state;
+  var i = (Word)(int64)a->state;
   if (m->tag == GO) {
     g_batch[i].begin(a, SQUARE, g_pieces, &fill, &took, 0);
   } else if (g_batch[i].took(a, m) && g_batch[i].over()) {
@@ -63,7 +63,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn helper_main(arg: cstring) -> uint32 {
-  var m: AlphMachine* = (AlphMachine*)arg;
+  var m = (AlphMachine*)arg;
   m->run();
   return 0;
 }

@@ -67,7 +67,7 @@ fn took(piece: Word, out: Word, ctx: rawptr) {
 }
 
 fn helper_main(arg: cstring) -> uint32 {
-  var m: AlphMachine* = (AlphMachine*)arg;
+  var m = (AlphMachine*)arg;
   m->run();
   return 0;
 }

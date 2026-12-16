@@ -81,7 +81,7 @@ fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn filler(a: AlphActor*, m: AlphMsg*) -> Word {
-  var f: Fill* = &g_fill;
+  var f = &g_fill;
   f->gone_out = a->send(f->gone, NOTE, 0);
   if (f->gone_out == ALPH_OK) {
     f->oks = 1;
@@ -114,7 +114,7 @@ fn filler(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn catcher(a: AlphActor*, m: AlphMsg*) -> Word {
-  var f: Fill* = &g_fill;
+  var f = &g_fill;
   if (a->pid == f->y) {
     if (m->arg != f->y_got) {
       f->bad = f->bad + 1;
@@ -168,7 +168,7 @@ fn again(a: AlphActor*, t: Talker*) {
 }
 
 fn talker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var t: Talker* = (Talker*)a->state;
+  var t = (Talker*)a->state;
   if (m->tag == MORE) {
     t->more = 0;
   }
@@ -220,7 +220,7 @@ var g_listener_pid: AlphPid = 0;
 var g_outside_full: Word = 0;
 
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
-  var l: Listener* = (Listener*)a->state;
+  var l = (Listener*)a->state;
   if (m->arg != l->got) {
     l->bad = l->bad + 1;
   }
@@ -284,7 +284,7 @@ fn guest(arg: cstring) -> uint32 {
 }
 
 fn sleeper(a: AlphActor*, m: AlphMsg*) -> Word {
-  var woke: Word* = (Word*)a->state;
+  var woke = (Word*)a->state;
   *woke = m->arg;
   a->cores()->stop();
   return 1;
@@ -376,7 +376,7 @@ fn main() -> int32 {
   expect(g_fill.bad == 0, "the lane kept order and refused only with ALPH_FULL ({g_fill.bad})");
 
   for i in 0..TALKERS {
-    var t: Talker* = &g_talkers[i];
+    var t = &g_talkers[i];
     t->id = (Word)i;
     t->seed = (Word)(i * 7919 + 17);
     t->full = 0;

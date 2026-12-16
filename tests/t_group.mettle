@@ -42,7 +42,7 @@ fn expect(ok: bool, what: cstring) {
 }
 
 fn ear(a: AlphActor*, m: AlphMsg*) -> Word {
-  var e: Ear* = (Ear*)a->state;
+  var e = (Ear*)a->state;
   if (m->tag == NEWS) {
     e->got = e->got + 1;
     if (m->from != g_driver) {

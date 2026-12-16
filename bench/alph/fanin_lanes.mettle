@@ -44,7 +44,7 @@ var g_wall: int64;
 var g_cpu: int64;
 
 fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Producer* = (Producer*)a->state;
+  var p = (Producer*)a->state;
   while (p->sent < M) {
     if (a->send(g_consumer, ITEM, p->index) != ALPH_OK) {
       a->send(a->pid, MORE, 0);
@@ -62,7 +62,7 @@ fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn consumer(a: AlphActor*, m: AlphMsg*) -> Word {
-  var t: Tally* = &g_tally;
+  var t = &g_tally;
   t->count[m->arg] = t->count[m->arg] + 1;
   t->total = t->total + 1;
   if (t->total == P * M) {

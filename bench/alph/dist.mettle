@@ -71,7 +71,7 @@ fn stream(a: AlphActor*, c: Client*) {
 }
 
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Client* = (Client*)a->state;
+  var c = (Client*)a->state;
   var now: int64 = alph_ns();
   if (m->tag == ALPH_UP) {
     c->at = alph_ns();
@@ -121,7 +121,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     println("usage: dist s|c u|k");
     return 2;
   }
-  var server: bool = argv[1][0] == 115;
+  var server = argv[1][0] == 115;
   var first: Word = 0;
   var other: Word = 2;
   var port: int64 = PORT_C;
@@ -159,7 +159,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     g_link.watch(pid);
     g_link.on_room(pid);
   }
-  var on: bool = argc == 4 && argv[3][0] == 111;
+  var on = argc == 4 && argv[3][0] == 111;
   if ((on && g_link.start_on(port, 0) != ALPH_OK) || (!on && g_link.start(port) != ALPH_OK)) {
     println("FAIL port {port} is taken");
     return 1;

@@ -56,7 +56,7 @@ fn pump(a: AlphActor*, t: Test*) {
 }
 
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var t: Test* = (Test*)a->state;
+  var t = (Test*)a->state;
   if (m->tag == TICK) {
     if (t->next >= JOBS && t->done + t->lost + t->left == JOBS) {
       a->node->stop();

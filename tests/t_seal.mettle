@@ -53,7 +53,7 @@ fn expect(ok: bool, what: string) {
 
 fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == BYTES) {
-    var p: AlphParcel* = (AlphParcel*)m->arg;
+    var p = (AlphParcel*)m->arg;
     var sum: Word = p->count;
     for i in 0..p->count {
       sum = sum + (Word)p->bytes[i];
@@ -77,7 +77,7 @@ struct Driver {
 
 // pings the ponger once B is up. later counts NOTEs and stops at END.
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
-  var d: Driver* = (Driver*)a->state;
+  var d = (Driver*)a->state;
   if (m->tag == ALPH_UP) {
     d->ref = a->ask(g_ponger, PING, 0);
   } else if (m->tag == PONG) {

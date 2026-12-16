@@ -80,7 +80,7 @@ fn ask(place: int64, kind: int64) {
   f[n + 1] = (uint8)(s >> 8);
   var m: int64 = 0;
   for i in 0..(n + 2) {
-    var b: int64 = (int64)f[i];
+    var b = (int64)f[i];
     if (b == END) {
       out[m] = (uint8)ESC;
       out[m + 1] = 220;
@@ -132,7 +132,7 @@ fn show(f: uint8*, n: int64) {
     g_whole = g_whole + 1;
     return;
   }
-  var sound: bool = n >= 11 && n <= 47 && (int64)f[end] + (int64)f[end + 1] * 256 == sum_of(f, end);
+  var sound = n >= 11 && n <= 47 && (int64)f[end] + (int64)f[end + 1] * 256 == sum_of(f, end);
   if (sound) {
     for k in 0..9 {
       parts[k] = big(f, &at, end);
@@ -192,7 +192,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   syscall(ALPH_NR_FCNTL, g_fd, 4, 2048);
   var f: uint8[64];
   var n: int64 = 0;
-  var escaped: bool = false;
+  var escaped = false;
   var buffer: uint8[256];
   var began: int64 = now_ms();
   var asked: int64 = began - 1000;
@@ -211,7 +211,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     g_bytes = g_bytes + got;
     for i in 0..got {
-      var b: int64 = (int64)buffer[i];
+      var b = (int64)buffer[i];
       if (b == END) {
         if (n > 0) {
           show(&f[0], n);

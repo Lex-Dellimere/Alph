@@ -30,7 +30,7 @@ fn brief(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // passes the token round the ring. the first member also spawns an actor each lap that ends at once
 fn member(a: AlphActor*, m: AlphMsg*) -> Word {
-  var i: Word = (Word)(int64)a->state;
+  var i = (Word)(int64)a->state;
   g_hops = m->arg;
   if (m->arg == MEMBERS * LAPS) {
     a->node->stop();
@@ -49,7 +49,7 @@ fn main() -> int32 {
     g_pids[i] = g_node.spawn(&member, (rawptr)(int64)i);
   }
   // the lock is the first word of the gate's hot line
-  var lock: int32* = (int32*)(rawptr)g_node.gate.hot;
+  var lock = (int32*)(rawptr)g_node.gate.hot;
   *lock = 1;
   g_node.send(g_pids[0], TOKEN, 0);
   g_node.run();

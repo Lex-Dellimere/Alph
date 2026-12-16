@@ -60,7 +60,7 @@ struct Boss {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: Boss* = (Boss*)a->state;
+  var b = (Boss*)a->state;
   if (m->tag == GO) {
     for i in 0..CORES {
       a->send(b->workers[i], COUNT, b->next);

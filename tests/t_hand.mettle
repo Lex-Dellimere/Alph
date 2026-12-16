@@ -42,7 +42,7 @@ struct Pinger {
 }
 
 fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Pinger* = (Pinger*)a->state;
+  var p = (Pinger*)a->state;
   if (m->tag == PONG) {
     if (m->ref != p->ref || m->from != p->ponger || m->arg != p->round * 3 + 1) {
       p->bad = p->bad + 1;
@@ -76,7 +76,7 @@ struct Sender {
 }
 
 fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Sender* = (Sender*)a->state;
+  var s = (Sender*)a->state;
   if (m->tag == DONE || m->tag == GO) {
     if (s->next == BURSTS * ROOM) {
       a->cores()->stop();
@@ -113,7 +113,7 @@ struct Counter {
 }
 
 fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Counter* = (Counter*)a->state;
+  var c = (Counter*)a->state;
   if (m->arg != c->expect) {
     c->bad = c->bad + 1;
   }
@@ -132,7 +132,7 @@ struct Prober {
 }
 
 fn prober(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Prober* = (Prober*)a->state;
+  var p = (Prober*)a->state;
   var tag: Word = if (m->tag == GO) KILL else ITEM;
   var out: Word = a->send(p->victim, tag, 0);
   if (out == ALPH_GONE) {

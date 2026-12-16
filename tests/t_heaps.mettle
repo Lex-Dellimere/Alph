@@ -49,14 +49,14 @@ struct User {
 }
 
 fn user_reset(state: rawptr) {
-  var u: User* = (User*)state;
+  var u = (User*)state;
   u->resets = u->resets + 1;
 }
 
 // takes count blocks of size bytes, writes each and checks all. false if one is missing or wrong.
 fn fill(h: AlphHeaps*, a: AlphActor*, size: Word, salt: Word, keep: bool) -> bool {
   var blocks: uint8*[16];
-  var good: bool = true;
+  var good = true;
   for i in 0..16 {
     var p: uint8* = (uint8*)h->alloc(a, size);
     if (p == 0 || ((int64)p & 15) != 0) {
@@ -81,7 +81,7 @@ fn fill(h: AlphHeaps*, a: AlphActor*, size: Word, salt: Word, keep: bool) -> boo
 }
 
 fn user(a: AlphActor*, m: AlphMsg*) -> Word {
-  var u: User* = (User*)a->state;
+  var u = (User*)a->state;
   var h: AlphHeaps* = u->heaps;
   if (m->tag == FILL) {
     u->held = h->held(a);
@@ -116,7 +116,7 @@ fn user(a: AlphActor*, m: AlphMsg*) -> Word {
     }
     return 5;
   } else if (m->tag == CRASH) {
-    var nothing: Word* = (Word*)a->node->life;
+    var nothing = (Word*)a->node->life;
     nothing = (Word*)((int64)nothing - (int64)nothing);
     *nothing = 1;
   } else if (m->tag == END) {
@@ -136,7 +136,7 @@ struct Probe {
 }
 
 fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Probe* = (Probe*)a->state;
+  var p = (Probe*)a->state;
   if (m->tag == ALPH_ENDED) {
     p->ended = p->ended + 1;
     p->reason = m->arg;

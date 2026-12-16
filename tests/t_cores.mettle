@@ -44,7 +44,7 @@ struct Hop {
 }
 
 fn hop(a: AlphActor*, m: AlphMsg*) -> Word {
-  var h: Hop* = (Hop*)a->state;
+  var h = (Hop*)a->state;
   if (m->arg != h->expect) {
     h->bad = h->bad + 1;
   }
@@ -67,7 +67,7 @@ struct Source {
 }
 
 fn source(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Source* = (Source*)a->state;
+  var s = (Source*)a->state;
   while (s->sent < NOTES) {
     if (a->send(s->sink, NOTE, s->sent) != ALPH_OK) {
       s->refused = s->refused + 1;
@@ -86,7 +86,7 @@ struct Sink {
 }
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Sink* = (Sink*)a->state;
+  var s = (Sink*)a->state;
   var from: Word = alph_pid_place(m->from);
   if (m->arg != s->next[from]) {
     s->bad = s->bad + 1;
@@ -113,7 +113,7 @@ struct Pinger {
 }
 
 fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Pinger* = (Pinger*)a->state;
+  var p = (Pinger*)a->state;
   if (m->tag == GO) {
     p->ref = a->ask(p->ponger, PING, 0);
     return 0;
@@ -131,7 +131,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn sleeper(a: AlphActor*, m: AlphMsg*) -> Word {
-  var woke: Word* = (Word*)a->state;
+  var woke = (Word*)a->state;
   *woke = m->arg;
   a->cores()->stop();
   return 1;
@@ -143,14 +143,14 @@ fn idle(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // notes whether its node's gate takes the calling thread for the one that runs the node.
 fn own(a: AlphActor*, m: AlphMsg*) -> Word {
-  var mine: Word* = (Word*)a->state;
+  var mine = (Word*)a->state;
   *mine = if (a->node->gate.mine()) 1 else 0;
   a->cores()->stop();
   return 1;
 }
 
 fn whose(a: AlphActor*, m: AlphMsg*) -> Word {
-  var thread: int32* = (int32*)a->state;
+  var thread = (int32*)a->state;
   *thread = alph_cpu_self();
   a->cores()->stop();
   return 0;

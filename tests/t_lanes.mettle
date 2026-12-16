@@ -18,7 +18,7 @@ fn twist(x: Word) -> Word {
 }
 
 @alph_piece fn steps(n: Word) -> Word {
-  var x: uint64 = (uint64)n;
+  var x = (uint64)n;
   var y: Word = 3;
   for i in 0..37 {
     x = x * 6364136223846793005 + 1442695040888963407;
@@ -61,7 +61,7 @@ fn compare(
 ) {
   var wrong: Word = 0;
   for c in 0..14 {
-    var count: Word = (Word)c;
+    var count = (Word)c;
     var first: Word = count * 1000003 - 7;
     for i in 0..64 {
       g_outs[i] = -1;

@@ -27,7 +27,7 @@ var g_argv: cstring[2];
 var g_l: Launcher;
 
 fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
-  var l: Launcher* = (Launcher*)a->state;
+  var l = (Launcher*)a->state;
   if (m->tag == ENDED) {
     if (alph_proc_result((int64)m->arg) != 0) {
       l->bad = l->bad + 1;

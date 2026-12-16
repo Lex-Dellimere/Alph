@@ -29,7 +29,7 @@ fn lamp(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn clock(a: AlphActor*, m: AlphMsg*) -> Word {
-  var count: Word* = (Word*)a->state;
+  var count = (Word*)a->state;
   *count = *count + 1;
   a->send(g_lamp, LAMP, *count);
   g_time.after(1, a->pid, TICK, 0);

@@ -49,10 +49,9 @@ var g_actors: AlphActor[4];
 var g_mail: AlphMsg[32];
 
 fn main() -> int32 {
-  var c: Counter;
-  c.total = 0;
+  var c: Counter = { total: 0 };
   g_node.init(g_actors, g_mail);
-  var pid: AlphPid = g_node.spawn(&counter, (rawptr)&c);
+  var pid = g_node.spawn(&counter, (rawptr)&c);
   for i in 1..4 {
     g_node.send(pid, ADD, (Word)i);
   }

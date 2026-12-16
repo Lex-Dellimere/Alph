@@ -111,7 +111,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
 // asks for every job once, a few at a time, and notes what comes of each.
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_DONE) {
-    var job: AlphJob* = (AlphJob*)m->arg;
+    var job = (AlphJob*)m->arg;
     var id: Word = job->in;
     if (job->status == ALPH_OK) {
       if (g_state[id] != 1 || job->out != (Word)(id * 2) + 1) {
@@ -136,7 +136,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   for i in 0..OUT {
-    var job: AlphJob* = &g_jobs[i];
+    var job = &g_jobs[i];
     if (job->kind != -1) {
       continue;
     }

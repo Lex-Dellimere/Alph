@@ -51,7 +51,7 @@ struct Log {
 }
 
 fn logger(a: AlphActor*, m: AlphMsg*) -> Word {
-  var l: Log* = (Log*)a->state;
+  var l = (Log*)a->state;
   if (m->tag == NOTE) {
     l->notes = l->notes + 1;
     return 0;
@@ -90,7 +90,7 @@ struct Beat {
 }
 
 fn beater(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: Beat* = (Beat*)a->state;
+  var b = (Beat*)a->state;
   b->count = b->count + 1;
   if (b->count == 5) {
     a->node->stop();
@@ -202,7 +202,7 @@ fn main() -> int32 {
     same[i] = g_wheel.after(10, log, DUE, 1 + (Word)i);
   }
   g_node.run();
-  var in_order: bool = l.out_of_order == 0;
+  var in_order = l.out_of_order == 0;
   for i in 0..5 {
     in_order = in_order && l.refs[i] == same[i];
   }

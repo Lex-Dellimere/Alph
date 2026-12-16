@@ -37,8 +37,8 @@ var g_done: Word = 0;
 var g_boss: AlphPid = 0;
 
 fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
-  var l: Launcher* = (Launcher*)a->state;
-  var poll: AlphPoll* = &g_polls[a->node->place];
+  var l = (Launcher*)a->state;
+  var poll = &g_polls[a->node->place];
   if (m->tag == ENDED) {
     if (alph_proc_result((int64)m->arg) != 0) {
       l->bad = l->bad + 1;

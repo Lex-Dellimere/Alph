@@ -40,7 +40,7 @@ fn check(sends: Word*, count: Word, want: Word*, wanted: Word, what: string) {
     g_node.send(g_pids[sends[i]], GO, 0);
   }
   g_node.turn();
-  var same: bool = g_ran == wanted;
+  var same = g_ran == wanted;
   for i in 0..wanted {
     if (same && g_order[i] != want[i]) {
       same = false;

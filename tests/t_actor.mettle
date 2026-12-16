@@ -65,7 +65,7 @@ struct Pinger {
 }
 
 fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Pinger* = (Pinger*)a->state;
+  var p = (Pinger*)a->state;
   if (m->tag == GO) {
     p->ponger = (AlphPid)m->arg;
     p->ref = a->ask(p->ponger, PING, 0);
@@ -139,7 +139,7 @@ struct Reader {
 }
 
 fn reader_of(a: AlphActor*, m: AlphMsg*) -> Word {
-  var r: Reader* = (Reader*)a->state;
+  var r = (Reader*)a->state;
   if (m->arg != r->next) {
     r->bad = r->bad + 1;
   }
@@ -306,7 +306,7 @@ fn main() -> int32 {
   g_back.send(r, NOTE, 1);
   g_back.send(r, NOTE, 2);
   g_back.run();
-  var head: Word = (Word)g_back_actor[0].head;
+  var head = (Word)g_back_actor[0].head;
   g_back.run();
   expect(g_seq_next == 6 && g_seq_bad == 0 && head >= 0 && head < 2,
          "a message put back where the mailbox starts keeps its place in it " +

@@ -43,8 +43,8 @@ var g_gpu_state: int32 = 0;
 fn escape(i: int32) -> int32 {
   var cr: float32 = (float32)(i % WIDTH) * (float32)3 / (float32)WIDTH - (float32)2;
   var ci: float32 = (float32)(i / WIDTH) * (float32)3 / (float32)WIDTH - (float32)3 / (float32)2;
-  var zr: float32 = (float32)0;
-  var zi: float32 = (float32)0;
+  var zr = (float32)0;
+  var zi = (float32)0;
   var n: int32 = 0;
   while (n < DEPTH && zr * zr + zi * zi < (float32)4) {
     var t: float32 = zr * zr - zi * zi + cr;
@@ -63,7 +63,7 @@ kernel(block = 256) tile_kernel(picture: int32*, first: int32, count: int32) {
 }
 
 fn tile_on_core(job: AlphJob*) -> Word {
-  var t: Tile* = (Tile*)job->data;
+  var t = (Tile*)job->data;
   for i in t->first..(t->first + t->count) {
     g_image[i] = escape(i);
   }
@@ -71,7 +71,7 @@ fn tile_on_core(job: AlphJob*) -> Word {
 }
 
 fn tile_on_gpu(job: AlphJob*) -> Word {
-  var t: Tile* = (Tile*)job->data;
+  var t = (Tile*)job->data;
   if (g_gpu_state == 0) {
     g_gpu_state = 2;
     if (gpu_init() != 0) {
@@ -164,11 +164,11 @@ fn finish(b: Boss*, s: Step*) {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: Boss* = (Boss*)a->state;
-  var s: Step* = &g_steps[b->step];
+  var b = (Boss*)a->state;
+  var s = &g_steps[b->step];
   if (m->tag == ALPH_DONE) {
-    var done: AlphJob* = (AlphJob*)m->arg;
-    var t: Tile* = (Tile*)done->data;
+    var done = (AlphJob*)m->arg;
+    var t = (Tile*)done->data;
     b->back = b->back + 1;
     if (done->status != ALPH_OK) {
       s->gone = s->gone + 1;
@@ -188,7 +188,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   while (true) {
     while (b->sent < s->total && b->free != 0) {
       var job: AlphJob* = b->free;
-      var t: Tile* = (Tile*)job->data;
+      var t = (Tile*)job->data;
       b->free = job->next;
       t->first = (int32)((b->sent * s->tile) % PIXELS);
       t->count = s->tile;

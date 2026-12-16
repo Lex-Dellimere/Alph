@@ -83,7 +83,7 @@ fn row_byte(piece: Word, i: Word) -> uint8 {
 
 // ctx is how many bytes a row has.
 fn took_row(piece: Word, out: Word, ctx: rawptr) {
-  var each: Word = (Word)(int64)ctx;
+  var each = (Word)(int64)ctx;
   var want: Word = (Word)(piece * 31 + each);
   for i in 0..each {
     want = want + (Word)row_byte(piece, (Word)i) * (Word)(i + 1);

@@ -77,7 +77,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn helper_main(arg: cstring) -> uint32 {
-  var m: AlphMachine* = (AlphMachine*)arg;
+  var m = (AlphMachine*)arg;
   m->run();
   return 0;
 }

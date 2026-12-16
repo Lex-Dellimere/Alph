@@ -30,8 +30,8 @@ var g_warmed: int32 = 0;
 fn pixel(i: int32) -> int32 {
   var cr: float32 = (float32)(i % 1000) * (float32)3 / (float32)1000 - (float32)2;
   var ci: float32 = (float32)(i / 1000) * (float32)2 / (float32)1200 - (float32)1;
-  var zr: float32 = (float32)0;
-  var zi: float32 = (float32)0;
+  var zr = (float32)0;
+  var zi = (float32)0;
   var steps: int32 = 0;
   while (steps < 255 && zr * zr + zi * zi < (float32)4) {
     var next: float32 = zr * zr - zi * zi + cr;
@@ -132,7 +132,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
   var wrong: Word = 0;
   var inside: Word = 0;
   for i in 0..1200000 {
-    var right: uint8 = (uint8)pixel(i);
+    var right = (uint8)pixel(i);
     if (g_picture[i] != right) {
       wrong = wrong + 1;
     }

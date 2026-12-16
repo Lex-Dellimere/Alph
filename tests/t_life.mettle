@@ -39,13 +39,13 @@ struct Mortal {
 var g_table: Word[4];
 
 fn mortal(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Mortal* = (Mortal*)a->state;
+  var s = (Mortal*)a->state;
   if (m->tag == DIE) {
     return m->arg;
   }
   if (m->tag == CRASH) {
     if (m->arg == 0) {
-      var nothing: Word* = (Word*)a->node->life;
+      var nothing = (Word*)a->node->life;
       nothing = (Word*)((int64)nothing - (int64)nothing);
       *nothing = 1;
     } else if (m->arg == 1) {
@@ -60,7 +60,7 @@ fn mortal(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn mortal_reset(state: rawptr) {
-  var s: Mortal* = (Mortal*)state;
+  var s = (Mortal*)state;
   s->notes = 0;
   s->resets = s->resets + 1;
 }
@@ -76,7 +76,7 @@ struct Probe {
 }
 
 fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Probe* = (Probe*)a->state;
+  var p = (Probe*)a->state;
   if (m->tag == SETTLE) {
     g_life.settle();
     return 0;
@@ -180,7 +180,7 @@ fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
-  var to: AlphPid = (AlphPid)(int64)a->state;
+  var to = (AlphPid)(int64)a->state;
   for i in 0..LETTERS {
     a->send(to, if ((Word)i == CRASHES) CRASH else NOTE, (Word)i);
   }
@@ -189,14 +189,14 @@ fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn reader(a: AlphActor*, m: AlphMsg*) -> Word {
-  var r: Reader* = &g_reader;
+  var r = &g_reader;
   if (m->arg != r->next) {
     r->bad = r->bad + 1;
   }
   r->next = m->arg + 1;
   r->got = r->got + 1;
   if (m->tag == CRASH) {
-    var nothing: Word* = (Word*)a->node->life;
+    var nothing = (Word*)a->node->life;
     nothing = (Word*)((int64)nothing - (int64)nothing);
     *nothing = 1;
   }
@@ -231,7 +231,7 @@ fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   a->send(g_passers[1 - (Word)(int64)a->state], NOTE, m->arg + 1);
   if (m->arg == TRIPS) {
-    var nothing: Word* = (Word*)a->node->life;
+    var nothing = (Word*)a->node->life;
     nothing = (Word*)((int64)nothing - (int64)nothing);
     *nothing = 1;
   }

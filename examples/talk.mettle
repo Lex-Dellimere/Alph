@@ -29,7 +29,7 @@ struct Conn {
 var g_conn: Conn;
 
 fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conn* = (Conn*)a->state;
+  var c = (Conn*)a->state;
   while (true) {
     if (c->sent < c->have) {
       var put: int64 = alph_write(c->fd, &c->bytes[c->sent], c->have - c->sent);
@@ -60,7 +60,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
-  var fd: int64* = (int64*)a->state;
+  var fd = (int64*)a->state;
   var conn: int64 = alph_tcp_accept(*fd);
   if (conn < 0) {
     g_poll.want(*fd, ALPH_READ, a->pid, READY);
@@ -84,7 +84,7 @@ struct Client {
 }
 
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Client* = (Client*)a->state;
+  var c = (Client*)a->state;
   if (m->tag == GO) {
     c->fd = alph_tcp_connect(alph_ip4(127, 0, 0, 1), PORT);
     if (c->fd < 0 || g_poll.want(c->fd, ALPH_WRITE, a->pid, READY) != ALPH_OK) {

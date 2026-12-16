@@ -71,7 +71,7 @@ var g_count: Word = 4;
 fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   var core: Word = a->node->place;
   var c: Conn* = &g_conns[core * SLOTS + (Word)(a->pid & (((Word)1 << ALPH_INDEX_BITS) - 1))];
-  var r: AlphRing* = &g_rings[core];
+  var r = &g_rings[core];
   if (m->ref <= 0) {
     r->close(c->fd);
     return ALPH_END;
@@ -152,7 +152,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var mail: AlphMsg[] = { data: &g_mail[0], length: g_count * SLOTS * 8 };
   g_cores.init(cores, actors, mail);
   for k in 0..g_count {
-    var r: AlphRing* = &g_rings[k];
+    var r = &g_rings[k];
     var fds: AlphRingFd[] = { data: &g_fds[k * FDS], length: FDS };
     var held: AlphRingHeld[] = { data: &g_held[k * HELD], length: HELD };
     var bufs: uint8[] = { data: &g_bufs[k * BUFS * SIZE], length: BUFS * SIZE };

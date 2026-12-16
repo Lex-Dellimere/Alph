@@ -40,7 +40,7 @@ fn grip(n: Word) -> Word {
 }
 
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Asker* = (Asker*)a->state;
+  var s = (Asker*)a->state;
   if (m->tag == ALPH_WORKED) {
     if (s->first <= 0 || m->ref < s->first || s->next >= ASKS) {
       return 0;

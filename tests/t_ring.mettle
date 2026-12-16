@@ -72,7 +72,7 @@ fn flush(c: Conn*, fd: int64) {
   for i in 0..c->held_count {
     var h: Word = c->held[i];
     var from: uint8[] = g_ring.bytes(h);
-    var n: Word = (Word)from.length;
+    var n = (Word)from.length;
     for j in 0..n {
       c->out[put + j] = from[j];
     }
@@ -88,7 +88,7 @@ fn flush(c: Conn*, fd: int64) {
 }
 
 fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conn* = (Conn*)a->state;
+  var c = (Conn*)a->state;
   if (m->tag == SENT) {
     g_sent = g_sent + 1;
     if (m->ref != PIECE || m->arg != (Word)c->fd) {
@@ -116,13 +116,13 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   // the echo's notice comes after this actor ended, which closes nothing
   if (c->kind == 5 && m->ref > 0) {
     var from: uint8[] = g_ring.bytes(m->ref);
-    var n: Word = (Word)from.length;
+    var n = (Word)from.length;
     for j in 0..n {
       c->out[j] = from[j];
     }
     g_ring.give(m->ref);
     g_ring.send(c->fd, { data: &c->out[0], length: n }, a->pid, SENT);
-    var next: Conn* = &g_conns[g_conn_count];
+    var next = &g_conns[g_conn_count];
     g_conn_count = g_conn_count + 1;
     next->fd = c->fd;
     next->kind = 0;
@@ -158,7 +158,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
     expect(m->tag == ACCEPTED, "the acceptor hears only accepts");
     return 0;
   }
-  var c: Conn* = &g_conns[g_conn_count];
+  var c = &g_conns[g_conn_count];
   c->fd = m->arg;
   var nodelay: int32 = 0;
   var size: int32 = 4;
@@ -256,7 +256,7 @@ fn clients(arg: cstring) -> uint32 {
   }
   write_all(hoarder, &hoard[0], 256);
   expect(read_all(hoarder, &hoard_back[0], 256) == 256, "a reader that held every buffer answers");
-  var same: bool = true;
+  var same = true;
   for i in 0..256 {
     same = same && hoard_back[i] == hoard[i];
   }
@@ -275,7 +275,7 @@ fn clients(arg: cstring) -> uint32 {
   Sleep(20);
   var got: int64 = read_all(stream, &g_stream_back[0], (int64)(STREAM * PIECE));
   expect(got == (int64)(STREAM * PIECE), "every queued send came ({got} bytes)");
-  var order: bool = true;
+  var order = true;
   for i in 0..STREAM * PIECE {
     order = order && g_stream_back[i] == g_pattern[i];
   }
@@ -372,7 +372,7 @@ fn main() -> int32 {
     return 0;
   }
   var other: AlphRing;
-  var node: AlphNode* = &g_core[0].node;
+  var node = &g_core[0].node;
   var ring_again: Word = other.init(node, 8, g_fds, g_held, g_bufs, 8);
   expect(ring_again == ALPH_GONE, "a node naps on one ring");
   var own: AlphPoll;

@@ -131,8 +131,8 @@ fn write_read(a: AlphActor*, w: Walker*) {
 
 // a remove of the other name, a rename onto it and an open of it, sent at once to two helpers
 fn swap(a: AlphActor*, w: Walker*) {
-  var from: cstring = (cstring)&g_b[0];
-  var to: cstring = (cstring)&g_a[0];
+  var from = (cstring)&g_b[0];
+  var to = (cstring)&g_a[0];
   if (w->round % 2 == 1) {
     from = (cstring)&g_a[0];
     to = (cstring)&g_b[0];
@@ -169,7 +169,7 @@ fn read_slices(a: AlphActor*, w: Walker*) {
 }
 
 fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var w: Walker* = (Walker*)a->state;
+  var w = (Walker*)a->state;
   if (m->tag == GO) {
     for i in 0..10000 {
       w->out[i] = (uint8)((i * 7 + 3) & 255);

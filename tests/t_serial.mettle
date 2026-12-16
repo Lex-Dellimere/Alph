@@ -86,7 +86,7 @@ fn main() -> int32 {
     }
     have = have + n;
   }
-  var same: bool = have == 8;
+  var same = have == 8;
   for i in 0..8 {
     if (got[i] != sent[i]) {
       same = false;

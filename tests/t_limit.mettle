@@ -41,7 +41,7 @@ struct Warden {
 var g_warden: Warden;
 
 fn warden(a: AlphActor*, m: AlphMsg*) -> Word {
-  var w: Warden* = &g_warden;
+  var w = &g_warden;
   if (m->tag == ALPH_OVERDUE) {
     w->overdue = w->overdue + 1;
     w->overdue_pid = (AlphPid)m->arg;
@@ -177,7 +177,7 @@ fn main() -> int32 {
 
 // from another thread: a note for the napper once it is past its time, while it still sleeps.
 fn poke(arg: cstring) -> uint32 {
-  var to: AlphPid = (AlphPid)(int64)arg;
+  var to = (AlphPid)(int64)arg;
   var waited: Word = 0;
   while (g_warden.overdue < 3 && waited < 2000) {
     Sleep(1);

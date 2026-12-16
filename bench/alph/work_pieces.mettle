@@ -16,7 +16,7 @@ var g_m: AlphMachine;
 var g_sum: uint64 = 0;
 
 @alph_piece fn fine(n: Word) -> Word {
-  var x: uint64 = (uint64)n;
+  var x = (uint64)n;
   for i in 0..200 {
     x = x * 6364136223846793005 + 1442695040888963407;
     x = x ^ (x >> 29);
@@ -25,7 +25,7 @@ var g_sum: uint64 = 0;
 }
 
 @alph_piece fn coarse(n: Word) -> Word {
-  var x: uint64 = (uint64)n;
+  var x = (uint64)n;
   for i in 0..20000 {
     x = x * 6364136223846793005 + 1442695040888963407;
     x = x ^ (x >> 29);

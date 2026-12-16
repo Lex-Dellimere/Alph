@@ -29,8 +29,8 @@ var g_gpu_state: int32 = 0;
 fn escape(i: int32) -> int32 {
   var cr: float32 = (float32)(i % WIDTH) * (float32)3 / (float32)WIDTH - (float32)2;
   var ci: float32 = (float32)(i / WIDTH) * (float32)3 / (float32)WIDTH - (float32)3 / (float32)2;
-  var zr: float32 = (float32)0;
-  var zi: float32 = (float32)0;
+  var zr = (float32)0;
+  var zi = (float32)0;
   var n: int32 = 0;
   while (n < DEPTH && zr * zr + zi * zi < (float32)4) {
     var t: float32 = zr * zr - zi * zi + cr;

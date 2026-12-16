@@ -31,7 +31,7 @@ struct Asker {
 }
 
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Asker* = (Asker*)a->state;
+  var s = (Asker*)a->state;
   if (m->tag == PONG) {
     if (m->ref != s->ref) {
       return 0;

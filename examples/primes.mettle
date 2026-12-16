@@ -17,7 +17,7 @@ var g_primes: Word = 0;
   var n: Word = (Word)(chunk * CHUNK);
   var end: Word = n + CHUNK;
   while (n < end) {
-    var prime: bool = n >= 2;
+    var prime = n >= 2;
     var d: Word = 2;
     while (prime && d * d <= n) {
       if (n % d == 0) {

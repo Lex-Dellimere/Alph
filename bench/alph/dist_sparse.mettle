@@ -53,7 +53,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Client* = (Client*)a->state;
+  var c = (Client*)a->state;
   var now: int64 = alph_ns();
   if (m->tag == PONG) {
     if (m->arg != c->n + 1) {
@@ -80,7 +80,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     println("usage: dist_sparse s|c gap_us t|o");
     return 2;
   }
-  var server: bool = argv[1][0] == 115;
+  var server = argv[1][0] == 115;
   var gap: int64 = 0;
   var i: Word = 0;
   while (argv[2][i] != 0) {
@@ -108,7 +108,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     var pid: AlphPid = g_cores.spawn_on(0, &client, (rawptr)&g_c);
     g_link.watch(pid);
   }
-  var on: bool = argv[3][0] == 111;
+  var on = argv[3][0] == 111;
   if ((on && g_link.start_on(port, 0) != ALPH_OK) || (!on && g_link.start(port) != ALPH_OK)) {
     println("FAIL port {port} is taken");
     return 1;

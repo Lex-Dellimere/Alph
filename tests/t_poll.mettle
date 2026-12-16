@@ -42,7 +42,7 @@ var g_conn_count: Word = 0;
 var g_closed: int32 = 0;
 
 fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conn* = (Conn*)a->state;
+  var c = (Conn*)a->state;
   while (true) {
     if (c->sent < c->have) {
       var put: int64 = alph_write(c->fd, &c->bytes[c->sent], c->have - c->sent);
@@ -75,13 +75,13 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // takes connections and gives each an actor.
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
-  var fd: int64* = (int64*)a->state;
+  var fd = (int64*)a->state;
   while (true) {
     var conn: int64 = alph_tcp_accept(*fd);
     if (conn < 0) {
       break;
     }
-    var c: Conn* = &g_conns[g_conn_count];
+    var c = &g_conns[g_conn_count];
     g_conn_count = g_conn_count + 1;
     c->fd = conn;
     c->have = 0;
@@ -108,7 +108,7 @@ var g_clients: Client[20];
 var g_done: int32 = 0;
 
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Client* = (Client*)a->state;
+  var c = (Client*)a->state;
   if (m->tag == GO) {
     c->fd = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
     c->round = 0;
@@ -239,7 +239,7 @@ fn main() -> int32 {
   expect(lost >= 0 && theirs >= 0, "one more connection, held by hand");
   alph_close(theirs);
   var junk: uint8[8];
-  var broke: bool = false;
+  var broke = false;
   for i in 0..200 {
     if (alph_write(lost, &junk[0], 8) == ALPH_BROKEN) {
       broke = true;

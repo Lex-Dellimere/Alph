@@ -53,7 +53,7 @@ struct Held {
 var g_held: Held[2];
 
 fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
-  var h: Held* = (Held*)a->state;
+  var h = (Held*)a->state;
   while (h->stuck != 0) {
     h->inside = 1;
     thread_sleep_ms(1);
@@ -73,7 +73,7 @@ var g_burst: Burst;
 var g_burst_pid: AlphPid = 0;
 
 fn burst(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: Burst* = (Burst*)a->state;
+  var b = (Burst*)a->state;
   while (b->left > 0 && a->send(b->to, NOTE, b->sent) == ALPH_OK) {
     b->left = b->left - 1;
     b->sent = b->sent + 1;

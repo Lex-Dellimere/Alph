@@ -33,7 +33,7 @@ fn forks(env: cstring*) -> bool {
   var want: string = "ALPH_FORKS=1";
   var i: int64 = 0;
   while (env[i] != 0) {
-    var e: uint8* = (uint8*)env[i];
+    var e = (uint8*)env[i];
     var k: int64 = 0;
     while (k < 12 && e[k] == want[k]) {
       k = k + 1;
@@ -51,7 +51,7 @@ fn refused(p: AlphProc*) -> bool {
   if (!g_forks) {
     return alph_proc_run(p) == ALPH_NO_PROGRAM;
   }
-  var ok: bool = alph_proc_run(p) == 0 && alph_proc_wait(p->ended) == 127;
+  var ok = alph_proc_run(p) == 0 && alph_proc_wait(p->ended) == 127;
   alph_proc_close(p);
   return ok;
 }
@@ -67,7 +67,7 @@ struct Runner {
 }
 
 fn runner(a: AlphActor*, m: AlphMsg*) -> Word {
-  var r: Runner* = (Runner*)a->state;
+  var r = (Runner*)a->state;
   if (m->tag == GO) {
     for i in 0..r->count {
       r->fds[i] = alph_proc_start(r->commands[i]);
@@ -134,7 +134,7 @@ fn hex(bytes: uint8*) -> int64 {
   i = i + 1;
   var n: int64 = 0;
   while (true) {
-    var b: int64 = (int64)bytes[i];
+    var b = (int64)bytes[i];
     if (b >= 48 && b <= 57) {
       n = n * 16 + b - 48;
     } else if (b >= 97 && b <= 102) {

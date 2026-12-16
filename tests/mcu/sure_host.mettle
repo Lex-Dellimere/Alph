@@ -54,7 +54,7 @@ fn ask_more(a: AlphActor*, s: Asker*) {
 }
 
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Asker* = (Asker*)a->state;
+  var s = (Asker*)a->state;
   if (m->tag == LATE) {
     s->late = 1;
     a->node->stop();
@@ -131,7 +131,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 2;
   }
   var port: int64 = number(argv[1]);
-  var mode: uint8 = (uint8)argv[2][0];
+  var mode = (uint8)argv[2][0];
   var s: Asker;
   s.board = alph_pid_of(1, 1, 0);
   s.rounds = 150;

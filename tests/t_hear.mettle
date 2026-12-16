@@ -51,7 +51,7 @@ fn expect(ok: bool, what: string) {
 // writes back what is held, then reads more while there is room: until the socket has no more to
 // give or takes no more, as hear asks.
 fn serve(fd: int64) {
-  var e: Echo* = &g_echo[fd];
+  var e = &g_echo[fd];
   while (e->open != 0) {
     if (e->held > 0) {
       var put: int64 = alph_write(fd, &e->bytes[0], e->held);

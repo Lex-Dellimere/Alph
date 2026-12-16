@@ -62,7 +62,7 @@ struct Side {
 var g_sides: Side[2];
 
 fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
-  var s: Side* = (Side*)b->ctx;
+  var s = (Side*)b->ctx;
   job->in = piece + 3;
   if (s->kind == LENGTH) {
     job->bytes = &s->text[0];
@@ -71,7 +71,7 @@ fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
-  var s: Side* = (Side*)b->ctx;
+  var s = (Side*)b->ctx;
   var want: Word = (Word)((piece + 3) * (piece + 3));
   if (s->kind == LENGTH) {
     want = 0;
@@ -85,7 +85,7 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Side* = (Side*)a->state;
+  var s = (Side*)a->state;
   // a machine goes on running when its own batch is over: the other may still have work here.
   if (m->tag == GO) {
     s->batch.begin(a, s->kind, PIECES, &fill, &took, (rawptr)s);

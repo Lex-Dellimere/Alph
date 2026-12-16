@@ -53,7 +53,7 @@ fn number(s: cstring) -> Word {
 }
 
 fn main(argc: int32, argv: cstring*) -> int32 {
-  var asker: bool = argc > 2 && argv[1][0] == 97;
+  var asker = argc > 2 && argv[1][0] == 97;
   var here: uint32 = alph_ip4(127, 0, 0, 1);
   if (asker) {
     g_m.init(4, 0, false);
@@ -86,7 +86,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     println("FAIL machine b's worker was not found");
     return 1;
   }
-  var ms: int64 = (int64)number(argv[2]);
+  var ms = (int64)number(argv[2]);
   var began: int64 = alph_ns();
   var rounds: Word = 0;
   while (alph_ns() - began < ms * 1000000) {

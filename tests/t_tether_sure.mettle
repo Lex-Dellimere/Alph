@@ -37,7 +37,7 @@ struct Seen {
 }
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Seen* = (Seen*)a->state;
+  var s = (Seen*)a->state;
   if (s->notes < 16) {
     s->args[s->notes] = m->arg;
   }
@@ -136,7 +136,7 @@ fn speak_message(seq: int64, ack: int64, arg: int64) {
 fn hear(out: uint8*) -> int64 {
   var n: int64 = 0;
   var b: uint8[1];
-  var escaped: bool = false;
+  var escaped = false;
   while (true) {
     if (syscall(ALPH_NR_READ, g_fd, (int64)&b[0], 1) != 1) {
       return -1;
@@ -170,7 +170,7 @@ fn hear(out: uint8*) -> int64 {
 // the next header: kind, seq, ack, from and to in h. checks its sum.
 fn hear_header(h: uint8*, what: string) -> bool {
   var n: int64 = hear(h);
-  var ok: bool = n == 7 && (int64)h[5] + (int64)h[6] * 128 == sum(h, 5);
+  var ok = n == 7 && (int64)h[5] + (int64)h[6] * 128 == sum(h, 5);
   expect(ok, what);
   return ok;
 }
@@ -187,7 +187,7 @@ fn hear_message(what: string) -> int64 {
     var shift: int64 = 0;
     value = 0;
     while (at < n - 2) {
-      var b: int64 = (int64)f[at];
+      var b = (int64)f[at];
       at = at + 1;
       value = value | ((b & 127) << shift);
       shift = shift + 7;
@@ -314,7 +314,7 @@ fn main() -> int32 {
   g_tether.tick();
   settle();
   var again: int64 = 0;
-  var asked: bool = false;
+  var asked = false;
   for i in 0..8 {
     if (hear(&h[0]) == 7) {
       if (h[0] == (uint8)MSG) {

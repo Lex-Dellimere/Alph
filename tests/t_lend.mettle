@@ -76,7 +76,7 @@ fn expect(ok: bool, what: string) {
 }
 
 fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var w: Worker* = (Worker*)a->state;
+  var w = (Worker*)a->state;
   if (mettle_atomic_exchange_i32(&w->busy, 1) != 0) {
     w->overlaps = w->overlaps + 1;
   }
@@ -236,7 +236,7 @@ struct Conductor {
 }
 
 fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conductor* = (Conductor*)a->state;
+  var c = (Conductor*)a->state;
   mettle_atomic_exchange_i32(&g_long_began, 0);
   mettle_atomic_exchange_i32(&g_short_ran, 0);
   mettle_atomic_exchange_i32(&g_long_done, 0);
@@ -534,7 +534,7 @@ fn main() -> int32 {
   }
   g_cores.send(lent, NEXT, 0);
   g_cores.run();
-  var on: Word = (Word)g_lent_on;
+  var on = (Word)g_lent_on;
   expect(
     on != 0 && g_went_on == 1 && !g_cores.alive(g_victims[on]),
     "a core that ran a free actor of another comes back from a crash of its own (core {on})"

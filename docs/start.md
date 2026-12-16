@@ -138,7 +138,7 @@ fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   g_node.init(g_actors, g_mail);
-  var pid: AlphPid = g_node.spawn(&counter, (rawptr)&c);
+  var pid = g_node.spawn(&counter, (rawptr)&c);
   for i in 1..4 {
     g_node.send(pid, ADD, (Word)i);
   }

@@ -49,7 +49,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: Boss* = (Boss*)a->state;
+  var b = (Boss*)a->state;
   if (m->tag == GO) {
     for k in 0..AHEAD {
       for i in 0..CORES {

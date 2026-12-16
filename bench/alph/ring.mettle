@@ -22,7 +22,7 @@ var g_head: AlphPid;
 var g_hops: Word;
 
 fn member(a: AlphActor*, m: AlphMsg*) -> Word {
-  var me: Member* = (Member*)a->state;
+  var me = (Member*)a->state;
   if (a->pid == g_head && m->arg > 0) {
     me->laps = me->laps + 1;
     if (me->laps == T) {

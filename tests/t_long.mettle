@@ -86,7 +86,7 @@ struct Checker {
 }
 
 fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Checker* = (Checker*)a->state;
+  var c = (Checker*)a->state;
   if (m->tag == GIVE_BACK) {
     for i in 0..c->keeping {
       g_b_link.free(c->kept[i]);
@@ -100,7 +100,7 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
     c->notes = c->notes + 1;
     return 0;
   }
-  var g: AlphLong* = (AlphLong*)m->arg;
+  var g = (AlphLong*)m->arg;
   var n: Word = m->ref;
   var sum: Word = 0;
   if (g == 0) {
@@ -142,7 +142,7 @@ struct Sender {
 }
 
 fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Sender* = (Sender*)a->state;
+  var s = (Sender*)a->state;
   if (m->tag == SUM) {
     var want: Word = 0;
     for i in 0..size_of(m->ref) {

@@ -32,7 +32,7 @@ struct Seen {
 }
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Seen* = (Seen*)a->state;
+  var s = (Seen*)a->state;
   s->notes = s->notes + 1;
   s->from = m->from;
   s->arg = m->arg;
@@ -147,7 +147,7 @@ fn main() -> int32 {
   g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 5, 0, 2);
   var pid: AlphPid = g_node.spawn(&sink, (rawptr)&s);
-  var gen: int64 = (int64)alph_pid_gen(pid);
+  var gen = (int64)alph_pid_gen(pid);
 
   expect(
     syscall(ALPH_NR_READ, theirs, (int64)&back[0], 80) == 1 && back[0] == END,
@@ -219,7 +219,7 @@ fn main() -> int32 {
          "a place the line does not lead to is gone");
   var got: int64 = syscall(ALPH_NR_READ, theirs, (int64)&back[0], 80);
   n = frame(&f[0], 1, 2, 4, 0, 0, 0, (int64)NOTE, 77, 0);
-  var same: bool = n == 12 && got == n + 1 && back[n] == END;
+  var same = n == 12 && got == n + 1 && back[n] == END;
   for i in 0..n {
     if (back[i] != f[i]) {
       same = false;

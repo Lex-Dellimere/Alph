@@ -113,7 +113,7 @@ fn main() -> int32 {
          "pin places the cores when there are no fewer cpus ({before.count} cpus, {pinned})");
   look(&pids[0]);
   cpus_now(&after);
-  var same: bool = true;
+  var same = true;
   for i in 0..16 {
     same = same && after.mask[i] == before.mask[i];
   }

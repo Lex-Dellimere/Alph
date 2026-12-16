@@ -116,9 +116,9 @@ struct Boss {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: Boss* = (Boss*)a->state;
+  var b = (Boss*)a->state;
   if (m->tag == ALPH_DONE) {
-    var done: AlphJob* = (AlphJob*)m->arg;
+    var done = (AlphJob*)m->arg;
     if (done->status == ALPH_OK) {
       b->back = b->back + 1;
       b->by_way[done->way] = b->by_way[done->way] + 1;

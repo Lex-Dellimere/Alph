@@ -51,7 +51,7 @@ fn note(code: Word) {
 }
 
 fn kid(a: AlphActor*, m: AlphMsg*) -> Word {
-  var k: Kid* = (Kid*)a->state;
+  var k = (Kid*)a->state;
   if (m->tag == ALPH_BEGIN) {
     k->begins = k->begins + 1;
     note(100 + k->index);

@@ -56,7 +56,7 @@ fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
-  var t: Tally* = (Tally*)b->ctx;
+  var t = (Tally*)b->ctx;
   if (t->seen[piece] != 0) {
     t->twice = t->twice + 1;
   }
@@ -75,7 +75,7 @@ struct Boss {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  var s: Boss* = (Boss*)a->state;
+  var s = (Boss*)a->state;
   if (m->tag == GO) {
     g_batch.begin(a, s->kind, s->total, &fill, &took, (rawptr)s->tally);
     if (g_batch.over()) {

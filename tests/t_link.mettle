@@ -71,7 +71,7 @@ struct Driver {
 }
 
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
-  var d: Driver* = (Driver*)a->state;
+  var d = (Driver*)a->state;
   if (m->tag == ALPH_DOWN) {
     d->downs = d->downs + 1;
     d->down_at = now_ms();
@@ -106,7 +106,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
 // on machine a: sends to the pid in arg on machine b, stays in its handler until the link takes b
 // for down, sends again and notes what that send returned.
 fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
-  var late: Word* = (Word*)a->state;
+  var late = (Word*)a->state;
   a->send((AlphPid)m->arg, PING, 0);
   var waited: Word = 0;
   while (g_a_link.reaches(2) && waited < 2000) {
@@ -143,7 +143,7 @@ const END: Word = 4;
 
 // on machine a: counts NOTEs and stops the cores at END.
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  var notes: Word* = (Word*)a->state;
+  var notes = (Word*)a->state;
   if (m->tag == END) {
     a->cores()->stop();
     return 0;

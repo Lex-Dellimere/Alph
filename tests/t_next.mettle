@@ -50,7 +50,7 @@ fn number() -> Word {
 }
 
 fn member(a: AlphActor*, m: AlphMsg*) -> Word {
-  var me: Member* = (Member*)a->state;
+  var me = (Member*)a->state;
   var arg: Word = m->arg;
   me->got = me->got + 1;
   if (arg <= me->last) {
@@ -184,7 +184,7 @@ fn ender(a: AlphActor*, m: AlphMsg*) -> Word {
     a->node->stop();
     return ALPH_END;
   }
-  var to: AlphPid = (AlphPid)(int64)a->state;
+  var to = (AlphPid)(int64)a->state;
   a->send(to, NOTE, 0);
   g_ended = a->node->end(to, WHY);
   a->send(a->pid, NOTE, 0);
@@ -216,7 +216,7 @@ fn answerer(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var k: Asker* = (Asker*)a->state;
+  var k = (Asker*)a->state;
   if (m->tag == ANSWER) {
     if (m->ref != k->ref || m->arg != k->round + 1) {
       k->bad = k->bad + 1;

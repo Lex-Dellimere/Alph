@@ -45,7 +45,7 @@ struct Asker {
 }
 
 fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: Asker* = (Asker*)a->state;
+  var p = (Asker*)a->state;
   if (m->tag == LATE) {
     p->late = 1;
     a->cores()->stop();

@@ -222,7 +222,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_near.share(PRIMES);
   g_near.kind(ANGLE, 0, 0);
   g_near.share(ANGLE);
-  var asking: AlphMachine* = &g_near;
+  var asking = &g_near;
   if (g_beyond || g_passes) {
     g_near.peer(4, 2, here, port + 2);
   }
