@@ -99,10 +99,7 @@ fn print(n: Word) {
 
 fn main() -> int32 {
   alph_board_start();
-  var b: Boss;
-  b.next = 0;
-  b.back = 0;
-  b.primes = 0;
+  var b: Boss = {};
   g_cores.init(g_core, g_actors, g_mail);
   for i in 0..CORES {
     b.workers[i] = g_cores.spawn_on((Word)i, &worker, 0);

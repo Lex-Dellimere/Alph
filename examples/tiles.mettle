@@ -110,9 +110,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
         a->cores()->stop();
         return 0;
       }
-      g_fetch.kind = FETCH;
-      g_fetch.size = (Word)PIXELS;
-      g_fetch.home = ALPH_GPU;
+      g_fetch = { kind: FETCH, size: (Word)PIXELS, home: ALPH_GPU };
       g_m.places.ask(a, &g_fetch);
     }
     return 0;

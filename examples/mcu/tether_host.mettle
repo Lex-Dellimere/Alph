@@ -60,11 +60,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
 
-  var p: Pinger;
-  p.board = alph_pid_of(1, 1, 0);
-  p.rounds = 0;
-  p.bad = 0;
-  p.late = 0;
+  var p: Pinger = { board: alph_pid_of(1, 1, 0) };
   g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, g_timers);

@@ -63,9 +63,6 @@ var g_asker: Asker;
 fn main() -> int32 {
   alph_board_start();
   g_asker.other = alph_pid_of(1, 1, 0);
-  g_asker.number = 0;
-  g_asker.answered = 0;
-  g_asker.wrong = 0;
   g_node.init(g_actors, g_mail);
   g_tether.init(&g_node, 0, 1, 1);
   g_time.init(&g_node, g_timers);

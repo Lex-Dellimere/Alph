@@ -199,11 +199,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
   var ms: Word = (Word)((alph_now() - began) / alph_ms(1));
   g_boss.shut();
   var wrong: Word = g_short;
-  var here: AlphJob;
-  here.bytes = &g_check[0];
-  here.count = FRAME;
-  here.back = &g_right[0];
-  here.back_room = FRAME;
+  var here: AlphJob = { bytes: &g_check[0], count: FRAME, back: &g_right[0], back_room: FRAME };
   for n in 0..FRAMES {
     camera((Word)n, &g_check[0]);
     smooth(&here);
@@ -222,15 +218,16 @@ fn run_boss(helper_ip: uint32) -> int32 {
 
 fn warm(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
-    g_warm_job.kind = SMOOTH;
-    g_warm_job.size = FRAME;
-    g_warm_job.home = ALPH_NOWHERE;
-    g_warm_job.stay = 1;
-    g_warm_job.in = 0;
-    g_warm_job.bytes = &g_warm_in[0];
-    g_warm_job.count = FRAME;
-    g_warm_job.back = &g_warm_back[0];
-    g_warm_job.back_room = FRAME;
+    g_warm_job = {
+      kind: SMOOTH,
+      size: FRAME,
+      home: ALPH_NOWHERE,
+      stay: 1,
+      bytes: &g_warm_in[0],
+      count: FRAME,
+      back: &g_warm_back[0],
+      back_room: FRAME
+    };
     if (g_helper.places.ask(a, &g_warm_job) < 0) {
       g_warmed = 1;
     }

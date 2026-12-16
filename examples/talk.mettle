@@ -133,11 +133,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn main() -> int32 {
-  var c: Client;
-  c.line = 0;
-  c.sent = 0;
-  c.have = 0;
-  c.wrong = 0;
+  var c: Client = {};
   var listening: int64 = alph_tcp_listen(PORT);
   if (listening < 0) {
     println("port {PORT} is taken");

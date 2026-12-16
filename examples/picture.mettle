@@ -151,14 +151,14 @@ fn run_boss(helper_ip: uint32) -> int32 {
 
 fn warm(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
-    g_warm_job.kind = ROW;
-    g_warm_job.size = 1;
-    g_warm_job.home = ALPH_NOWHERE;
-    g_warm_job.stay = 1;
-    g_warm_job.in = 0;
-    g_warm_job.count = 0;
-    g_warm_job.back = &g_warm_row[0];
-    g_warm_job.back_room = WIDE;
+    g_warm_job = {
+      kind: ROW,
+      size: 1,
+      home: ALPH_NOWHERE,
+      stay: 1,
+      back: &g_warm_row[0],
+      back_room: WIDE
+    };
     if (g_helper.places.ask(a, &g_warm_job) < 0) {
       g_warmed = 1;
     }

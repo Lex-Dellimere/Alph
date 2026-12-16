@@ -1394,7 +1394,7 @@ up to the first its mailbox has no room for.
 
 Call it as `n->lane_actor(to)`, or `n.lane_actor(to)` on a value.
 
-inside the gate, for src/cores: the actor to when a turn may read its letters in place, which it
+for src/cores: the actor to when a turn may read its letters in place, which it
 may while it waits for no turn, so it has no mail and no end due, and the hand is empty. else 0.
 
 ### `AlphNode_lane_turn__ptr`
@@ -1411,7 +1411,7 @@ export fn AlphNode_lane_turn__ptr(
 
 Call it as `n->lane_turn(a, lane, first, count)`, or `n.lane_turn(a, lane, first, count)` on a value.
 
-inside the gate, for src/cores: queues a's turn to read count letters of lane from first on.
+for src/cores: queues a's turn to read count letters of lane from first on.
 
 ### `AlphNode_deliver__ptr`
 
@@ -1592,8 +1592,8 @@ export fn AlphNode_end__ptr(n: AlphNode*, pid: AlphPid, why: Word) -> Word provi
 
 Call it as `n->end(pid, why)`, or `n.end(pid, why)` on a value.
 
-ends actor pid at its next turn with reason why, not 0: its mail is dropped and its watchers are
-told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
+ends actor pid at its next turn with reason why, never 0: its mail is dropped and its watchers
+are told. a handler that runs is never cut short. ALPH_GONE: no such actor here, or a board.
 
 ### `AlphNode_stop__ptr`
 
@@ -4950,7 +4950,7 @@ export struct AlphRingFd {
   out_first: Word;  // the note the kernel sends now, or -1, with the rest waiting behind it
   out_last: Word;
   held: Word;       // its notes in flight or waiting
-  waiter: AlphPid;  // told wait_tag once a write fits again (room), 0 for none
+  waiter: AlphPid;  // told wait_tag once a write fits again, 0 for none
   wait_tag: Word;
   wait_next: Word;  // the next descriptor waiting, -1 for none, -2 while not in the list
 }
@@ -5026,7 +5026,7 @@ export struct AlphRing {
   dropped: Word;     // notes a close took off their descriptor, told at the next turn
   slot_bytes: uint8*;
   slot_size: Word;
-  most: Word;        // notes one descriptor may hold, 0 for any number (most)
+  most: Word;        // notes one descriptor may hold, 0 for any number
   wait_first: Word;  // descriptors waiting for room, oldest first, or -1
   wait_last: Word;
 }
@@ -5143,8 +5143,8 @@ export fn AlphRing_most__ptr(r: AlphRing*, most: Word)
 
 Call it as `r->most(most)`, or `r.most(most)` on a value.
 
-at most most notes for one descriptor, so a peer that does not read cannot take every note. 0, as
-before the first call, for any number.
+caps the notes one descriptor holds, so a peer that does not read cannot take them all. 0, the
+default, for no cap.
 
 ### `AlphRing_room__ptr`
 

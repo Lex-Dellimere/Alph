@@ -158,7 +158,7 @@ fn alph_lane_ran(n: AlphNode*, lane: rawptr, count: Word) {
   alph_sys_release(&l->head, head);
 }
 
-// inside the gate: the core is running, so its senders need not wake it.
+// the core is running, so its senders need not wake it.
 fn alph_lanes_gather(near: rawptr) requires AlphGated {
   var n = (AlphNode*)near;
   var c = (AlphCores*)n->world;

@@ -93,12 +93,6 @@ export fn two(place: Word) -> int32 {
     g_board.share(GRIP, &grip);
   }
   g_asker.kind = 1 - place;
-  g_asker.next = 0;
-  g_asker.first = 0;
-  g_asker.answered = 0;
-  g_asker.wrong = 0;
-  g_asker.served = 0;
-  g_asker.idle = 0;
   var me: AlphPid = g_board.node.spawn(&asker, (rawptr)&g_asker);
   mettle_irq_enable();
   g_time.after(100, me, TICK, 0);

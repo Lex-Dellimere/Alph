@@ -307,7 +307,6 @@ export fn AlphPlaces_fit__ptr(
   p->kinds[kind].fit_ctx = ctx;
 }
 
-// called inside the gate.
 fn alph_place_far_open(p: AlphPlaces*, kind: Word) requires AlphGated {
   var k = &p->kinds[kind];
   k->off[ALPH_FAR] = 1;
@@ -518,7 +517,7 @@ export fn AlphPlaces_on_core__ptr(
   return x->pid;
 }
 
-// the place's own times when it has some for the kind, the kind's if not. called inside the gate.
+// the place's own times when it has some for the kind, the kind's if not.
 fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) requires AlphGated {
   var size: Word = (Word)(at % SIZES);
   if (x->own != 0 && kind < x->own_kinds) {
@@ -798,7 +797,6 @@ fn alph_place_ask(
   return out;
 }
 
-// called inside the gate.
 fn alph_place_no_gpu(p: AlphPlaces*) -> bool requires AlphGated {
   for i in 0..p->kind_count {
     if (p->kinds[i].off[ALPH_GPU] == 0) {

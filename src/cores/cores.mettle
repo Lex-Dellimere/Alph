@@ -22,7 +22,7 @@ export struct AlphCore {
 }
 
 // a core takes whole lines, so each in an array aligned to 64 lies alike. the word past
-// ALPH_APART keeps node.first off 24 bytes into 32: there pingpong_cross took 240 ns, elsewhere 175
+// ALPH_APART keeps node.first off 24 bytes into 32, where a cross-core round trip runs slow
 const ALPH_CORE_BEFORE: int64 = ALPH_APART + ALPH_APART / 8;
 const ALPH_CORE_LINE: int64 = ALPH_APART * 8;
 const ALPH_CORE_BODY: int64 = (int64)sizeof(AlphNode) + 32 + ALPH_CORE_BEFORE * 8;
@@ -129,15 +129,27 @@ export fn AlphCores_init__ptr(
   mail: AlphMsg[]
 ) {
   var count = (Word)cores.length;
-  var slots: Word = if (count > 0) (Word)(actors.length / count) else 0;
-  var room: Word = if (slots > 0) (Word)(mail.length / (count * slots)) else 0;
-  *c = { cores: cores.data, count: count };
+  var slots: Word = if (count > 0) (Word)((Word)actors.length / count) else 0;
+  var room: Word = if (slots > 0) (Word)((Word)mail.length / (count * slots)) else 0;
+  c->cores = cores.data;
+  c->count = count;
+  c->first = 0;
+  c->far = 0;
+  c->world = 0;
+  c->limit_ns = 0;
+  c->watching = 0;
+  if (ALPH_GATHER != 0) {
+    c->cross = 0;
+    c->guests = 0;
+  }
   for i in 0..count {
-    cores[i] = { cpu: -1 };
     var n = &cores[i].node;
-    var own: AlphActor[] = { data: &actors[i * slots], length: slots };
-    var box: AlphMsg[] = { data: &mail[i * slots * room], length: slots * room };
-    n->init(own, box);
+    cores[i].cpu = -1;
+    cores[i].thread = 0;
+    if (ALPH_GATHER != 0) {
+      cores[i].self = 0;
+    }
+    alph_node_lay(n, &actors[i * slots], slots, &mail[i * slots * room], room);
     n->join((Word)i, &alph_cores_far, (rawptr)c);
     if (ALPH_LEND != 0 && ALPH_GATHER != 0) {
       n->near = &alph_cores_near;

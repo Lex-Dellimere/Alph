@@ -126,7 +126,6 @@ export struct AlphSure {
   return value;
 }
 
-// a 32-bit number comes back out of its fold, and one near 0 folds to a small one.
 theorem alph_tether_fold_back(
   value: Word
 ) where value >= -2147483647 - 1 && value <= 2147483647 {

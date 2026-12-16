@@ -1035,7 +1035,7 @@ theorem alph_stage_place_is_free(
   ((head + k) & (STAGE - 1)) != (tail & (STAGE - 1))
 }
 
-// puts a message in the peer's window, which has room. called inside its gate.
+// puts a message in the peer's window, which has room.
 fn alph_link_window(
   l: AlphLink*,
   p: AlphPeer*,
@@ -1077,7 +1077,7 @@ fn alph_link_window(
 }
 
 // puts in the peer's window a mail that differs from the last one put there only in arg: BARE
-// when the peer's run is its header or no BARE mail waits for an ack. called inside its gate.
+// when the peer's run is its header or no BARE mail waits for an ack.
 fn alph_link_window_like(p: AlphPeer*, m: AlphMsg*) requires AlphGated {
   var sent: uint32 = p->sent + 1;
   var at: uint32 = sent % WINDOW;
@@ -1583,21 +1583,21 @@ fn alph_link_pump(l: AlphLink*, p: AlphPeer*) requires AlphGated {
   p->wired = last;
 }
 
-// sends again what a peer has not said it has, up to cwnd. called inside its gate.
+// sends again what a peer has not said it has, up to cwnd.
 fn alph_link_again(l: AlphLink*, p: AlphPeer*) requires AlphGated {
   p->wired = p->acked;
   alph_link_pump(l, p);
   p->waiting_since = alph_link_ns();
 }
 
-// whether the peer said it holds message seq. called inside its gate.
+// whether the peer said it holds message seq.
 fn alph_link_sacked(p: AlphPeer*, seq: uint32) -> bool requires AlphGated {
   var i: uint32 = seq - p->acked - 2;
   return i < 63 && ((p->sacked >> (uint64)i) & 1) != 0;
 }
 
 // sends again what the peer lacks of the messages before the last it holds (RFC 6675): those after
-// it may still be on their way. called inside its gate.
+// it may still be on their way.
 fn alph_link_holes(l: AlphLink*, p: AlphPeer*) requires AlphGated {
   var top: uint32 = p->acked + 1;
   for i in 0..63 {

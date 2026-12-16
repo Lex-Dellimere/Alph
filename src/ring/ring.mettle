@@ -64,7 +64,7 @@ export struct AlphRingFd {
   out_first: Word;  // the note the kernel sends now, or -1, with the rest waiting behind it
   out_last: Word;
   held: Word;       // its notes in flight or waiting
-  waiter: AlphPid;  // told wait_tag once a write fits again (room), 0 for none
+  waiter: AlphPid;  // told wait_tag once a write fits again, 0 for none
   wait_tag: Word;
   wait_next: Word;  // the next descriptor waiting, -1 for none, -2 while not in the list
 }
@@ -195,7 +195,7 @@ export struct AlphRing {
   dropped: Word;     // notes a close took off their descriptor, told at the next turn
   slot_bytes: uint8*;
   slot_size: Word;
-  most: Word;        // notes one descriptor may hold, 0 for any number (most)
+  most: Word;        // notes one descriptor may hold, 0 for any number
   wait_first: Word;  // descriptors waiting for room, oldest first, or -1
   wait_last: Word;
 }
@@ -248,7 +248,6 @@ fn alph_ring_data(what: Word, turn: Word, fd: Word) -> uint64 {
 @inline fn alph_ring_turn(data: uint64) -> Word = (Word)((data >> 32) & 16777215);
 @inline fn alph_ring_fd(data: uint64) -> Word = (Word)(data & 4294967295);
 
-// a completion gives back the kind, the turn's low 24 bits and the descriptor it was asked with.
 theorem alph_ring_data_parts(
   what: Word,
   turn: Word,
@@ -288,12 +287,11 @@ fn alph_ring_free_note(r: AlphRing*, n: Word) {
   r->notes_left = r->notes_left + 1;
 }
 
-// whether a write or send to f would be taken now.
 fn alph_ring_fits(r: AlphRing*, f: AlphRingFd*) -> bool {
   return r->note_free >= 0 && (r->most == 0 || f->held < r->most);
 }
 
-// a note is back: its descriptor holds one fewer, and the oldest waiter that fits now hears so.
+// frees note n and tells the oldest waiter that fits.
 fn alph_ring_done_note(r: AlphRing*, n: Word) {
   var note = &r->notes[n];
   var of = &r->fds[note->fd];
@@ -464,7 +462,7 @@ fn alph_ring_tell(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
   r->held_count = r->held_count + 1;
 }
 
-// inside the gate: what waited for room first, then the completions, while held has room.
+// what waited for room first, then the completions, while held has room.
 fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   while (r->held_count > 0) {
     var h = &r->held[r->held_first];
@@ -874,8 +872,8 @@ export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word f
   return ALPH_OK;
 }
 
-// at most most notes for one descriptor, so a peer that does not read cannot take every note. 0, as
-// before the first call, for any number.
+// caps the notes one descriptor holds, so a peer that does not read cannot take them all. 0, the
+// default, for no cap.
 export fn AlphRing_most__ptr(r: AlphRing*, most: Word) {
   r->most = most;
 }

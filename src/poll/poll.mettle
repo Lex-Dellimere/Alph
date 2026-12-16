@@ -71,7 +71,7 @@ fn alph_poll_deliver(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word provides Al
 }
 
 // tells an ear's actor what is ready. false when its mailbox is full, or a quarter full with a
-// node's own poll, so word of descriptors never crowds out other mail. called inside the gate.
+// node's own poll, so word of descriptors never crowds out other mail.
 fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool requires AlphGated {
   var m: AlphMsg = { tag: e->tag, from: 0, arg: (Word)e->fd, ref: e->owed };
   var out: Word = ALPH_OK;
@@ -121,7 +121,6 @@ fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) provide
   p->gate.leave(was);
 }
 
-// called inside the gate.
 fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   var slot: int32 = (int32)(((int64)e - (int64)p->ears) / (int64)sizeof(AlphEar));
   if (e->after != -2) {
@@ -136,7 +135,7 @@ fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   p->owing_last = slot;
 }
 
-// tries the ears with word owed, oldest first, until one still has no room. called inside the gate.
+// tries the ears with word owed, oldest first, until one still has no room.
 fn alph_poll_settle(p: AlphPoll*) requires AlphGated {
   while (p->owing >= 0) {
     var e = &p->ears[p->owing];
@@ -148,7 +147,6 @@ fn alph_poll_settle(p: AlphPoll*) requires AlphGated {
   }
 }
 
-// gives an ear back. called inside the gate.
 fn alph_poll_free(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   var slot: Word = (Word)(((int64)e - (int64)p->ears) / (int64)sizeof(AlphEar));
   if ((Word)e->fd != slot) {
@@ -159,7 +157,7 @@ fn alph_poll_free(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   e->turn = e->turn + 1;
 }
 
-// the ear that holds a descriptor, or -1. called inside the gate.
+// the ear that holds a descriptor, or -1.
 fn alph_poll_find(p: AlphPoll*, fd: int64) -> Word requires AlphGated {
   if (fd >= 0 && fd < (int64)p->born && p->ears[fd].fd == fd) {
     return (Word)fd;
@@ -174,7 +172,7 @@ fn alph_poll_find(p: AlphPoll*, fd: int64) -> Word requires AlphGated {
   return -1;
 }
 
-// sets up the ears up to and with slot. called inside the gate.
+// sets up the ears up to and with slot.
 fn alph_poll_reach(p: AlphPoll*, slot: Word) requires AlphGated {
   while (p->born <= slot && p->born < p->room) {
     p->ears[p->born].fd = -1;

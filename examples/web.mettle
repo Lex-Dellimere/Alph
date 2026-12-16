@@ -236,13 +236,7 @@ fn main() -> int32 {
   g_boss = g_cores.spawn_on(0, &boss, (rawptr)0);
   g_cores.send(g_cores.spawn_on(0, &acceptor, (rawptr)&listening), START, 0);
   for i in 0..CLIENTS {
-    var c = &g_clients[i];
-    c->asked = 0;
-    c->sent = 0;
-    c->have = 0;
-    c->missing = 0;
-    c->wrong = 0;
-    g_cores.send(g_cores.spawn_on((Word)(i % CORES), &client, (rawptr)c), START, 0);
+    g_cores.send(g_cores.spawn_on((Word)(i % CORES), &client, (rawptr)&g_clients[i]), START, 0);
   }
   g_cores.run();
   for i in 0..CORES {

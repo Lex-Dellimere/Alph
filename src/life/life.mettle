@@ -47,7 +47,7 @@ fn alph_life_hash(pid: AlphPid) -> Word {
   return (Word)((w ^ (w >> 24) ^ (w >> 48)) & 63);
 }
 
-// counts a watch's two actors in marks, or out with by -1. called inside the gate.
+// counts a watch's two actors in marks, or out with by -1.
 fn alph_life_mark(l: AlphLife*, w: AlphWatch*, by: int32) requires AlphGated {
   var from: Word = alph_life_hash(w->watcher);
   var to: Word = alph_life_hash(w->target);
@@ -55,7 +55,6 @@ fn alph_life_mark(l: AlphLife*, w: AlphWatch*, by: int32) requires AlphGated {
   l->marks[to] = l->marks[to] + by;
 }
 
-// ends a watch. called inside the gate.
 fn alph_life_drop(l: AlphLife*, w: AlphWatch*) requires AlphGated {
   if (w->owed != 0) {
     l->owed = l->owed - 1;
@@ -64,14 +63,14 @@ fn alph_life_drop(l: AlphLife*, w: AlphWatch*) requires AlphGated {
   w->ref = 0;
 }
 
-// the watcher is to be told that the target ended. called inside the gate.
+// the watcher is to be told that the target ended.
 fn alph_life_owe(l: AlphLife*, w: AlphWatch*, reason: Word) requires AlphGated {
   w->owed = 1;
   w->reason = reason;
   l->owed = l->owed + 1;
 }
 
-// the first free watch from i on, or watch_room. called inside the gate.
+// the first free watch from i on, or watch_room.
 fn alph_life_free(l: AlphLife*, i: Word) -> Word requires AlphGated {
   var at: Word = i;
   while (at < l->watch_room && l->watches[at].ref != 0) {
@@ -80,7 +79,7 @@ fn alph_life_free(l: AlphLife*, i: Word) -> Word requires AlphGated {
   return at;
 }
 
-// a watch kept for a watcher on another machine, under the ref it chose. called inside the gate.
+// a watch kept for a watcher on another machine, under the ref it chose.
 fn alph_life_set_far(
   l: AlphLife*,
   w: AlphWatch*,
@@ -324,7 +323,7 @@ export fn AlphLife_holds__ptr(l: AlphLife*, ref: Word) -> bool provides AlphGate
   return out;
 }
 
-// the half of a tie that ends watcher when target ends, 0 for none. called inside the gate.
+// the half of a tie that ends watcher when target ends, 0 for none.
 fn alph_life_half(
   l: AlphLife*,
   watcher: AlphPid,

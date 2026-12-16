@@ -227,7 +227,7 @@ export fn AlphGate_done__ptr(g: AlphGate*) {
   return g->stack != 0 && apart > -65536 && apart < 65536;
 }
 
-// called inside the gate by the thread that starts to run the node: mine holds from its first turn.
+// called by the thread that starts to run the node: mine holds from its first turn.
 export fn AlphGate_home__ptr(g: AlphGate*) requires AlphGated {
   var here: int32 = 0;
   if (g->stack != (int64)&here) {
@@ -235,7 +235,7 @@ export fn AlphGate_home__ptr(g: AlphGate*) requires AlphGated {
   }
 }
 
-// called inside the gate by the sleeping node. the stack note is written only
+// called by the sleeping node. the stack note is written only
 // when it changes, since senders read it.
 export fn AlphGate_gather__ptr(g: AlphGate*) requires AlphGated {
   var here: int32 = 0;
@@ -496,7 +496,6 @@ export fn AlphGate_rise__ptr(g: AlphGate*) provides AlphGated {
   alph_unlock(g);
 }
 
-// called inside the gate.
 export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
   if (ALPH_SOLO != 0) {
     return;
@@ -511,7 +510,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
   }
 }
 
-// called inside the gate by a sender: when the node is looking and the hand is empty, leaves the
+// called by a sender: when the node is looking and the hand is empty, leaves the
 // message there, so it crosses with the lock's line, and wakes the node. false changes nothing.
 @inline export fn AlphGate_give__ptr(
   g: AlphGate*,
@@ -537,13 +536,13 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
   return true;
 }
 
-// called inside the gate by the node's own thread back from sleep: a sleep may end on other work
+// called by the node's own thread back from sleep: a sleep may end on other work
 // while the node still looks, and mail handed then would wait for that work.
 @inline export fn AlphGate_up__ptr(g: AlphGate*) requires AlphGated {
   alph_hot(g)->state = AWAKE;
 }
 
-// the pid of the message in the hand, 0 when it is empty. called inside the gate.
+// the pid of the message in the hand, 0 when it is empty.
 @inline export fn AlphGate_handed__ptr(g: AlphGate*) -> AlphPid requires AlphGated {
   if (ALPH_SOLO != 0) {
     return 0;
