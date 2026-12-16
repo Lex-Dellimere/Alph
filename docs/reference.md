@@ -898,11 +898,10 @@ one source: who is told, and how.
 ### `alph_irqs`
 
 ```mettle
-export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word)
+export fn alph_irqs(node: AlphNode*, irqs: AlphIrq[])
 ```
 
-gives the interrupts their node and the memory for `room` sources. call it
-once, before the first on.
+gives the interrupts their node and a place for each source. call it once, before the first on.
 
 ### `alph_irq`
 
@@ -1102,8 +1101,8 @@ export struct AlphNode {
   slots: Word;
   room: Word;
   place: Word;
-  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;
-  near: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;  // far for send_last, or 0
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
+  near: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;  // far for send_last, or 0
   world: rawptr;
   frees: Word;  // 1 once a free actor was spawned here
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
@@ -1184,7 +1183,7 @@ init without slices, for the board: slots actors, slots * room messages.
 export fn AlphNode_join__ptr(
   n: AlphNode*,
   place: Word,
-  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word,
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm,
   world: rawptr
 )
 ```
@@ -1313,7 +1312,7 @@ cores.limit found it past its time, as a send does. costs a load and a test.
 ### `AlphNode_put__ptr`
 
 ```mettle
-export fn AlphNode_put__ptr(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word
+export fn AlphNode_put__ptr(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc
 ```
 
 Call it as `n->put(to, m)`, or `n.put(to, m)` on a value.
@@ -1330,7 +1329,7 @@ export fn AlphNode_put_words__ptr(
   from: AlphPid,
   arg: Word,
   ref: Word
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `n->put_words(to, tag, from, arg, ref)`, or `n.put_words(to, tag, from, arg, ref)` on a value.
@@ -1361,7 +1360,7 @@ export fn AlphNode_put_near__ptr(
   by: AlphNode*,
   to: AlphPid,
   m: AlphMsg*
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `n->put_near(by, to, m)`, or `n.put_near(by, to, m)` on a value.
@@ -1377,7 +1376,7 @@ export fn AlphNode_put_args__ptr(
   to: AlphPid,
   m: AlphMsg*,
   args: int64[]
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `n->put_args(to, m, args)`, or `n.put_args(to, m, args)` on a value.
@@ -1501,7 +1500,12 @@ or to ends. returns as AlphNode_wait_room, and ALPH_FULL for an actor on another
 ### `AlphNode_send__ptr`
 
 ```mettle
-export fn AlphNode_send__ptr(n: AlphNode*, to: AlphPid, tag: Word, arg: Word) -> Word
+export fn AlphNode_send__ptr(
+  n: AlphNode*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc
 ```
 
 Call it as `n->send(to, tag, arg)`, or `n.send(to, tag, arg)` on a value.
@@ -1511,7 +1515,12 @@ sends from outside an actor: another thread, an interrupt, main.
 ### `AlphActor_send__ptr`
 
 ```mettle
-export fn AlphActor_send__ptr(a: AlphActor*, to: AlphPid, tag: Word, arg: Word) -> Word
+export fn AlphActor_send__ptr(
+  a: AlphActor*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc
 ```
 
 Call it as `a->send(to, tag, arg)`, or `a.send(to, tag, arg)` on a value.
@@ -1522,7 +1531,12 @@ mailbox it is for is full, ALPH_GONE when there is no such actor.
 ### `AlphActor_send_last__ptr`
 
 ```mettle
-export fn AlphActor_send_last__ptr(a: AlphActor*, to: AlphPid, tag: Word, arg: Word) -> Word
+export fn AlphActor_send_last__ptr(
+  a: AlphActor*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc
 ```
 
 Call it as `a->send_last(to, tag, arg)`, or `a.send_last(to, tag, arg)` on a value.
@@ -1538,7 +1552,7 @@ export fn AlphActor_ask__ptr(
   to: AlphPid,
   tag: Word,
   arg: Word
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `a->ask(to, tag, arg)`, or `a.ask(to, tag, arg)` on a value.
@@ -1548,7 +1562,12 @@ sends a request. returns its ref (above 0), which the reply carries, or ALPH_FUL
 ### `AlphActor_reply__ptr`
 
 ```mettle
-export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word) -> Word
+export fn AlphActor_reply__ptr(
+  a: AlphActor*,
+  m: AlphMsg*,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc
 ```
 
 Call it as `a->reply(m, tag, arg)`, or `a.reply(m, tag, arg)` on a value.
@@ -1678,11 +1697,11 @@ export struct AlphCores {
   cores: AlphCore*;
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
-  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word;
+  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
-  cross: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word;
+  cross: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
   ways: rawptr;
   guests: rawptr;  // a lane to each core for one thread that runs none, 0 for none (guest)
   // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
@@ -1700,7 +1719,7 @@ the cores of one machine, a node on each.
 export fn AlphCores_join__ptr(
   c: AlphCores*,
   first: Word,
-  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word,
+  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm,
   world: rawptr
 )
 ```
@@ -4183,7 +4202,7 @@ export struct AlphStage {
   m: AlphMsg*;
   noticed: Word;     // when the link's thread left a few of them for more to join, in ns, or 0
   // the node's far hook, which alph_link_node_far stands in for while the link is open
-  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
 }
 ```
 
@@ -4215,12 +4234,12 @@ export struct AlphLink {
   deaf: Word;     // for tests: hears nothing while this is set
   // a sealed link: seal makes a datagram for the machine whose first place is given, open reverses
   // it and says who sent it and which datagram, or -1 for one the seal kept. set by src/seal.
-  seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64;
-  open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
+  seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64 with syscall, asm;
+  open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64 with syscall, asm;
   sealer: rawptr;
   // whether the seal holds a key for the machine whose first place is given,
   // 0 for any. a beacon from a machine with none is not heard.
-  known: fn(rawptr, Word) -> bool;
+  known: fn(rawptr, Word) -> bool with syscall, asm;
   // where the datagram being opened came from.
   // tags whose mail carries bytes: plain mail from a peer with one of them is refused
   carries: Word[16];
@@ -4233,7 +4252,7 @@ export struct AlphLink {
   beacon_port: int64;
   beacon_ip: uint32;
   beacon_at: Word;
-  find: fn(rawptr, Word, Word, uint32, int64) -> bool;
+  find: fn(rawptr, Word, Word, uint32, int64) -> bool with syscall, asm;
   finder: rawptr;
   told_of: Word[32];
   told_count: Word;
@@ -4253,7 +4272,7 @@ export struct AlphLink {
   parked_wait: Word;
   // mail for a place that is neither on these cores nor a peer's goes to beyond
   // if it is set (a board on a serial line).
-  beyond: fn(AlphLink*, AlphPid, AlphMsg*) -> Word;
+  beyond: fn(AlphLink*, AlphPid, AlphMsg*) -> Word with syscall, asm;
   beyond_ctx: rawptr;
   parcels: AlphParcel*;
   parcel_room: Word;

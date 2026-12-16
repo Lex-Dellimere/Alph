@@ -33,12 +33,11 @@ fn alph_irq_trap(source: int32) {
   }
 }
 
-// gives the interrupts their node and the memory for `room` sources. call it
-// once, before the first on.
-export fn alph_irqs(node: AlphNode*, irqs: AlphIrq*, room: Word) {
+// gives the interrupts their node and a place for each source. call it once, before the first on.
+export fn alph_irqs(node: AlphNode*, irqs: AlphIrq[]) {
   g_node = node;
-  g_irqs = irqs;
-  g_room = room;
+  g_irqs = irqs.data;
+  g_room = (Word)irqs.length;
   g_count = 0;
   alph_board_others(&alph_irq_trap);
 }

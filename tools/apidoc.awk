@@ -60,6 +60,8 @@ function call_form(name, sig,    meth, depth, i, c, start, cur, n, parts, args, 
   args = ""
   for (k = 1; k <= n; k++) {
     cur = trim(parts[k])
+    # `with syscall, asm` in a parameter's function type holds a comma, and its tail names nothing
+    if (index(cur, ":") == 0) continue
     sub(/:.*/, "", cur)
     if (k == 1) { self = cur; continue }
     args = args (args == "" ? "" : ", ") cur

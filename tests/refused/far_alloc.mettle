@@ -1,0 +1,20 @@
+// refused: 'greedy' is handed to a type declaring `with syscall,asm`, but it may perform 'alloc'
+// a hook on the send path may not allocate: a send never asks for memory.
+
+import "alph/actor/actor";
+
+var g_node: AlphNode;
+var g_actors: AlphActor[2];
+var g_mail: AlphMsg[8];
+
+fn greedy(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
+  var copy: AlphMsg* = new AlphMsg;
+  *copy = *m;
+  return ALPH_OK;
+}
+
+fn main() -> int32 {
+  g_node.init(g_actors, g_mail);
+  g_node.join(0, &greedy, 0);
+  return 0;
+}

@@ -91,12 +91,12 @@ export struct AlphGate {
   hot: AlphHot*;   // that AlphHot, set by init: a gate is never copied
   wakes: int32;
   seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
-  collect: fn(rawptr) -> void requires AlphGated;
+  collect: fn(rawptr) -> void with syscall, asm requires AlphGated;
   // whether mail the gate does not see is waiting, such as in lanes. sleeping is true right before
   // a sleep.
-  look: fn(rawptr, bool) -> bool;
+  look: fn(rawptr, bool) -> bool with syscall, asm;
   near: rawptr;
-  send: fn(rawptr) -> void;
+  send: fn(rawptr) -> void with syscall, asm;
   sender: rawptr;
   unsent: int32*;    // *unsent not 0: mail for other machines is held back
   unsent_at: Word*;  // when the oldest held mail was held, in ns
@@ -109,14 +109,14 @@ export struct AlphGate {
   slept: int64;
   // a node waiting on descriptors (src/poll): nap is called outside the gate with one of
   // ALPH_NAP_SLEEP to ALPH_NAP_HALT, and tell inside it, to give the actors what is ready.
-  nap: fn(rawptr, int32) -> bool;
-  tell: fn(rawptr) -> bool requires AlphGated;
-  rouse: fn(rawptr) -> void;
+  nap: fn(rawptr, int32) -> bool with syscall, asm;
+  tell: fn(rawptr) -> bool with syscall, asm requires AlphGated;
+  rouse: fn(rawptr) -> void with syscall, asm;
   napper: rawptr;
   // borrow(lender, true) runs another core's waiting free actor here, false only says whether
   // one waits. offer_to wakes idle cores when this one has such actors waiting (src/cores).
   borrow: fn(rawptr, bool) -> bool;
-  offer_to: fn(rawptr) -> void;
+  offer_to: fn(rawptr) -> void with syscall, asm;
   lender: rawptr;
 }
 
@@ -125,33 +125,10 @@ export struct AlphGate {
 }
 
 export fn AlphGate_init__ptr(g: AlphGate*) {
-  var h: AlphHot* = (AlphHot*)(((int64)(rawptr)&g->area[0] + 63) & -64);
+  *g = { spins: IDLE_SPINS, most: MOST_SPINS };
+  var h = (AlphHot*)(((int64)(rawptr)&g->area[0] + 63) & -64);
   g->hot = h;
-  h->lock = 0;
-  g->wakes = 0;
   h->state = AWAKE;
-  h->owed = 0;
-  h->hand[0] = 0;
-  g->collect = 0;
-  g->look = 0;
-  g->near = 0;
-  g->send = 0;
-  g->sender = 0;
-  g->unsent = 0;
-  g->unsent_at = 0;
-  g->helper = 0;
-  g->stack = 0;
-  g->spins = IDLE_SPINS;
-  g->most = MOST_SPINS;
-  g->slept = 0;
-  g->nap = 0;
-  g->tell = 0;
-  g->rouse = 0;
-  g->napper = 0;
-  g->borrow = 0;
-  g->offer_to = 0;
-  g->lender = 0;
-  g->seat = 0;
 }
 
 // set once: a reader that sees borrow before lender takes lending as off.
@@ -162,7 +139,7 @@ fn alph_gate_lending(g: AlphGate*) -> bool {
 export fn AlphGate_lend_by__ptr(
   g: AlphGate*,
   lend: fn(rawptr, bool) -> bool,
-  offer: fn(rawptr) -> void,
+  offer: fn(rawptr) -> void with syscall, asm,
   lender: rawptr
 ) {
   g->lender = lender;

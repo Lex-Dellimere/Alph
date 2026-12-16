@@ -147,10 +147,11 @@ fn main() -> int32 {
 }
 ```
 
-- `init(actors, slots, mail, room)`: `mail` holds `slots * room` messages. `spawn(handler, state)` returns 0 when every slot is taken.
+- `init(actors, mail)` gives each actor an even share of `mail` as its mailbox. `spawn(handler, state)` returns 0 when every slot is taken.
 - `ask` sends a request and returns its ref, and `reply(m, tag, arg)` answers with the same ref.
 - a send returns `ALPH_OK` or a refusal. `ALPH_FULL` means the mailbox is full and the message was not delivered, so keep the work and try again later. `ALPH_GONE` means there is no such actor.
-- after `ALPH_FULL`, `a->room(to)` returns `ALPH_OK` and `to`'s node sends `a` `ALPH_ROOMY`, with `to` in `arg`, once that mailbox is half empty or `to` ends. it returns `ALPH_ROOMY` when the mailbox has room already, and `ALPH_FULL` when the node keeps no entry free, when `to` is on another machine, and on a board (ports/mcu and ports/harts): then send yourself a message to try again. `g_node.rooms(&g_rooms[0], 16)` or `g_cores.rooms(&g_rooms[0], 16)` gives each node 16 entries before `run`. `ALPH_ROOMY` goes as any message does, so a waiter whose own mailbox is full then misses it. see [tests/t_room.mettle](../tests/t_room.mettle).
+- after `ALPH_FULL`, `a->room(to)` returns `ALPH_OK` and `to`'s node sends `a` `ALPH_ROOMY`, with `to` in `arg`, once that mailbox is half empty or `to` ends. it returns `ALPH_ROOMY` when the mailbox has room already, and `ALPH_FULL` when the node keeps no entry free, when `to` is on another machine, and on a board (ports/mcu and ports/harts): then send yourself a message to try again. `g_node.rooms(g_rooms)` gives the node an entry for each of `g_rooms` before `run`, and `g_cores.rooms(g_rooms)` shares them among the cores. `ALPH_ROOMY` goes as any message does, so a waiter whose own mailbox is full then misses it. see [tests/t_room.mettle](../tests/t_room.mettle).
+- the send calls (`send`, `send_last`, `put`, `put_words`, `put_near`, `put_args`, `ask`, `reply`) `forbids alloc`. a hook a program gives the send path, such as a node's `far`, a link's `beyond`, `seal` and `open` or a gate's `rouse`, is typed `with syscall, asm`, so one that allocates stops the build. see [tests/refused/far_alloc.mettle](../tests/refused/far_alloc.mettle).
 - a handler that crashes ends its actor with `ALPH_CRASHED` and the node goes on. this works on Linux on x86 in a program built with `-s`, and on ARM64 with a compiler whose failed checks reach the crash handler.
 - `urgent(pid, true)` makes an actor run before every waiting actor that is not urgent, from the
   next time it waits. urgent actors run in the order they came, and one that always has mail keeps
@@ -203,6 +204,7 @@ g_cores.send(g_cores.spawn(&boss, (rawptr)&b), GO, 0);
 g_cores.run();
 ```
 
+- `init` starts a core for each entry of the array it is given. a count chosen at run time passes part of each array, `{ data: &g_core[0], length: count }` and the matching parts of actors and mail: the whole array starts every core it holds.
 - `run()` runs the first core on this thread and the rest on threads of their own, until `stop()`. a thread keeps its stack from one `run` to the next: `alph_thread_stack(bytes)` from `port/cpu`, called before the first, sets it, 1 MB when not called. `alph_cpu_release()` ends the kept threads once a program is done with alph; a later `run` starts new ones.
 - `spawn_free(handler, state)` and `spawn_free_on(core, handler, state)` make an actor that an idle core may run while it waits behind others on its own core. its pid and mail stay where it was spawned, and it runs on one core at a time. a free actor must not keep state that belongs to a thread, such as a GPU context or a poll of its own. `send_last(to, tag, arg)` is a send for the end of a handler: a free actor it gives mail runs on the sender's thread once that turn ends, unless its own core runs it first, so a core that sleeps is not woken. the rest of the turn runs before it. see [tests/t_lend.mettle](../tests/t_lend.mettle) and [bench/alph/pingpong_cross_last.mettle](../bench/alph/pingpong_cross_last.mettle).
 - when cores send each other a lot, `g_cores.lanes(g_lanes, g_letters)` (Linux only, from `alph/cores/lanes`, after `init` and before `run`) gives each pair of cores a ring with no lock. it needs a lane for each pair of cores, `count * count`, and shares the letters evenly between them. it returns false when the lanes are too few or a lane would hold no letter.
@@ -554,7 +556,7 @@ g_board.share_once(MOVE, &move, &g_moves);  // g_moves is an AlphBoardOnce
 `alph/board/irq` turns an interrupt into a message for an ordinary handler:
 
 ```mettle
-alph_irqs(&g_board.node, &g_irqs[0], 2);
+alph_irqs(&g_board.node, g_irqs);
 alph_irq(11, me, ALARM, &quiet);  // source 11 sends actor `me` an ALARM each time
 ```
 

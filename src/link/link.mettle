@@ -315,7 +315,7 @@ export struct AlphStage {
   m: AlphMsg*;
   noticed: Word;     // when the link's thread left a few of them for more to join, in ns, or 0
   // the node's far hook, which alph_link_node_far stands in for while the link is open
-  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
 }
 
 // this machine's link to the others. a peer quiet for half a second is down:
@@ -342,12 +342,12 @@ export struct AlphLink {
   deaf: Word;     // for tests: hears nothing while this is set
   // a sealed link: seal makes a datagram for the machine whose first place is given, open reverses
   // it and says who sent it and which datagram, or -1 for one the seal kept. set by src/seal.
-  seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64;
-  open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64;
+  seal: fn(rawptr, Word, uint8*, uint8*, int64) -> int64 with syscall, asm;
+  open: fn(rawptr, uint8*, uint8*, int64, uint32*, Word*, Word*) -> int64 with syscall, asm;
   sealer: rawptr;
   // whether the seal holds a key for the machine whose first place is given,
   // 0 for any. a beacon from a machine with none is not heard.
-  known: fn(rawptr, Word) -> bool;
+  known: fn(rawptr, Word) -> bool with syscall, asm;
   // where the datagram being opened came from.
   // tags whose mail carries bytes: plain mail from a peer with one of them is refused
   carries: Word[16];
@@ -360,7 +360,7 @@ export struct AlphLink {
   beacon_port: int64;
   beacon_ip: uint32;
   beacon_at: Word;
-  find: fn(rawptr, Word, Word, uint32, int64) -> bool;
+  find: fn(rawptr, Word, Word, uint32, int64) -> bool with syscall, asm;
   finder: rawptr;
   told_of: Word[32];
   told_count: Word;
@@ -380,7 +380,7 @@ export struct AlphLink {
   parked_wait: Word;
   // mail for a place that is neither on these cores nor a peer's goes to beyond
   // if it is set (a board on a serial line).
-  beyond: fn(AlphLink*, AlphPid, AlphMsg*) -> Word;
+  beyond: fn(AlphLink*, AlphPid, AlphMsg*) -> Word with syscall, asm;
   beyond_ctx: rawptr;
   parcels: AlphParcel*;
   parcel_room: Word;

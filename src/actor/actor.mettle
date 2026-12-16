@@ -206,8 +206,8 @@ export struct AlphNode {
   slots: Word;
   room: Word;
   place: Word;
-  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;
-  near: fn(AlphNode*, AlphPid, AlphMsg*) -> Word;  // far for send_last, or 0
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
+  near: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;  // far for send_last, or 0
   world: rawptr;
   frees: Word;  // 1 once a free actor was spawned here
   ended: fn(AlphNode*, AlphActor*, Word) -> Word;
@@ -369,7 +369,7 @@ export fn alph_node_lay(
 export fn AlphNode_join__ptr(
   n: AlphNode*,
   place: Word,
-  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word,
+  far: fn(AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm,
   world: rawptr
 ) {
   n->place = place;
@@ -591,7 +591,7 @@ fn alph_enqueue(n: AlphNode*, a: AlphActor*) requires AlphGated {
 }
 
 // delivers a whole message. ALPH_FULL and ALPH_GONE are refusals.
-export fn AlphNode_put__ptr(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
+export fn AlphNode_put__ptr(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc {
   return n->put_words(to, m->tag, m->from, m->arg, m->ref);
 }
 
@@ -603,7 +603,7 @@ export fn AlphNode_put_words__ptr(
   from: AlphPid,
   arg: Word,
   ref: Word
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   if (alph_pid_place(to) != n->place) {
     if (n->far == 0) {
       return ALPH_GONE;
@@ -689,7 +689,7 @@ export fn AlphNode_put_near__ptr(
   by: AlphNode*,
   to: AlphPid,
   m: AlphMsg*
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   var i = alph_pid_slot(to);
   if (alph_pid_place(to) != n->place || i >= n->slots) {
     return ALPH_GONE;
@@ -729,7 +729,7 @@ export fn AlphNode_put_args__ptr(
   to: AlphPid,
   m: AlphMsg*,
   args: int64[]
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   var count = (Word)args.length;
   var words = args.data;
   var i = alph_pid_slot(to);
@@ -966,19 +966,34 @@ export fn AlphActor_room__ptr(a: AlphActor*, to: AlphPid) -> Word {
 }
 
 // sends from outside an actor: another thread, an interrupt, main.
-export fn AlphNode_send__ptr(n: AlphNode*, to: AlphPid, tag: Word, arg: Word) -> Word {
+export fn AlphNode_send__ptr(
+  n: AlphNode*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc {
   return n->put_words(to, tag, 0, arg, 0);
 }
 
 // sends a message from this actor. returns ALPH_OK, ALPH_FULL when the
 // mailbox it is for is full, ALPH_GONE when there is no such actor.
-export fn AlphActor_send__ptr(a: AlphActor*, to: AlphPid, tag: Word, arg: Word) -> Word {
+export fn AlphActor_send__ptr(
+  a: AlphActor*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc {
   return a->node->put_words(to, tag, a->pid, arg, 0);
 }
 
 // as send, as the last thing a handler does: a free actor's core is not woken, and the actor runs
 // on this thread once this turn ends unless its core runs it first.
-export fn AlphActor_send_last__ptr(a: AlphActor*, to: AlphPid, tag: Word, arg: Word) -> Word {
+export fn AlphActor_send_last__ptr(
+  a: AlphActor*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc {
   var n: AlphNode* = a->node;
   if (ALPH_LEND != 0 && n->near != 0 && alph_pid_place(to) != n->place) {
     var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: 0 };
@@ -993,7 +1008,7 @@ export fn AlphActor_ask__ptr(
   to: AlphPid,
   tag: Word,
   arg: Word
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   var n: AlphNode* = a->node;
   var ref: Word = 0;
   if (ALPH_LEND != 0 && n->gate.lends()) {
@@ -1015,7 +1030,12 @@ export fn AlphActor_ask__ptr(
 }
 
 // answers m: the same ref goes back to its sender.
-export fn AlphActor_reply__ptr(a: AlphActor*, m: AlphMsg*, tag: Word, arg: Word) -> Word {
+export fn AlphActor_reply__ptr(
+  a: AlphActor*,
+  m: AlphMsg*,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc {
   var r: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: m->ref };
   return a->node->put(m->from, &r);
 }

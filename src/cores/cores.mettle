@@ -26,11 +26,11 @@ export struct AlphCores {
   cores: AlphCore*;
   count: Word;
   first: Word;  // the first core's place: the cores are first, first + 1, ...
-  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word;
+  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
   world: rawptr;
   // tried first for mail between the cores, only on the thread that runs the sending node
   // (src/cores/lanes). ALPH_GATHER is 0 on a board, so the compiler drops the lanes there.
-  cross: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word;
+  cross: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm;
   ways: rawptr;
   guests: rawptr;  // a lane to each core for one thread that runs none, 0 for none (guest)
   // set by limit: a handler's time in ns, the actor told of one past it, and 1 while run watches
@@ -102,7 +102,7 @@ fn alph_cores_room(n: AlphNode*, to: AlphPid, waiter: AlphPid) -> Word {
 export fn AlphCores_join__ptr(
   c: AlphCores*,
   first: Word,
-  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word,
+  far: fn(AlphCores*, AlphNode*, AlphPid, AlphMsg*) -> Word with syscall, asm,
   world: rawptr
 ) {
   c->first = first;

@@ -83,7 +83,7 @@ export fn alph_gate_look(g: AlphGate*, most: int32) {
 export fn AlphGate_lend_by__ptr(
   g: AlphGate*,
   lend: fn(rawptr, bool) -> bool,
-  offer: fn(rawptr) -> void,
+  offer: fn(rawptr) -> void with syscall, asm,
   lender: rawptr
 ) {
 }
