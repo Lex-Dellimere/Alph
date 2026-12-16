@@ -1098,450 +1098,477 @@ fn alph_place_look_later(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
   }
 }
 
+// a job brought to the core of this place. true when it went on and was answered for.
+fn alph_place_bring(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) -> bool provides AlphGated {
+  var p = x->places;
+  // once put on the core the job is its and nothing here touches it.
+  var job = (AlphJob*)m->arg;
+  var k = &p->kinds[job->kind];
+  var to = job->to;
+  var began = alph_place_ns();
+  var out: Word = ALPH_GONE;
+  job->asker = m->from;
+  job->ref = m->ref;
+  // another job's failure may have cleared it.
+  var bring: fn(AlphJob*) -> Word = k->bring;
+  if (bring != 0 && bring(job) == 0) {
+    job->moved = alph_place_ns() - began;
+    job->home = ALPH_CPU;
+    var on: AlphMsg = { tag: ALPH_RUN, from: job->asker, arg: (Word)job, ref: job->ref };
+    out = a->node->put(to->pid, &on);
+    if (out == ALPH_OK) {
+      return true;
+    }
+    alph_place_forget(p, to, job);
+  } else {
+    // no more jobs of the kind go to a core for data on the gpu.
+    var was = p->gate.enter();
+    k->bring = 0;
+    alph_place_left(p, to, job);
+    p->gate.leave(was);
+    var next = alph_place_pick(p, job, false);
+    if (next != 0) {
+      out = alph_place_pass(a, p, next, job);
+      if (out == ALPH_OK) {
+        return true;
+      }
+      alph_place_forget(p, next, job);
+    } else {
+      out = job->status;
+    }
+  }
+  job->status = out;
+  job->next = x->unsent;
+  x->unsent = job;
+  return false;
+}
+
+// an answer from a far worker. true when the place was answered for.
+fn alph_place_worked(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) -> bool provides AlphGated {
+  var p = x->places;
+  var parcel: AlphParcel* = 0;
+  var whole: AlphLong* = 0;
+  var got: uint8* = 0;
+  var got_count: Word = 0;
+  if (m->tag == ALPH_WORKED_BYTES) {
+    parcel = (AlphParcel*)m->arg;
+    got = &parcel->bytes[0];
+    got_count = parcel->count;
+  }
+  if (m->tag == ALPH_WORKED_LONG) {
+    whole = (AlphLong*)m->arg;
+    got = whole->bytes;
+    got_count = whole->count;
+  }
+  x->answers++;
+  x->answered = alph_place_ns();
+  var gap: Word = x->answered - x->paced;
+  var job = x->open;
+  var before: AlphJob* = 0;
+  while (job != 0 && (job->far_ref != m->ref || (m->ref >= ONCE && job->far_to != m->from))) {
+    before = job;
+    job = job->next;
+  }
+  if (job != 0 && job->far_ref >= ONCE && m->tag == ALPH_REFUSED && m->arg == ALPH_FULL &&
+      job->far_resent != 0) {
+    // another copy may have been taken: only an answer settles it.
+    job = 0;
+  }
+  if (job == 0 && m->tag != ALPH_REFUSED) {
+    // a job given up on that answers was only slow: the next job out is given time.
+    for g in 0..4 {
+      if (x->gave_ref[g] == m->ref && m->ref != 0) {
+        var slow: Word = (Word)(x->gave_at[g] / 192);
+        var t: AlphAt;
+        var was = p->gate.enter();
+        alph_place_at(&p->kinds[slow], x, slow, (Word)(x->gave_at[g] % 192), &t);
+        t.last[0] = x->answered - x->gave_began[g];
+        if (t.warm[0] == 0) {
+          // the first job pays for starting up (a gpu being opened), so the way is tried again.
+          t.warm[0] = 1;
+          t.est[0] = 0;
+          t.low[0] = 0;
+        }
+        p->gate.leave(was);
+        x->gave_ref[g] = 0;
+      }
+    }
+  }
+  if (job != 0) {
+    if (before == 0) {
+      x->open = job->next;
+    } else {
+      before->next = job->next;
+    }
+    job->way = ALPH_FAR;
+    if (m->tag != ALPH_REFUSED) {
+      job->out = m->arg;
+      if (got != 0) {
+        var word: int64 = 0;
+        for i in 0..8 {
+          word |= (int64)got[i] << ((int64)i * 8);
+        }
+        job->out = (Word)word;
+        job->back_count = 0;
+        if (job->back != 0) {
+          job->back_count = got_count - 8;
+          if (job->back_count > job->back_room) {
+            job->back_count = job->back_room;
+          }
+          for i in 0..job->back_count {
+            job->back[i] = got[(Word)i + 8];
+          }
+        }
+      }
+      job->ns = alph_place_ns() - job->began;
+      job->status = ALPH_OK;
+      if (x->busy != 0 && job->kind < 16) {
+        var pace: Word = x->pace[job->kind];
+        pace = if (pace == 0) gap else pace + (Word)((gap - pace) / 8);
+        if (pace < 1) {
+          pace = 1;
+        }
+        x->pace[job->kind] = pace;
+      }
+      alph_place_ran(p, x, job, job->ns, 0);
+      x->rest_ns = 0;
+      if (x->room != 0 && x->room < x->wide * DEEP * 2) {
+        // one more for each answer until the first cut, then one more for each round of answers
+        x->grow++;
+        if (x->cut == 0 || x->grow >= x->room) {
+          x->grow = 0;
+          x->room++;
+        }
+      }
+      x->paced = x->answered;
+      x->busy = 0;
+      if (x->waiting > 0) {
+        x->busy = 1;
+      }
+      job->next = x->unsent;
+      x->unsent = job;
+    } else if (m->arg == ALPH_CRASHED) {
+      // the job's own fault, which it would meet here too: it is answered as it is and never
+      // tried again
+      alph_place_forget(p, x, job);
+      job->status = ALPH_CRASHED;
+      job->next = x->unsent;
+      x->unsent = job;
+    } else {
+      // full makes the way look twice as slow, so work stops going there for a while.
+      var k = &p->kinds[job->kind];
+      if (m->arg == ALPH_LOST || (job->far_ref >= ONCE && job->far_resent != 0)) {
+        // the worker does not know this run, or the job went out more than
+        // once: it cannot be told done or not.
+        var kind = job->kind;
+        if (m->arg == ALPH_GONE) {
+          alph_place_shut_far(p, x, kind, true);
+        }
+        alph_place_lose(p, x, job);
+        alph_place_lose_all(p, x, m->from);
+        x->once_known[kind] = 0;
+        alph_place_unpark(a, p, x);
+        return true;
+      }
+      if (m->arg == ALPH_GONE) {
+        alph_place_shut_far(p, x, job->kind, true);
+      }
+      var t: AlphAt;
+      if (m->arg == ALPH_BIG) {
+        alph_place_too_big(x, job);
+      }
+      if (m->arg == ALPH_FULL && x->room != 0 && (Word)(job->began - x->cut) > 0) {
+        // its machine is full: half what was out may go, once a round, after a rest that
+        // doubles with each refusal until an answer comes.
+        x->cut = alph_place_ns();
+        if (x->rest_ns == 0) {
+          x->rest_ns = 1000000;
+        }
+        x->rest = x->cut + x->rest_ns;
+        if (x->rest_ns < 256000000) {
+          x->rest_ns *= 2;
+        }
+        x->room = (Word)(x->waiting / 2);
+        if (x->room < 1) {
+          x->room = 1;
+        }
+        x->grow = 0;
+      }
+      var was = p->gate.enter();
+      if (m->arg != ALPH_GONE && m->arg != ALPH_BIG) {
+        alph_place_at(k, x, job->kind, job->at, &t);
+        var slow: Word = (Word)(t.est[0] * 2);
+        var took: Word = alph_place_ns() - job->began;
+        if (slow < took) {
+          slow = took;
+        }
+        t.est[0] = slow;
+        t.low[0] = slow;
+        alph_place_timed(&t);
+      }
+      p->gate.leave(was);
+      alph_place_elsewhere(a, p, x, job);
+    }
+  }
+  if (whole != 0 && p->link != 0) {
+    p->link->free(whole);
+  }
+  if (parcel != 0 && p->link != 0) {
+    p->link->release(parcel);
+  }
+  return false;
+}
+
+// a far worker ended: its jobs go elsewhere or are lost.
+fn alph_place_ended(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) provides AlphGated {
+  var p = x->places;
+  for i in 0..16 {
+    if (x->workers[i] == m->from && m->from != 0) {
+      alph_place_shut_far(p, x, (Word)i, false);
+    }
+  }
+  var job = x->open;
+  x->open = 0;
+  while (job != 0) {
+    var after = job->next;
+    if (job->far_to == m->from && job->far_ref >= ONCE) {
+      // done or not, no one can say: its worker is said hello to again.
+      x->once_known[job->kind] = 0;
+      alph_place_lose(p, x, job);
+    } else if (job->far_to == m->from) {
+      alph_place_elsewhere(a, p, x, job);
+    } else {
+      job->next = x->open;
+      x->open = job;
+    }
+    job = after;
+  }
+}
+
+// the timer or AlphPlaces_look: jobs out too long are given up on.
+fn alph_place_look(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) provides AlphGated {
+  var p = x->places;
+  // a late answer is ignored: the job has another ref by then or is done.
+  if (m->arg == 0) {
+    x->looking = 0;  // arg 0 comes from the timer, and AlphPlaces_look's words carry another
+  }
+  var now = alph_place_ns();
+  var job = x->open;
+  x->open = 0;
+  while (job != 0) {
+    var after = job->next;
+    // the limit uses the last time: the estimate grows when jobs are given up on.
+    var t: AlphAt;
+    var gate = p->gate.enter();
+    alph_place_at(&p->kinds[job->kind], x, job->kind, job->at, &t);
+    var limit: Word = (Word)(t.last[0] * LONG);
+    p->gate.leave(gate);
+    if (limit < p->patience) {
+      limit = p->patience;
+    }
+    var since = job->began;
+    var lost = false;
+    var place = alph_pid_place(job->far_to);
+    if (job->far_ref >= ONCE && p->link != 0 && p->link->down(place)) {
+      // its machine went down, maybe with no watch to say so: done or not, no one can say
+      x->once_known[job->kind] = 0;
+      alph_place_lose(p, x, job);
+      job = after;
+      continue;
+    }
+    if (job->far_ref >= ONCE) {
+      // never given up on: the worker answers from memory if it did the job.
+      var wait: Word = (Word)(t.last[0] * 4);
+      if (wait < ONCE_AGAIN_NS) {
+        wait = ONCE_AGAIN_NS;
+      }
+      if ((Word)(now - job->far_asked) > wait) {
+        alph_place_send_once(p, a, job);
+        job->far_resent = 1;
+        job->far_asked = now;
+      }
+      job->next = x->open;
+      x->open = job;
+      job = after;
+      continue;
+    }
+    if (x->limit != 0) {
+      // a one-at-a-time machine: lost when later jobs were answered and it was not.
+      if (x->answered > since) {
+        since = x->answered;
+      }
+      lost = x->answers - job->far_seen >= (Word)(x->limit * 2);
+    }
+    if (lost || (Word)(now - since) > limit) {
+      // its ref is kept so that a late answer says how long the work takes.
+      x->gave_ref[x->gave_next] = job->far_ref;
+      x->gave_began[x->gave_next] = job->began;
+      x->gave_at[x->gave_next] = (Word)(job->kind * 192) + job->at;
+      x->gave_next = (Word)((x->gave_next + 1) % 4);
+      // the way is costed the time given up after, so jobs go elsewhere.
+      var was = p->gate.enter();
+      t.est[0] = now - job->began;
+      t.low[0] = now - job->began;
+      alph_place_timed(&t);
+      p->gate.leave(was);
+      p->late++;
+      alph_place_elsewhere(a, p, x, job);
+    } else {
+      job->next = x->open;
+      x->open = job;
+    }
+    job = after;
+  }
+  alph_place_look_later(a, p, x);
+}
+
+// a job to send to a far worker.
+fn alph_place_far(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) provides AlphGated {
+  var p = x->places;
+  var job = (AlphJob*)m->arg;
+  var k = &p->kinds[job->kind];
+  job->asker = m->from;
+  job->ref = m->ref;
+  x->far_refs++;
+  if (x->far_refs <= 0 || x->far_refs >= FAR_REFS) {
+    x->far_refs = 1;  // a ref must fit the 32 bits a board's line carries
+  }
+  job->far_ref = x->far_refs;
+  job->far_to = 0;
+  if (job->kind < 16) {
+    job->far_to = x->workers[job->kind];
+  }
+  job->began = alph_place_ns();
+  job->far_seen = x->answers;
+  job->far_asked = job->began;
+  job->far_resent = 0;
+  var ask: AlphMsg = { tag: ALPH_WORK, from: a->pid, arg: job->in, ref: job->far_ref };
+  var out: Word = ALPH_GONE;
+  // a job done at most once is parked, and sent at the end of this handler if there is room
+  var parked = job->far_to != 0 && k->once != 0;
+  if (job->far_to != 0 && !parked) {
+    if (job->count > 0 && p->link != 0) {
+      var with: Word = if (job->count > ALPH_PARCEL_BYTES) ALPH_WORK_LONG else ALPH_WORK_BYTES;
+      out = p->link->send_with(
+        a->pid,
+        job->far_to,
+        with,
+        job->far_ref,
+        job->in,
+        { data: job->bytes, length: job->count }
+      );
+    } else {
+      out = a->node->put(job->far_to, &ask);
+    }
+  }
+  if (parked) {
+    alph_place_park(x, job);
+  } else if (out == ALPH_OK) {
+    job->next = x->open;
+    x->open = job;
+    alph_place_look_later(a, p, x);
+  } else if (out == ALPH_FULL) {
+    alph_place_forget(p, x, job);
+    job->status = out;
+    job->way = ALPH_FAR;
+    job->next = x->unsent;
+    x->unsent = job;
+  } else if (out == ALPH_BIG) {
+    alph_place_too_big(x, job);
+    alph_place_elsewhere(a, p, x, job);
+  } else {
+    // a machine down or a worker gone: the next round asks for the worker at once, where a
+    // refused kind waits eight rounds
+    alph_place_shut_far(p, x, job->kind, false);
+    alph_place_elsewhere(a, p, x, job);
+  }
+}
+
+// a job to run here. true when it went on and was answered for.
+fn alph_place_here(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) -> bool provides AlphGated {
+  var p = x->places;
+  var job = (AlphJob*)m->arg;
+  var k = &p->kinds[job->kind];
+  job->asker = m->from;
+  job->ref = m->ref;
+  var began = alph_place_ns();
+  var failed: Word = 0;
+  var crashed = false;
+  if (x->way == ALPH_CPU) {
+    failed = alph_place_way(a->node, k->cpu, job, &crashed);
+  } else {
+    failed = alph_place_way(a->node, k->gpu, job, &crashed);
+  }
+  var ns: Word = alph_place_ns() - began + job->moved;
+  if (crashed) {
+    // the job's own fault: its kind keeps the way, and the job goes nowhere else
+    alph_place_ran(p, x, job, ns, 0);
+    job->status = ALPH_CRASHED;
+    job->way = x->way;
+    job->ns = ns;
+    p->crashed++;
+    job->next = x->unsent;
+    x->unsent = job;
+    return true;
+  }
+  alph_place_ran(p, x, job, ns, failed);
+  job->status = ALPH_OK;
+  job->way = x->way;
+  job->ns = ns;
+  if (failed == 0) {
+    if (x->way != ALPH_FAR) {
+      job->home = x->way;
+    }
+  } else {
+    job->status = ALPH_GONE;
+    var next = alph_place_onward(p, job);
+    if (next != 0) {
+      var out = alph_place_pass(a, p, next, job);
+      if (out == ALPH_OK) {
+        return true;
+      }
+      job->status = out;
+      alph_place_forget(p, next, job);
+    }
+  }
+  job->next = x->unsent;
+  x->unsent = job;
+  return false;
+}
+
 // the handler of every place.
 export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
   var x = (AlphPlace*)a->state;
-  var p = x->places;
-  if (m->tag == ALPH_NUDGE) {
-    x->nudged = 0;
-  }
-  if (m->tag == ALPH_BRING) {
-    // once put on the core the job is its and nothing here touches it.
-    var job = (AlphJob*)m->arg;
-    var k = &p->kinds[job->kind];
-    var to = job->to;
-    var began = alph_place_ns();
-    var out: Word = ALPH_GONE;
-    job->asker = m->from;
-    job->ref = m->ref;
-    // another job's failure may have cleared it.
-    var bring: fn(AlphJob*) -> Word = k->bring;
-    if (bring != 0 && bring(job) == 0) {
-      job->moved = alph_place_ns() - began;
-      job->home = ALPH_CPU;
-      var on: AlphMsg = { tag: ALPH_RUN, from: job->asker, arg: (Word)job, ref: job->ref };
-      out = a->node->put(to->pid, &on);
-      if (out == ALPH_OK) {
-        alph_place_answer(a, x);
-        return 0;
-      }
-      alph_place_forget(p, to, job);
-    } else {
-      // no more jobs of the kind go to a core for data on the gpu.
-      var was = p->gate.enter();
-      k->bring = 0;
-      alph_place_left(p, to, job);
-      p->gate.leave(was);
-      var next = alph_place_pick(p, job, false);
-      if (next != 0) {
-        out = alph_place_pass(a, p, next, job);
-        if (out == ALPH_OK) {
-          alph_place_answer(a, x);
-          return 0;
-        }
-        alph_place_forget(p, next, job);
-      } else {
-        out = job->status;
-      }
-    }
-    job->status = out;
-    job->next = x->unsent;
-    x->unsent = job;
-  }
   if (m->tag == ALPH_WORKED_LONG && m->arg == 0) {
     // the bytes did not fit a long buffer here: shut the way, do the job where the answer fits.
     m->tag = ALPH_REFUSED;
     m->arg = ALPH_GONE;
   }
-  if (m->tag == ALPH_WORKED || m->tag == ALPH_REFUSED || m->tag == ALPH_WORKED_BYTES ||
+  var answered = false;
+  if (m->tag == ALPH_NUDGE) {
+    x->nudged = 0;
+  } else if (m->tag == ALPH_BRING) {
+    answered = alph_place_bring(a, x, m);
+  } else if (m->tag == ALPH_WORKED || m->tag == ALPH_REFUSED || m->tag == ALPH_WORKED_BYTES ||
       m->tag == ALPH_WORKED_LONG) {
-    var parcel: AlphParcel* = 0;
-    var whole: AlphLong* = 0;
-    var got: uint8* = 0;
-    var got_count: Word = 0;
-    if (m->tag == ALPH_WORKED_BYTES) {
-      parcel = (AlphParcel*)m->arg;
-      got = &parcel->bytes[0];
-      got_count = parcel->count;
-    }
-    if (m->tag == ALPH_WORKED_LONG) {
-      whole = (AlphLong*)m->arg;
-      got = whole->bytes;
-      got_count = whole->count;
-    }
-    x->answers++;
-    x->answered = alph_place_ns();
-    var gap: Word = x->answered - x->paced;
-    var job = x->open;
-    var before: AlphJob* = 0;
-    while (job != 0 && (job->far_ref != m->ref || (m->ref >= ONCE && job->far_to != m->from))) {
-      before = job;
-      job = job->next;
-    }
-    if (job != 0 && job->far_ref >= ONCE && m->tag == ALPH_REFUSED && m->arg == ALPH_FULL &&
-        job->far_resent != 0) {
-      // another copy may have been taken: only an answer settles it.
-      job = 0;
-    }
-    if (job == 0 && m->tag != ALPH_REFUSED) {
-      // a job given up on that answers was only slow: the next job out is given time.
-      for g in 0..4 {
-        if (x->gave_ref[g] == m->ref && m->ref != 0) {
-          var slow: Word = (Word)(x->gave_at[g] / 192);
-          var t: AlphAt;
-          var was = p->gate.enter();
-          alph_place_at(&p->kinds[slow], x, slow, (Word)(x->gave_at[g] % 192), &t);
-          t.last[0] = x->answered - x->gave_began[g];
-          if (t.warm[0] == 0) {
-            // the first job pays for starting up (a gpu being opened), so the way is tried again.
-            t.warm[0] = 1;
-            t.est[0] = 0;
-            t.low[0] = 0;
-          }
-          p->gate.leave(was);
-          x->gave_ref[g] = 0;
-        }
-      }
-    }
-    if (job != 0) {
-      if (before == 0) {
-        x->open = job->next;
-      } else {
-        before->next = job->next;
-      }
-      job->way = ALPH_FAR;
-      if (m->tag != ALPH_REFUSED) {
-        job->out = m->arg;
-        if (got != 0) {
-          var word: int64 = 0;
-          for i in 0..8 {
-            word |= (int64)got[i] << ((int64)i * 8);
-          }
-          job->out = (Word)word;
-          job->back_count = 0;
-          if (job->back != 0) {
-            job->back_count = got_count - 8;
-            if (job->back_count > job->back_room) {
-              job->back_count = job->back_room;
-            }
-            for i in 0..job->back_count {
-              job->back[i] = got[(Word)i + 8];
-            }
-          }
-        }
-        job->ns = alph_place_ns() - job->began;
-        job->status = ALPH_OK;
-        if (x->busy != 0 && job->kind < 16) {
-          var pace: Word = x->pace[job->kind];
-          pace = if (pace == 0) gap else pace + (Word)((gap - pace) / 8);
-          if (pace < 1) {
-            pace = 1;
-          }
-          x->pace[job->kind] = pace;
-        }
-        alph_place_ran(p, x, job, job->ns, 0);
-        x->rest_ns = 0;
-        if (x->room != 0 && x->room < x->wide * DEEP * 2) {
-          // one more for each answer until the first cut, then one more for each round of answers
-          x->grow++;
-          if (x->cut == 0 || x->grow >= x->room) {
-            x->grow = 0;
-            x->room++;
-          }
-        }
-        x->paced = x->answered;
-        x->busy = 0;
-        if (x->waiting > 0) {
-          x->busy = 1;
-        }
-        job->next = x->unsent;
-        x->unsent = job;
-      } else if (m->arg == ALPH_CRASHED) {
-        // the job's own fault, which it would meet here too: it is answered as it is and never
-        // tried again
-        alph_place_forget(p, x, job);
-        job->status = ALPH_CRASHED;
-        job->next = x->unsent;
-        x->unsent = job;
-      } else {
-        // full makes the way look twice as slow, so work stops going there for a while.
-        var k = &p->kinds[job->kind];
-        if (m->arg == ALPH_LOST || (job->far_ref >= ONCE && job->far_resent != 0)) {
-          // the worker does not know this run, or the job went out more than
-          // once: it cannot be told done or not.
-          var kind = job->kind;
-          if (m->arg == ALPH_GONE) {
-            alph_place_shut_far(p, x, kind, true);
-          }
-          alph_place_lose(p, x, job);
-          alph_place_lose_all(p, x, m->from);
-          x->once_known[kind] = 0;
-          alph_place_unpark(a, p, x);
-          alph_place_answer(a, x);
-          return 0;
-        }
-        if (m->arg == ALPH_GONE) {
-          alph_place_shut_far(p, x, job->kind, true);
-        }
-        var t: AlphAt;
-        if (m->arg == ALPH_BIG) {
-          alph_place_too_big(x, job);
-        }
-        if (m->arg == ALPH_FULL && x->room != 0 && (Word)(job->began - x->cut) > 0) {
-          // its machine is full: half what was out may go, once a round, after a rest that
-          // doubles with each refusal until an answer comes.
-          x->cut = alph_place_ns();
-          if (x->rest_ns == 0) {
-            x->rest_ns = 1000000;
-          }
-          x->rest = x->cut + x->rest_ns;
-          if (x->rest_ns < 256000000) {
-            x->rest_ns *= 2;
-          }
-          x->room = (Word)(x->waiting / 2);
-          if (x->room < 1) {
-            x->room = 1;
-          }
-          x->grow = 0;
-        }
-        var was = p->gate.enter();
-        if (m->arg != ALPH_GONE && m->arg != ALPH_BIG) {
-          alph_place_at(k, x, job->kind, job->at, &t);
-          var slow: Word = (Word)(t.est[0] * 2);
-          var took: Word = alph_place_ns() - job->began;
-          if (slow < took) {
-            slow = took;
-          }
-          t.est[0] = slow;
-          t.low[0] = slow;
-          alph_place_timed(&t);
-        }
-        p->gate.leave(was);
-        alph_place_elsewhere(a, p, x, job);
-      }
-    }
-    if (whole != 0 && p->link != 0) {
-      p->link->free(whole);
-    }
-    if (parcel != 0 && p->link != 0) {
-      p->link->release(parcel);
-    }
-  }
-  if (m->tag == ALPH_ENDED) {
-    for i in 0..16 {
-      if (x->workers[i] == m->from && m->from != 0) {
-        alph_place_shut_far(p, x, (Word)i, false);
-      }
-    }
-    var job = x->open;
-    x->open = 0;
-    while (job != 0) {
-      var after = job->next;
-      if (job->far_to == m->from && job->far_ref >= ONCE) {
-        // done or not, no one can say: its worker is said hello to again.
-        x->once_known[job->kind] = 0;
-        alph_place_lose(p, x, job);
-      } else if (job->far_to == m->from) {
-        alph_place_elsewhere(a, p, x, job);
-      } else {
-        job->next = x->open;
-        x->open = job;
-      }
-      job = after;
-    }
-  }
-  if (m->tag == ALPH_HELLO) {
+    answered = alph_place_worked(a, x, m);
+  } else if (m->tag == ALPH_ENDED) {
+    alph_place_ended(a, x, m);
+  } else if (m->tag == ALPH_HELLO) {
     for i in 0..16 {
       if (x->workers[i] == m->from && x->once_known[i] == 1 && x->once_hello[i] == m->ref) {
         x->once_known[i] = 2;
       }
     }
+  } else if (m->tag == ALPH_LOOK) {
+    alph_place_look(a, x, m);
+  } else if (m->tag == ALPH_RUN && x->way == ALPH_FAR) {
+    alph_place_far(a, x, m);
+  } else if (m->tag == ALPH_RUN) {
+    answered = alph_place_here(a, x, m);
   }
-  if (m->tag == ALPH_LOOK) {
-    // a late answer is ignored: the job has another ref by then or is done.
-    if (m->arg == 0) {
-      x->looking = 0;  // arg 0 comes from the timer, and AlphPlaces_look's words carry another
-    }
-    var now = alph_place_ns();
-    var job = x->open;
-    x->open = 0;
-    while (job != 0) {
-      var after = job->next;
-      // the limit uses the last time: the estimate grows when jobs are given up on.
-      var t: AlphAt;
-      var gate = p->gate.enter();
-      alph_place_at(&p->kinds[job->kind], x, job->kind, job->at, &t);
-      var limit: Word = (Word)(t.last[0] * LONG);
-      p->gate.leave(gate);
-      if (limit < p->patience) {
-        limit = p->patience;
-      }
-      var since = job->began;
-      var lost = false;
-      var place = alph_pid_place(job->far_to);
-      if (job->far_ref >= ONCE && p->link != 0 && p->link->down(place)) {
-        // its machine went down, maybe with no watch to say so: done or not, no one can say
-        x->once_known[job->kind] = 0;
-        alph_place_lose(p, x, job);
-        job = after;
-        continue;
-      }
-      if (job->far_ref >= ONCE) {
-        // never given up on: the worker answers from memory if it did the job.
-        var wait: Word = (Word)(t.last[0] * 4);
-        if (wait < ONCE_AGAIN_NS) {
-          wait = ONCE_AGAIN_NS;
-        }
-        if ((Word)(now - job->far_asked) > wait) {
-          alph_place_send_once(p, a, job);
-          job->far_resent = 1;
-          job->far_asked = now;
-        }
-        job->next = x->open;
-        x->open = job;
-        job = after;
-        continue;
-      }
-      if (x->limit != 0) {
-        // a one-at-a-time machine: lost when later jobs were answered and it was not.
-        if (x->answered > since) {
-          since = x->answered;
-        }
-        lost = x->answers - job->far_seen >= (Word)(x->limit * 2);
-      }
-      if (lost || (Word)(now - since) > limit) {
-        // its ref is kept so that a late answer says how long the work takes.
-        x->gave_ref[x->gave_next] = job->far_ref;
-        x->gave_began[x->gave_next] = job->began;
-        x->gave_at[x->gave_next] = (Word)(job->kind * 192) + job->at;
-        x->gave_next = (Word)((x->gave_next + 1) % 4);
-        // the way is costed the time given up after, so jobs go elsewhere.
-        var was = p->gate.enter();
-        t.est[0] = now - job->began;
-        t.low[0] = now - job->began;
-        alph_place_timed(&t);
-        p->gate.leave(was);
-        p->late++;
-        alph_place_elsewhere(a, p, x, job);
-      } else {
-        job->next = x->open;
-        x->open = job;
-      }
-      job = after;
-    }
-    alph_place_look_later(a, p, x);
-  }
-  if (m->tag == ALPH_RUN && x->way == ALPH_FAR) {
-    var job = (AlphJob*)m->arg;
-    var k = &p->kinds[job->kind];
-    job->asker = m->from;
-    job->ref = m->ref;
-    x->far_refs++;
-    if (x->far_refs <= 0 || x->far_refs >= FAR_REFS) {
-      x->far_refs = 1;  // a ref must fit the 32 bits a board's line carries
-    }
-    job->far_ref = x->far_refs;
-    job->far_to = 0;
-    if (job->kind < 16) {
-      job->far_to = x->workers[job->kind];
-    }
-    job->began = alph_place_ns();
-    job->far_seen = x->answers;
-    job->far_asked = job->began;
-    job->far_resent = 0;
-    var ask: AlphMsg = { tag: ALPH_WORK, from: a->pid, arg: job->in, ref: job->far_ref };
-    var out: Word = ALPH_GONE;
-    // a job done at most once is parked, and sent at the end of this handler if there is room
-    var parked = job->far_to != 0 && k->once != 0;
-    if (job->far_to != 0 && !parked) {
-      if (job->count > 0 && p->link != 0) {
-        var with: Word = if (job->count > ALPH_PARCEL_BYTES) ALPH_WORK_LONG else ALPH_WORK_BYTES;
-        out = p->link->send_with(
-          a->pid,
-          job->far_to,
-          with,
-          job->far_ref,
-          job->in,
-          { data: job->bytes, length: job->count }
-        );
-      } else {
-        out = a->node->put(job->far_to, &ask);
-      }
-    }
-    if (parked) {
-      alph_place_park(x, job);
-    } else if (out == ALPH_OK) {
-      job->next = x->open;
-      x->open = job;
-      alph_place_look_later(a, p, x);
-    } else if (out == ALPH_FULL) {
-      alph_place_forget(p, x, job);
-      job->status = out;
-      job->way = ALPH_FAR;
-      job->next = x->unsent;
-      x->unsent = job;
-    } else if (out == ALPH_BIG) {
-      alph_place_too_big(x, job);
-      alph_place_elsewhere(a, p, x, job);
-    } else {
-      // a machine down or a worker gone: the next round asks for the worker at once, where a
-      // refused kind waits eight rounds
-      alph_place_shut_far(p, x, job->kind, false);
-      alph_place_elsewhere(a, p, x, job);
-    }
-  }
-  if (m->tag == ALPH_RUN && x->way != ALPH_FAR) {
-    var job = (AlphJob*)m->arg;
-    var k = &p->kinds[job->kind];
-    job->asker = m->from;
-    job->ref = m->ref;
-    var began = alph_place_ns();
-    var failed: Word = 0;
-    var crashed = false;
-    if (x->way == ALPH_CPU) {
-      failed = alph_place_way(a->node, k->cpu, job, &crashed);
-    } else {
-      failed = alph_place_way(a->node, k->gpu, job, &crashed);
-    }
-    var ns: Word = alph_place_ns() - began + job->moved;
-    if (crashed) {
-      // the job's own fault: its kind keeps the way, and the job goes nowhere else
-      alph_place_ran(p, x, job, ns, 0);
-      job->status = ALPH_CRASHED;
-      job->way = x->way;
-      job->ns = ns;
-      p->crashed++;
-      job->next = x->unsent;
-      x->unsent = job;
-      alph_place_answer(a, x);
-      return 0;
-    }
-    alph_place_ran(p, x, job, ns, failed);
-    job->status = ALPH_OK;
-    job->way = x->way;
-    job->ns = ns;
-    if (failed == 0) {
-      if (x->way != ALPH_FAR) {
-        job->home = x->way;
-      }
-    } else {
-      job->status = ALPH_GONE;
-      var next = alph_place_onward(p, job);
-      if (next != 0) {
-        var out = alph_place_pass(a, p, next, job);
-        if (out == ALPH_OK) {
-          alph_place_answer(a, x);
-          return 0;
-        }
-        job->status = out;
-        alph_place_forget(p, next, job);
-      }
-    }
-    job->next = x->unsent;
-    x->unsent = job;
-  }
-  if (x->parked != 0) {
-    alph_place_unpark(a, p, x);
+  if (!answered && x->parked != 0) {
+    alph_place_unpark(a, x->places, x);
   }
   alph_place_answer(a, x);
   return 0;
