@@ -87,8 +87,8 @@ struct AlphHot {
 }
 
 export struct AlphGate {
-  area: Word[13];  // holds the AlphHot at its first 64-byte boundary, wherever the gate starts
-  hot: AlphHot*;   // that AlphHot, set by init: a gate is never copied
+  hot: AlphHot*;   // in area, set by init: a gate is never copied
+  area: Word[15];  // the AlphHot and the rest of its line, from the first 64-byte boundary on
   wakes: int32;
   seat: int32;  // its thread's seat plus 1, 0 while the thread is not counted
   collect: fn(rawptr) -> void with syscall, asm requires AlphGated;
