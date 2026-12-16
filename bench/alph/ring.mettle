@@ -47,7 +47,7 @@ fn main() -> int32 {
   }
   g_head = pids[0];
   var cpu: int64 = bench_cpu_ns();
-  var at: int64 = alph_ns();
+  var at = alph_ns();
   g_node.send(g_head, TOKEN, 0);
   g_node.run();
   var wall: int64 = alph_ns() - at;

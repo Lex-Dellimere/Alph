@@ -54,7 +54,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   var c = (Client*)a->state;
-  var now: int64 = alph_ns();
+  var now = alph_ns();
   if (m->tag == PONG) {
     if (m->arg != c->n + 1) {
       c->bad = c->bad + 1;

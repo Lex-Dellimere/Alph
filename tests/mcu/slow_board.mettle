@@ -13,7 +13,7 @@ var g_board: AlphBoard;
 }
 
 fn slow_angle(joint: Word) -> Word {
-  var began: Word = alph_now();
+  var began = alph_now();
   while ((Word)(alph_now() - began) < alph_ms(700)) {
   }
   return (Word)(joint * 3) + 1;

@@ -112,8 +112,8 @@ fn alph_wheel_rearm(w: AlphWheel*) {
 // before those due then. a ring over a turn late sends by spoke, so the soonest may not go first.
 fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
   var w = (AlphWheel*)ctx;
-  var was: int32 = w->gate.enter();
-  var now: Word = alph_now();
+  var was = w->gate.enter();
+  var now = alph_now();
   if ((Word)(now - w->done) > w->mask + 1) {
     w->done = now - (w->mask + 1);
   }
@@ -201,13 +201,13 @@ export fn AlphWheel_after__ptr(
   tag: Word,
   arg: Word
 ) -> Word provides AlphGated {
-  var was: int32 = w->gate.enter();
+  var was = w->gate.enter();
   var i: Word = w->free;
   if (i == NONE) {
     w->gate.leave(was);
     return ALPH_FULL;
   }
-  var now: Word = alph_now();
+  var now = alph_now();
   if (w->waiting == 0) {
     w->done = now;  // nothing to catch up on after a quiet spell
   }
@@ -247,7 +247,7 @@ export fn AlphWheel_cancel__ptr(w: AlphWheel*, ref: Word) -> Word provides AlphG
   }
   var i: Word = (Word)((ref - 1) % w->room);
   var out: Word = ALPH_GONE;
-  var was: int32 = w->gate.enter();
+  var was = w->gate.enter();
   if (w->slots[i].ref == ref) {
     alph_wheel_unlink(w, i);
     alph_wheel_free(w, i);

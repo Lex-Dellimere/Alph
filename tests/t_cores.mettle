@@ -87,7 +87,7 @@ struct Sink {
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   var s = (Sink*)a->state;
-  var from: Word = alph_pid_place(m->from);
+  var from = alph_pid_place(m->from);
   if (m->arg != s->next[from]) {
     s->bad = s->bad + 1;
   }

@@ -446,8 +446,8 @@ fn alph_link_out(l: AlphLink*, p: AlphPeer*, w: AlphWire*, bytes: uint8*, count:
 // what is sent keeps half the pool free for what arrives: two machines that each filled their pools
 // with their own unanswered bytes could never take the other's.
 fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
-  var was: int32 = l->parcel_gate.enter();
-  var mine: AlphParcel* = alph_link_take(l, keep);
+  var was = l->parcel_gate.enter();
+  var mine = alph_link_take(l, keep);
   if (mine == 0 && keep > 0) {
     l->starved = 1;
   }
@@ -481,7 +481,7 @@ fn alph_link_take(l: AlphLink*, keep: Word) -> AlphParcel* {
 }
 
 fn alph_link_give(l: AlphLink*, parcel: AlphParcel*) {
-  var was: int32 = l->parcel_gate.enter();
+  var was = l->parcel_gate.enter();
   if (parcel->used != 0) {
     parcel->used = 0;
     l->parcel_free = l->parcel_free + 1;
@@ -492,7 +492,7 @@ fn alph_link_give(l: AlphLink*, parcel: AlphParcel*) {
 // tells on_room's actor that a send that found no parcel free would find one now. outside the
 // peers' gates.
 fn alph_link_roomy(l: AlphLink*) {
-  var was: int32 = l->parcel_gate.enter();
+  var was = l->parcel_gate.enter();
   var tell = l->starved != 0 && l->parcel_free > l->parcel_room / 2;
   if (tell) {
     l->starved = 0;
@@ -517,7 +517,7 @@ export fn AlphLink_release__ptr(l: AlphLink*, parcel: AlphParcel*) {
 fn alph_link_long(l: AlphLink*, keep: Word) -> AlphLong* {
   var mine: AlphLong* = 0;
   var free: Word = 0;
-  var was: int32 = l->parcel_gate.enter();
+  var was = l->parcel_gate.enter();
   for i in 0..l->long_room {
     if (l->longs[i].used == 0) {
       free = free + 1;
@@ -541,7 +541,7 @@ fn alph_link_long(l: AlphLink*, keep: Word) -> AlphLong* {
 // gives a long buffer back to the pool. the actor a long message was sent to calls it when it has
 // read the bytes, and so does a program that took a buffer (long) and did not send it.
 export fn AlphLink_free__ptr(l: AlphLink*, buffer: AlphLong*) {
-  var was: int32 = l->parcel_gate.enter();
+  var was = l->parcel_gate.enter();
   buffer->used = 0;
   l->parcel_gate.leave(was);
 }
@@ -696,7 +696,7 @@ fn alph_link_wire_in(
   batch: AlphBatch*,
   plain: uint8*
 ) requires AlphGated {
-  var whole: uint8* = alph_link_spot(l, batch, plain);
+  var whole = alph_link_spot(l, batch, plain);
   var filled: int64 = 0;
   var open: int64 = -1;  // where the MANY that mail may join begins in whole
   var seq: uint32 = first;
@@ -778,7 +778,7 @@ fn alph_link_wire_in(
       var run: AlphMany* = (AlphMany*)(whole + open);
       run->count = run->count + took;
     } else if (!skip) {
-      var h: AlphPacket* = alph_link_header(p, k);
+      var h = alph_link_header(p, k);
       if (!joins) {
         open = filled;
         alph_link_begin(l, (AlphMany*)(whole + open), k);
@@ -899,7 +899,7 @@ fn alph_link_push(l: AlphLink*, p: AlphPeer*) requires AlphGated {
 // a fresh run of the peer or of ours: both sides start again together. a peer
 // that only went quiet keeps its numbers.
 fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) provides AlphGated {
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   p->life = life;
   p->sent = 0;
   p->acked = 0;
@@ -1131,7 +1131,7 @@ fn alph_link_send(
       parcel->bytes[i] = bytes[i];
     }
   }
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   var out: Word = ALPH_OK;
   if (p->alive == 0) {
     out = ALPH_GONE;
@@ -1159,7 +1159,7 @@ fn alph_link_send(
 
 // puts m in a node's stage, from that node's thread. 1 when no peer has to's place.
 @inline fn alph_link_stage(l: AlphLink*, st: AlphStage*, to: AlphPid, m: AlphMsg*) -> Word {
-  var place: Word = alph_pid_place(to);
+  var place = alph_pid_place(to);
   if (place != st->place || st->peer == 0) {
     st->peer = alph_link_peer(l, place);
     st->place = place;
@@ -1208,7 +1208,7 @@ fn alph_link_unstage(l: AlphLink*, st: AlphStage*, wait: bool) provides AlphGate
     }
   }
   var head: int32 = st->head;
-  var tail: int32 = alph_sys_seen(&st->tail);
+  var tail = alph_sys_seen(&st->tail);
   var p: AlphPeer* = 0;
   var place: Word = -1;
   var was: int32 = 0;
@@ -1220,7 +1220,7 @@ fn alph_link_unstage(l: AlphLink*, st: AlphStage*, wait: bool) provides AlphGate
     var to: AlphPid = st->to[at];
     if (alph_pid_place(to) != place) {
       place = alph_pid_place(to);
-      var q: AlphPeer* = alph_link_peer(l, place);
+      var q = alph_link_peer(l, place);
       if (q != p) {
         if (p != 0) {
           alph_link_pump(l, p);
@@ -1276,7 +1276,7 @@ fn alph_link_unstages(l: AlphLink*, wait: bool) {
       // another thread's node is busy staging: a few messages wait for more, as each send to the
       // kernel costs a system call
       if (!wait && !mine && n < STAGE / 2) {
-        var now: Word = alph_link_ns();
+        var now = alph_link_ns();
         if (st->noticed == 0) {
           st->noticed = now;
           continue;
@@ -1308,7 +1308,7 @@ export fn AlphLink_flush__ptr(l: AlphLink*) provides AlphGated {
   alph_link_unstages(l, true);
   for i in 0..l->count {
     var p = &l->peers[i];
-    var was: int32 = p->gate.enter();
+    var was = p->gate.enter();
     if (p->wired != p->sent) {
       alph_link_pump(l, p);
     }
@@ -1332,12 +1332,12 @@ fn alph_link_far(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
   var core: Word = n->place - c->first;
   if (core >= 0 && core < STAGES && n->gate.mine() &&
       (ALPH_LEND == 0 || n->running == 0 || n->running->alive != 2)) {
-    var staged: Word = alph_link_stage(l, &l->stages[core], to, m);
+    var staged = alph_link_stage(l, &l->stages[core], to, m);
     if (staged != 1) {
       return staged;
     }
   }
-  var p: AlphPeer* = alph_link_peer(l, alph_pid_place(to));
+  var p = alph_link_peer(l, alph_pid_place(to));
   if (p == 0 && l->beyond != 0) {
     return l->beyond(l, to, m);
   }
@@ -1370,7 +1370,7 @@ fn alph_link_node_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
 // is set and the link is sealed.
 fn alph_link_say_as(l: AlphLink*, p: AlphPeer*, kind: uint32, port: bool) provides AlphGated {
   var k: AlphBeat;
-  var w: AlphWire* = alph_link_to(l, p);
+  var w = alph_link_to(l, p);
   if (port && l->seal != 0) {
     w = &l->wire;
   }
@@ -1388,7 +1388,7 @@ fn alph_link_say_as(l: AlphLink*, p: AlphPeer*, kind: uint32, port: bool) provid
   }
   // sent inside the gate, as every datagram to a peer is: on a sealed link they
   // must reach the wire in the order sealed.
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   k.ack = p->got;
   p->owed = 0;
   p->room_said = k.room;
@@ -1422,7 +1422,7 @@ fn alph_link_hold(l: AlphLink*, p: AlphPeer*, k: AlphPacket*) {
   }
   var parcel: AlphParcel* = 0;
   if (k->kind == PARCEL || k->kind == PART) {
-    var was: int32 = l->parcel_gate.enter();
+    var was = l->parcel_gate.enter();
     parcel = alph_link_take(l, (Word)(l->parcel_room / 2 + 1));
     l->parcel_gate.leave(was);
     if (parcel == 0) {
@@ -1458,7 +1458,7 @@ fn alph_link_unhold(l: AlphLink*, p: AlphPeer*, at: uint32) {
 // takes in order the kept messages from the machine at place that are next now. a hole after
 // them, with more kept behind it, is told at once. on the link's thread.
 fn alph_link_drain(l: AlphLink*, place: Word) provides AlphGated {
-  var p: AlphPeer* = alph_link_peer(l, place);
+  var p = alph_link_peer(l, place);
   if (p == 0 || p->early_count == 0) {
     return;
   }
@@ -1490,7 +1490,7 @@ fn alph_link_drain(l: AlphLink*, place: Word) provides AlphGated {
   }
   // told only when kept ones were taken: otherwise the sender is already sending the hole again.
   var tell = false;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   if (took && p->early_count > 0 && p->missed != p->got + 1) {
     p->missed = p->got + 1;
     tell = true;
@@ -1519,7 +1519,7 @@ fn alph_link_owe(p: AlphPeer*, count: bool) requires AlphGated {
 // all that came together is read: a peer owed two or more acks is told now, so a sender held to a
 // few on the wire goes on. one alone waits up to ACK_DELAY_NS for an answer to carry it.
 fn alph_link_burst(l: AlphLink*) {
-  var now: Word = alph_link_ns();
+  var now = alph_link_ns();
   for i in 0..l->count {
     var p = &l->peers[i];
     // acks that ride on mail say no room, so a beat says it once half the room last said is taken
@@ -1659,7 +1659,7 @@ fn alph_link_new(l: AlphLink*, k: AlphPacket*, got: int64, born: Word, count: Wo
   if (got < BEAT_BYTES || k->magic != MAGIC) {
     return false;
   }
-  var p: AlphPeer* = alph_link_peer(l, (Word)(int64)k->from_place);
+  var p = alph_link_peer(l, (Word)(int64)k->from_place);
   if (p == 0 || p->first != (Word)(int64)k->from_place) {
     return false;
   }
@@ -1819,7 +1819,7 @@ fn alph_link_unpark(l: AlphLink*, due: bool) {
       }
       if (took == 0) {
         n = 1;
-        var put: Word = alph_link_put(l, q->core, q->to, &q->m);
+        var put = alph_link_put(l, q->core, q->to, &q->m);
         if (put != ALPH_FULL) {
           took = 1;
           if (put != ALPH_OK) {
@@ -1877,7 +1877,7 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* provide
   if (got < BEAT_BYTES || k->magic != MAGIC) {
     return 0;
   }
-  var p: AlphPeer* = alph_link_peer(l, (Word)(int64)k->from_place);
+  var p = alph_link_peer(l, (Word)(int64)k->from_place);
   if (p == 0 || p->first != (Word)(int64)k->from_place) {
     return 0;
   }
@@ -1897,7 +1897,7 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* provide
     // began cannot do.
     return 0;
   }
-  var now: Word = alph_link_ns();
+  var now = alph_link_ns();
   p->seen = (Word)(now / 1000000);
   p->heard_at = now;
   p->alive = 1;
@@ -1908,7 +1908,7 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* provide
     }
   }
   var roomy = false;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   if ((k->kind == BEAT || k->kind == WAIT || k->kind == MISSED) && (int32)(p->sent - k->ack) >= 0) {
     var room = (uint32)PARKED;
     if (got >= ROOM_BYTES) {
@@ -2145,15 +2145,15 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provid
   var full = false;
   var shed = false;
   var shed_to: Word = 0;
-  var sound: bool = alph_link_sound(l, p, k);
+  var sound = alph_link_sound(l, p, k);
   if (!sound) {
     l->refused = l->refused + 1;
   }
   if (sound && !bytes_dropped && alph_link_pid_fits(k->to_place, k->to_gen, k->to_index) &&
       alph_link_pid_fits(k->src_place, k->src_gen, k->src_index)) {
-    var from: AlphPid = alph_link_src(k);
+    var from = alph_link_src(k);
     var m: AlphMsg = { tag: (Word)k->tag, from: from, arg: (Word)k->arg, ref: (Word)k->ref };
-    var to: AlphPid = alph_link_dest(k);
+    var to = alph_link_dest(k);
     var core: Word = (Word)(int64)k->to_place - l->cores->first;
     if (parcel != 0) {
       m.arg = (Word)(int64)parcel;
@@ -2237,7 +2237,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provid
 }
 
 fn alph_link_heard(l: AlphLink*, k: AlphPacket*, got: int64) {
-  var p: AlphPeer* = alph_link_head(l, k, got);
+  var p = alph_link_head(l, k, got);
   if (p != 0) {
     alph_link_mail(l, p, k, got);
   }
@@ -2263,9 +2263,9 @@ fn alph_link_due(l: AlphLink*) -> Word {
 }
 
 fn alph_link_chase(l: AlphLink*, p: AlphPeer*) provides AlphGated {
-  var now: Word = alph_link_ns();
+  var now = alph_link_ns();
   var owed: Word = 0;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   if (p->alive != 0 && p->sent != p->acked &&
       (Word)(now - p->waiting_since) >= p->again_ns) {
     // one late ack may be a busy machine: the second wait in a row cuts, unless the peer said WAIT
@@ -2299,7 +2299,7 @@ fn alph_link_chase(l: AlphLink*, p: AlphPeer*) provides AlphGated {
 // long messages to and from a peer that went down are given up so their buffers do not wait for a
 // machine that may never return. their part of the window becomes void, which that peer ignores.
 fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) provides AlphGated {
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   var begun = false;
   var seq: uint32 = p->acked + 1;
   while ((int32)(p->sent - seq) >= 0) {
@@ -2364,7 +2364,7 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) provides AlphGated {
 }
 
 fn alph_link_beat(l: AlphLink*) {
-  var now: Word = alph_now();
+  var now = alph_now();
   for i in 0..l->count {
     var p = &l->peers[i];
     alph_link_say_as(l, p, BEAT, true);
@@ -2381,7 +2381,7 @@ fn alph_link_beacons(l: AlphLink*) {
   var said: uint32[4];
   var ip: uint32 = 0;
   var port: int64 = 0;
-  var now: Word = alph_now();
+  var now = alph_now();
   if ((Word)(now - l->beacon_at) >= alph_ms(BEACON_MS)) {
     l->beacon_at = now;
     said[0] = (uint32)BEACON_MAGIC;
@@ -2580,10 +2580,10 @@ fn alph_link_same(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, run: AlphMany*, at
       c >= l->cores->count) {
     return 0;
   }
-  var from: AlphPid = alph_link_src(k);
+  var from = alph_link_src(k);
   var m: AlphMsg = { tag: (Word)k->tag, from: from, arg: 0, ref: (Word)k->ref };
-  var args: int64* = alph_link_args(run);
-  var to: AlphPid = alph_link_dest(k);
+  var args = alph_link_args(run);
+  var to = alph_link_dest(k);
   var n: Word = (Word)run->count - at;
   var took: Word = 0;
   var waits = l->parked_count != 0 && alph_link_waits_for(l, to);
@@ -2621,7 +2621,7 @@ fn alph_link_took(l: AlphLink*, p: AlphPeer*, took: Word) -> Word provides AlphG
       }
     }
   }
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   p->got = p->got + (uint32)took;
   if (p->owed == 0) {
     p->owed_at = p->heard_at;
@@ -2647,7 +2647,7 @@ fn alph_link_many(l: AlphLink*, many: AlphMany*) {
   k.ack = many->ack;
   k.unused = 0;
   k.seq = many->first;
-  var p: AlphPeer* = alph_link_head(l, &k, MAIL_BYTES);
+  var p = alph_link_head(l, &k, MAIL_BYTES);
   if (p == 0) {
     return;
   }
@@ -2712,7 +2712,7 @@ fn alph_link_take_in(
       break;
     }
     // each record says its own length, so datagrams the kernel joined read as one after another.
-    var own: int64 = alph_link_record(one);
+    var own = alph_link_record(one);
     if (own > 0 && size > own) {
       size = own;
     }
@@ -2771,7 +2771,7 @@ fn alph_link_late_stages(l: AlphLink*) {
 fn alph_link_late(l: AlphLink*, now_ns: Word, next: Word) -> Word provides AlphGated {
   for i in 0..l->count {
     var late = &l->peers[i];
-    var was: int32 = late->gate.enter();
+    var was = late->gate.enter();
     if (late->hurry != 0 && now_ns >= late->hurry) {
       late->hurry = 0;
       if (late->alive != 0 && late->sent != late->acked) {
@@ -2788,7 +2788,7 @@ fn alph_link_late(l: AlphLink*, now_ns: Word, next: Word) -> Word provides AlphG
 // chases what waits for an ack every 5 ms, or at once after an idle wait, beats every BEAT_MS and
 // says and hears beacons.
 fn alph_link_timers(l: AlphLink*, idle: bool) {
-  var now: Word = alph_now();
+  var now = alph_now();
   if (idle || (Word)(now - l->chase_at) >= alph_ms(5)) {
     l->chase_at = now;
     for i in 0..l->count {
@@ -2808,14 +2808,14 @@ fn alph_link_main(arg: cstring) -> uint32 {
   var l = (AlphLink*)arg;
   // 1,104 bytes as int64s, so a packet's 8-byte words are aligned.
   var room: int64[138];
-  var whole: uint8* = alph_link_whole(l, &room[0]);
+  var whole = alph_link_whole(l, &room[0]);
   var raw: uint8[1200];
   var ip: uint32 = 0;
   var port: int64 = 0;
   var warm: Word = 0;  // when the last datagram came, in ns
   var warm_for: Word = WARM_NS;
   var empty: Word = 0;
-  var seat: int32 = alph_gate_in();
+  var seat = alph_gate_in();
   while (l->stopping == 0) {
     var got: int64 = 0;
     var slept = false;
@@ -2836,8 +2836,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
       got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
       if (got == 0) {
         alph_link_burst(l);
-        var now_ns: Word = alph_link_ns();
-        var next: Word = alph_link_due(l);
+        var now_ns = alph_link_ns();
+        var next = alph_link_due(l);
         if (next <= now_ns) {
           next = 0;
         }
@@ -2871,8 +2871,8 @@ fn alph_link_main(arg: cstring) -> uint32 {
       slept = true;
       alph_gate_away(seat);
       // with a message out, the link waits for a datagram no longer than until it goes again.
-      var due: Word = alph_link_due(l);
-      var now_ns: Word = alph_link_ns();
+      var due = alph_link_due(l);
+      var now_ns = alph_link_ns();
       var soon = due != 0 && (Word)(due - now_ns) < WIRE_MS * 1000000;
       if (soon && due > now_ns) {
         l->wire.wait((int64)(due - now_ns));
@@ -2887,7 +2887,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
       alph_gate_here(seat);
     }
     if (got > 0) {
-      var now: Word = alph_link_ns();
+      var now = alph_link_ns();
       var asleep: Word = now - warm - warm_for;
       if (slept && warm != 0 && asleep < WARM_SOON_NS) {
         warm_for = if (warm_for * 2 > WARM_NS) WARM_NS else warm_for * 2;
@@ -2922,7 +2922,7 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
     alph_link_unpark(l, false);
   }
   var heard: Word = 0;
-  var whole: uint8* = alph_link_whole(l, &room[0]);
+  var whole = alph_link_whole(l, &room[0]);
   var got: int64 = 0;
   // while a mailbox stays full a short time, datagrams wait in the kernel and the sender's window
   // holds back the rest, which would find it full too and be sent again.
@@ -2951,17 +2951,17 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
     alph_link_unstages(l, false);
   }
   alph_link_burst(l);
-  var now: Word = alph_link_ns();
+  var now = alph_link_ns();
   alph_link_late(l, now, 0);
   // a send again that is due is chased now: the nap would not wait for it
-  var due: Word = alph_link_due(l);
+  var due = alph_link_due(l);
   alph_link_timers(l, due != 0 && due <= now);
   alph_sys_publish(&l->turning, 0);
 }
 
 // when a core that runs the link has work next, in ns: an ack or a send again, a hurry, the parked.
 fn alph_link_next(l: AlphLink*) -> Word {
-  var next: Word = alph_link_due(l);
+  var next = alph_link_due(l);
   if (l->parked_try != 0 && (next == 0 || l->parked_try < next)) {
     next = l->parked_try;
   }
@@ -2981,8 +2981,8 @@ fn alph_link_doze(l: AlphLink*) {
   var fds: int32[4];
   var most: int64[2];
   var wait: Word = WIRE_MS * 1000000;
-  var now: Word = alph_link_ns();
-  var next: Word = alph_link_next(l);
+  var now = alph_link_ns();
+  var next = alph_link_next(l);
   if (next != 0 && next - now < wait) {
     wait = if (next > now) next - now else 0;
   }
@@ -3008,7 +3008,7 @@ fn alph_link_doze(l: AlphLink*) {
 fn alph_link_nap(napper: rawptr, how: int32) -> bool {
   var l = (AlphLink*)napper;
   if (how == ALPH_NAP_PEEK) {
-    var now: Word = alph_link_ns();
+    var now = alph_link_ns();
     if (now - l->peeked < PEEK_NS) {
       return false;
     }
@@ -3045,7 +3045,7 @@ fn alph_link_rouse(napper: rawptr) {
 // a machine whose beat or handshake opened under its key sent it from ip and port: what it sends
 // next goes there, on a sealed link from the port. call it only on the link's own thread.
 export fn AlphLink_moved__ptr(l: AlphLink*, place: Word, ip: uint32, port: int64) {
-  var p: AlphPeer* = alph_link_peer(l, place);
+  var p = alph_link_peer(l, place);
   if (p != 0 && (p->ip != ip || p->port != port)) {
     p->ip = ip;
     p->port = port;
@@ -3250,13 +3250,13 @@ fn alph_link_bytes(
   count: Word
 ) -> Word {
   var m: AlphMsg = { tag: tag, from: from, arg: word, ref: ref };
-  var place: Word = alph_pid_place(to);
+  var place = alph_pid_place(to);
   var core: Word = place - l->cores->first;
   if (count <= 0 || count > ALPH_PARCEL_BYTES) {
     return ALPH_GONE;
   }
   if (core >= 0 && core < l->cores->count) {
-    var parcel: AlphParcel* = alph_link_parcel(l, (Word)(l->parcel_room / 2));
+    var parcel = alph_link_parcel(l, (Word)(l->parcel_room / 2));
     if (parcel == 0) {
       return ALPH_FULL;
     }
@@ -3272,7 +3272,7 @@ fn alph_link_bytes(
     }
     return out;
   }
-  var p: AlphPeer* = alph_link_peer(l, place);
+  var p = alph_link_peer(l, place);
   if (p == 0 || p->alive == 0 || place < p->first || place >= p->first + p->count) {
     // or a board behind that machine: a board's line carries no bytes.
     return ALPH_GONE;
@@ -3314,8 +3314,8 @@ export fn AlphLink_send_long__ptr(
   ref: Word,
   buffer: AlphLong*
 ) -> Word provides AlphGated forbids alloc {
-  var place: Word = alph_pid_place(to);
-  var p: AlphPeer* = alph_link_peer(l, place);
+  var place = alph_pid_place(to);
+  var p = alph_link_peer(l, place);
   if (p == 0 || place < p->first || place >= p->first + p->count || buffer->count < 0 ||
       buffer->count > buffer->room) {
     return ALPH_GONE;
@@ -3326,7 +3326,7 @@ export fn AlphLink_send_long__ptr(
   buffer->ref = ref;
   buffer->at = 0;
   buffer->next = 0;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   var out: Word = ALPH_GONE;
   if (p->alive != 0) {
     if (p->longs == 0) {
@@ -3372,7 +3372,7 @@ export fn AlphLink_send_with__ptr(
   if (l->long_room == 0 || count > l->longs[0].room) {
     return ALPH_BIG;
   }
-  var buffer: AlphLong* = l->long();
+  var buffer = l->long();
   if (buffer == 0) {
     return ALPH_FULL;
   }
@@ -3381,7 +3381,7 @@ export fn AlphLink_send_with__ptr(
   }
   buffer->count = count;
   buffer->word = word;
-  var out: Word = l->send_long(from, to, tag, ref, buffer);
+  var out = l->send_long(from, to, tag, ref, buffer);
   if (out != ALPH_OK) {
     l->free(buffer);
   }
@@ -3467,7 +3467,7 @@ export fn AlphLink_start__ptr(l: AlphLink*, port: int64) -> Word {
   if (l->on != 0) {
     return ALPH_GONE;
   }
-  var out: Word = alph_link_open(l, port);
+  var out = alph_link_open(l, port);
   if (out == ALPH_OK) {
     l->thread = alph_thread(&alph_link_main, (cstring)l);
     alph_link_help(l, 1);
@@ -3493,7 +3493,7 @@ export fn AlphLink_start_on__ptr(l: AlphLink*, port: int64, core: Word) -> Word 
       return ALPH_GONE;
     }
   }
-  var out: Word = alph_link_open(l, port);
+  var out = alph_link_open(l, port);
   if (out == ALPH_OK) {
     l->on = &l->cores->cores[core].node;
     l->peeked = 0;
@@ -3522,7 +3522,7 @@ export fn AlphLink_first_of__ptr(l: AlphLink*, place: Word) -> Word {
 
 // how many places the machine starting at first has, 0 when there is none.
 export fn AlphLink_count_of__ptr(l: AlphLink*, first: Word) -> Word {
-  var p: AlphPeer* = alph_link_peer(l, first);
+  var p = alph_link_peer(l, first);
   if (p == 0) {
     return 0;
   }
@@ -3531,13 +3531,13 @@ export fn AlphLink_count_of__ptr(l: AlphLink*, first: Word) -> Word {
 
 // whether place is on a known machine that is down now.
 export fn AlphLink_down__ptr(l: AlphLink*, place: Word) -> bool {
-  var p: AlphPeer* = alph_link_peer(l, place);
+  var p = alph_link_peer(l, place);
   return p != 0 && p->alive == 0;
 }
 
 // whether a place on another machine is reachable.
 export fn AlphLink_reaches__ptr(l: AlphLink*, place: Word) -> bool {
-  var p: AlphPeer* = alph_link_peer(l, place);
+  var p = alph_link_peer(l, place);
   return p != 0 && p->alive != 0;
 }
 

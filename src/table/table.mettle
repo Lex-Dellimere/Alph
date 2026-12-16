@@ -107,7 +107,7 @@ fn alph_table_mark(x: AlphTableGroup*, slot: Word, byte: uint64) {
 // changes meanwhile is read whole, before the change or after it.
 export fn AlphTable_get__ptr(t: AlphTable*, key: Word, value: Word*) -> bool {
   while (true) {
-    var moves: int32 = alph_sys_seen(&t->moves);
+    var moves = alph_sys_seen(&t->moves);
     if ((moves & 1) == 0) {
       if (alph_table_look(t, key, value)) {
         return true;
@@ -125,19 +125,19 @@ export fn AlphTable_get__ptr(t: AlphTable*, key: Word, value: Word*) -> bool {
 
 // a reader's probe: each group's words read whole, or read again.
 fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
-  var h: uint64 = alph_table_hash(key);
+  var h = alph_table_hash(key);
   var want: uint64 = (h >> 57) * ONES;
   var g: Word = (Word)(h & (uint64)t->mask);
   var step: Word = 0;
   while (step <= t->mask) {
     var x = &t->groups[g];
-    var seq: int32 = alph_sys_seen(&x->seq);
+    var seq = alph_sys_seen(&x->seq);
     var ctrl: uint64 = x->ctrl;
-    var hits: uint64 = alph_table_zeros(ctrl ^ want);
+    var hits = alph_table_zeros(ctrl ^ want);
     var found = false;
     var v: Word = 0;
     while (hits != 0) {
-      var j: Word = alph_table_slot(hits);
+      var j = alph_table_slot(hits);
       if (x->pairs[j].key == key) {
         v = x->pairs[j].value;
         found = true;
@@ -166,7 +166,7 @@ fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
 // a writer's search, inside the gate: true with the key's slot, or false with the first free slot
 // on its probe, a GONE one before an EMPTY one in the same group.
 fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires AlphGated {
-  var h: uint64 = alph_table_hash(key);
+  var h = alph_table_hash(key);
   var want: uint64 = (h >> 57) * ONES;
   var g: Word = (Word)(h & (uint64)t->mask);
   var step: Word = 0;
@@ -175,9 +175,9 @@ fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires
   while (step <= t->mask) {
     var x = &t->groups[g];
     var ctrl: uint64 = x->ctrl;
-    var hits: uint64 = alph_table_zeros(ctrl ^ want);
+    var hits = alph_table_zeros(ctrl ^ want);
     while (hits != 0) {
-      var j: Word = alph_table_slot(hits);
+      var j = alph_table_slot(hits);
       if (x->pairs[j].key == key) {
         s->x = x;
         s->slot = j;
@@ -187,7 +187,7 @@ fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires
     }
     if (s->free == 0 && (ctrl & HIGHS) != 0) {
       s->free = x;
-      var gones: uint64 = alph_table_gones(ctrl);
+      var gones = alph_table_gones(ctrl);
       s->free_slot = alph_table_slot(if (gones != 0) gones else ctrl & HIGHS);
     }
     if (alph_table_empties(ctrl) != 0) {
@@ -223,13 +223,13 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
       var x = &t->groups[i];
       var full: uint64 = ~x->ctrl & HIGHS;
       while (full != 0) {
-        var j: Word = alph_table_slot(full);
+        var j = alph_table_slot(full);
         full = full & (full - 1);
-        var h: uint64 = alph_table_hash(x->pairs[j].key);
+        var h = alph_table_hash(x->pairs[j].key);
         var g: Word = (Word)(h & (uint64)t->mask);
         var step: Word = 0;
         while (g != (Word)i && step <= t->mask) {
-          var gones: uint64 = alph_table_gones(t->groups[g].ctrl);
+          var gones = alph_table_gones(t->groups[g].ctrl);
           if (gones != 0) {
             alph_table_move(t, x, j, &t->groups[g], alph_table_slot(gones));
             moved = true;
@@ -244,7 +244,7 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
   var freed: Word = 0;
   for i in 0..n {
     var x = &t->groups[i];
-    var gones: uint64 = alph_table_gones(x->ctrl);
+    var gones = alph_table_gones(x->ctrl);
     if (gones == 0) {
       continue;
     }
@@ -268,7 +268,7 @@ export fn AlphTable_put__ptr(
   value: Word
 ) -> Word provides AlphGated forbids alloc {
   var s: AlphTableSpot;
-  var was: int32 = t->gate.enter();
+  var was = t->gate.enter();
   if (alph_table_seek(t, key, &s)) {
     alph_table_open(s.x);
     s.x->pairs[s.slot].value = value;
@@ -304,7 +304,7 @@ export fn AlphTable_put__ptr(
 // takes key and its value out. false when key was not there.
 export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool provides AlphGated {
   var s: AlphTableSpot;
-  var was: int32 = t->gate.enter();
+  var was = t->gate.enter();
   if (!alph_table_seek(t, key, &s)) {
     t->gate.leave(was);
     return false;

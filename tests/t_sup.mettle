@@ -81,7 +81,7 @@ fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // runs both cores from this thread until cond's word reaches want, for at most two seconds.
 fn until(at: Word*, want: Word) -> bool {
-  var began: int64 = alph_ns();
+  var began = alph_ns();
   while (*at < want) {
     g_core[0].node.turn();
     g_core[1].node.turn();
@@ -261,7 +261,7 @@ fn stops_in_order(watcher: AlphPid) {
   var stubborn: AlphPid = children[1].pid;
   var ends: Word = g_ends;
   var from: Word = g_logged;
-  var began: int64 = alph_ns();
+  var began = alph_ns();
   g_cores.send(sup, ALPH_QUIT, 0);
   expect(until(&g_ends, ends + 1), "a supervisor told to quit ends");
   var took: int64 = (alph_ns() - began) / 1000000;
@@ -334,7 +334,7 @@ fn waits_for_inner(watcher: AlphPid) {
   expect(until(&k[0].begins, 1), "waiting: the inner supervisor's child begins");
   var stubborn: AlphPid = inner_kids[0].pid;
   var ends: Word = g_ends;
-  var began: int64 = alph_ns();
+  var began = alph_ns();
   g_cores.send(sup, ALPH_QUIT, 0);
   expect(until(&g_ends, ends + 1), "an outer supervisor told to quit ends");
   var took: int64 = (alph_ns() - began) / 1000000;

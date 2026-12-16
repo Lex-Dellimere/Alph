@@ -95,7 +95,7 @@ fn model() {
     var putting = if (filling) (r >> 32) % 4 != 0 else (r >> 32) % 4 == 0;
     if (putting) {
       var v: Word = (Word)(r >> 20);
-      var got: Word = g_table.put(key_of(i), v);
+      var got = g_table.put(key_of(i), v);
       if (got == ALPH_OK) {
         if (!g_in[i]) {
           live = live + 1;
@@ -258,7 +258,7 @@ fn chaser(arg: cstring) -> uint32 {
   var reads: Word = 0;
   var v: Word = 0;
   while (g_done == 0) {
-    var r: int32 = alph_sys_seen(&g_round);
+    var r = alph_sys_seen(&g_round);
     if (r < 0) {
       continue;
     }

@@ -186,7 +186,7 @@ fn main() -> int32 {
   g_places.kind(DOUBLE, &double_here, 0);
   g_places.on_core(&g_a.cores, 1, ALPH_CPU);
   g_places.on_core(&g_a.cores, 2, ALPH_CPU);
-  var far_place: AlphPid = g_places.on_core(&g_a.cores, 0, ALPH_FAR);
+  var far_place = g_places.on_core(&g_a.cores, 0, ALPH_FAR);
   expect(far_place > 0, "a place for work sent to B");
   g_boss.free = 0;
   for i in 0..8 {

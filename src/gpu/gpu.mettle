@@ -226,7 +226,7 @@ fn alph_piece_setup(t: Text*, f: FunctionInfo, shape: int32, item: string) {
 // writes f as a gpu kernel and a run for the cores, f__on(m, kind) for both, f__on_exact for the
 // cores alone if f holds a float, f__all(m, kind, items, outs) for fn(n, x: T*). f is pure.
 @generate export fn alph_piece(f: FunctionInfo) -> Generated {
-  var shape: int32 = alph_piece_shape(f);
+  var shape = alph_piece_shape(f);
   if (shape < 0) {
     return refuse("@alph_piece on '{f.name}': a piece is fn(n: Word) -> Word, " +
                   "fn(n: Word, x: T*) -> Word or fn(n: Word, bytes: uint8*, each: Word) -> Word");

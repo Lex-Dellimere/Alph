@@ -125,7 +125,7 @@ fn main() -> int32 {
   var port_a: int64 = 6000 + (syscall(ALPH_NR_GETPID) % 300) * 4;
   var port_b: int64 = port_a + 1;
   var port_m: int64 = port_a + 2;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   var secret_a: uint8[32];
   var secret_b: uint8[32];
   var secret_m: uint8[32];

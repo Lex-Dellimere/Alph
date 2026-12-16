@@ -76,7 +76,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     }
   }
   while (true) {
-    var got: int64 = alph_read(c->fd, in, IN);
+    var got = alph_read(c->fd, in, IN);
     if (got == ALPH_LATER) {
       return 0;
     }
@@ -113,7 +113,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
     g_polls[core].hear(g_listens[core], ALPH_READ, a->pid, READY);
   }
   while (true) {
-    var fd: int64 = alph_tcp_accept(g_listens[core]);
+    var fd = alph_tcp_accept(g_listens[core]);
     if (fd < 0) {
       return 0;
     }

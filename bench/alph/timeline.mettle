@@ -54,7 +54,7 @@ fn number(s: cstring) -> Word {
 
 fn main(argc: int32, argv: cstring*) -> int32 {
   var asker = argc > 2 && argv[1][0] == 97;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   if (asker) {
     g_m.init(4, 0, false);
     g_m.peer(8, 4, here, PORT_B);
@@ -87,13 +87,13 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     return 1;
   }
   var ms = (int64)number(argv[2]);
-  var began: int64 = alph_ns();
+  var began = alph_ns();
   var rounds: Word = 0;
   while (alph_ns() - began < ms * 1000000) {
-    var from: int64 = alph_wall_ns();
-    var at: int64 = alph_ns();
+    var from = alph_wall_ns();
+    var at = alph_ns();
     var undone: Word = g_m.pieces(MIX, ROUND, &took, 0);
-    var done: int64 = alph_ns();
+    var done = alph_ns();
     if (undone != 0) {
       println("FAIL {undone} pieces of round {rounds} undone");
       return 1;

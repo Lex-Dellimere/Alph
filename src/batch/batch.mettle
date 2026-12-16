@@ -79,7 +79,7 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
     if (b->fill != 0) {
       b->fill(b, job, i);
     }
-    var asked: Word = b->places->offer(a, job);
+    var asked = b->places->offer(a, job);
     if (asked == ALPH_GONE) {
       job->status = ALPH_GONE;
       b->gone = b->gone + 1;

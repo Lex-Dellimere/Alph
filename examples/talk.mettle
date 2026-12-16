@@ -32,7 +32,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
   var c = (Conn*)a->state;
   while (true) {
     if (c->sent < c->have) {
-      var put: int64 = alph_write(c->fd, &c->bytes[c->sent], c->have - c->sent);
+      var put = alph_write(c->fd, &c->bytes[c->sent], c->have - c->sent);
       if (put == ALPH_LATER) {
         g_poll.want(c->fd, ALPH_WRITE, a->pid, READY);
         return 0;
@@ -43,7 +43,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
       c->sent = c->sent + put;
       continue;
     }
-    var got: int64 = alph_read(c->fd, &c->bytes[0], 64);
+    var got = alph_read(c->fd, &c->bytes[0], 64);
     if (got == ALPH_LATER) {
       g_poll.want(c->fd, ALPH_READ, a->pid, READY);
       return 0;
@@ -61,7 +61,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   var fd = (int64*)a->state;
-  var conn: int64 = alph_tcp_accept(*fd);
+  var conn = alph_tcp_accept(*fd);
   if (conn < 0) {
     g_poll.want(*fd, ALPH_READ, a->pid, READY);
     return 0;
@@ -99,7 +99,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   while (c->line < LINES) {
     if (c->sent < 8) {
-      var put: int64 = alph_write(c->fd, (uint8*)&c->line + c->sent, 8 - c->sent);
+      var put = alph_write(c->fd, (uint8*)&c->line + c->sent, 8 - c->sent);
       if (put == ALPH_LATER) {
         g_poll.want(c->fd, ALPH_WRITE, a->pid, READY);
         return 0;
@@ -110,7 +110,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       c->sent = c->sent + put;
       continue;
     }
-    var got: int64 = alph_read(c->fd, (uint8*)&c->back + c->have, 8 - c->have);
+    var got = alph_read(c->fd, (uint8*)&c->back + c->have, 8 - c->have);
     if (got == ALPH_LATER) {
       g_poll.want(c->fd, ALPH_READ, a->pid, READY);
       return 0;
@@ -134,7 +134,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn main() -> int32 {
   var c: Client = {};
-  var listening: int64 = alph_tcp_listen(PORT);
+  var listening = alph_tcp_listen(PORT);
   if (listening < 0) {
     println("port {PORT} is taken");
     return 1;

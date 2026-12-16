@@ -214,7 +214,7 @@ fn in_use_a() -> Word {
 fn main() -> int32 {
   var port_a: int64 = 13000 + (syscall(ALPH_NR_GETPID) % 2000) * 2;
   var port_b: int64 = port_a + 1;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   var s: Sender;
   var c: Checker;
   s.sent = 0;
@@ -251,7 +251,7 @@ fn main() -> int32 {
     g_a_link.send_much(0, g_checker, DATA, 0, past) == ALPH_BIG,
     "and so are more than a long buffer holds"
   );
-  var early: AlphLong* = g_a_link.long();
+  var early = g_a_link.long();
   expect(
     early != 0 && g_a_link.send_long(0, g_checker, DATA, 0, early) == ALPH_GONE,
     "a long message for a machine not yet heard is refused"
@@ -309,7 +309,7 @@ fn main() -> int32 {
   expect(parcels == 0, "and so is every parcel B kept pieces in ({parcels} are not)");
 
   // one that fits machine a's buffers and not machine b's: it arrives with no bytes.
-  var long_one: AlphLong* = g_a_link.long();
+  var long_one = g_a_link.long();
   expect(long_one != 0, "A has a long buffer free");
   long_one->count = B_EACH + 1;
   expect(
@@ -366,7 +366,7 @@ fn main() -> int32 {
   }
   g_a_link.deaf = 1;
   for i in 0..3 {
-    var given_up: AlphLong* = g_a_link.long();
+    var given_up = g_a_link.long();
     if (given_up == 0) {
       // half the pool is kept for what arrives
       break;

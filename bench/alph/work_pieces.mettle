@@ -59,7 +59,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     println("FAIL steps must be 200 or 20000");
     return 2;
   }
-  var wall: int64 = alph_ns();
+  var wall = alph_ns();
   var cpu: int64 = bench_cpu_ns();
   g_m.init(CORES, 0, false);
   fine__on(&g_m, FINE);

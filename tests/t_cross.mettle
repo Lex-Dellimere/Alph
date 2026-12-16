@@ -274,7 +274,7 @@ fn guest(arg: cstring) -> uint32 {
       args[k] = (int64)(run + (Word)k);
     }
     var part: int64[] = { data: &args[0], length: n };
-    var took: Word = g_cores.guest_args(g_guest_pids[1], &m, part);
+    var took = g_cores.guest_args(g_guest_pids[1], &m, part);
     run = run + took;
     if (moved + took == 0) {
       syscall(ALPH_NR_SCHED_YIELD);

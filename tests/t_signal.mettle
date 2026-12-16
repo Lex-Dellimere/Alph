@@ -29,7 +29,7 @@ fn expect(ok: bool, what: string) {
 }
 
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
-  var sig: Word = alph_signal_next(g_fd);
+  var sig = alph_signal_next(g_fd);
   while (sig != 0) {
     if (g_count < 3) {
       g_got[g_count] = sig;

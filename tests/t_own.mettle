@@ -84,7 +84,7 @@ fn helper_main(arg: cstring) -> uint32 {
 
 fn main() -> int32 {
   var port: int64 = 21000 + (syscall(ALPH_NR_GETPID) % 2000) * 3;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
 // machine i has places 2 * i and 2 * i + 1 and listens on port + i. the slow
 // one is the first peer, so a single shared time would pick it every time.
   for i in 0..3 {

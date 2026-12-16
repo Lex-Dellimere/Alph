@@ -198,7 +198,7 @@ fn main() -> int32 {
   expect(d.ups == 1 && d.arg == 2, "the door passes on that B is up");
 
   d.wait = ALPH_HERE;
-  var asked: Word = g_a.door.find(me, 3, SERVICE);
+  var asked = g_a.door.find(me, 3, SERVICE);
   g_a.cores.run();
   expect(asked > 0 && d.ref == asked && d.arg == (Word)service,
          "B's door says where the service is");
@@ -241,7 +241,7 @@ fn main() -> int32 {
   expect(runs <= 2, "and the door did not run while it waited ({runs} times)");
 
   d.wait = ALPH_ENDED;
-  var ref: Word = g_a.door.watch(driver_pid, first_one);
+  var ref = g_a.door.watch(driver_pid, first_one);
   expect(ref > 0, "an actor on another machine can be watched");
   var waited: Word = now_ms();
   while (g_b.watches[0].ref == 0 && (Word)(now_ms() - waited) < 2000) {

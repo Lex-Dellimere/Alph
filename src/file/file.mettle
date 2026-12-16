@@ -92,7 +92,7 @@ fn alph_files_free(f: AlphFiles*, i: Word) {
 }
 
 fn alph_files_wait(h: AlphFileAsk*, turn: int32) {
-  var held: int32 = alph_sys_seen(&h->held);
+  var held = alph_sys_seen(&h->held);
   while (held < turn) {
     syscall(ALPH_NR_FUTEX, (int64)&h->held, FUTEX_WAIT, (int64)held, 0);
     held = alph_sys_seen(&h->held);
@@ -143,7 +143,7 @@ fn alph_files_helper(arg: cstring) -> uint32 {
   var h = (AlphFileHelper*)arg;
   var f: AlphFiles* = h->files;
   while (true) {
-    var seen: int32 = mettle_atomic_compare_exchange_i32(&h->posted, 0, 0);
+    var seen = mettle_atomic_compare_exchange_i32(&h->posted, 0, 0);
     alph_files_enter(f);
     var i: Word = h->first;
     if (i >= 0) {
@@ -173,7 +173,7 @@ fn alph_files_helper(arg: cstring) -> uint32 {
       hold = &f->asks[q->at];
       alph_files_wait(hold, 1);
     }
-    var result: Word = alph_files_do(q);
+    var result = alph_files_do(q);
     if (hold != 0) {
       alph_files_turn(hold, 2);
     }
@@ -285,8 +285,8 @@ fn alph_files_helper_of(f: AlphFiles*, q: AlphFileAsk*) -> AlphFileHelper* {
 
 // called inside the lock.
 fn alph_files_queue(f: AlphFiles*, q: AlphFileAsk*) -> AlphFileHelper* {
-  var i: Word = alph_files_index(f, q);
-  var h: AlphFileHelper* = alph_files_helper_of(f, q);
+  var i = alph_files_index(f, q);
+  var h = alph_files_helper_of(f, q);
   if (h->last >= 0) {
     f->asks[h->last].next = i;
   } else {
@@ -307,7 +307,7 @@ fn alph_files_wake(h: AlphFileHelper*) {
 fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
   var ref: Word = q->ref;
   alph_files_enter(f);
-  var h: AlphFileHelper* = alph_files_queue(f, q);
+  var h = alph_files_queue(f, q);
   alph_files_leave(f);
   alph_files_wake(h);
   return ref;
@@ -323,7 +323,7 @@ export fn AlphFiles_open__ptr(
   mode: Word,
   tag: Word
 ) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, OPEN, tag);
+  var q = alph_files_ask(f, a, OPEN, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
@@ -335,7 +335,7 @@ export fn AlphFiles_open__ptr(
 
 // closes fd once the calls on it before this one are done.
 export fn AlphFiles_close__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, CLOSE, tag);
+  var q = alph_files_ask(f, a, CLOSE, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
@@ -354,7 +354,7 @@ export fn AlphFiles_read__ptr(
   tag: Word
 ) -> Word {
   var count = (Word)bytes.length;
-  var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
+  var q = alph_files_ask(f, a, READ, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
@@ -392,7 +392,7 @@ export fn AlphFiles_write__ptr(
   at: Word,
   tag: Word
 ) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, WRITE, tag);
+  var q = alph_files_ask(f, a, WRITE, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
@@ -405,7 +405,7 @@ export fn AlphFiles_write__ptr(
 
 // answers 0 once the file's bytes are on the disk.
 export fn AlphFiles_sync__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, SYNC, tag);
+  var q = alph_files_ask(f, a, SYNC, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
@@ -415,7 +415,7 @@ export fn AlphFiles_sync__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word
 
 // answers the file's length in bytes.
 export fn AlphFiles_size__ptr(f: AlphFiles*, a: AlphActor*, fd: int64, tag: Word) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, SIZE, tag);
+  var q = alph_files_ask(f, a, SIZE, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
@@ -432,18 +432,18 @@ export fn AlphFiles_rename__ptr(
   to: cstring,
   tag: Word
 ) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, RENAME, tag);
+  var q = alph_files_ask(f, a, RENAME, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
   q->path = from;
   q->other = to;
   q->at = -1;
-  var h: AlphFileHelper* = alph_files_path_helper(f, from);
+  var h = alph_files_path_helper(f, from);
   if (alph_files_path_helper(f, to) == h) {
     return alph_files_post(f, q);
   }
-  var hold: AlphFileAsk* = alph_files_ask(f, a, HOLD, tag);
+  var hold = alph_files_ask(f, a, HOLD, tag);
   if (hold == 0) {
     alph_files_free(f, alph_files_index(f, q));
     return ALPH_FULL;
@@ -454,7 +454,7 @@ export fn AlphFiles_rename__ptr(
   // posted under one hold of the lock, so two renames cannot each wait on the other's hold
   alph_files_enter(f);
   alph_files_queue(f, q);
-  var other: AlphFileHelper* = alph_files_queue(f, hold);
+  var other = alph_files_queue(f, hold);
   alph_files_leave(f);
   alph_files_wake(h);
   alph_files_wake(other);
@@ -463,7 +463,7 @@ export fn AlphFiles_rename__ptr(
 
 // removes the file at path.
 export fn AlphFiles_remove__ptr(f: AlphFiles*, a: AlphActor*, path: cstring, tag: Word) -> Word {
-  var q: AlphFileAsk* = alph_files_ask(f, a, REMOVE, tag);
+  var q = alph_files_ask(f, a, REMOVE, tag);
   if (q == 0) {
     return ALPH_FULL;
   }

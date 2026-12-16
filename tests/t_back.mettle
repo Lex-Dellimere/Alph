@@ -113,7 +113,7 @@ fn helper_main(arg: cstring) -> uint32 {
 
 fn main() -> int32 {
   var port: int64 = 23000 + (syscall(ALPH_NR_GETPID) % 2000) * 2;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   g_m[0].init(2, 0, false);
   g_m[0].peer(2, 2, here, port + 1);
   // the asking machine has no way of its own to do the kind

@@ -94,7 +94,7 @@ fn watching() -> Word {
 
 fn main() -> int32 {
   var port: int64 = 30000 + (syscall(ALPH_NR_GETPID) % 200) * 12;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   // a machine takes ALPH_PEERS others, each with a place of its own on its first core, and no more.
   g_lone.init(2, 100, false);
   var taken: Word = 0;

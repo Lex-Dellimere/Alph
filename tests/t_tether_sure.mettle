@@ -237,7 +237,7 @@ fn main() -> int32 {
     expect(h[0] == (uint8)CHASE && h[3] == 0 && h[4] == 0, "it has no life yet and knows none");
   }
 
-  var there: AlphPid = alph_pid_of(1, 2, 4);
+  var there = alph_pid_of(1, 2, 4);
   for i in 1..5 {
     expect(g_node.send(there, NOTE, (Word)(i * 10)) == ALPH_OK, "a message is kept");
     settle();

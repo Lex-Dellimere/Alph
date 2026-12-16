@@ -69,7 +69,7 @@ fn main() -> int32 {
   sum__on(&g_m, SUM);
   near__on(&g_m, NEAR);
   half__on_exact(&g_m, HALF);
-  var undone: Word = g_m.pieces_into(MIX, g_outs);
+  var undone = g_m.pieces_into(MIX, g_outs);
   var gpu: Word = g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} mix pieces undone");
   var wrong: Word = 0;

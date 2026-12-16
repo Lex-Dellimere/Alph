@@ -100,7 +100,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
   alph_sys_publish(&at->lap, lap);
   if (alph_look(&alph_lane(c, core, core)->tail) != 0) {
     var g = &c->cores[core].node.gate;
-    var was: int32 = g->enter();
+    var was = g->enter();
     g->wake();
     g->leave(was);
   }
@@ -119,7 +119,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
     if (queued != 0 && queued->pid == to) {
       break;
     }
-    var a: AlphActor* = n->lane_actor(to);
+    var a = n->lane_actor(to);
     if (a != 0) {
       var count: Word = 1;
       var at: int32 = head + 1;
@@ -163,7 +163,7 @@ fn alph_lanes_gather(near: rawptr) requires AlphGated {
   var n = (AlphNode*)near;
   var c = (AlphCores*)n->world;
   var core: Word = n->place - c->first;
-  var idle: AlphLane* = alph_lane(c, core, core);
+  var idle = alph_lane(c, core, core);
   if (idle->tail != 0) {
     alph_sys_publish(&idle->tail, 0);
   }
@@ -191,19 +191,19 @@ fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
   var n = (AlphNode*)near;
   var c = (AlphCores*)n->world;
   var core: Word = n->place - c->first;
-  var idle: AlphLane* = alph_lane(c, core, core);
+  var idle = alph_lane(c, core, core);
   if (sleeping) {
     alph_sys_publish(&idle->tail, 1);
   }
   var found = false;
   for i in 0..c->count {
-    var l: AlphLane* = alph_lane(c, (Word)i, core);
+    var l = alph_lane(c, (Word)i, core);
     if ((Word)i != core && alph_look(&l->box[l->head].lap) == l->lap_taken) {
       found = true;
     }
   }
   if (c->guests != 0) {
-    var g: AlphLane* = alph_guest(c, core);
+    var g = alph_guest(c, core);
     if (alph_look(&g->box[g->head].lap) == g->lap_taken) {
       found = true;
     }
@@ -315,7 +315,7 @@ export fn AlphCores_guest_args__ptr(
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return 0;
   }
-  var l: AlphLane* = alph_guest(c, core);
+  var l = alph_guest(c, core);
   var took: Word = 0;
   var at: AlphLetter* = 0;
   var lap: int32 = 0;
@@ -351,7 +351,7 @@ export fn AlphCores_guest_args__ptr(
   alph_sys_publish(&at->lap, lap);
   if (alph_look(&alph_lane(c, core, core)->tail) != 0) {
     var g = &c->cores[core].node.gate;
-    var was: int32 = g->enter();
+    var was = g->enter();
     g->wake();
     g->leave(was);
   }

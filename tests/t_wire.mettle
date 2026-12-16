@@ -32,9 +32,9 @@ fn main() -> int32 {
   var a: AlphWire;
   var b: AlphWire;
   var port: int64 = 1024 + syscall(ALPH_NR_GETPID) % 900;
-  var loop: uint32 = alph_ip4(127, 0, 0, 1);
+  var loop = alph_ip4(127, 0, 0, 1);
   expect(rx.open(port, 200) && cut.open(0, 200), "the wires open");
-  var other: int64 = alph_tcp_port(cut.fd);
+  var other = alph_tcp_port(cut.fd);
   if (!rx.gather() || !a.open_to(loop, port) || a.parts == 0) {
     println("SKIP no UDP GRO or GSO");
     println("PASS wire");

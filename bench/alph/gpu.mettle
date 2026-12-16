@@ -48,7 +48,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   // an untimed run first, so the GPU's context and kernel are loaded and both ways are timed
   g_m.pieces(MIX, 100000, &took, 0);
   g_sum = 0;
-  var wall: int64 = alph_ns();
+  var wall = alph_ns();
   var cpu: int64 = bench_cpu_ns();
   var undone: Word = g_m.pieces(MIX, pieces, &took, 0);
   wall = alph_ns() - wall;

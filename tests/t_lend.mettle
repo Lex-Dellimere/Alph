@@ -124,7 +124,7 @@ fn starter(a: AlphActor*, m: AlphMsg*) -> Word {
 // one handler of 40 ms on core 0, so free actors there wait behind it.
 fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
   mettle_atomic_exchange_i32(&g_hog_busy, 1);
-  var began: Word = alph_now();
+  var began = alph_now();
   while (alph_now() - began < alph_ms(40)) {
     g_sink = g_sink + 1;
   }
@@ -145,7 +145,7 @@ fn late(a: AlphActor*, m: AlphMsg*) -> Word {
     g_pids[i] = a->cores()->spawn_free_on(0, &worker, (rawptr)&g_workers[i]);
   }
   // the other idle cores are asleep again before the work comes
-  var began: Word = alph_now();
+  var began = alph_now();
   while (alph_now() - began < alph_ms(5)) {
     g_sink = g_sink + 1;
   }
@@ -188,7 +188,7 @@ fn run(free: bool) -> Word {
     g_finished = 1;  // the one that crashes never finishes
   }
   var start: AlphPid = g_cores.spawn_on(0, &starter, 0);
-  var began: Word = alph_now();
+  var began = alph_now();
   g_cores.send(start, NEXT, 0);
   g_cores.run();
   return (Word)((alph_now() - began) / alph_ms(1));
@@ -201,7 +201,7 @@ fn flag(at: int32*) -> bool {
 
 // on core 1 until the free actor behind it runs on another core
 fn blocker(a: AlphActor*, m: AlphMsg*) -> Word {
-  var began: Word = alph_now();
+  var began = alph_now();
   while (!flag(&g_long_began) && alph_now() - began < alph_ms(50)) {
     g_sink = g_sink + 1;
   }
@@ -211,7 +211,7 @@ fn blocker(a: AlphActor*, m: AlphMsg*) -> Word {
 // a free actor of core 1 that runs long wherever it is taken, unless the short one runs meanwhile
 fn long_free(a: AlphActor*, m: AlphMsg*) -> Word {
   mettle_atomic_exchange_i32(&g_long_began, 1);
-  var began: Word = alph_now();
+  var began = alph_now();
   while (!flag(&g_short_ran) && alph_now() - began < alph_ms(50)) {
     g_sink = g_sink + 1;
   }
@@ -261,7 +261,7 @@ fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
 // two of these wait on core 0 ahead of away_crash, as one actor alone in line is not lent. each
 // runs until an idle core has taken away_crash.
 fn busy(a: AlphActor*, m: AlphMsg*) -> Word {
-  var began: Word = alph_now();
+  var began = alph_now();
   while (!flag(&g_lent_on) && alph_now() - began < alph_ms(200)) {
     g_sink = g_sink + 1;
   }
@@ -351,7 +351,7 @@ fn own(a: AlphActor*, m: AlphMsg*) -> Word {
     a->send(a->pid, NEXT, 0);
     return 0;
   }
-  var began: Word = alph_now();
+  var began = alph_now();
   while (!flag(&g_late_ran) && alph_now() - began < alph_ms(50)) {
     g_sink = g_sink + 1;
   }
@@ -379,7 +379,7 @@ fn both(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_cores.cores[1].self == 0 || g_cores.cores[2].self == 0) {
     g_sink = g_sink + 1;
   }
-  var began: Word = alph_now();
+  var began = alph_now();
   while (alph_now() - began < alph_ms(2)) {
     g_sink = g_sink + 1;
   }
@@ -407,7 +407,7 @@ fn lent_last(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_cores.cores[to].self == 0) {
     g_sink = g_sink + 1;
   }
-  var began: Word = alph_now();
+  var began = alph_now();
   while (alph_now() - began < alph_ms(2)) {
     g_sink = g_sink + 1;
   }
@@ -417,7 +417,7 @@ fn lent_last(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // on core 0 until the far actor runs, for 50 ms at most
 fn hold(a: AlphActor*, m: AlphMsg*) -> Word {
-  var began: Word = alph_now();
+  var began = alph_now();
   while (!flag(&g_far_ran) && alph_now() - began < alph_ms(50)) {
     g_sink = g_sink + 1;
   }
@@ -445,7 +445,7 @@ fn quit(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_cores.cores[1].self == 0) {
     g_sink = g_sink + 1;
   }
-  var began: Word = alph_now();
+  var began = alph_now();
   while (alph_now() - began < alph_ms(2)) {
     g_sink = g_sink + 1;
   }

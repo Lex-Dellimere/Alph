@@ -31,8 +31,8 @@ fn each(b: AlphBatch*, job: AlphJob*, piece: Word) {
 }
 
 fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
-  var back: Word = g_m.now();
-  var at: Word = g_m.board_now(BOARD, job->out);
+  var back = g_m.now();
+  var at = g_m.board_now(BOARD, job->out);
   g_done = g_done + 1;
   if (job->status != ALPH_OK || at < 0) {
     g_unknown = g_unknown + 1;

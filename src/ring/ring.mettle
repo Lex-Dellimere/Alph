@@ -259,7 +259,7 @@ theorem alph_ring_data_parts(
 }
 
 fn alph_ring_ask_recv(r: AlphRing*, fd: Word) {
-  var s: AlphSqe* = alph_ring_sqe(r);
+  var s = alph_ring_sqe(r);
   s->opcode = OP_RECV;
   s->fd = (int32)fd;
   s->ioprio = RECV_MULTISHOT;
@@ -271,7 +271,7 @@ fn alph_ring_ask_recv(r: AlphRing*, fd: Word) {
 }
 
 fn alph_ring_ask_accept(r: AlphRing*, fd: Word) {
-  var s: AlphSqe* = alph_ring_sqe(r);
+  var s = alph_ring_sqe(r);
   s->opcode = OP_ACCEPT;
   s->fd = (int32)fd;
   s->ioprio = ACCEPT_MULTISHOT;
@@ -345,7 +345,7 @@ fn alph_ring_take_note(r: AlphRing*, fd: Word, bytes: uint8*, count: Word) -> Wo
 
 fn alph_ring_issue(r: AlphRing*, n: Word) {
   var note = &r->notes[n];
-  var s: AlphSqe* = alph_ring_sqe(r);
+  var s = alph_ring_sqe(r);
   var at = (rawptr)note->bytes;
   s->opcode = OP_SEND;
   s->fd = (int32)note->fd;
@@ -397,7 +397,7 @@ fn alph_ring_forget(r: AlphRing*, fd: Word) {
 }
 
 fn alph_ring_ask_rouse(r: AlphRing*) {
-  var s: AlphSqe* = alph_ring_sqe(r);
+  var s = alph_ring_sqe(r);
   var word = (rawptr)&r->rouse_word;
   s->opcode = OP_READ;
   s->fd = (int32)r->rouser;
@@ -447,7 +447,7 @@ fn alph_ring_orphan(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
 // reap reads a completion only while held has room for the message it makes.
 fn alph_ring_tell(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
   if (r->held_count == 0) {
-    var out: Word = r->node->deliver(to, m);
+    var out = r->node->deliver(to, m);
     if (out == ALPH_GONE) {
       alph_ring_orphan(r, to, what, m);
     }
@@ -466,7 +466,7 @@ fn alph_ring_tell(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
 fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   while (r->held_count > 0) {
     var h = &r->held[r->held_first];
-    var out: Word = r->node->deliver(h->to, &h->msg);
+    var out = r->node->deliver(h->to, &h->msg);
     if (out == ALPH_FULL) {
       return false;
     }
@@ -833,7 +833,7 @@ export fn AlphRing_send__ptr(
   if (!alph_ring_fits(r, &r->fds[(Word)fd])) {
     return ALPH_FULL;
   }
-  var n: Word = alph_ring_take_note(r, (Word)fd, bytes.data, (Word)bytes.length);
+  var n = alph_ring_take_note(r, (Word)fd, bytes.data, (Word)bytes.length);
   r->notes[n].to = to;
   r->notes[n].tag = tag;
   alph_ring_out(r, n);
@@ -912,14 +912,14 @@ export fn AlphRing_close__ptr(r: AlphRing*, fd: int64) {
   }
   // with no read, accept or send of it in the kernel there is nothing to cancel
   if (busy) {
-    var s: AlphSqe* = alph_ring_sqe(r);
+    var s = alph_ring_sqe(r);
     s->opcode = OP_ASYNC_CANCEL;
     s->fd = (int32)fd;
     s->op_flags = CANCEL_FD | CANCEL_ALL;
     s->flags = SQE_IO_HARDLINK;
     s->user_data = alph_ring_data(QUIET, 0, (Word)fd);
   }
-  var c: AlphSqe* = alph_ring_sqe(r);
+  var c = alph_ring_sqe(r);
   c->opcode = OP_CLOSE;
   c->fd = (int32)fd;
   c->user_data = alph_ring_data(QUIET, 0, (Word)fd);

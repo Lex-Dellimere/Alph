@@ -188,7 +188,7 @@ fn open_fds() -> Word {
 fn write_all(fd: int64, bytes: uint8*, count: int64) -> bool {
   var done: int64 = 0;
   while (done < count) {
-    var put: int64 = alph_write(fd, bytes + done, count - done);
+    var put = alph_write(fd, bytes + done, count - done);
     if (put == ALPH_LATER) {
       syscall(ALPH_NR_SCHED_YIELD);
       continue;
@@ -206,7 +206,7 @@ fn read_all(fd: int64, bytes: uint8*, count: int64) -> int64 {
   var done: int64 = 0;
   var tries: Word = 0;
   while (done < count && tries < 5000000) {
-    var got: int64 = alph_read(fd, bytes + done, count - done);
+    var got = alph_read(fd, bytes + done, count - done);
     if (got == ALPH_LATER) {
       tries = tries + 1;
       syscall(ALPH_NR_SCHED_YIELD);
@@ -250,7 +250,7 @@ fn clients(arg: cstring) -> uint32 {
   var fds: int64[8];
 
   // 256 bytes at once fill all 8 buffers of 16 bytes, so the kernel runs out while it holds them
-  var hoarder: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  var hoarder = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
   for i in 0..256 {
     hoard[i] = (uint8)i;
   }
@@ -262,7 +262,7 @@ fn clients(arg: cstring) -> uint32 {
   }
   expect(same, "with the bytes in order");
 
-  var early: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  var early = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
   write_all(early, &one[0], 16);
   expect(read_all(early, &one[0], 16) == 16, "an actor that ends answers first");
   Sleep(5);
@@ -270,7 +270,7 @@ fn clients(arg: cstring) -> uint32 {
   expect(read_all(early, &one[0], 16) == 0, "then its connection closes");
   alph_close(early);
 
-  var stream: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  var stream = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
   write_all(stream, &one[0], 16);
   Sleep(20);
   var got: int64 = read_all(stream, &g_stream_back[0], (int64)(STREAM * PIECE));
@@ -306,7 +306,7 @@ fn clients(arg: cstring) -> uint32 {
   expect(drained >= 0 && drained < (int64)(STREAM * PIECE), "then the peer reads to its end");
   alph_close(stall);
 
-  var moved: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+  var moved = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
   var echoed: Word = 0;
   for i in 0..3 {
     out[0] = (int64)(100 + i);
@@ -343,7 +343,7 @@ fn clients(arg: cstring) -> uint32 {
   }
   var answered: Word = 0;
   for k in 0..SHORT {
-    var fd: int64 = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
+    var fd = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
     write_all(fd, &one[0], 16);
     if (k % 2 == 0 && read_all(fd, &one[0], 16) == 16) {
       answered = answered + 1;
@@ -405,7 +405,7 @@ fn main() -> int32 {
   // the ring and its rouser are closed, and the listener is open
   expect(open_fds() == before - 1, "no descriptor is left open ({open_fds() - before + 1} more)");
   alph_close(g_listen);
-  var again: int64 = alph_tcp_listen_on(0, g_port, 4);
+  var again = alph_tcp_listen_on(0, g_port, 4);
   expect(again >= 0, "the listener's port is free once it closes");
   alph_close(again);
   if (g_failures == 0) {

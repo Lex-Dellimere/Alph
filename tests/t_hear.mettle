@@ -54,7 +54,7 @@ fn serve(fd: int64) {
   var e = &g_echo[fd];
   while (e->open != 0) {
     if (e->held > 0) {
-      var put: int64 = alph_write(fd, &e->bytes[0], e->held);
+      var put = alph_write(fd, &e->bytes[0], e->held);
       if (put == ALPH_BROKEN) {
         e->open = 0;
         break;
@@ -69,7 +69,7 @@ fn serve(fd: int64) {
       e->held = e->held - put;
       continue;
     }
-    var got: int64 = alph_read(fd, &e->bytes[0], HOLD);
+    var got = alph_read(fd, &e->bytes[0], HOLD);
     if (got == ALPH_LATER) {
       // empty: the poll says when more arrives
       return;
@@ -86,7 +86,7 @@ fn serve(fd: int64) {
 fn server(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == KNOCK) {
     while (true) {
-      var fd: int64 = alph_tcp_accept(g_listener);
+      var fd = alph_tcp_accept(g_listener);
       if (fd < 0) {
         break;
       }
@@ -193,7 +193,7 @@ fn run(look: Word) {
   }
   expect(g_poll.init_own(&g_core[0].node, g_ears) == ALPH_OK, "the node's own poll starts");
   g_listener = alph_tcp_listen_on(0, 0, 64);
-  var port: int64 = alph_tcp_port(g_listener);
+  var port = alph_tcp_port(g_listener);
   expect(g_listener >= 0 && port > 0, "a listener on any free port says which it has ({port})");
   g_server = g_cores.spawn_on(0, &server, 0);
   g_poll.want(g_listener, ALPH_READ, g_server, KNOCK);
@@ -271,8 +271,8 @@ fn main() -> int32 {
   run(0);
 
   var first: int64 = alph_tcp_listen_shared(2130706433, 0, 4);  // 127.0.0.1
-  var port: int64 = alph_tcp_port(first);
-  var second: int64 = alph_tcp_listen_shared(2130706433, port, 4);
+  var port = alph_tcp_port(first);
+  var second = alph_tcp_listen_shared(2130706433, port, 4);
   expect(first >= 0 && second >= 0, "two shared listeners hold port {port}");
   expect(alph_tcp_listen_on(2130706433, port, 4) == ALPH_BROKEN,
          "a listener that does not share is refused the port");

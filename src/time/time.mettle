@@ -48,9 +48,9 @@ fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
 fn alph_time_ring(ctx: rawptr) provides AlphGated {
   var t = (AlphTime*)ctx;
   while (true) {
-    var was: int32 = t->gate.enter();
-    var x: AlphTimer* = alph_time_soonest(t);
-    var now: Word = alph_now();
+    var was = t->gate.enter();
+    var x = alph_time_soonest(t);
+    var now = alph_now();
     if (x == 0) {
       t->alarm.clear();
       t->gate.leave(was);
@@ -95,7 +95,7 @@ fn alph_time_add(
   leave: Word
 ) -> Word provides AlphGated {
   var out: Word = ALPH_FULL;
-  var was: int32 = t->gate.enter();
+  var was = t->gate.enter();
   var x: AlphTimer* = 0;
   var free: Word = 0;
   for i in 0..t->room {
@@ -156,7 +156,7 @@ export fn AlphTime_cancel__ptr(t: AlphTime*, ref: Word) -> Word provides AlphGat
   if (ref <= 0) {
     return out;
   }
-  var was: int32 = t->gate.enter();
+  var was = t->gate.enter();
   for i in 0..t->room {
     if (t->slots[i].ref == ref) {
       t->slots[i].ref = 0;

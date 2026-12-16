@@ -42,7 +42,7 @@ fn alph_alarm_main(arg: cstring) -> uint32 {
   var al: AlphAlarm* = (AlphAlarm*)arg;
   var ts: int64[2];
   while (true) {
-    var seen: int32 = mettle_atomic_compare_exchange_i32(&al->changes, 0, 0);
+    var seen = mettle_atomic_compare_exchange_i32(&al->changes, 0, 0);
     if (al->stopping != 0) {
       return 0;
     }

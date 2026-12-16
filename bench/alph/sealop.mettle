@@ -59,7 +59,7 @@ fn time(what: string) {
   open(&g_d_link, &sealed[0], n);
   n = seal(&g_d_link, 0, &sealed[0], &plain[0]);
   open(&g_c_link, &sealed[0], n);
-  var began: int64 = alph_sys_stamp();
+  var began = alph_sys_stamp();
   for i in 0..ROUNDS {
     n = seal(&g_c_link, 2, &sealed[0], &plain[0]);
   }
@@ -77,7 +77,7 @@ fn time(what: string) {
 }
 
 fn main() -> int32 {
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   g_tap_port = 4000 + syscall(ALPH_NR_GETPID) % 1000;
   var secret_c: uint8[32];
   var secret_d: uint8[32];

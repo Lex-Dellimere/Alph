@@ -109,7 +109,7 @@ fn until_above(word: volatile Word*, above: Word, ms: Word) -> bool {
 
 fn main() -> int32 {
   var port_a: int64 = 30000 + (syscall(ALPH_NR_GETPID) % 1500) * 2;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   g_a.init(g_a_core, g_a_actors, g_a_mail);
   g_a_link.init(&g_a, 0, g_a_peers);
   g_a_link.peer(2, 2, here, port_a + 1);

@@ -130,8 +130,8 @@ fn main() -> int32 {
   var log: AlphPid = g_node.spawn(&logger, (rawptr)&l);
 
   fresh(&l, 5);
-  var r50: Word = g_wheel.after(50, log, DUE, 50);
-  var r10: Word = g_wheel.after(10, log, DUE, 10);
+  var r50 = g_wheel.after(50, log, DUE, 50);
+  var r10 = g_wheel.after(10, log, DUE, 10);
   g_wheel.after(30, log, DUE, 30);
   g_wheel.after(20, log, DUE, 20);
   g_wheel.after(40, log, DUE, 40);
@@ -147,7 +147,7 @@ fn main() -> int32 {
 
   fresh(&l, 2);
   g_wheel.after(5, log, DUE, 5);
-  var gone: Word = g_wheel.after(10, log, DUE, 10);
+  var gone = g_wheel.after(10, log, DUE, 10);
   g_wheel.after(15, log, DUE, 15);
   expect(g_wheel.cancel(gone) == ALPH_OK, "a waiting timer can be cancelled");
   expect(g_wheel.cancel(gone) == ALPH_GONE, "but only once");
@@ -157,13 +157,13 @@ fn main() -> int32 {
   expect(l.got == 2 && l.last == 15, "the other two arrive");
 
   fresh(&l, 0);
-  var first: Word = g_wheel.after(100000, log, DUE, 0);
+  var first = g_wheel.after(100000, log, DUE, 0);
   for i in 1..MANY {
     g_wheel.after(100000, log, DUE, 0);
   }
   expect(g_wheel.after(1, log, DUE, 0) == ALPH_FULL, "a full timer array refuses");
   expect(g_wheel.cancel(first) == ALPH_OK, "the first of many can be cancelled");
-  var again: Word = g_wheel.after(100000, log, DUE, 0);
+  var again = g_wheel.after(100000, log, DUE, 0);
   expect(again > 0 && again != first, "and its place used again, under a new ref");
   expect(g_wheel.cancel(first) == ALPH_GONE, "the old ref does not reach the new timer");
   g_wheel.stop();

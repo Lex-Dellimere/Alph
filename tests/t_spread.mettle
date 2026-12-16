@@ -147,7 +147,7 @@ fn climb(n: Word) -> Word {
 // the Threads line of /proc/self/status.
 fn threads() -> Word {
   var text: uint8[4096];
-  var fd: int64 = alph_sys_open("/proc/self/status", 0, 0);
+  var fd = alph_sys_open("/proc/self/status", 0, 0);
   var got: int64 = syscall(ALPH_NR_READ, fd, (int64)&text[0], 4095);
   syscall(ALPH_NR_CLOSE, fd);
   var key: cstring = "Threads:";
@@ -217,7 +217,7 @@ fn main() -> int32 {
 
   // the three core threads and the climber's wait for work: released, they end
   var before: Word = threads();
-  var ended: int32 = alph_cpu_release();
+  var ended = alph_cpu_release();
   var waited: Word = 0;
   while (threads() != before - (Word)ended && waited < 1000) {
     Sleep(1);

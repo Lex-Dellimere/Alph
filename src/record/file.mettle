@@ -14,7 +14,7 @@ const MAP_SHARED: int64 = 1;
 // when the file cannot be opened.
 export fn alph_record_file(path: cstring, bytes: Word) -> uint8[] {
   var none: uint8[] = { data: (uint8*)0, length: 0 };
-  var fd: int64 = alph_sys_open(path, O_RDWR | O_CREAT, 420);
+  var fd = alph_sys_open(path, O_RDWR | O_CREAT, 420);
   if (fd < 0) {
     return none;
   }
@@ -52,8 +52,8 @@ export fn alph_record_per_ms() -> Word {
   var ts: int64[2];
   ts[0] = 0;
   ts[1] = 2000000;
-  var ns: int64 = alph_record_ns();
-  var stamp: int64 = alph_sys_stamp();
+  var ns = alph_record_ns();
+  var stamp = alph_sys_stamp();
   syscall(ALPH_NR_NANOSLEEP, (int64)&ts[0], 0);
   stamp = alph_sys_stamp() - stamp;
   ns = alph_record_ns() - ns;

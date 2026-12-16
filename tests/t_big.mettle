@@ -165,7 +165,7 @@ fn in_use() -> Word {
 
 fn main() -> int32 {
   var port: int64 = 22000 + (syscall(ALPH_NR_GETPID) % 2000) * 2;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   g_m[0].init(2, 0, false);
   g_m[0].peer(16, 3, here, port + 1);
   g_m[1].init(3, 16, false);

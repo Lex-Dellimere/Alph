@@ -75,7 +75,7 @@ fn helper_main(arg: cstring) -> uint32 {
 
 fn main() -> int32 {
   var port: int64 = 26000 + (syscall(ALPH_NR_GETPID) % 2000) * 3;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   // the first machine has two cores, one of which works, and places 0 and 1.
   // helper h has places 16 * h on and listens on port + h.
   g_m[0].init(2, 0, false);
@@ -106,7 +106,7 @@ fn main() -> int32 {
     "the first machine finds a worker on each helper"
   );
 
-  var began: int64 = alph_ns();
+  var began = alph_ns();
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
   var took_ms: int64 = (alph_ns() - began) / 1000000;

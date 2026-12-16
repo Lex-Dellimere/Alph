@@ -43,7 +43,7 @@ export fn AlphGroups_join__ptr(
   var open: AlphMember* = 0;
   var found = false;
   var out: Word = ALPH_OK;
-  var was: int32 = g->gate.enter();
+  var was = g->gate.enter();
   for i in 0..g->room {
     var s = &g->slots[i];
     if (s->pid == pid && s->group == group) {
@@ -66,7 +66,7 @@ export fn AlphGroups_join__ptr(
 
 // takes pid out of group.
 export fn AlphGroups_leave__ptr(g: AlphGroups*, group: Word, pid: AlphPid) provides AlphGated {
-  var was: int32 = g->gate.enter();
+  var was = g->gate.enter();
   for i in 0..g->room {
     if (g->slots[i].pid == pid && g->slots[i].group == group) {
       g->slots[i].pid = 0;
@@ -77,7 +77,7 @@ export fn AlphGroups_leave__ptr(g: AlphGroups*, group: Word, pid: AlphPid) provi
 
 // takes pid out of every group.
 export fn AlphGroups_leave_all__ptr(g: AlphGroups*, pid: AlphPid) provides AlphGated {
-  var was: int32 = g->gate.enter();
+  var was = g->gate.enter();
   for i in 0..g->room {
     if (g->slots[i].pid == pid) {
       g->slots[i].pid = 0;
@@ -95,7 +95,7 @@ export fn AlphGroups_members__ptr(
 ) -> Word provides AlphGated {
   var room = (Word)pids.length;
   var count: Word = 0;
-  var was: int32 = g->gate.enter();
+  var was = g->gate.enter();
   for i in 0..g->room {
     if (g->slots[i].pid != 0 && g->slots[i].group == group) {
       if (count < room) {
@@ -122,7 +122,7 @@ export fn AlphGroups_send__ptr(
   var at: Word = 0;
   while (at < g->room) {
     var n: Word = 0;
-    var was: int32 = g->gate.enter();
+    var was = g->gate.enter();
     while (at < g->room && n < BATCH) {
       if (g->slots[at].pid != 0 && g->slots[at].group == group) {
         pids[n] = g->slots[at].pid;

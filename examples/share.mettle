@@ -130,7 +130,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     return run_boss(ip);
   }
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   machine(&g_helper, 3, 0, here, BOSS_PORT);
   if (g_helper.start(HELPER_PORT) != ALPH_OK) {
     println("port {HELPER_PORT} is taken");

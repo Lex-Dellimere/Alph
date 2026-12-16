@@ -90,7 +90,7 @@ fn seen() -> Word {
 
 fn main() -> int32 {
   var port: int64 = 7200 + (syscall(ALPH_NR_GETPID) % 50) * 4;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   g_m[0].init(2, 0, false);
   g_m[0].peer(8, 4, here, port + 1);
   g_m[1].init(4, 8, true);
@@ -119,7 +119,7 @@ fn main() -> int32 {
     g_calls = 0;
     g_on_gpu = 0;
     g_most = 0;
-    var began: Word = alph_now();
+    var began = alph_now();
     var undone: Word = g_m[0].pieces(SQUARE, TOTAL, &took, 0);
     var ms: Word = (Word)((alph_now() - began) / alph_ms(1));
     if (round == 0 || ms < least) {

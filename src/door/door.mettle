@@ -31,7 +31,7 @@ export struct AlphDoor {
 // keeps an answer for an asker on another machine whose way is full. false for a local asker, or
 // with no room left: then the door sends itself the question again.
 fn alph_door_owe(d: AlphDoor*, to: AlphPid, m: AlphMsg*) -> bool {
-  var place: Word = alph_pid_place(to);
+  var place = alph_pid_place(to);
   var first: Word = d->cores->first;
   if ((place >= first && place < first + d->cores->count) || d->owed_count == 8) {
     return false;
@@ -74,7 +74,7 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
       a->node->put(a->pid, m);
     }
   } else if (m->tag == ALPH_WATCH) {
-    var out: Word = d->life->watch_as(m->from, (AlphPid)m->arg, m->ref);
+    var out = d->life->watch_as(m->from, (AlphPid)m->arg, m->ref);
     if (out != ALPH_OK) {
       var gone: AlphMsg = { tag: ALPH_ENDED, from: (AlphPid)m->arg, arg: out, ref: m->ref };
       if (a->node->put(m->from, &gone) == ALPH_FULL && !alph_door_owe(d, m->from, &gone)) {
@@ -82,8 +82,8 @@ fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
       }
     }
   } else if (m->tag == ALPH_TIE) {
-    var first: Word = d->link->first_of(alph_pid_place(m->from));
-    var to: AlphPid = alph_door_of(first);
+    var first = d->link->first_of(alph_pid_place(m->from));
+    var to = alph_door_of(first);
     var ref: Word = ALPH_GONE;
     if (first >= 0) {
       ref = d->life->tie_far((AlphPid)m->arg, m->from, to, m->ref);
@@ -147,7 +147,7 @@ export fn AlphDoor_tell__ptr(d: AlphDoor*, pid: AlphPid) {
 // asks the machine holding place for the pid behind name. ALPH_HERE answers under the returned
 // ref, arg 0 for no such name. returns ALPH_GONE when the place is unreachable.
 export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Word) -> Word {
-  var first: Word = d->link->first_of(place);
+  var first = d->link->first_of(place);
   if (first < 0) {
     return ALPH_GONE;
   }
@@ -157,14 +157,14 @@ export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Wor
 // ties a, an actor here, to b on any machine, as AlphLife_tie does. a tie across machines also ends
 // either actor with ALPH_TIED when the other's machine is lost or cannot keep the tie.
 export fn AlphDoor_tie__ptr(d: AlphDoor*, a: AlphPid, b: AlphPid) -> Word {
-  var first: Word = d->link->first_of(alph_pid_place(b));
+  var first = d->link->first_of(alph_pid_place(b));
   if (first == d->cores->first) {
     return d->life->tie(a, b);
   }
   if (first < 0) {
     return ALPH_GONE;
   }
-  var ref: Word = d->life->tie_near(a, b);
+  var ref = d->life->tie_near(a, b);
   if (ref <= 0) {
     return ref;
   }
@@ -179,8 +179,8 @@ export fn AlphDoor_tie__ptr(d: AlphDoor*, a: AlphPid, b: AlphPid) -> Word {
 // sends watcher ALPH_ENDED when target ends, on any machine. returns the ref, ALPH_FULL when no
 // watch or way is free, ALPH_GONE when unreachable. actors of a lost machine end with ALPH_LOST.
 export fn AlphDoor_watch__ptr(d: AlphDoor*, watcher: AlphPid, target: AlphPid) -> Word {
-  var ref: Word = d->life->watch(watcher, target);
-  var first: Word = d->link->first_of(alph_pid_place(target));
+  var ref = d->life->watch(watcher, target);
+  var first = d->link->first_of(alph_pid_place(target));
   if (ref <= 0 || first == d->cores->first) {
     return ref;
   }

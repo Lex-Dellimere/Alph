@@ -345,7 +345,7 @@ fn alph_pairs_ask(p: AlphSealPairs*, x: AlphPair*, to: Word, asked: Word) {
   var e_sk: CrX25519Secret;
   var e_pk: CrX25519Public;
   var hello: uint8[96];
-  var ok: bool = alph_pairs_hello(p, x, &s, &e_sk, &e_pk, &hello[0]);
+  var ok = alph_pairs_hello(p, x, &s, &e_sk, &e_pk, &hello[0]);
   alph_pairs_enter(p);
   if (x->asking == 0 || x->asked != asked) {
     ok = false;
@@ -381,7 +381,7 @@ fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*
   var send: CrKey32;
   var recv: CrKey32;
   var when: Word = (Word)alph_pairs_get(&hello[4], 8);
-  var now: Word = alph_pairs_now();
+  var now = alph_pairs_now();
   if (when <= x->stamp || (x->spoilt != 0 && now - x->spoilt < SPOILT_NS) ||
       !alph_kk_start(&s, &x->public, &p->s_pk)) {
     return false;
@@ -466,7 +466,7 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
 
 // a datagram from x that did not open. called on the link's thread.
 fn alph_pairs_missed(p: AlphSealPairs*, x: AlphPair*) {
-  var now: Word = alph_pairs_now();
+  var now = alph_pairs_now();
   x->missed = x->missed + 1;
   if (x->missed < MISSES || now - x->heard < QUIET_NS) {
     return;
@@ -518,7 +518,7 @@ fn alph_pairs_shake(
 fn alph_pairs_known(ctx: rawptr, first: Word) -> bool {
   var p = (AlphSealPairs*)ctx;
   alph_pairs_enter(p);
-  var x: AlphPair* = alph_pairs_find(p, first);
+  var x = alph_pairs_find(p, first);
   alph_pairs_leave(p);
   return x != 0;
 }
@@ -531,7 +531,7 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
   var aes = false;
   var gen: int32 = 0;
   alph_pairs_enter(p);
-  var x: AlphPair* = alph_pairs_find(p, to);
+  var x = alph_pairs_find(p, to);
   var ready: Word = 0;
   if (x != 0) {
     ready = x->ready;
@@ -542,7 +542,7 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
       aes = p->opens != 0 && x->gcm != 0;
       gen = x->gen;
     } else {
-      var now: Word = alph_pairs_now();
+      var now = alph_pairs_now();
       if (x->asking == 0 || now - x->asked > RETRY_NS) {
         x->asking = 1;
         x->asked = now;
@@ -668,7 +668,7 @@ fn alph_pairs_unseal(
   }
   var fresh: CrAesGcm;
   alph_pairs_gcm(&fresh, key);
-  var opened: bool = alph_pairs_gcm_open(&fresh, out, plain, sealed, count, &n12);
+  var opened = alph_pairs_gcm_open(&fresh, out, plain, sealed, count, &n12);
   cr_aes_gcm_wipe(&fresh);
   return opened;
 }
@@ -688,9 +688,9 @@ fn alph_pairs_open(
   }
   var from: Word = (Word)alph_pairs_get(&sealed[0], 4);
   var number: Word = (Word)alph_pairs_get(&sealed[12], 8);
-  var kind: int64 = alph_pairs_get(&sealed[20], 4);
+  var kind = alph_pairs_get(&sealed[20], 4);
   alph_pairs_enter(p);
-  var x: AlphPair* = alph_pairs_find(p, from);
+  var x = alph_pairs_find(p, from);
   if (x == 0) {
     p->refused = p->refused + 1;
     alph_pairs_leave(p);
@@ -708,7 +708,7 @@ fn alph_pairs_open(
     return -1;
   }
   var plain: int64 = 0;
-  var life: int64 = alph_pairs_get(&sealed[4], 8);
+  var life = alph_pairs_get(&sealed[4], 8);
   var opened: bool = ready != 0 &&
       alph_pairs_unseal(out, &plain, sealed, count, life, &key, &x->recv_aes);
   if (opened && last != 0) {

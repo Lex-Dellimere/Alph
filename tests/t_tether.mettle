@@ -212,7 +212,7 @@ fn main() -> int32 {
   expect(s.notes == 3, "none of six false messages arrives ({s.notes - 3} did)");
   expect(g_tether.dropped == 6, "all six are counted as dropped ({g_tether.dropped})");
 
-  var there: AlphPid = alph_pid_of(1, 2, 4);
+  var there = alph_pid_of(1, 2, 4);
   expect(g_node.send(there, NOTE, 77) == ALPH_OK, "a message for the other machine is taken");
   expect(g_node.send(alph_pid_of(3, 1, 0),
                      NOTE, 0) == ALPH_GONE,

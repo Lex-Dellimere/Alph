@@ -130,7 +130,7 @@ fn b_main(arg: cstring) -> uint32 {
 fn main() -> int32 {
   var port_a: int64 = 11000 + (syscall(ALPH_NR_GETPID) % 225) * 4;
   var port_b: int64 = port_a + 1;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   var key: uint8[32];
   var other: uint8[32];
   for i in 0..32 {

@@ -242,7 +242,7 @@ fn main() -> int32 {
   expect(g_a_link.start(port_a) == ALPH_OK, "machine A listens");
 
   // the ponger of machine b will be the first actor on b's second core.
-  var there: AlphPid = alph_pid_of(3, 1, 0);
+  var there = alph_pid_of(3, 1, 0);
   expect(g_a.send(there, PING, 0) == ALPH_GONE, "a machine not yet heard is gone");
   expect(g_a.send(alph_pid_of(9, 1, 0),
                   PING, 0) == ALPH_GONE,
@@ -600,7 +600,7 @@ fn main() -> int32 {
   var notes: Word = 0;
   var sink_pid: AlphPid = g_a.spawn_on(1, &sink, (rawptr)&notes);
   var third: AlphWire;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   var f: Forged;
   expect(third.open(port_a + 2, 10), "a third socket");
   // the link counts a message as taken a moment after it hands it to its actor, and machine b may

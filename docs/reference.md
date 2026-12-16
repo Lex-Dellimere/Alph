@@ -1174,7 +1174,7 @@ export fn alph_node_lay(
 )
 ```
 
-init without slices, for the board: slots actors, slots * room messages.
+init from a pointer and counts: slots actors, slots * room messages.
 
 ### `AlphNode_join__ptr`
 

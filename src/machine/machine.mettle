@@ -282,7 +282,7 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
 // any answer from a board says it is there, one to an earlier round's question
 // too: a busy board answers late.
 fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> bool {
-  var place: Word = alph_pid_place(msg->from);
+  var place = alph_pid_place(msg->from);
   for i in 0..m->board_count {
     var b = &m->boards[i];
     if (place < b->first || place >= b->first + b->count) {
@@ -353,7 +353,7 @@ fn alph_machine_watch(m: AlphMachine*, i: Word, at: Word, worker: AlphPid) {
   if (m->watched[at] == worker && m->life.holds(m->watch_refs[at])) {
     return;
   }
-  var ref: Word = m->door.watch(m->far_places[i], worker);
+  var ref = m->door.watch(m->far_places[i], worker);
   if (ref > 0) {
     m->watched[at] = worker;
     m->watch_refs[at] = ref;
@@ -370,7 +370,7 @@ fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
     }
     for k in 0..8 {
       var at: Word = i * 8 + (Word)k;
-      var worker: Word = m->places.far_worker(m->far_places[i], (Word)k);
+      var worker = m->places.far_worker(m->far_places[i], (Word)k);
       var none = m->asked[at] == ALPH_GONE || worker == ALPH_GONE;
       // a question out for fewer than four rounds may still be answered: a slow door is heard
       var out = m->asked[at] > 0 && m->sweeps - m->asked_round[at] < 4;
@@ -603,7 +603,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   // a job from a board on this machine's line may go on to another machine. one from another
   // machine stays here, refused if this machine cannot do the kind itself.
   var from_board = false;
-  var asker_place: Word = alph_pid_place(msg->from);
+  var asker_place = alph_pid_place(msg->from);
   for i in 0..m->board_count {
     if (asker_place >= m->boards[i].first &&
         asker_place < m->boards[i].first + m->boards[i].count) {
@@ -923,7 +923,7 @@ export fn AlphMachine_board__ptr(m: AlphMachine*, first: Word, count: Word) -> W
   if (m->lines >= 4) {
     return ALPH_FULL;
   }
-  var out: Word = alph_machine_board(m, first, count);
+  var out = alph_machine_board(m, first, count);
   if (out == ALPH_OK) {
     m->line(m->lines)->relay(&m->link, first, count);
     m->lines = m->lines + 1;
@@ -1076,8 +1076,8 @@ fn alph_machine_recorded(m: AlphMachine*) {
   if (m->recorded == 0) {
     return;
   }
-  var stamp: Word = alph_record_stamp();
-  var now: Word = m->now();
+  var stamp = alph_record_stamp();
+  var now = m->now();
   for i in 0..m->recorded {
     m->records[i].at(stamp, now);
   }
@@ -1099,11 +1099,11 @@ export fn AlphMachine_memory__ptr(m: AlphMachine*, memory: uint8[], page: Word) 
 export fn AlphMachine_record__ptr(m: AlphMachine*, memory: uint8[]) -> Word {
   var n: Word = m->cores.count;
   var records: AlphRecord[] = { data: &m->records[0], length: n };
-  var room: Word = alph_records_init(records, memory);
+  var room = alph_records_init(records, memory);
   if (room == 0) {
     return 0;
   }
-  var per_ms: Word = alph_record_per_ms();
+  var per_ms = alph_record_per_ms();
   for i in 0..n {
     m->records[i].timed(&alph_record_stamp, per_ms);
     m->records[i].on(&m->core[i].node);
@@ -1131,7 +1131,7 @@ fn alph_machine_at(m: AlphMachine*, c: Word) -> Word {
 // only the timekeeper moves the offset. the first move may step back, later ones never do.
 fn alph_machine_follow(m: AlphMachine*, off: Word, first: bool) {
   mettle_atomic_inc_i32(&m->time_seq);
-  var c: Word = alph_machine_clock(m);
+  var c = alph_machine_clock(m);
   if (first) {
     m->time_floor = LONG_AGO;
   } else {
@@ -1195,7 +1195,7 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
     if (msg->ref != m->time_asked || m->time_asked == 0) {
       return 0;
     }
-    var here: Word = alph_machine_clock(m);
+    var here = alph_machine_clock(m);
     var trip: Word = here - m->time_sent;
     m->time_asked = 0;
     m->time_rounds = m->time_rounds + 1;
@@ -1221,7 +1221,7 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
       m->time_trip = m->time_trip + (Word)(m->time_trip / 8) + 1;
     }
     m->time_sent = alph_machine_clock(m);
-    var keeper: AlphPid = alph_pid_of(lead, alph_pid_gen(a->pid), alph_pid_slot(a->pid));
+    var keeper = alph_pid_of(lead, alph_pid_gen(a->pid), alph_pid_slot(a->pid));
     m->time_asked = a->ask(keeper, ALPH_TIME, 0);
     if (m->time_asked < 0) {
       m->time_asked = 0;
@@ -1393,7 +1393,7 @@ fn alph_machine_pieces(job: AlphJob*) -> Word {
   var count: Word = (Word)(job->in >> RUN_SHIFT);
   var first: Word = (Word)(job->in - (count << RUN_SHIFT));
   if (count > 0) {
-    var done: Word = alph_machine_pieces_rows(job, first, count);
+    var done = alph_machine_pieces_rows(job, first, count);
     if (done != 2) {
       return done;
     }
@@ -1532,7 +1532,7 @@ fn alph_machine_far_most(m: AlphMachine*) -> Word {
 // two jobs for each other machine are big, so a gpu there gets runs as long as
 // its own would, and the rest stay the size its cores take.
 fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
-  var peer: Word = alph_machine_far_of(m, job->to);
+  var peer = alph_machine_far_of(m, job->to);
   var from: Word = m->rows_from[slot];
   var len: Word = m->rows_len[slot];
   if (peer < 0 || m->run <= 1 || from + len != m->run_first || m->far_big[peer] >= 2) {
@@ -1556,7 +1556,7 @@ fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
   if (want <= len) {
     return;
   }
-  var back: AlphLong* = m->link.long();
+  var back = m->link.long();
   if (back == 0) {
     return;
   }
@@ -1699,7 +1699,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     m->rows_half[slot] = 0;
     m->rows_long[slot] = 0;
     m->rows_peer[slot] = 0;
-    var asked: Word = m->places.offer(a, job);
+    var asked = m->places.offer(a, job);
     if (asked > 0) {
       m->rows_free = m->rows_free - 1;
       m->rows_out = m->rows_out + 1;
@@ -1731,7 +1731,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
 
 fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
   var b = &m->worked;
-  var slot: Word = alph_machine_run_slot(m, job);
+  var slot = alph_machine_run_slot(m, job);
   var from: Word = m->rows_from[slot];
   var len: Word = m->rows_len[slot];
   var count: Word = (Word)(job->in >> RUN_SHIFT);

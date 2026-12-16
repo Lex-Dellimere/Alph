@@ -82,7 +82,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     port = port * 10 + (int64)(argv[1][i] - 48);
     i = i + 1;
   }
-  var listening: int64 = alph_tcp_listen(port);
+  var listening = alph_tcp_listen(port);
   if (listening < 0) {
     println("port {port} is taken");
     return 1;

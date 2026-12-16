@@ -48,10 +48,10 @@ fn alph_relay_main(arg: cstring) -> uint32 {
   var r = (Relay*)arg;
   var next: Waiting;
   var have = false;
-  var ticked: Word = alph_now();
+  var ticked = alph_now();
   var nap: int64[2];
   while (true) {
-    var seen: int32 = mettle_atomic_compare_exchange_i32(&r->news, 0, 0);
+    var seen = mettle_atomic_compare_exchange_i32(&r->news, 0, 0);
     if ((Word)(alph_now() - ticked) >= alph_ms(TICK_MS)) {
       ticked = alph_now();
       r->tether->tick();
@@ -83,7 +83,7 @@ fn alph_relay_main(arg: cstring) -> uint32 {
 
 // mail for a place the link does not know goes to the board that has it, if any.
 fn alph_relay_beyond(l: AlphLink*, to: AlphPid, m: AlphMsg*) -> Word {
-  var place: Word = alph_pid_place(to);
+  var place = alph_pid_place(to);
   var out: Word = ALPH_FULL;
   var r: Relay* = 0;
   for i in 0..g_relay_count {

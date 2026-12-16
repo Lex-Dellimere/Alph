@@ -59,7 +59,7 @@ fn main() -> int32 {
   g_node.init(g_actors, g_mail);
   var pid: AlphPid = g_node.spawn(&parent, (rawptr)&g_p);
   var cpu: int64 = bench_cpu_ns();
-  var at: int64 = alph_ns();
+  var at = alph_ns();
   g_node.send(pid, START, 0);
   g_node.run();
   var wall: int64 = alph_ns() - at;

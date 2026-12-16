@@ -327,7 +327,7 @@ fn ties() {
     g_tied_life.tie(b, a) == ALPH_OK && g_tied_life.tie(a, a) == ALPH_OK && free_watches() == 6,
     "tying them again, or an actor to itself, takes none"
   );
-  var ref: Word = g_tied_life.watch(watcher, b);
+  var ref = g_tied_life.watch(watcher, b);
   g_tied.send(a, DIE, 5);
   g_tied.run();
   expect(
@@ -422,7 +422,7 @@ fn main() -> int32 {
   }
 
   var far: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[0]);
-  var ref: Word = g_life.watch(watcher, far);
+  var ref = g_life.watch(watcher, far);
   expect(ref > 0, "watch gives a ref");
   g_cores.send(far, DIE, 7);
   g_cores.run();
@@ -435,7 +435,7 @@ fn main() -> int32 {
 
   var near: AlphPid = g_cores.spawn_on(0, &mortal, (rawptr)&s[1]);
   var quiet: AlphPid = g_cores.spawn_on(1, &mortal, (rawptr)&s[2]);
-  var dropped: Word = g_life.watch(watcher, quiet);
+  var dropped = g_life.watch(watcher, quiet);
   ref = g_life.watch(watcher, near);
   expect(g_life.unwatch(dropped) == ALPH_OK, "a watch can be dropped");
   expect(g_life.unwatch(dropped) == ALPH_GONE, "once");

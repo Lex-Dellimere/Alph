@@ -207,11 +207,11 @@ fn main() -> int32 {
     if (hop % 2 == 1) {
       r = &g_m.records[2];
     }
-    var s: AlphSeen* = r->back((Word)(back / 2));
+    var s = r->back((Word)(back / 2));
     if (s->tag == BALL && s->arg == hop) {
       hops = hops + 1;
     }
-    var at: Word = r->when(s);
+    var at = r->when(s);
     if (back == 0) {
       newest = at;
     }

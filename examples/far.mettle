@@ -232,7 +232,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     return run_boss(ip);
   }
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   if (!start_helper(here)) {
     println("port {HELPER_PORT} is taken");
     return 1;

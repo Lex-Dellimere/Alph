@@ -84,8 +84,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       i = i + 1;
     }
   }
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
-  var listening: int64 = alph_tcp_listen(port);
+  var here = alph_ip4(127, 0, 0, 1);
+  var listening = alph_tcp_listen(port);
   if (listening < 0) {
     println("port {port} is taken");
     return 1;

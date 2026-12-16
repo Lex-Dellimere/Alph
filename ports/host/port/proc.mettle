@@ -101,7 +101,7 @@ fn alph_proc_exec(argv: cstring*, env: cstring*) -> int64 {
   if (slash) {
     return syscall(ALPH_NR_EXECVE, (int64)name, (int64)argv, (int64)env);
   }
-  var path: cstring = alph_proc_path(env);
+  var path = alph_proc_path(env);
   var full: uint8[4096];
   var error: int64 = ENOENT;
   var at: int64 = 0;
@@ -302,7 +302,7 @@ export fn alph_proc_run(p: AlphProc*) -> int64 {
   args[4] = SIGCHLD;
   args[5] = base;
   args[6] = STACK - 16;
-  var pid: int64 = alph_proc_clone(&args[0], &spawn);
+  var pid = alph_proc_clone(&args[0], &spawn);
   if (pid == EINVAL && spawn.cleared) {
     g_clear = 0;
     spawn.cleared = false;

@@ -47,7 +47,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (g_answered == 0) {
-    var ref: Word = g_board.ask(a, PRIMES, g_next + 3);
+    var ref = g_board.ask(a, PRIMES, g_next + 3);
     if (g_first <= 0) {
       g_first = ref;
     }

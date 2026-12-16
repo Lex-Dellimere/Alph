@@ -193,7 +193,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_quiet = argv[2][0] == 113;
   g_two = argv[2][0] == 116;
   g_passes = argv[2][0] == 112;
-  var listening: int64 = alph_tcp_listen(port);
+  var listening = alph_tcp_listen(port);
   if (listening < 0) {
     println("port {port} is taken");
     return 1;
@@ -212,7 +212,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   syscall(ALPH_NR_FCNTL, line, 4, 0);
   alph_line_open(line);
 
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   g_near.init(2, 0, false);
   if (g_passes) {
     g_near.kind(PRIMES, 0, 0);

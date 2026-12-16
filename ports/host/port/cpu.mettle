@@ -218,7 +218,7 @@ fn alph_cpu_first(cpu: int32) -> int32 {
     at = at + 1;
   }
   path[at] = 0;
-  var fd: int64 = alph_sys_open((cstring)&path[0], 0, 0);
+  var fd = alph_sys_open((cstring)&path[0], 0, 0);
   if (fd < 0) {
     return cpu;
   }

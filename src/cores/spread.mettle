@@ -77,7 +77,7 @@ fn alph_spread_take(s: AlphSpread*, me: Word) -> Word {
     var best: Word = -1;
     var most: Word = 0;
     for i in 0..s->parts {
-      var have: Word = alph_spread_left(*(volatile int64*)&s->part[i].span);
+      var have = alph_spread_left(*(volatile int64*)&s->part[i].span);
       if (have > most) {
         most = have;
         best = (Word)i;
@@ -88,7 +88,7 @@ fn alph_spread_take(s: AlphSpread*, me: Word) -> Word {
     }
     var at = &s->part[best].span;
     var v: int64 = *(volatile int64*)at;
-    var have: Word = alph_spread_left(v);
+    var have = alph_spread_left(v);
     if (have <= 0) {
       continue;
     }
@@ -125,7 +125,7 @@ fn alph_spread_run(a: AlphActor*, m: AlphMsg*) -> Word {
     return alph_spread_done(a, s);
   }
   for t in 0..TURN {
-    var k: Word = alph_spread_take(s, m->arg);
+    var k = alph_spread_take(s, m->arg);
     if (k < 0) {
       if (mettle_atomic_dec_i32(&s->left) == 0) {
         return alph_spread_done(a, s);

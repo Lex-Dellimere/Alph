@@ -138,7 +138,7 @@ theorem alph_mail_steps_in_room(
     a->held = 1;
     return &a->first;
   }
-  var at: Word = alph_mail_at(room, a->head, a->count, a->held);
+  var at = alph_mail_at(room, a->head, a->count, a->held);
   a->count = a->count + 1;
   return &a->mail[at];
 }
@@ -354,7 +354,7 @@ export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor[], mail: AlphMsg[])
   alph_node_lay(n, actors.data, slots, mail.data, room);
 }
 
-// init without slices, for the board: slots actors, slots * room messages.
+// init from a pointer and counts: slots actors, slots * room messages.
 export fn alph_node_lay(
   n: AlphNode*,
   actors: AlphActor*,
@@ -874,7 +874,7 @@ fn alph_idle_tell(n: AlphNode*) -> Word requires AlphGated {
   m.ref = 0;
   for i in 0..n->idle_count {
     m.tag = n->idles[i].tag;
-    var out: Word = n->deliver(n->idles[i].to, &m);
+    var out = n->deliver(n->idles[i].to, &m);
     if (out == ALPH_OK) {
       told = told + 1;
     } else if (out == ALPH_FULL) {
@@ -1038,7 +1038,7 @@ export fn AlphActor_ask__ptr(
     ref = n->refs;
   }
   var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: ref };
-  var out: Word = n->put(to, &m);
+  var out = n->put(to, &m);
   if (out != ALPH_OK) {
     return out;
   }
@@ -1630,7 +1630,7 @@ fn alph_run(n: AlphNode*, wait: Word) -> Word provides AlphGated {
   n->guard.open();
   // a crash in a handler comes back to this save with the registers it held then, so the loop
   // starts again from the turn the node holds
-  var back: int64 = n->guard.save();
+  var back = n->guard.save();
   var was: int32 = 0;
   if (back != 0) {
     was = alph_turn_back(n);

@@ -35,9 +35,9 @@ fn apart(a: Word, b: Word) -> Word {
 fn worst(a: AlphMachine*, b: AlphMachine*) -> Word {
   var most: Word = 0;
   for i in 0..10 {
-    var first: Word = a->now();
-    var second: Word = b->now();
-    var third: Word = a->now();
+    var first = a->now();
+    var second = b->now();
+    var third = a->now();
     // b should lie between two readings of a, give or take their gap.
     var off: Word = 0;
     if (second < first) {
@@ -55,7 +55,7 @@ fn worst(a: AlphMachine*, b: AlphMachine*) -> Word {
 
 fn main() -> int32 {
   var port: int64 = 19000 + (syscall(ALPH_NR_GETPID) % 2000) * 3;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   var threads: int64[3];
   for i in 0..3 {
     g_m[i].init(2, (Word)(i * 4), false);

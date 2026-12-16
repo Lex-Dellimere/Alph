@@ -29,7 +29,7 @@ fn main() -> int32 {
     for way in 0..4 {
       var best: int64 = 0;
       for round in 0..5 {
-        var t0: int64 = alph_sys_stamp();
+        var t0 = alph_sys_stamp();
         for i in 0..N {
           n24.b[0] = (uint8)i;
           n12.b[0] = (uint8)i;

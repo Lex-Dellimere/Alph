@@ -144,16 +144,16 @@ theorem alph_tether_fold_back(
 // writes a pid's three parts (they differ between a 32-bit board and a 64-bit server) and returns
 // the byte count. a bigger machine's pid needs place below 256, slot 1,024, generation 8,192.
 @noinline fn alph_tether_pack(out: uint8*, pid: AlphPid) -> Word {
-  var n: Word = alph_tether_small(out, alph_pid_place(pid));
+  var n = alph_tether_small(out, alph_pid_place(pid));
   n = n + alph_tether_small(&out[n], alph_pid_gen(pid));
   return n + alph_tether_small(&out[n], alph_pid_slot(pid));
 }
 
 // reads a pid's three parts at *at. returns -1 when they do not fit a pid here.
 @noinline fn alph_tether_unpack(from: uint8*, at: Word*, end: Word) -> Word {
-  var place: Word = alph_tether_big(from, at, end);
-  var gen: Word = alph_tether_big(from, at, end);
-  var slot: Word = alph_tether_big(from, at, end);
+  var place = alph_tether_big(from, at, end);
+  var gen = alph_tether_big(from, at, end);
+  var slot = alph_tether_big(from, at, end);
   if (gen < 0 || slot < 0 || (Word)(gen >> (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS)) != 0 ||
       (Word)(slot >> ALPH_INDEX_BITS) != 0) {
     return -1;
@@ -180,12 +180,12 @@ fn alph_tether_byte(byte: int32) {
 // puts a message on the line, whoever it is for.
 export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc {
   var out: uint8[47];
-  var n: Word = alph_tether_pack(&out[0], to);
+  var n = alph_tether_pack(&out[0], to);
   n = n + alph_tether_pack(&out[n], m->from);
   n = n + alph_tether_small(&out[n], alph_tether_fold(m->tag));
   n = n + alph_tether_small(&out[n], alph_tether_fold(m->arg));
   n = n + alph_tether_small(&out[n], alph_tether_fold(m->ref));
-  var sum: Word = alph_sure_sum(&out[0], n);
+  var sum = alph_sure_sum(&out[0], n);
   out[n] = (uint8)(sum & 255);
   out[n + 1] = (uint8)(sum >> 8);
   // one message at a time on the line, under the line's own lock while the node's gate stays open:
@@ -202,7 +202,7 @@ export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word
 
 fn alph_tether_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var t = (AlphTether*)n->world;
-  var place: Word = alph_pid_place(to);
+  var place = alph_pid_place(to);
   if (place < t->first || place >= t->first + t->count) {
     return ALPH_GONE;
   }
@@ -319,7 +319,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
   while (true) {
     var out: uint8[7];
     var slot: Word = -1;
-    var was: int32 = s->gate.enter();
+    var was = s->gate.enter();
     out[0] = (uint8)(s->owe >> 1);
     out[1] = 0;
     if (s->posted < s->held) {
@@ -340,7 +340,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
     out[3] = (uint8)s->life;
     out[4] = (uint8)s->their;
     s->gate.leave(was);
-    var sum: Word = alph_sure_sum(&out[0], 5);
+    var sum = alph_sure_sum(&out[0], 5);
     out[5] = (uint8)(sum & 127);
     out[6] = (uint8)(sum >> 7);
     // a cheap random number, so the frames the test fields lose or damage do not repeat in step
@@ -371,7 +371,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
 // life named by the first sound header it hears, which the other side does not know it by.
 fn alph_sure_heard(s: AlphSure*, f: uint8*) provides AlphGated {
   var to = (Word)f[4];
-  var was: int32 = s->gate.enter();
+  var was = s->gate.enter();
   if (s->life == 0) {
     s->life = (Word)((to & 63) + 1);
   }
@@ -437,7 +437,7 @@ fn alph_sure_take(ctx: rawptr, byte: int32) provides AlphGated {
       t->have = had;
       alph_tether_take((rawptr)t, END);
     }
-    var was: int32 = s->gate.enter();
+    var was = s->gate.enter();
     s->owe = (Word)(s->owe | OWE_ACK);
     if (ahead == 0 && t->full == 0) {
       s->got = (Word)(next & 127);
@@ -468,7 +468,7 @@ export fn AlphTether_keep__ptr(
   if (s == 0) {
     return t->send(to, m);
   }
-  var was: int32 = s->gate.enter();
+  var was = s->gate.enter();
   if (s->held >= s->room) {
     s->gate.leave(was);
     return ALPH_FULL;
@@ -487,7 +487,7 @@ export fn AlphTether_keep__ptr(
 
 fn alph_sure_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var t = (AlphTether*)n->world;
-  var place: Word = alph_pid_place(to);
+  var place = alph_pid_place(to);
   if (place < t->first || place >= t->first + t->count) {
     return ALPH_GONE;
   }
@@ -508,7 +508,7 @@ export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
   if (s == 0) {
     return;
   }
-  var was: int32 = s->gate.enter();
+  var was = s->gate.enter();
   if (s->stale == 0) {
     s->again = 1;
   }

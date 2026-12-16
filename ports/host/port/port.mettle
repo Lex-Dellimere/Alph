@@ -267,7 +267,7 @@ fn alph_unlock(g: AlphGate*) {
 // swap at once when it comes free, and a holder that lost its cpu gets it back.
 @noinline fn alph_gate_wait(g: AlphGate*) {
   var tries: int32 = 0;
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   var lock: volatile int32* = (volatile int32*)&h->lock;
   while (mettle_atomic_exchange_i32(&h->lock, 1) != 0) {
     while (*lock != 0) {
@@ -295,7 +295,7 @@ fn alph_unlock(g: AlphGate*) {
   if (ALPH_SOLO != 0) {
     return;
   }
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   var owed: int16 = h->owed;
   h->owed = 0;
   alph_unlock(g);
@@ -384,7 +384,7 @@ export fn alph_gate_crowded(seat: int32) -> bool {
   if (g_runners > g_cpus) {
     return true;
   }
-  var cpu: int32 = alph_gate_here(seat);
+  var cpu = alph_gate_here(seat);
   if (cpu <= 0) {
     return false;
   }
@@ -397,8 +397,8 @@ export fn alph_gate_crowded(seat: int32) -> bool {
 }
 
 fn alph_gate_rate() {
-  var began: int64 = alph_ns();
-  var first: int64 = alph_sys_stamp();
+  var began = alph_ns();
+  var first = alph_sys_stamp();
   var now: int64 = began;
   while (now - began < 200000) {
     now = alph_ns();
@@ -417,13 +417,13 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
     g->seat = alph_gate_in() + 1;
   }
   var seen: int32 = g->wakes;
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   h->state = LOOKING;
   alph_unlock(g);
   if (g_stamps_per_us == 0) {
     alph_gate_rate();
   }
-  var now: int64 = alph_sys_stamp();
+  var now = alph_sys_stamp();
   var until: int64 = now + (int64)g->spins * g_stamps_per_us;
   var yield_at: int64 = now + YIELD_US * g_stamps_per_us;
   var state: volatile int16* = (volatile int16*)&h->state;
@@ -468,7 +468,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
   h->state = ASLEEP;
   alph_unlock(g);
   alph_gate_away(g->seat - 1);
-  var began: int64 = alph_ns();
+  var began = alph_ns();
   if (g->nap != 0) {
     g->nap(g->napper, ALPH_NAP_SLEEP);
     // a descriptor may have ended the nap, with no wake to say so.
@@ -489,7 +489,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
 // a napping node's own thread is up: a wake from here needs no rouse. called outside the gate.
 export fn AlphGate_rise__ptr(g: AlphGate*) provides AlphGated {
   g->enter();
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   if (h->state == ASLEEP) {
     h->state = AWAKE;
   }
@@ -500,7 +500,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
   if (ALPH_SOLO != 0) {
     return;
   }
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   if (h->state != AWAKE) {
     if (h->state == ASLEEP) {
       h->owed = 1;
@@ -523,7 +523,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
   if (ALPH_SOLO != 0) {
     return false;
   }
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   if (h->state != LOOKING || h->hand[0] != 0) {
     return false;
   }
@@ -552,7 +552,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
 
 // empties the hand: its tag, from, arg and ref go to out[0] to out[3]. returns its pid.
 export fn AlphGate_take__ptr(g: AlphGate*, out: Word*) -> AlphPid requires AlphGated {
-  var h: AlphHot* = alph_hot(g);
+  var h = alph_hot(g);
   var to: AlphPid = (AlphPid)h->hand[0];
   out[0] = h->hand[1];
   out[1] = h->hand[2];

@@ -250,7 +250,7 @@ fn main() -> int32 {
   for i in 0..5 {
     g_node.send(batching, NOTE, 0);
   }
-  var turned: Word = g_node.turn();
+  var turned = g_node.turn();
   expect(g_flushes == 1 && g_flushed == 5 && turned == 6,
          "an idle actor is told once, after its 5 notes ({g_flushes} told, {g_flushed} " +
          "in the batch, {turned} ran)");
@@ -345,7 +345,7 @@ fn main() -> int32 {
   var slot_before: Word = -1;
   for i in 0..2000 {
     var few: AlphPid = g_few.spawn(&idle, 0);
-    var slot: Word = alph_pid_slot(few);
+    var slot = alph_pid_slot(few);
     if (slot == slot_before) {
       same = same + 1;
     }

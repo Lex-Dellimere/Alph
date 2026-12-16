@@ -46,7 +46,7 @@ var g_boss_machine: Machine;
 var g_helper_machine: Machine;
 
 fn run_here(job: AlphJob*) -> Word {
-  var program: int64 = alph_proc_start((cstring)job->data);
+  var program = alph_proc_start((cstring)job->data);
   job->out = 127;
   if (program >= 0) {
     job->out = (Word)alph_proc_wait(program);
@@ -307,7 +307,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     return run_boss(ip);
   }
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   if (!start_helper(here)) {
     println("port {HELPER_PORT} is taken");
     return 1;

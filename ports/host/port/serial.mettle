@@ -28,7 +28,7 @@ struct Termios {
 // opens a serial device at `baud` bits a second. returns the descriptor, or a
 // negative number when it cannot be opened or set.
 export fn alph_serial_open(path: cstring, baud: int64) -> int64 {
-  var fd: int64 = alph_sys_open(path, O_RDWR | O_NOCTTY, 0);
+  var fd = alph_sys_open(path, O_RDWR | O_NOCTTY, 0);
   if (fd < 0) {
     return fd;
   }

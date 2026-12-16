@@ -78,7 +78,7 @@ fn alph_once_working(r: AlphOnceRow*) -> bool {
 // a fresh run of refs starts at h and that asker's jobs are forgotten. with every row taken it
 // takes the row of the idle asker heard from longest ago. false when none is idle: say hello again.
 export fn AlphOnce_hello__ptr(o: AlphOnce*, from: AlphPid, h: Word) -> bool {
-  var row: AlphOnceRow* = alph_once_row(o, from);
+  var row = alph_once_row(o, from);
   if (row == 0) {
     for i in 0..o->room {
       var r = &o->rows[i];
@@ -107,7 +107,7 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: AlphPid, h: Word) -> bool {
 // what to do with a job: one of the ALPH_ONCE values. for ALPH_ONCE_DONE *out is
 // what the job gave when it was done.
 export fn AlphOnce_seen__ptr(o: AlphOnce*, from: AlphPid, ref: Word, out: Word*) -> Word {
-  var row: AlphOnceRow* = alph_once_row(o, from);
+  var row = alph_once_row(o, from);
   if (row == 0 || (Word)(ref >> RUN_BITS) != (Word)(row->floor >> RUN_BITS)) {
     return ALPH_ONCE_STRANGER;
   }
@@ -131,7 +131,7 @@ export fn AlphOnce_seen__ptr(o: AlphOnce*, from: AlphPid, ref: Word, out: Word*)
 
 // call only after seen said ALPH_ONCE_RUN. the fifth job for an asker moves the floor up.
 export fn AlphOnce_begin__ptr(o: AlphOnce*, from: AlphPid, ref: Word) {
-  var row: AlphOnceRow* = alph_once_row(o, from);
+  var row = alph_once_row(o, from);
   if (row == 0) {
     return;
   }
@@ -155,7 +155,7 @@ export fn AlphOnce_begin__ptr(o: AlphOnce*, from: AlphPid, ref: Word) {
 
 // records what the job gave.
 export fn AlphOnce_done__ptr(o: AlphOnce*, from: AlphPid, ref: Word, out: Word) {
-  var row: AlphOnceRow* = alph_once_row(o, from);
+  var row = alph_once_row(o, from);
   for i in 0..4 {
     if (row != 0 && row->ref[i] == ref) {
       row->out[i] = out;
@@ -167,7 +167,7 @@ export fn AlphOnce_done__ptr(o: AlphOnce*, from: AlphPid, ref: Word, out: Word) 
 // records a job that ended with no result for reason why, such as ALPH_CRASHED or ALPH_LOST: a
 // copy sent again is refused with it.
 export fn AlphOnce_spoil__ptr(o: AlphOnce*, from: AlphPid, ref: Word, why: Word) {
-  var row: AlphOnceRow* = alph_once_row(o, from);
+  var row = alph_once_row(o, from);
   for i in 0..4 {
     if (row != 0 && row->ref[i] == ref) {
       row->out[i] = why;
@@ -178,7 +178,7 @@ export fn AlphOnce_spoil__ptr(o: AlphOnce*, from: AlphPid, ref: Word, why: Word)
 
 // forgets a job that had no room, so a copy sent again may run.
 export fn AlphOnce_undo__ptr(o: AlphOnce*, from: AlphPid, ref: Word) {
-  var row: AlphOnceRow* = alph_once_row(o, from);
+  var row = alph_once_row(o, from);
   for i in 0..4 {
     if (row != 0 && row->ref[i] == ref) {
       row->ref[i] = 0;

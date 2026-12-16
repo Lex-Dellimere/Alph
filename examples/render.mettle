@@ -195,7 +195,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       job->kind = s->kind;
       job->size = (Word)s->tile;
       job->home = ALPH_NOWHERE;
-      var out: Word = g_places.ask(a, job);
+      var out = g_places.ask(a, job);
       if (out < 0) {
         job->next = b->free;
         b->free = job;

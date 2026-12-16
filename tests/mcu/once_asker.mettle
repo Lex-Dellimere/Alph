@@ -40,7 +40,7 @@ var g_test: Test;
 // asks for as many of the jobs not yet asked for as can go out.
 fn pump(a: AlphActor*, t: Test*) {
   while (t->next < JOBS) {
-    var ref: Word = g_asks.ask(a, t->next);
+    var ref = g_asks.ask(a, t->next);
     if (ref < 0) {
       return;
     }

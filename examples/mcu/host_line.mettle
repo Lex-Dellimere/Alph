@@ -25,7 +25,7 @@ export fn host_line(argc: int32, argv: cstring*, port: int64) -> int64 {
         i = i + 1;
       }
     }
-    var listening: int64 = alph_tcp_listen(at);
+    var listening = alph_tcp_listen(at);
     if (listening < 0) {
       println("port {at} is taken");
       return -1;

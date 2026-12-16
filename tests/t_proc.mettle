@@ -101,7 +101,7 @@ fn runner(a: AlphActor*, m: AlphMsg*) -> Word {
 fn drain(fd: int64, into: uint8*, room: int64) -> int64 {
   var got: int64 = 0;
   while (got < room - 1) {
-    var n: int64 = alph_read(fd, into + got, room - 1 - got);
+    var n = alph_read(fd, into + got, room - 1 - got);
     if (n <= 0) {
       break;
     }

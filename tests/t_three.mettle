@@ -66,7 +66,7 @@ fn helper_main(arg: cstring) -> uint32 {
 
 fn main() -> int32 {
   var port: int64 = 15000 + (syscall(ALPH_NR_GETPID) % 2000) * 3;
-  var here: uint32 = alph_ip4(127, 0, 0, 1);
+  var here = alph_ip4(127, 0, 0, 1);
   // machine i has places 3 * i to 3 * i + 2 and listens on port + i.
   for i in 0..3 {
     g_m[i].init(3, (Word)(i * 3), false);

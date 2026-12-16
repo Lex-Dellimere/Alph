@@ -127,7 +127,7 @@ fn alph_sup_too_often(s: AlphSup*) -> bool {
   if (s->most <= 0) {
     return true;
   }
-  var now: Word = alph_sup_ms();
+  var now = alph_sup_ms();
   var slot: Word = (Word)(s->stamped % s->most);
   if (s->stamped >= s->most && now - s->stamps[slot] < s->period_ms) {
     return true;
@@ -152,7 +152,7 @@ fn alph_sup_start_one(a: AlphActor*, s: AlphSup*, i: Word) -> bool {
   if (pid == 0) {
     return false;
   }
-  var watch: Word = s->life->watch(s->self, pid);
+  var watch = s->life->watch(s->self, pid);
   if (watch <= 0) {
     s->cores->end(pid, ALPH_STOPPED);
     return false;

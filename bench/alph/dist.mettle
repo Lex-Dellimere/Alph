@@ -72,7 +72,7 @@ fn stream(a: AlphActor*, c: Client*) {
 
 fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   var c = (Client*)a->state;
-  var now: int64 = alph_ns();
+  var now = alph_ns();
   if (m->tag == ALPH_UP) {
     c->at = alph_ns();
     a->send(c->echo, PING, 0);
@@ -152,7 +152,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     g_cores.spawn_on(0, &echo, (rawptr)0);
     g_cores.spawn_on(0, &sink, (rawptr)0);
   } else {
-    var there: AlphPid = alph_pid_of(2, 1, 0);
+    var there = alph_pid_of(2, 1, 0);
     g_c.echo = there;
     g_c.sink = there + 1;
     var pid: AlphPid = g_cores.spawn_on(0, &client, (rawptr)&g_c);

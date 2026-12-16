@@ -100,7 +100,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   while (true) {
     var room: int64 = ROOM - c->have;
-    var got: int64 = alph_read(c->fd, &c->bytes[c->have], room);
+    var got = alph_read(c->fd, &c->bytes[c->have], room);
     if (got == ALPH_LATER) {
       return 0;
     }
@@ -135,7 +135,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
     g_polls[0].hear(*listening, ALPH_READ, a->pid, READY);
   }
   while (g_accepted < CLIENTS) {
-    var fd: int64 = alph_tcp_accept(*listening);
+    var fd = alph_tcp_accept(*listening);
     if (fd < 0) {
       return 0;
     }
@@ -171,7 +171,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       want = &g_not_found;
     }
     if (c->sent < ask->count) {
-      var put: int64 = alph_write(c->fd, &ask->bytes[c->sent], ask->count - c->sent);
+      var put = alph_write(c->fd, &ask->bytes[c->sent], ask->count - c->sent);
       if (put == ALPH_LATER) {
         poll->want(c->fd, ALPH_WRITE, a->pid, READY);
         return 0;
@@ -182,7 +182,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       c->sent = c->sent + put;
       continue;
     }
-    var got: int64 = alph_read(c->fd, &c->bytes[c->have], want->count - c->have);
+    var got = alph_read(c->fd, &c->bytes[c->have], want->count - c->have);
     if (got == ALPH_LATER) {
       poll->want(c->fd, ALPH_READ, a->pid, READY);
       return 0;
@@ -220,7 +220,7 @@ fn main() -> int32 {
   text(&g_not_found, "HTTP/1.1 404 Not Found\r\nContent-Length: 10\r\n\r\nnot found\n");
   text(&g_get, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
   text(&g_get_missing, "GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n");
-  var listening: int64 = alph_tcp_listen(PORT);
+  var listening = alph_tcp_listen(PORT);
   if (listening < 0) {
     println("port {PORT} is taken");
     return 1;

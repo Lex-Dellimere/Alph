@@ -37,7 +37,7 @@ fn digits(out: uint8*, n: int32) -> int32 {
 }
 
 fn main() -> int32 {
-  var master: int64 = alph_sys_open("/dev/ptmx", 2 | 256, 0);
+  var master = alph_sys_open("/dev/ptmx", 2 | 256, 0);
   expect(master >= 0, "a pseudo-terminal can be made");
   if (master < 0) {
     return 1;
@@ -56,7 +56,7 @@ fn main() -> int32 {
   at = at + digits(&path[at], number);
   path[at] = 0;
 
-  var line: int64 = alph_serial_open((cstring)&path[0], 115200);
+  var line = alph_serial_open((cstring)&path[0], 115200);
   expect(line >= 0, "the device opens as a line ({line})");
   expect(
     alph_serial_open("/dev/no-such-device", 115200) < 0,

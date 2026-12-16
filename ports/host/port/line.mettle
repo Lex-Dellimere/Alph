@@ -95,7 +95,7 @@ export fn alph_line_lock() {
 
 // hands the line this thread holds to the next sender.
 export fn alph_line_unlock() {
-  var l: Line* = alph_line_held();
+  var l = alph_line_held();
   l->holder = 0;
   mettle_atomic_compare_exchange_i32(&l->lock, 0, 1);
 }
@@ -103,7 +103,7 @@ export fn alph_line_unlock() {
 // starts reading the line and hands each arriving byte to take. called again,
 // it only changes where they go.
 export fn alph_line_start(take: fn(rawptr, int32) -> void, ctx: rawptr) {
-  var l: Line* = alph_line_held();
+  var l = alph_line_held();
   l->ctx = ctx;
   l->take = take;
   if (l->started == 0) {
@@ -114,7 +114,7 @@ export fn alph_line_start(take: fn(rawptr, int32) -> void, ctx: rawptr) {
 
 // buffers a byte: it goes out at the next flush, or when 128 are waiting.
 export fn alph_line_put(byte: uint8) {
-  var l: Line* = alph_line_held();
+  var l = alph_line_held();
   if (l->have == 128) {
     alph_line_send(l);
   }

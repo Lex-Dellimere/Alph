@@ -87,7 +87,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
   while (s->next < s->end) {
     var out: Word = a->send(s->counter, ITEM, s->next);
     if (out == ALPH_FULL) {
-      var wait: Word = a->room(s->counter);
+      var wait = a->room(s->counter);
       if (wait == ALPH_ROOMY) {
         continue;
       }

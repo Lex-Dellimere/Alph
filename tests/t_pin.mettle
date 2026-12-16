@@ -53,7 +53,7 @@ fn has(c: Cpus*, cpu: Word) -> bool {
 // the lowest cpu on cpu's physical core, as the system lists them.
 fn core_of(cpu: Word) -> Word {
   var path: string = "/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list\0";
-  var fd: int64 = alph_sys_open((cstring)path.chars, 0, 0);
+  var fd = alph_sys_open((cstring)path.chars, 0, 0);
   if (fd < 0) {
     return cpu;
   }
@@ -108,7 +108,7 @@ fn main() -> int32 {
   }
   cpus_now(&before);
 
-  var pinned: bool = g_cores.pin();
+  var pinned = g_cores.pin();
   expect(pinned == (before.count >= CORES),
          "pin places the cores when there are no fewer cpus ({before.count} cpus, {pinned})");
   look(&pids[0]);

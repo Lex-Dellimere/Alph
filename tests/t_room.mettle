@@ -195,11 +195,11 @@ fn one() {
   expect(n->wait_room(target, w) == ALPH_OK, "the same sender asks twice");
   expect(n->waiting == 1, "and holds one entry ({n->waiting})");
   expect(n->wait_room(target, other) == ALPH_FULL, "a second sender finds no entry free");
-  var slot: Word = alph_pid_slot(target);
-  var gone: AlphPid = alph_pid_of(alph_pid_place(target), alph_pid_gen(target) + 1, slot);
+  var slot = alph_pid_slot(target);
+  var gone = alph_pid_of(alph_pid_place(target), alph_pid_gen(target) + 1, slot);
   expect(n->wait_room(gone, w) == ALPH_GONE, "no actor has that pid");
   expect(n->has_room(gone), "a put for it would not find a mailbox full");
-  var past: AlphPid = alph_pid_of(alph_pid_place(target), alph_pid_gen(target), 4);
+  var past = alph_pid_of(alph_pid_place(target), alph_pid_gen(target), 4);
   expect(n->has_room(past), "nor for a pid past the node's actors");
   n->turn();
   expect(g_roomy_count == 1 && g_roomy_from == target, "the target's turn wakes the sender");

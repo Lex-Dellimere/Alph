@@ -46,12 +46,12 @@ fn work(file: cstring) {
 
 fn main() -> int32 {
   var file: cstring = "/tmp/alph_record_example";
-  var child: int64 = alph_sys_fork();
+  var child = alph_sys_fork();
   if (child == 0) {
     work(file);
     syscall(ALPH_NR_EXIT_GROUP, 1);
   }
-  var ended: int64 = alph_proc_wait(syscall(ALPH_NR_PIDFD_OPEN, child, 0));
+  var ended = alph_proc_wait(syscall(ALPH_NR_PIDFD_OPEN, child, 0));
   println("The program ended with {ended}: killed. Its last messages:");
 
   var records: AlphRecord[16];
@@ -59,7 +59,7 @@ fn main() -> int32 {
   if (memory.length == 0) {
     return 1;
   }
-  var count: Word = alph_records_open(records, memory);
+  var count = alph_records_open(records, memory);
   alph_record_show({ data: &records[0], length: count }, 8);
   alph_sys_unlink(file);
 

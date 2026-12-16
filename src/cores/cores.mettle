@@ -50,7 +50,7 @@ export struct AlphCores {
 // read outside the gate: a free actor's pid stays free while it lives, and a stale read only takes
 // the gate's way, which delivers too.
 fn alph_cores_free(home: AlphNode*, to: AlphPid) -> bool {
-  var slot: Word = alph_pid_slot(to);
+  var slot = alph_pid_slot(to);
   return home->frees != 0 && slot < home->slots && home->actors[slot].alive == 2;
 }
 

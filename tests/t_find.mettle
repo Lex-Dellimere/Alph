@@ -66,7 +66,7 @@ fn main() -> int32 {
   var pid: int64 = syscall(ALPH_NR_GETPID);
   var port: int64 = 2000 + (pid % 500) * 4;
   var beacon: int64 = port + 3;
-  var everyone: uint32 = alph_ip4(127, 255, 255, 255);
+  var everyone = alph_ip4(127, 255, 255, 255);
   for i in 0..3 {
     g_m[i].init(3, (Word)(i * 3), false);
     g_m[i].kind(SQUARE, &square, 0);

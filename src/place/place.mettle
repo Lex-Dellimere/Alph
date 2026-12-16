@@ -332,7 +332,7 @@ export fn AlphPlaces_far_at__ptr(
   if (kind < 0 || kind >= 16 || kind >= p->kind_count) {
     return out;
   }
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   for i in 0..p->count {
     var x = &p->places[i];
     if (x->way == ALPH_FAR && x->pid == place) {
@@ -358,7 +358,7 @@ export fn AlphPlaces_far_worker__ptr(
   if (kind < 0 || kind >= 16) {
     return out;
   }
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   for i in 0..p->count {
     var x = &p->places[i];
     if (x->way == ALPH_FAR && x->pid == place) {
@@ -386,7 +386,7 @@ export fn AlphPlaces_limit__ptr(
   jobs: Word
 ) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   for i in 0..p->count {
     if (p->places[i].pid == place) {
       p->places[i].limit = jobs;
@@ -405,7 +405,7 @@ export fn AlphPlaces_wide__ptr(
   jobs: Word
 ) -> Word provides AlphGated {
   var out: Word = ALPH_GONE;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   for i in 0..p->count {
     if (p->places[i].pid == place) {
       p->places[i].wide = jobs;
@@ -436,7 +436,7 @@ export fn AlphPlaces_own__ptr(
       }
     }
   }
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   for i in 0..p->count {
     var x = &p->places[i];
     if (x->way == ALPH_FAR && x->pid == place) {
@@ -480,7 +480,7 @@ export fn AlphPlaces_net__ptr(p: AlphPlaces*, link: AlphLink*) {
 // then put the pid in it. returns 0 when there is no room.
 export fn AlphPlaces_add__ptr(p: AlphPlaces*, way: Word) -> AlphPlace* provides AlphGated {
   var x: AlphPlace* = 0;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   if (p->count < p->room) {
     x = &p->places[p->count];
     *x = {};
@@ -510,7 +510,7 @@ export fn AlphPlaces_on_core__ptr(
   }
   x->pid = cores->spawn_on(core, &alph_place_run, (rawptr)x);
   if (x->pid == 0) {
-    var was: int32 = p->gate.enter();
+    var was = p->gate.enter();
     p->count = p->count - 1;
     p->gate.leave(was);
   }
@@ -600,10 +600,10 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* prov
   var best: AlphPlace* = 0;
   var best_cost: Word = 0;
   var best_est: Word = 0;
-  var size: Word = alph_place_size(job->size);
+  var size = alph_place_size(job->size);
   var held = false;
-  var now: Word = alph_place_ns();
-  var was: int32 = p->gate.enter();
+  var now = alph_place_ns();
+  var was = p->gate.enter();
   for i in 0..p->count {
     var x = &p->places[i];
     if (!alph_place_can(k, job, x->way)) {
@@ -635,7 +635,7 @@ fn alph_place_pick(p: AlphPlaces*, job: AlphJob*, soon: bool) -> AlphPlace* prov
     if (x->way == ALPH_FAR && x->back_most != 0 && job->back_room > x->back_most) {
       continue;
     }
-    var row: Word = alph_place_row(job, x->way);
+    var row = alph_place_row(job, x->way);
     var at: Word = row + size;
     var t: AlphAt;
     alph_place_at(k, x, job->kind, at, &t);
@@ -759,19 +759,19 @@ fn alph_place_ask(
   if (job->kind < 0 || job->kind >= p->kind_count) {
     return ALPH_GONE;
   }
-  var x: AlphPlace* = alph_place_pick(p, job, soon);
+  var x = alph_place_pick(p, job, soon);
   if (x == 0) {
     return job->status;
   }
   job->grown = 0;
   if (p->kinds[job->kind].fit != 0) {
-    var size: Word = alph_place_size(job->size);
+    var size = alph_place_size(job->size);
     p->kinds[job->kind].fit(job, x->way, p->kinds[job->kind].fit_ctx);
-    var resized: Word = alph_place_size(job->size);
+    var resized = alph_place_size(job->size);
     if (resized != size) {
       // a job fit made bigger is timed at its changed size, and its place charged for it
       job->at = job->at - size + resized;
-      var was: int32 = p->gate.enter();
+      var was = p->gate.enter();
       var t: AlphAt;
       alph_place_at(&p->kinds[job->kind], x, job->kind, job->at, &t);
       var est: Word = t.est[0];
@@ -790,7 +790,7 @@ fn alph_place_ask(
     out = a->ask(pid, tag, (Word)job);
   }
   if (out < 0) {
-    var was: int32 = p->gate.enter();
+    var was = p->gate.enter();
     alph_place_left(p, x, job);
     p->gate.leave(was);
   }
@@ -818,7 +818,7 @@ fn alph_place_ran(
   var k = &p->kinds[job->kind];
   var way: Word = x->way;
   var t: AlphAt;
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   alph_place_left(p, x, job);
   alph_place_at(k, x, job->kind, job->at, &t);
   if (failed != 0) {
@@ -895,7 +895,7 @@ fn alph_place_pass(a: AlphActor*, p: AlphPlaces*, next: AlphPlace*, job: AlphJob
 }
 
 fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) provides AlphGated {
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   alph_place_left(p, x, job);
   p->gate.leave(was);
 }
@@ -928,9 +928,9 @@ fn alph_place_onward(p: AlphPlaces*, job: AlphJob*) -> AlphPlace* {
 fn alph_place_elsewhere(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
   alph_place_forget(p, x, job);
   job->way = x->way;
-  var next: AlphPlace* = alph_place_onward(p, job);
+  var next = alph_place_onward(p, job);
   if (next != 0) {
-    var out: Word = alph_place_pass(a, p, next, job);
+    var out = alph_place_pass(a, p, next, job);
     if (out == ALPH_OK) {
       return;
     }
@@ -1044,7 +1044,7 @@ fn alph_place_shut_far(
   if (kind < 0 || kind >= 16) {
     return;
   }
-  var was: int32 = p->gate.enter();
+  var was = p->gate.enter();
   x->workers[kind] = 0;
   if (refused) {
     x->refused = (Word)(x->refused | ((Word)1 << kind));
@@ -1123,7 +1123,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
     var job = (AlphJob*)m->arg;
     var k = &p->kinds[job->kind];
     var to: AlphPlace* = job->to;
-    var began: Word = alph_place_ns();
+    var began = alph_place_ns();
     var out: Word = ALPH_GONE;
     job->asker = m->from;
     job->ref = m->ref;
@@ -1141,11 +1141,11 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
       alph_place_forget(p, to, job);
     } else {
       // no more jobs of the kind go to a core for data on the gpu.
-      var was: int32 = p->gate.enter();
+      var was = p->gate.enter();
       k->bring = 0;
       alph_place_left(p, to, job);
       p->gate.leave(was);
-      var next: AlphPlace* = alph_place_pick(p, job, false);
+      var next = alph_place_pick(p, job, false);
       if (next != 0) {
         out = alph_place_pass(a, p, next, job);
         if (out == ALPH_OK) {
@@ -1202,7 +1202,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
         if (x->gave_ref[g] == m->ref && m->ref != 0) {
           var slow: Word = (Word)(x->gave_at[g] / 192);
           var t: AlphAt;
-          var was: int32 = p->gate.enter();
+          var was = p->gate.enter();
           alph_place_at(&p->kinds[slow], x, slow, (Word)(x->gave_at[g] % 192), &t);
           t.last[0] = x->answered - x->gave_began[g];
           if (t.warm[0] == 0) {
@@ -1321,7 +1321,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
           }
           x->grow = 0;
         }
-        var was: int32 = p->gate.enter();
+        var was = p->gate.enter();
         if (m->arg != ALPH_GONE && m->arg != ALPH_BIG) {
           alph_place_at(k, x, job->kind, job->at, &t);
           var slow: Word = (Word)(t.est[0] * 2);
@@ -1379,14 +1379,14 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
     if (m->arg == 0) {
       x->looking = 0;  // arg 0 comes from the timer, and AlphPlaces_look's words carry another
     }
-    var now: Word = alph_place_ns();
+    var now = alph_place_ns();
     var job: AlphJob* = x->open;
     x->open = 0;
     while (job != 0) {
       var after: AlphJob* = job->next;
       // the limit uses the last time: the estimate grows when jobs are given up on.
       var t: AlphAt;
-      var gate: int32 = p->gate.enter();
+      var gate = p->gate.enter();
       alph_place_at(&p->kinds[job->kind], x, job->kind, job->at, &t);
       var limit: Word = (Word)(t.last[0] * LONG);
       p->gate.leave(gate);
@@ -1395,7 +1395,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
       }
       var since: Word = job->began;
       var lost = false;
-      var place: Word = alph_pid_place(job->far_to);
+      var place = alph_pid_place(job->far_to);
       if (job->far_ref >= ONCE && p->link != 0 && p->link->down(place)) {
         // its machine went down, maybe with no watch to say so: done or not, no one can say
         x->once_known[job->kind] = 0;
@@ -1433,7 +1433,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
         x->gave_at[x->gave_next] = (Word)(job->kind * 192) + job->at;
         x->gave_next = (Word)((x->gave_next + 1) % 4);
         // the way is costed the time given up after, so jobs go elsewhere.
-        var was: int32 = p->gate.enter();
+        var was = p->gate.enter();
         t.est[0] = now - job->began;
         t.low[0] = now - job->began;
         alph_place_timed(&t);
@@ -1515,7 +1515,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
     var k = &p->kinds[job->kind];
     job->asker = m->from;
     job->ref = m->ref;
-    var began: Word = alph_place_ns();
+    var began = alph_place_ns();
     var failed: Word = 0;
     var crashed = false;
     if (x->way == ALPH_CPU) {
@@ -1546,9 +1546,9 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
       }
     } else {
       job->status = ALPH_GONE;
-      var next: AlphPlace* = alph_place_onward(p, job);
+      var next = alph_place_onward(p, job);
       if (next != 0) {
-        var out: Word = alph_place_pass(a, p, next, job);
+        var out = alph_place_pass(a, p, next, job);
         if (out == ALPH_OK) {
           alph_place_answer(a, x);
           return 0;

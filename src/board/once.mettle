@@ -25,7 +25,7 @@ fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
     }
     answer.tag = ALPH_HELLO;
   } else if (m->tag == ALPH_WORK_ONCE) {
-    var seen: Word = k->memory.seen(m->from, m->ref, &answer.arg);
+    var seen = k->memory.seen(m->from, m->ref, &answer.arg);
     if (seen == ALPH_ONCE_STRANGER) {
       answer.tag = ALPH_REFUSED;
       answer.arg = ALPH_LOST;
