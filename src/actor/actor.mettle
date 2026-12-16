@@ -275,6 +275,24 @@ fn alph_next_pid(pid: AlphPid) -> AlphPid {
   return (AlphPid)(word + step);
 }
 
+// a pid's parts come back out of it, and the slot's next pid keeps its place and its slot, has
+// another generation and is never 0.
+theorem alph_pid_parts(
+  place: Word,
+  gen: Word,
+  slot: Word
+) where place >= 0 && place < 128 && gen > 0 &&
+    gen < (Word)1 << (ALPH_PLACE_SHIFT - ALPH_INDEX_BITS) && slot >= 0 &&
+    slot < (Word)1 << ALPH_INDEX_BITS {
+  alph_pid_place(alph_pid_of(place, gen, slot)) == place &&
+      alph_pid_gen(alph_pid_of(place, gen, slot)) == gen &&
+      alph_pid_slot(alph_pid_of(place, gen, slot)) == slot &&
+      alph_pid_place(alph_next_pid(alph_pid_of(place, gen, slot))) == place &&
+      alph_pid_slot(alph_next_pid(alph_pid_of(place, gen, slot))) == slot &&
+      alph_pid_gen(alph_next_pid(alph_pid_of(place, gen, slot))) != gen &&
+      alph_pid_gen(alph_next_pid(alph_pid_of(place, gen, slot))) != 0
+}
+
 // puts a slot at the back of the free list, so its pids are reused last.
 fn alph_release_last(n: AlphNode*, a: AlphActor*) {
   a->next = 0;

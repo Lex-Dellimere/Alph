@@ -235,6 +235,21 @@ fn alph_ring_data(what: Word, turn: Word, fd: Word) -> uint64 {
   return (uint64)((what << 56) | ((turn & 16777215) << 32) | (fd & 4294967295));
 }
 
+@inline fn alph_ring_what(data: uint64) -> Word = (Word)(data >> 56);
+@inline fn alph_ring_turn(data: uint64) -> Word = (Word)((data >> 32) & 16777215);
+@inline fn alph_ring_fd(data: uint64) -> Word = (Word)(data & 4294967295);
+
+// a completion gives back the kind, the turn's low 24 bits and the descriptor it was asked with.
+theorem alph_ring_data_parts(
+  what: Word,
+  turn: Word,
+  fd: Word
+) where what >= 0 && what < 256 && turn >= 0 && fd >= 0 && fd < 4294967296 {
+  alph_ring_what(alph_ring_data(what, turn, fd)) == what &&
+      alph_ring_turn(alph_ring_data(what, turn, fd)) == (Word)(turn & 16777215) &&
+      alph_ring_fd(alph_ring_data(what, turn, fd)) == fd
+}
+
 fn alph_ring_ask_recv(r: AlphRing*, fd: Word) {
   var s: AlphSqe* = alph_ring_sqe(r);
   s->opcode = OP_RECV;
@@ -426,9 +441,9 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   while (head != tail && r->held_count < r->held_room) {
     var c: AlphCqe = r->cqes[head & r->cq_mask];
     head = head + 1;
-    var what: Word = (Word)(c.user_data >> 56);
-    var turn: Word = (Word)((c.user_data >> 32) & 16777215);
-    var fd: Word = (Word)(c.user_data & 4294967295);
+    var what = alph_ring_what(c.user_data);
+    var turn = alph_ring_turn(c.user_data);
+    var fd = alph_ring_fd(c.user_data);
     var more = (c.flags & CQE_F_MORE) != 0;
     if (what == ROUSE) {
       alph_ring_ask_rouse(r);

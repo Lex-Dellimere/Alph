@@ -126,6 +126,14 @@ export struct AlphSure {
   return value;
 }
 
+// a 32-bit number comes back out of its fold, and one near 0 folds to a small one.
+theorem alph_tether_fold_back(
+  value: Word
+) where value >= -2147483647 - 1 && value <= 2147483647 {
+  alph_tether_unfold(alph_tether_fold(value)) == value &&
+      (value < -64 || value > 63 || alph_tether_fold(value) >= 0 && alph_tether_fold(value) < 128)
+}
+
 @noinline fn alph_sure_sum(f: uint8*, count: Word) -> Word {
   var sum: Word = 0;
   for i in 0..count {
