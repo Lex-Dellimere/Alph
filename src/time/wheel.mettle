@@ -37,7 +37,7 @@ export struct AlphWheel {
 }
 
 fn alph_wheel_append(w: AlphWheel*, head: Word*, i: Word) {
-  var x: AlphWheelTimer* = &w->slots[i];
+  var x = &w->slots[i];
   if (*head == NONE) {
     *head = i;
     x->next = i;
@@ -54,7 +54,7 @@ fn alph_wheel_append(w: AlphWheel*, head: Word*, i: Word) {
 
 // doubly linked, so cancel takes a timer out without walking its spoke.
 fn alph_wheel_unlink(w: AlphWheel*, i: Word) {
-  var x: AlphWheelTimer* = &w->slots[i];
+  var x = &w->slots[i];
   var head: Word* = &w->spokes[(Word)(x->at & w->mask)];
   if (x->next == i) {
     *head = NONE;
@@ -111,7 +111,7 @@ fn alph_wheel_rearm(w: AlphWheel*) {
 // steps tick by tick from the last tick sent. a full mailbox retries its timer a tick later,
 // before those due then. a ring over a turn late sends by spoke, so the soonest may not go first.
 fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
-  var w: AlphWheel* = (AlphWheel*)ctx;
+  var w = (AlphWheel*)ctx;
   var was: int32 = w->gate.enter();
   var now: Word = alph_now();
   if ((Word)(now - w->done) > w->mask + 1) {
@@ -127,7 +127,7 @@ fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
     var last: Word = w->slots[*head].prev;
     var i: Word = *head;
     while (true) {
-      var x: AlphWheelTimer* = &w->slots[i];
+      var x = &w->slots[i];
       var after: Word = x->next;
       if ((Word)(x->at - w->done) <= 0) {
         alph_wheel_unlink(w, i);
@@ -169,8 +169,8 @@ export fn AlphWheel_init__ptr(
   timers: AlphWheelTimer[],
   spokes: Word[]
 ) {
-  var room: Word = (Word)timers.length;
-  var spoke_count: Word = (Word)spokes.length;
+  var room = (Word)timers.length;
+  var spoke_count = (Word)spokes.length;
   w->gate.init();
   w->node = node;
   w->slots = timers.data;
@@ -211,7 +211,7 @@ export fn AlphWheel_after__ptr(
   if (w->waiting == 0) {
     w->done = now;  // nothing to catch up on after a quiet spell
   }
-  var x: AlphWheelTimer* = &w->slots[i];
+  var x = &w->slots[i];
   w->free = x->next;
   w->waiting = w->waiting + 1;
   w->serial = w->serial + 1;

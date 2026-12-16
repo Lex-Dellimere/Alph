@@ -52,22 +52,15 @@ struct AlphTableSpot {
 // groups holds count groups of 8 slots, count at least 1. 7 slots in 8 may hold keys. a count that
 // is not a power of two is cut to one.
 export fn AlphTable_init__ptr(t: AlphTable*, groups: AlphTableGroup[]) {
-  var count: Word = (Word)groups.length;
+  var count = (Word)groups.length;
   var n: Word = 1;
   while (n * 2 <= count) {
     n = n * 2;
   }
+  *t = { groups: groups.data, mask: n - 1, most: n * 7 };
   t->gate.init();
-  t->groups = groups.data;
-  t->mask = n - 1;
-  t->moves = 0;
-  t->used = 0;
-  t->live = 0;
-  t->most = n * 7;
   for i in 0..n {
-    groups[i].seq = 0;
-    groups[i].unused = 0;
-    groups[i].ctrl = ~(uint64)0;
+    groups[i] = { ctrl: ~(uint64)0 };
   }
 }
 
@@ -137,11 +130,11 @@ fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
   var g: Word = (Word)(h & (uint64)t->mask);
   var step: Word = 0;
   while (step <= t->mask) {
-    var x: AlphTableGroup* = &t->groups[g];
+    var x = &t->groups[g];
     var seq: int32 = alph_sys_seen(&x->seq);
     var ctrl: uint64 = x->ctrl;
     var hits: uint64 = alph_table_zeros(ctrl ^ want);
-    var found: bool = false;
+    var found = false;
     var v: Word = 0;
     while (hits != 0) {
       var j: Word = alph_table_slot(hits);
@@ -180,7 +173,7 @@ fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires
   s->tag = h >> 57;
   s->free = 0;
   while (step <= t->mask) {
-    var x: AlphTableGroup* = &t->groups[g];
+    var x = &t->groups[g];
     var ctrl: uint64 = x->ctrl;
     var hits: uint64 = alph_table_zeros(ctrl ^ want);
     while (hits != 0) {
@@ -223,11 +216,11 @@ fn alph_table_move(t: AlphTable*, x: AlphTableGroup*, j: Word, y: AlphTableGroup
 // group with a GONE slot before its key. then it makes every GONE slot EMPTY and returns how many.
 fn alph_table_tidy(t: AlphTable*) -> Word {
   var n: Word = t->mask + 1;
-  var moved: bool = true;
+  var moved = true;
   while (moved) {
     moved = false;
     for i in 0..n {
-      var x: AlphTableGroup* = &t->groups[i];
+      var x = &t->groups[i];
       var full: uint64 = ~x->ctrl & HIGHS;
       while (full != 0) {
         var j: Word = alph_table_slot(full);
@@ -250,7 +243,7 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
   }
   var freed: Word = 0;
   for i in 0..n {
-    var x: AlphTableGroup* = &t->groups[i];
+    var x = &t->groups[i];
     var gones: uint64 = alph_table_gones(x->ctrl);
     if (gones == 0) {
       continue;
@@ -283,7 +276,7 @@ export fn AlphTable_put__ptr(
     t->gate.leave(was);
     return ALPH_OK;
   }
-  var fresh: bool = s.free != 0 && ((s.free->ctrl >> (uint64)(s.free_slot * 8)) & 255) == EMPTY;
+  var fresh = s.free != 0 && ((s.free->ctrl >> (uint64)(s.free_slot * 8)) & 255) == EMPTY;
   // a tidy reads every slot, so it waits until it frees 1 slot in 32
   if ((s.free == 0 || fresh) && t->used >= t->most && (t->used - t->live) * 4 > t->mask &&
       alph_table_tidy(t) > 0) {

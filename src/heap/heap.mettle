@@ -74,7 +74,7 @@ export fn AlphHeaps_init__ptr(
   memory: uint8[],
   page: Word
 ) {
-  var bytes: Word = (Word)memory.length;
+  var bytes = (Word)memory.length;
   h->gate.init();
   h->heaps = heaps.data;
   h->room = (Word)heaps.length;
@@ -112,7 +112,7 @@ export fn AlphHeaps_add__ptr(h: AlphHeaps*, n: AlphNode*) -> bool {
   if (h->used + n->slots > h->room) {
     return false;
   }
-  var mine: AlphHeap* = &h->heaps[h->used];
+  var mine = &h->heaps[h->used];
   for i in 0..n->slots {
     mine[i].pool = h;
     alph_heap_empty(&mine[i]);

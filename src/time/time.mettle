@@ -29,7 +29,7 @@ export struct AlphTime {
 fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
   var best: AlphTimer* = 0;
   for i in 0..t->room {
-    var x: AlphTimer* = &t->slots[i];
+    var x = &t->slots[i];
     if (x->ref == 0) {
       continue;
     }
@@ -46,7 +46,7 @@ fn alph_time_soonest(t: AlphTime*) -> AlphTimer* {
 
 // a timer whose actor's mailbox is full is tried again a tick later.
 fn alph_time_ring(ctx: rawptr) provides AlphGated {
-  var t: AlphTime* = (AlphTime*)ctx;
+  var t = (AlphTime*)ctx;
   while (true) {
     var was: int32 = t->gate.enter();
     var x: AlphTimer* = alph_time_soonest(t);

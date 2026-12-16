@@ -56,7 +56,7 @@ export fn alph_once_lay(o: AlphOnce*, rows: AlphOnceRow*, room: Word) {
 
 @noinline fn alph_once_row(o: AlphOnce*, from: AlphPid) -> AlphOnceRow* {
   for i in 0..o->room {
-    var r: AlphOnceRow* = &o->rows[i];
+    var r = &o->rows[i];
     if (r->asker == from) {
       o->clock = o->clock + 1;
       r->last = o->clock;
@@ -81,7 +81,7 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: AlphPid, h: Word) -> bool {
   var row: AlphOnceRow* = alph_once_row(o, from);
   if (row == 0) {
     for i in 0..o->room {
-      var r: AlphOnceRow* = &o->rows[i];
+      var r = &o->rows[i];
       if (r->asker == 0) {
         row = r;
         break;

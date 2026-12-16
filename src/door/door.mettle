@@ -56,7 +56,7 @@ fn alph_door_settle(a: AlphActor*, d: AlphDoor*) {
 }
 
 fn alph_door_run(a: AlphActor*, m: AlphMsg*) -> Word {
-  var d: AlphDoor* = (AlphDoor*)a->state;
+  var d = (AlphDoor*)a->state;
   // an answer that finds the way to its machine full is kept, and tried again before whatever
   // comes next: ALPH_ROOM from the link, or any other message.
   if (d->owed_count > 0) {
@@ -126,13 +126,7 @@ export fn AlphDoor_init__ptr(
   names: AlphNames*,
   life: AlphLife*
 ) -> AlphPid {
-  d->cores = cores;
-  d->link = link;
-  d->names = names;
-  d->life = life;
-  d->tell = 0;
-  d->pid = 0;
-  d->owed_count = 0;
+  *d = { cores: cores, link: link, names: names, life: life };
   if (cores->cores[0].node.live != 0) {
     return 0;
   }

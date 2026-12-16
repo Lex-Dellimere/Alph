@@ -18,7 +18,7 @@ export fn alph_record_file(path: cstring, bytes: Word) -> uint8[] {
   if (fd < 0) {
     return none;
   }
-  var size: int64 = (int64)bytes;
+  var size = (int64)bytes;
   if (size > 0) {
     if (syscall(ALPH_NR_FTRUNCATE, fd, size) < 0) {
       size = 0;

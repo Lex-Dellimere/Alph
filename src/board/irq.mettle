@@ -20,7 +20,7 @@ var g_count: Word = 0;
 
 fn alph_irq_trap(source: int32) {
   for i in 0..g_count {
-    var q: AlphIrq* = &g_irqs[i];
+    var q = &g_irqs[i];
     if (q->source == (Word)source) {
       var quiet: fn(Word) -> void = q->quiet;
       if (quiet != 0) {
@@ -49,7 +49,7 @@ export fn alph_irq(source: Word, to: AlphPid, tag: Word, quiet: fn(Word) -> void
     return ALPH_FULL;
   }
   var was: int32 = mettle_irq_disable();
-  var q: AlphIrq* = &g_irqs[g_count];
+  var q = &g_irqs[g_count];
   q->source = source;
   q->to = to;
   q->tag = tag;

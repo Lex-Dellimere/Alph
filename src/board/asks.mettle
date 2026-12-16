@@ -152,7 +152,7 @@ export fn AlphBoardAsks_took__ptr(s: AlphBoardAsks*, a: AlphActor*, m: AlphMsg*)
 // same ref, which the worker answers from memory if done, and repeats an unanswered hello.
 export fn AlphBoardAsks_tick__ptr(s: AlphBoardAsks*, a: AlphActor*) {
   var to: AlphPid = s->board->helpers[s->kind];
-  var open: bool = false;
+  var open = false;
   if (to == 0) {
     return;
   }

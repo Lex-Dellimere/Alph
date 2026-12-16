@@ -44,12 +44,12 @@ fn alph_look(at: int32*) -> int32 {
 }
 
 fn alph_lane(c: AlphCores*, from: Word, to: Word) -> AlphLane* {
-  var lanes: AlphLane* = (AlphLane*)c->ways;
+  var lanes = (AlphLane*)c->ways;
   return &lanes[from * c->count + to];
 }
 
 fn alph_guest(c: AlphCores*, to: Word) -> AlphLane* {
-  var lanes: AlphLane* = (AlphLane*)c->guests;
+  var lanes = (AlphLane*)c->guests;
   return &lanes[to];
 }
 
@@ -89,7 +89,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
       return ALPH_FULL;
     }
   }
-  var at: AlphLetter* = &l->mail[l->tail];
+  var at = &l->mail[l->tail];
   var lap: int32 = l->lap;
   at->to = to;
   alph_msg_copy(&at->msg, m);
@@ -99,7 +99,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
   }
   alph_sys_publish(&at->lap, lap);
   if (alph_look(&alph_lane(c, core, core)->tail) != 0) {
-    var g: AlphGate* = &c->cores[core].node.gate;
+    var g = &c->cores[core].node.gate;
     var was: int32 = g->enter();
     g->wake();
     g->leave(was);
@@ -114,7 +114,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var lap: int32 = l->lap_taken;
   while (alph_sys_seen(&l->box[head].lap) == lap) {
     var w: volatile Word* = (volatile Word*)&l->box[head];
-    var to: AlphPid = (AlphPid)w[1];
+    var to = (AlphPid)w[1];
     var queued: AlphActor* = n->turn->queued;
     if (queued != 0 && queued->pid == to) {
       break;
@@ -149,7 +149,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
 
 // the node's thread ran count letters from the lane's head in a turn: their room goes back.
 fn alph_lane_ran(n: AlphNode*, lane: rawptr, count: Word) {
-  var l: AlphLane* = (AlphLane*)lane;
+  var l = (AlphLane*)lane;
   var head: int32 = l->head + (int32)count;
   if (head == l->box_room) {
     head = 0;
@@ -160,8 +160,8 @@ fn alph_lane_ran(n: AlphNode*, lane: rawptr, count: Word) {
 
 // inside the gate: the core is running, so its senders need not wake it.
 fn alph_lanes_gather(near: rawptr) requires AlphGated {
-  var n: AlphNode* = (AlphNode*)near;
-  var c: AlphCores* = (AlphCores*)n->world;
+  var n = (AlphNode*)near;
+  var c = (AlphCores*)n->world;
   var core: Word = n->place - c->first;
   var idle: AlphLane* = alph_lane(c, core, core);
   if (idle->tail != 0) {
@@ -170,7 +170,7 @@ fn alph_lanes_gather(near: rawptr) requires AlphGated {
   // the first lane turns round, so one busy sender cannot keep the mailboxes full alone. the
   // guest's lane comes after the last core's
   var senders: Word = if (c->guests != 0) c->count + 1 else c->count;
-  var from: Word = (Word)idle->start;
+  var from = (Word)idle->start;
   idle->start = (int32)(if (from + 1 >= senders) 0 else from + 1);
   for k in 0..senders {
     var i: Word = from + (Word)k;
@@ -188,14 +188,14 @@ fn alph_lanes_gather(near: rawptr) requires AlphGated {
 // before a sleep idle is set first, with a full barrier, so a message put after
 // this look meets idle and its sender wakes the core.
 fn alph_lanes_look(near: rawptr, sleeping: bool) -> bool {
-  var n: AlphNode* = (AlphNode*)near;
-  var c: AlphCores* = (AlphCores*)n->world;
+  var n = (AlphNode*)near;
+  var c = (AlphCores*)n->world;
   var core: Word = n->place - c->first;
   var idle: AlphLane* = alph_lane(c, core, core);
   if (sleeping) {
     alph_sys_publish(&idle->tail, 1);
   }
-  var found: bool = false;
+  var found = false;
   for i in 0..c->count {
     var l: AlphLane* = alph_lane(c, (Word)i, core);
     if ((Word)i != core && alph_look(&l->box[l->head].lap) == l->lap_taken) {
@@ -246,7 +246,7 @@ export fn AlphCores_lanes__ptr(c: AlphCores*, lanes: AlphLane[], mail: AlphLette
   c->ways = (rawptr)lanes.data;
   c->cross = &alph_lane_put;
   for i in 0..c->count {
-    var n: AlphNode* = &c->cores[i].node;
+    var n = &c->cores[i].node;
     n->gate.collect = &alph_lanes_gather;
     var t: AlphLaneTurn* = &alph_lane(c, (Word)i, (Word)i)->turn;
     t->queued = 0;
@@ -310,7 +310,7 @@ export fn AlphCores_guest_args__ptr(
   m: AlphMsg*,
   args: int64[]
 ) -> Word provides AlphGated forbids alloc {
-  var count: Word = (Word)args.length;
+  var count = (Word)args.length;
   var core: Word = alph_pid_place(to) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return 0;
@@ -350,7 +350,7 @@ export fn AlphCores_guest_args__ptr(
   // the last letter's lap once more, as a full barrier before the look at the core's sleep
   alph_sys_publish(&at->lap, lap);
   if (alph_look(&alph_lane(c, core, core)->tail) != 0) {
-    var g: AlphGate* = &c->cores[core].node.gate;
+    var g = &c->cores[core].node.gate;
     var was: int32 = g->enter();
     g->wake();
     g->leave(was);

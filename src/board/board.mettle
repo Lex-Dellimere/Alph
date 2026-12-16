@@ -37,7 +37,7 @@ export struct AlphBoard {
 // answers who does a shared kind here, standing where a machine's door does. a pid inside a message
 // does not cross the line whole, so the answer is sent as from the worker itself.
 fn alph_board_door(a: AlphActor*, m: AlphMsg*) -> Word {
-  var b: AlphBoard* = (AlphBoard*)a->state;
+  var b = (AlphBoard*)a->state;
   b->heard = b->heard + 1;
   if (m->tag == ALPH_HERE && m->arg != 0 && m->ref >= 1 && m->ref <= 8) {
     b->helpers[m->ref - 1] = m->from;
@@ -59,7 +59,7 @@ fn alph_board_door(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn alph_board_serve(a: AlphActor*, m: AlphMsg*) -> Word {
-  var k: AlphBoardKind* = (AlphBoardKind*)a->state;
+  var k = (AlphBoardKind*)a->state;
   if (m->tag != ALPH_WORK) {
     return 0;
   }

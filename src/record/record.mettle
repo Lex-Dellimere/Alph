@@ -36,7 +36,7 @@ export struct AlphRecord {
 }
 
 fn alph_record_seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
-  var r: AlphRecord* = (AlphRecord*)n->seer;
+  var r = (AlphRecord*)n->seer;
   var h: AlphRecordHead* = r->head;
   var s: AlphSeen* = &r->seen[h->count & r->mask];
   s->to = a->pid;
@@ -53,7 +53,7 @@ fn alph_record_seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
 // an empty record in memory. returns the messages it holds (a power of two, 48 bytes each after
 // the first 64), 0 when none fits.
 export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8[]) -> Word {
-  var bytes: Word = (Word)memory.length;
+  var bytes = (Word)memory.length;
   var room: Word = 0;
   var fits: Word = (Word)((bytes - (Word)sizeof(AlphRecordHead)) / (Word)sizeof(AlphSeen));
   if (fits >= 1) {
@@ -84,7 +84,7 @@ export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8[]) -> Word {
 // reads a record left in memory by an earlier run. returns its messages, or -1
 // when the memory is not a record.
 export fn AlphRecord_open__ptr(r: AlphRecord*, memory: uint8[]) -> Word {
-  var bytes: Word = (Word)memory.length;
+  var bytes = (Word)memory.length;
   r->head = (AlphRecordHead*)memory.data;
   r->seen = (AlphSeen*)&memory.data[sizeof(AlphRecordHead)];
   r->clock = 0;
@@ -157,7 +157,7 @@ export fn AlphRecord_back__ptr(r: AlphRecord*, back: Word) -> AlphSeen* {
 
 // records one after another in memory, the same room each. returns it, 0 if memory is too small.
 export fn alph_records_init(r: AlphRecord[], memory: uint8[]) -> Word {
-  var count: Word = (Word)r.length;
+  var count = (Word)r.length;
   if (count == 0) {
     return 0;
   }
@@ -176,7 +176,7 @@ export fn alph_records_init(r: AlphRecord[], memory: uint8[]) -> Word {
 
 // reads the records one after another, up to r's length. returns how many there are.
 export fn alph_records_open(r: AlphRecord[], memory: uint8[]) -> Word {
-  var bytes: Word = (Word)memory.length;
+  var bytes = (Word)memory.length;
   var count: Word = 0;
   var at: Word = 0;
   while (count < (Word)r.length) {

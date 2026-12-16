@@ -140,7 +140,7 @@ fn alph_files_do(q: AlphFileAsk*) -> Word {
 }
 
 fn alph_files_helper(arg: cstring) -> uint32 {
-  var h: AlphFileHelper* = (AlphFileHelper*)arg;
+  var h = (AlphFileHelper*)arg;
   var f: AlphFiles* = h->files;
   while (true) {
     var seen: int32 = mettle_atomic_compare_exchange_i32(&h->posted, 0, 0);
@@ -160,7 +160,7 @@ fn alph_files_helper(arg: cstring) -> uint32 {
       syscall(ALPH_NR_FUTEX, (int64)&h->posted, FUTEX_WAIT, (int64)seen, 0);
       continue;
     }
-    var q: AlphFileAsk* = &f->asks[i];
+    var q = &f->asks[i];
     if (q->op == HOLD) {
       alph_files_turn(q, 1);
       alph_files_wait(q, 2);
@@ -200,32 +200,21 @@ export fn AlphFiles_init__ptr(
   asks: AlphFileAsk[],
   helpers: Word
 ) {
-  var room: Word = (Word)asks.length;
-  f->cores = cores;
-  f->asks = asks.data;
-  f->room = room;
-  f->refs = 0;
-  f->lock = 0;
-  f->stopping = 0;
-  for i in 0..64 {
-    f->busy[i] = 0;
-  }
-  f->free = -1;
-  for i in 0..room {
+  *f = {
+    cores: cores,
+    asks: asks.data,
+    room: (Word)asks.length,
+    free: -1,
+    helpers: if (helpers > MOST_HELPERS) MOST_HELPERS else helpers
+  };
+  for i in 0..asks.length {
     asks[i].next = f->free;
     f->free = (Word)i;
-  }
-  f->helpers = helpers;
-  if (f->helpers > MOST_HELPERS) {
-    f->helpers = MOST_HELPERS;
   }
   f->helper[0].first = -1;
   f->helper[0].last = -1;
   for i in 0..f->helpers {
-    f->helper[i].files = f;
-    f->helper[i].first = -1;
-    f->helper[i].last = -1;
-    f->helper[i].posted = 0;
+    f->helper[i] = { files: f, first: -1, last: -1 };
     f->helper[i].thread = alph_thread(&alph_files_helper, (cstring)&f->helper[i]);
   }
 }
@@ -364,7 +353,7 @@ export fn AlphFiles_read__ptr(
   at: Word,
   tag: Word
 ) -> Word {
-  var count: Word = (Word)bytes.length;
+  var count = (Word)bytes.length;
   var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
   if (q == 0) {
     return ALPH_FULL;
@@ -374,7 +363,7 @@ export fn AlphFiles_read__ptr(
   q->count = count;
   q->at = at;
   alph_files_enter(f);
-  var clear: bool = fd >= 0 && f->busy[fd & 63] == 0;
+  var clear = fd >= 0 && f->busy[fd & 63] == 0;
   alph_files_leave(f);
   var piece: int64[2];
   piece[0] = (int64)bytes.data;

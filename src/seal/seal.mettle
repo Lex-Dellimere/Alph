@@ -45,7 +45,7 @@ fn alph_seal_get(from: uint8*, bytes: int64) -> int64 {
 
 // returns the sealed length, 0 when it could not be sealed.
 fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int64) -> int64 {
-  var s: AlphSeal* = (AlphSeal*)ctx;
+  var s = (AlphSeal*)ctx;
   var nonce: CrNonce24;
   var sealed: int64 = 0;
   while (mettle_atomic_exchange_i32(&s->lock, 1) != 0) {
@@ -85,7 +85,7 @@ fn alph_seal_open(
   born: Word*,
   which: Word*
 ) -> int64 {
-  var s: AlphSeal* = (AlphSeal*)ctx;
+  var s = (AlphSeal*)ctx;
   var nonce: CrNonce24;
   var plain: int64 = 0;
   if (count < HEAD + TAG) {

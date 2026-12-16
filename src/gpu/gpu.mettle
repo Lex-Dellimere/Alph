@@ -163,7 +163,7 @@ fn alph_piece_rows(t: Text*, f: FunctionInfo, shape: int32, item: string) {
   if (shape == WORD) {
     lanes = alph_lanes(f, "{name}__lanes");
   }
-  var ran: bool = lanes.refused.length == 0 && lanes.text.length > 2 && lanes.text[0] == 'f';
+  var ran = lanes.refused.length == 0 && lanes.text.length > 2 && lanes.text[0] == 'f';
   if (ran) {
     text_add(t, lanes.text);
     text_add(t, "\n");

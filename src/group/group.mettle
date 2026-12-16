@@ -21,7 +21,7 @@ export struct AlphGroups {
 
 // slots holds room members, counted over all groups.
 export fn AlphGroups_init__ptr(g: AlphGroups*, slots: AlphMember[]) {
-  var room: Word = (Word)slots.length;
+  var room = (Word)slots.length;
   g->gate.init();
   g->slots = slots.data;
   g->room = room;
@@ -41,11 +41,11 @@ export fn AlphGroups_join__ptr(
     return ALPH_GONE;
   }
   var open: AlphMember* = 0;
-  var found: bool = false;
+  var found = false;
   var out: Word = ALPH_OK;
   var was: int32 = g->gate.enter();
   for i in 0..g->room {
-    var s: AlphMember* = &g->slots[i];
+    var s = &g->slots[i];
     if (s->pid == pid && s->group == group) {
       found = true;
       break;
@@ -93,7 +93,7 @@ export fn AlphGroups_members__ptr(
   group: Word,
   pids: AlphPid[]
 ) -> Word provides AlphGated {
-  var room: Word = (Word)pids.length;
+  var room = (Word)pids.length;
   var count: Word = 0;
   var was: int32 = g->gate.enter();
   for i in 0..g->room {

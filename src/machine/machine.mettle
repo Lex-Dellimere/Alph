@@ -258,7 +258,7 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
   if (b->ticks_trip > 0) {
     b->ticks_trip = b->ticks_trip + (Word)(b->ticks_trip / 8) + 1;
   }
-  var any: bool = false;
+  var any = false;
   for k in 0..8 {
     b->asked[k] = 0;
     if (m->shared[k] != 0 || (k == 7 && !any)) {
@@ -284,7 +284,7 @@ fn alph_machine_round(a: AlphActor*, m: AlphMachine*, b: AlphOnLine*) {
 fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> bool {
   var place: Word = alph_pid_place(msg->from);
   for i in 0..m->board_count {
-    var b: AlphOnLine* = &m->boards[i];
+    var b = &m->boards[i];
     if (place < b->first || place >= b->first + b->count) {
       continue;
     }
@@ -320,7 +320,7 @@ fn alph_machine_board_said(a: AlphActor*, m: AlphMachine*, msg: AlphMsg*) -> boo
       }
       // up once every question of a round is answered, so the program hears of
       // it with all its kinds in place.
-      var owed: bool = false;
+      var owed = false;
       for q in 0..8 {
         if (b->asked[q] != 0) {
           owed = true;
@@ -371,9 +371,9 @@ fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
     for k in 0..8 {
       var at: Word = i * 8 + (Word)k;
       var worker: Word = m->places.far_worker(m->far_places[i], (Word)k);
-      var none: bool = m->asked[at] == ALPH_GONE || worker == ALPH_GONE;
+      var none = m->asked[at] == ALPH_GONE || worker == ALPH_GONE;
       // a question out for fewer than four rounds may still be answered: a slow door is heard
-      var out: bool = m->asked[at] > 0 && m->sweeps - m->asked_round[at] < 4;
+      var out = m->asked[at] > 0 && m->sweeps - m->asked_round[at] < 4;
       if (m->shared[k] != 0 && worker <= 0 && !out && (!none || m->sweeps % 8 == 0)) {
         m->asked[at] = m->door.find(a, m->peers[i].first, ALPH_SHARED + (Word)k);
         m->asked_round[at] = m->sweeps;
@@ -389,7 +389,7 @@ fn alph_machine_sweep(a: AlphActor*, m: AlphMachine*) {
 // asks the door of a machine that has just come up for the worker of every
 // shared kind, and gives each to its place. asks the boards the same on a timer.
 fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
-  var m: AlphMachine* = (AlphMachine*)a->state;
+  var m = (AlphMachine*)a->state;
   if (m->round_owed != 0 && msg->tag != ALPH_ROUND) {
     var round: AlphMsg = { tag: ALPH_ROUND, from: a->pid, arg: 0, ref: 0 };
     if (a->node->put(a->pid, &round) == ALPH_OK) {
@@ -419,8 +419,8 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
     return 0;
   }
   if (msg->tag == FOUND) {
-    var f: AlphFound* = &m->found[msg->arg];
-    var known: bool = false;
+    var f = &m->found[msg->arg];
+    var known = false;
     for i in 0..m->peer_count {
       if (m->peers[i].first == f->first) {
         known = true;
@@ -469,7 +469,7 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
 fn alph_machine_serve_owed(a: AlphActor*, s: AlphServing*) {
   var m: AlphMachine* = s->machine;
   for i in 0..TAKEN {
-    var t: AlphTaken* = &m->taken[i];
+    var t = &m->taken[i];
     if (t->owed != 0 && t->job.kind == s->kind) {
       var done: AlphMsg = { tag: ALPH_DONE, from: a->pid, arg: (Word)(int64)&t->job, ref: 0 };
       if (a->node->put(a->pid, &done) != ALPH_OK) {
@@ -482,17 +482,17 @@ fn alph_machine_serve_owed(a: AlphActor*, s: AlphServing*) {
 }
 
 fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
-  var s: AlphServing* = (AlphServing*)a->state;
+  var s = (AlphServing*)a->state;
   var m: AlphMachine* = s->machine;
   if (s->owed > 0) {
     alph_machine_serve_owed(a, s);
   }
   if (msg->tag == ALPH_DONE) {
-    var t: AlphTaken* = (AlphTaken*)msg->arg;
+    var t = (AlphTaken*)msg->arg;
     var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: t->job.out, ref: t->ref };
     var sent: Word = ALPH_OK;
     // noted once: this message comes round again when the answer could not be sent.
-    var spoilt: bool = t->job.status == ALPH_CRASHED || t->job.status == ALPH_LOST;
+    var spoilt = t->job.status == ALPH_CRASHED || t->job.status == ALPH_LOST;
     if (t->once == 1 && t->job.status == ALPH_OK) {
       m->done[s->kind].done(t->from, t->ref, t->job.out);
     } else if (t->once == 1 && spoilt) {
@@ -510,7 +510,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       sent = a->node->put(t->from, &answer);
     } else if (t->job.back_count > 0 && t->once == 0) {
       // a job done at most once gives no bytes back.
-      var back: uint8* = &t->back[0];
+      var back = &t->back[0];
       if (t->whole_back != 0) {
         back = t->whole_back->bytes;
       }
@@ -597,12 +597,12 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   }
   var whole: AlphLong* = 0;
   var whole_back: AlphLong* = 0;
-  var taken: bool = false;
+  var taken = false;
   var why: Word = ALPH_FULL;
-  var room: bool = true;
+  var room = true;
   // a job from a board on this machine's line may go on to another machine. one from another
   // machine stays here, refused if this machine cannot do the kind itself.
-  var from_board: bool = false;
+  var from_board = false;
   var asker_place: Word = alph_pid_place(msg->from);
   for i in 0..m->board_count {
     if (asker_place >= m->boards[i].first &&
@@ -652,7 +652,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     if (!room) {
       break;
     }
-    var t: AlphTaken* = &m->taken[i];
+    var t = &m->taken[i];
     if (t->busy == 0) {
       t->job.kind = s->kind;
       t->job.size = 1;
@@ -870,7 +870,7 @@ fn alph_machine_board(m: AlphMachine*, first: Word, count: Word) -> Word {
   if (m->board_count >= 4) {
     return ALPH_FULL;
   }
-  var b: AlphOnLine* = &m->boards[m->board_count];
+  var b = &m->boards[m->board_count];
   b->first = first;
   b->count = count;
   b->up = 0;
@@ -1035,11 +1035,11 @@ export fn AlphMachine_tell__ptr(m: AlphMachine*, pid: AlphPid) {
 // a machine the link heard of on its beacon port, passed to the steward. false when the steward
 // has no room for it.
 fn alph_machine_found(ctx: rawptr, first: Word, count: Word, ip: uint32, port: int64) -> bool {
-  var m: AlphMachine* = (AlphMachine*)ctx;
+  var m = (AlphMachine*)ctx;
   if (m->found_count >= ALPH_PEERS) {
     return false;
   }
-  var f: AlphFound* = &m->found[m->found_count];
+  var f = &m->found[m->found_count];
   f->first = first;
   f->count = count;
   f->ip = ip;
@@ -1158,7 +1158,7 @@ export fn AlphMachine_now__ptr(m: AlphMachine*) -> Word {
 // millisecond or two. returns -1 while the board's clock has not been heard.
 export fn AlphMachine_board_now__ptr(m: AlphMachine*, first: Word, ticks: Word) -> Word {
   for i in 0..m->board_count {
-    var b: AlphOnLine* = &m->boards[i];
+    var b = &m->boards[i];
     if (b->first == first && b->ticks != 0) {
       // the board counts in 32 bits and goes round every 50 days: the stamp is
       // the one nearest the last reading.
@@ -1186,7 +1186,7 @@ export fn AlphMachine_apart__ptr(m: AlphMachine*) -> Word {
 // the time is the answer plus half the way there and back. the shortest way wins, and an older
 // way counts an eighth longer each round, so a drifting clock is followed.
 fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
-  var m: AlphMachine* = (AlphMachine*)a->state;
+  var m = (AlphMachine*)a->state;
   if (msg->tag == ALPH_TIME) {
     a->reply(msg, ALPH_TIME_IS, m->now());
     return 0;
@@ -1236,7 +1236,7 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
 }
 
 fn alph_machine_work(a: AlphActor*, msg: AlphMsg*) -> Word {
-  var m: AlphMachine* = (AlphMachine*)a->state;
+  var m = (AlphMachine*)a->state;
   if (msg->tag == WORK_BEGIN) {
     m->worked.begin(a, m->work_kind, m->work_total, m->work_fill, m->work_took, m->work_ctx);
   } else if (!m->worked.took(a, msg)) {
@@ -1492,7 +1492,7 @@ export fn AlphMachine_rule__ptr(m: AlphMachine*, kind: Word, gpu_from: Word) {
 // when the gpu or another machine is picked, the job takes the pieces after its
 // own too, as many as its jobs there hold.
 fn alph_machine_rows_fit(job: AlphJob*, way: Word, ctx: rawptr) {
-  var m: AlphMachine* = (AlphMachine*)ctx;
+  var m = (AlphMachine*)ctx;
   var off: int64 = (int64)job - (int64)m->worked.slots;
   if (m->rows_on == 0 || off < 0 || off >= (int64)m->worked.room * (int64)sizeof(AlphBatchSlot)) {
     return;
@@ -1638,7 +1638,7 @@ fn alph_machine_rows_gpu(m: AlphMachine*, job: AlphJob*, slot: Word) {
 }
 
 fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
-  var b: AlphBatch* = &m->worked;
+  var b = &m->worked;
   while (m->rows_free > 0) {
     var from: Word = 0;
     var len: Word = 0;
@@ -1664,7 +1664,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
       break;
     }
     var slot: Word = b->slots[m->rows_free - 1].free;
-    var job: AlphJob* = &b->slots[slot].job;
+    var job = &b->slots[slot].job;
     job->kind = m->work_kind;
     job->size = len;
     // under a rule each run is as big as the call, so all of its pieces go one way
@@ -1730,7 +1730,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
 }
 
 fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
-  var b: AlphBatch* = &m->worked;
+  var b = &m->worked;
   var slot: Word = alph_machine_run_slot(m, job);
   var from: Word = m->rows_from[slot];
   var len: Word = m->rows_len[slot];
@@ -1754,14 +1754,14 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
       alph_machine_answer(m, from, job->out);
     } else if (m->run_outs != 0) {
       // a job done here wrote its answers in place, one done elsewhere brought them back.
-      var mine: uint8* = (uint8*)&m->run_outs[from];
+      var mine = (uint8*)&m->run_outs[from];
       if (job->back != mine) {
         for i in 0..count * 8 {
           mine[i] = job->back[i];
         }
       }
     } else if (((Word)(rawptr)job->back & 7) == 0) {
-      var words: Word* = (Word*)job->back;
+      var words = (Word*)job->back;
       for i in 0..count {
         m->run_took(from + (Word)i, words[i], m->run_ctx);
       }
@@ -1789,7 +1789,7 @@ fn alph_machine_rows_took(m: AlphMachine*, job: AlphJob*) {
 }
 
 fn alph_machine_rows(a: AlphActor*, msg: AlphMsg*) -> Word {
-  var m: AlphMachine* = (AlphMachine*)a->state;
+  var m = (AlphMachine*)a->state;
   if (msg->tag == ALPH_DONE) {
     alph_machine_rows_took(m, (AlphJob*)msg->arg);
   } else if (msg->tag == ROWS_MORE) {
@@ -1805,7 +1805,7 @@ fn alph_machine_rows(a: AlphActor*, msg: AlphMsg*) -> Word {
 }
 
 fn alph_machine_rows_all(m: AlphMachine*, kind: Word) {
-  var b: AlphBatch* = &m->worked;
+  var b = &m->worked;
   if (m->rows_actor == 0) {
     m->rows_actor = m->cores.spawn_on(0, &alph_machine_rows, (rawptr)m);
   }
@@ -1849,7 +1849,7 @@ fn alph_machine_run_slot(m: AlphMachine*, job: AlphJob*) -> Word {
 }
 
 fn alph_machine_run_fill(b: AlphBatch*, job: AlphJob*, at: Word) {
-  var m: AlphMachine* = (AlphMachine*)b->ctx;
+  var m = (AlphMachine*)b->ctx;
   if (m->kinds[job->kind].gpu_from != 0) {
     job->size = m->run_total;
   }
@@ -1868,7 +1868,7 @@ fn alph_machine_answer(m: AlphMachine*, piece: Word, out: Word) {
 }
 
 fn alph_machine_run_took(b: AlphBatch*, job: AlphJob*, at: Word) {
-  var m: AlphMachine* = (AlphMachine*)b->ctx;
+  var m = (AlphMachine*)b->ctx;
   if (job->status != ALPH_OK) {
     m->run_undone = m->run_undone + 1;
     return;
@@ -1932,7 +1932,7 @@ export fn AlphMachine_pieces_of_into__ptr(
   each: Word,
   outs: Word[]
 ) -> Word {
-  var total: Word = (Word)outs.length;
+  var total = (Word)outs.length;
   if (each <= 0 || (Word)bytes.length < total * each) {
     return total;
   }

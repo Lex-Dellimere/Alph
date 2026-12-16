@@ -45,9 +45,9 @@ var g_relay_count: int32 = 0;
 // writes the board's queue to its line and sleeps when it is empty. ticks the
 // tether. a message a sure line cannot keep yet waits here.
 fn alph_relay_main(arg: cstring) -> uint32 {
-  var r: Relay* = (Relay*)arg;
+  var r = (Relay*)arg;
   var next: Waiting;
-  var have: bool = false;
+  var have = false;
   var ticked: Word = alph_now();
   var nap: int64[2];
   while (true) {
@@ -120,7 +120,7 @@ export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, co
   if (g_relay_count >= 4) {
     return;
   }
-  var r: Relay* = &g_relays[g_relay_count];
+  var r = &g_relays[g_relay_count];
   r->tether = t;
   r->first = 0;
   r->count = 0;
