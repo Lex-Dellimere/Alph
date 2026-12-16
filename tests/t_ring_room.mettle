@@ -1,0 +1,78 @@
+// a ring holds at most `most` notes for one descriptor, and room wakes a writer it refused.
+import "std/io";
+import "alph/cores/cores";
+import "alph/ring/ring";
+
+const GO: Word = 1;
+const ROOM: Word = 2;
+const MOST: Word = 4;
+const NOTES: Word = 16;
+
+var g_cores: AlphCores;
+var g_core: AlphCore[1];
+var g_actors: AlphActor[8];
+var g_mail: AlphMsg[64];
+var g_ring: AlphRing;
+var g_fds: AlphRingFd[256];
+var g_held: AlphRingHeld[16];
+var g_bufs: uint8[128];
+var g_slot_bytes: uint8[16384];
+var g_notes: AlphRingNote[16];
+var g_chunk: uint8[1024];
+var g_slow: int64 = -1;
+var g_other: int64 = -1;
+var g_rooms: Word = 0;
+var g_failures: int32 = 0;
+
+fn expect(ok: bool, what: string) {
+  if (!ok) {
+    println("FAIL {what}");
+    g_failures = g_failures + 1;
+  }
+}
+
+fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
+  if (m->tag == GO) {
+    var took: Word = 0;
+    while (took < NOTES && g_ring.write(g_slow, g_chunk) == ALPH_OK) {
+      took = took + 1;
+    }
+    expect(took == MOST, "a descriptor takes its most and no more ({took})");
+    expect(g_ring.write(g_other, g_chunk) == ALPH_OK, "another descriptor still takes a write");
+    expect(g_ring.room(g_other, a->pid, ROOM) == ALPH_ROOMY, "one with room says so");
+    expect(g_ring.room(g_slow, a->pid, ROOM) == ALPH_OK, "the full one takes a waiter");
+    expect(g_ring.room(g_slow, a->pid, ROOM) == ALPH_OK, "and the same waiter twice");
+    return 0;
+  }
+  g_rooms = g_rooms + 1;
+  expect(m->tag == ROOM && m->arg == (Word)g_slow, "the waiter hears which descriptor has room");
+  expect(g_ring.write(g_slow, g_chunk) == ALPH_OK, "and that one takes a write again");
+  g_cores.stop();
+  return 0;
+}
+
+fn main() -> int32 {
+  g_cores.init(g_core, g_actors, g_mail);
+  if (g_ring.init(&g_core[0].node, 64, g_fds, g_held, g_bufs, 16) == ALPH_GONE) {
+    println("SKIP no io_uring");
+    println("PASS ring room");
+    return 0;
+  }
+  g_ring.outs(g_notes, g_slot_bytes);
+  g_ring.most(MOST);
+  var slow: int32[2];
+  var other: int32[2];
+  expect(syscall(ALPH_NR_SOCKETPAIR, 1, 1, 0, (int64)&slow[0]) == 0, "a pair for the slow peer");
+  expect(syscall(ALPH_NR_SOCKETPAIR, 1, 1, 0, (int64)&other[0]) == 0, "and one for another");
+  g_slow = (int64)slow[0];
+  g_other = (int64)other[0];
+  g_cores.send(g_cores.spawn_on(0, &writer, 0), GO, 0);
+  g_cores.run();
+  expect(g_rooms == 1, "one wake for one waiter ({g_rooms})");
+  g_ring.stop();
+  if (g_failures == 0) {
+    println("PASS ring room");
+    return 0;
+  }
+  return 1;
+}

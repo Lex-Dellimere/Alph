@@ -4949,6 +4949,10 @@ export struct AlphRingFd {
   asked: Word;      // 1 while an accept or a read stays asked for
   out_first: Word;  // the note the kernel sends now, or -1, with the rest waiting behind it
   out_last: Word;
+  held: Word;       // its notes in flight or waiting
+  waiter: AlphPid;  // told wait_tag once a write fits again (room), 0 for none
+  wait_tag: Word;
+  wait_next: Word;  // the next descriptor waiting, -1 for none, -2 while not in the list
 }
 ```
 
@@ -5022,6 +5026,9 @@ export struct AlphRing {
   dropped: Word;     // notes a close took off their descriptor, told at the next turn
   slot_bytes: uint8*;
   slot_size: Word;
+  most: Word;        // notes one descriptor may hold, 0 for any number (most)
+  wait_first: Word;  // descriptors waiting for room, oldest first, or -1
+  wait_last: Word;
 }
 ```
 
@@ -5104,7 +5111,7 @@ export fn AlphRing_send__ptr(
 Call it as `r->send(fd, bytes, to, tag)`, or `r.send(fd, bytes, to, tag)` on a value.
 
 sends bytes, kept as they are until to (unless 0) hears tag with fd in arg and the count or a
-failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
+failure in ref. ALPH_FULL when no note is free or fd holds its most, ALPH_GONE as for accept.
 
 ### `AlphRing_outs__ptr`
 
@@ -5126,7 +5133,29 @@ export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word f
 Call it as `r->write(fd, bytes)`, or `r.write(fd, bytes)` on a value.
 
 sends a copy of bytes, so they are free again at once. a failure is not told: the reads of fd
-see it. ALPH_FULL when no note is free or bytes pass a slot's size.
+see it. ALPH_FULL when no note is free, fd holds its most or bytes pass a slot's size.
+
+### `AlphRing_most__ptr`
+
+```mettle
+export fn AlphRing_most__ptr(r: AlphRing*, most: Word)
+```
+
+Call it as `r->most(most)`, or `r.most(most)` on a value.
+
+at most most notes for one descriptor, so a peer that does not read cannot take every note. 0, as
+before the first call, for any number.
+
+### `AlphRing_room__ptr`
+
+```mettle
+export fn AlphRing_room__ptr(r: AlphRing*, fd: int64, to: AlphPid, tag: Word) -> Word
+```
+
+Call it as `r->room(fd, to, tag)`, or `r.room(fd, to, tag)` on a value.
+
+after ALPH_FULL from write or send: to hears tag with fd in arg once fd can take one again,
+waiters in the order they asked. ALPH_ROOMY when it can now, ALPH_GONE as for accept.
 
 ### `AlphRing_close__ptr`
 
