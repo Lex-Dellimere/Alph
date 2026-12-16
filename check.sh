@@ -31,6 +31,7 @@ PICO2=(--target riscv32-none --board "$HAL/src/board/pico2.mettle"
 MODES=("-s" "-s --release")
 MCU_LIMIT=3072  # bytes: blink's whole RISC-V image, board startup included
 TETHER_LIMIT=3584  # bytes: the same for tether, which also talks over the board's line
+HARTS_LIMIT=4096  # bytes: the same for harts, the cores layer on two harts
 JOBS="${JOBS:-$(nproc)}"
 # tests that fail when the machine is loaded run alone, one at a time, after the parallel part. add
 # a test here if it fails only in a full run.
@@ -894,17 +895,22 @@ step_lines() {
 
 # both harts of one board: the cores layer with a node on each.
 step_harts() {
-  local bin="$OUT/harts.bin" log="$OUT/harts.log" got
+  local bin="$OUT/harts.bin" log="$OUT/harts.log" got size
   if ! built harts; then
     echo "FAIL  mcu/harts build (see $log)"
     fails=$((fails + 1))
   else
     got=$(timeout 20 qemu-system-riscv32 -M virt -smp 2 -bios none -nographic \
       -device loader,file="$bin",addr=0x80000000,force-raw=on 2>> "$log" | tr -d '\r\n')
+    size=$(stat -c %s "$bin")
     case "$got" in
       *" 2262 ")
-        echo "ok    mcu/harts [riscv32, two harts, $(stat -c %s "$bin") bytes:" \
-          "chunks by hart and primes: $got]"
+        if [ "$size" -lt "$HARTS_LIMIT" ]; then
+          echo "ok    mcu/harts [riscv32, two harts, $size bytes: chunks by hart and primes: $got]"
+        else
+          echo "FAIL  mcu/harts takes $size bytes (limit $HARTS_LIMIT)"
+          fails=$((fails + 1))
+        fi
         ;;
       *) echo "FAIL  mcu/harts printed '$got'"; fails=$((fails + 1)) ;;
     esac
