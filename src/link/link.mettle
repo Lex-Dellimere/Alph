@@ -2479,8 +2479,9 @@ fn alph_link_unpack(k: AlphPacket*, one: AlphOne*, seq: uint32) {
   k->ref = one->ref;
 }
 
-// the bytes of a datagram that begins at one, 0 for one whose kind does not say.
-fn alph_link_record(one: AlphPacket*) -> int64 {
+// the bytes of a datagram that begins at one with left bytes received, 0 for one whose kind does
+// not say or whose head is not all in left.
+fn alph_link_record(one: AlphPacket*, left: int64) -> int64 {
   if (one->magic != MAGIC) {
     return 0;
   }
@@ -2488,7 +2489,7 @@ fn alph_link_record(one: AlphPacket*) -> int64 {
     return MAIL_BYTES;
   }
   if (one->kind == PARCEL || one->kind == PART) {
-    return MAIL_BYTES + (int64)one->unused;
+    return if (left < MAIL_BYTES) 0 else MAIL_BYTES + (int64)one->unused;
   }
   return if (one->kind == BEAT || one->kind == WAIT || one->kind == MISSED) ROOM_BYTES else 0;
 }
@@ -2672,7 +2673,7 @@ fn alph_link_take_in(
       break;
     }
     // each record says its own length, so datagrams the kernel joined read as one after another.
-    var own = alph_link_record(one);
+    var own = alph_link_record(one, size);
     if (own > 0 && size > own) {
       size = own;
     }
