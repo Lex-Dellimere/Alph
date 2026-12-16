@@ -133,8 +133,8 @@ fn alph_sup_too_often(s: AlphSup*) -> bool {
     return true;
   }
   s->stamps[slot] = now;
-  s->stamped = s->stamped + 1;
-  s->restarts = s->restarts + 1;
+  s->stamped++;
+  s->restarts++;
   return false;
 }
 
@@ -159,19 +159,17 @@ fn alph_sup_start_one(a: AlphActor*, s: AlphSup*, i: Word) -> bool {
   }
   c->pid = pid;
   c->watch = watch;
-  c->starts = c->starts + 1;
+  c->starts++;
   a->send(pid, ALPH_BEGIN, i);
   return true;
 }
 
 // starts the children from low on that have not ended for good. false when one could not start.
 fn alph_sup_start_from(a: AlphActor*, s: AlphSup*, low: Word) -> bool {
-  var i: Word = low;
-  while (i < s->count) {
+  for i in low..s->count {
     if (s->children[i].over == 0 && s->children[i].pid == 0 && !alph_sup_start_one(a, s, i)) {
       return false;
     }
-    i = i + 1;
   }
   s->phase = RUNNING;
   return true;
@@ -183,11 +181,11 @@ fn alph_sup_stop_next(a: AlphActor*, s: AlphSup*) -> Word {
   while (true) {
     var j: Word = s->count - 1;
     while (j >= s->low && s->children[j].pid == 0) {
-      j = j - 1;
+      j--;
     }
     if (j >= s->low) {
       s->at = j;
-      s->turn = s->turn + 1;
+      s->turn++;
       if (a->send(s->children[j].pid, ALPH_QUIT, 0) != ALPH_OK) {
         s->cores->end(s->children[j].pid, ALPH_STOPPED);
       } else if (s->time != 0 && s->children[j].handle != &alph_sup_run &&

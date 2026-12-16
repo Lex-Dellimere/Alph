@@ -41,20 +41,20 @@ fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
   var poll = &g_polls[a->node->place];
   if (m->tag == ENDED) {
     if (alph_proc_result((int64)m->arg) != 0) {
-      l->bad = l->bad + 1;
+      l->bad++;
     }
     poll->forget((int64)m->arg);
     syscall(ALPH_NR_CLOSE, (int64)m->arg);
-    l->ended = l->ended + 1;
+    l->ended++;
   }
   while (l->started < l->share && l->started - l->ended < (Word)(JOBS / CORES)) {
     var p: AlphProc;
     p.init(&g_argv[0]);
     if (alph_proc_run(&p) != 0 || poll->want(p.ended, ALPH_READ, a->pid, ENDED) != ALPH_OK) {
-      l->bad = l->bad + 1;
-      l->ended = l->ended + 1;
+      l->bad++;
+      l->ended++;
     }
-    l->started = l->started + 1;
+    l->started++;
   }
   if (l->ended == l->share && l->told == 0) {
     l->told = 1;
@@ -64,7 +64,7 @@ fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_done = g_done + 1;
+  g_done++;
   if (g_done == CORES) {
     a->cores()->stop();
   }
@@ -92,8 +92,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var ended: Word = 0;
   for i in 0..CORES {
     g_polls[i].stop();
-    bad = bad + g_l[i].bad;
-    ended = ended + g_l[i].ended;
+    bad += g_l[i].bad;
+    ended += g_l[i].ended;
   }
   if (bad != 0 || ended != N) {
     println("FAIL {bad} bad, {ended} ended");

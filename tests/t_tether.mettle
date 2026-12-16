@@ -20,7 +20,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -33,7 +33,7 @@ struct Seen {
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   var s = (Seen*)a->state;
-  s->notes = s->notes + 1;
+  s->notes++;
   s->from = m->from;
   s->arg = m->arg;
   s->ref = m->ref;
@@ -47,8 +47,8 @@ fn small(out: uint8*, value: int64) -> int64 {
   var n: int64 = 0;
   while (v >= 128) {
     out[n] = (uint8)((v & 127) | 128);
-    v = v >> 7;
-    n = n + 1;
+    v >>= 7;
+    n++;
   }
   out[n] = (uint8)v;
   return n + 1;
@@ -77,14 +77,14 @@ fn frame(
   ref: int64
 ) -> int64 {
   var n: int64 = small(&out[0], to_place);
-  n = n + small(&out[n], to_gen);
-  n = n + small(&out[n], to_slot);
-  n = n + small(&out[n], from_place);
-  n = n + small(&out[n], from_gen);
-  n = n + small(&out[n], from_slot);
-  n = n + small(&out[n], fold(tag));
-  n = n + small(&out[n], fold(arg));
-  n = n + small(&out[n], fold(ref));
+  n += small(&out[n], to_gen);
+  n += small(&out[n], to_slot);
+  n += small(&out[n], from_place);
+  n += small(&out[n], from_gen);
+  n += small(&out[n], from_slot);
+  n += small(&out[n], fold(tag));
+  n += small(&out[n], fold(arg));
+  n += small(&out[n], fold(ref));
   var sum: int64 = 0;
   for i in 0..n {
     sum = (sum + (int64)out[i] * ((int64)i + 1)) & 65535;
@@ -102,14 +102,14 @@ fn speak(fd: int64, plain: uint8*, count: int64) {
     if (plain[i] == END) {
       out[n] = ESC;
       out[n + 1] = 220;
-      n = n + 2;
+      n += 2;
     } else if (plain[i] == ESC) {
       out[n] = ESC;
       out[n + 1] = 221;
-      n = n + 2;
+      n += 2;
     } else {
       out[n] = plain[i];
-      n = n + 1;
+      n++;
     }
   }
   out[n] = END;
@@ -122,7 +122,7 @@ fn settle(want: Word, s: Seen*) {
   while (s->notes < want && tries < 200) {
     g_node.turn();
     Sleep(1);
-    tries = tries + 1;
+    tries++;
   }
   Sleep(20);
   g_node.turn();

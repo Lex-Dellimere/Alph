@@ -12,7 +12,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -59,8 +59,8 @@ fn main() -> int32 {
   got = rx.recv(&g_in[0], 65536, &ip, &from);
   while (got > 0 && reads < 2) {
     if (got == 10000 && whole(got)) {
-      reads = reads + 1;
-      froms = froms + from;
+      reads++;
+      froms += from;
     }
     if (reads < 2) {
       got = rx.recv(&g_in[0], 65536, &ip, &from);
@@ -80,7 +80,7 @@ fn main() -> int32 {
   got = cut.recv(&g_in[0], 65536, &ip, &from);
   while (got > 0 && reads < 10) {
     if (got == 1000) {
-      reads = reads + 1;
+      reads++;
     }
     if (reads < 10) {
       got = cut.recv(&g_in[0], 65536, &ip, &from);

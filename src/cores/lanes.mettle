@@ -125,8 +125,8 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
       var at: int32 = head + 1;
       while (count < RUN && at < l->box_room && alph_sys_seen(&l->box[at].lap) == lap &&
              (Word)((volatile Word*)&l->box[at])[1] == (Word)to) {
-        count = count + 1;
-        at = at + 1;
+        count++;
+        at++;
       }
       n->lane_turn(a, (rawptr)l, &l->box[head].msg, count);
       break;
@@ -135,7 +135,7 @@ fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
     if (n->deliver(to, &m) == ALPH_FULL) {
       break;
     }
-    head = head + 1;
+    head++;
     if (head == l->box_room) {
       head = 0;
       lap = 3 - lap;
@@ -175,7 +175,7 @@ fn alph_lanes_gather(near: rawptr) requires AlphGated {
   for k in 0..senders {
     var i: Word = from + (Word)k;
     if (i >= senders) {
-      i = i - senders;
+      i -= senders;
     }
     if (i == c->count) {
       alph_lane_take(n, alph_guest(c, core));
@@ -342,7 +342,7 @@ export fn AlphCores_guest_args__ptr(
       l->lap = 3 - lap;
     }
     alph_sys_release(&at->lap, lap);
-    took = took + 1;
+    took++;
   }
   if (took == 0) {
     return 0;

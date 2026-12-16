@@ -26,7 +26,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -45,7 +45,7 @@ fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
 
 fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
   if (job->status != ALPH_OK || job->out != (Word)((piece + 2) * (piece + 2))) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   }
 }
 
@@ -74,7 +74,7 @@ fn workers() -> Word {
   for i in 0..g_m[0].places.count {
     for k in 0..KINDS {
       if (g_m[0].seats[i].way == ALPH_FAR && g_m[0].seats[i].workers[k] != 0) {
-        found = found + 1;
+        found++;
       }
     }
   }
@@ -86,7 +86,7 @@ fn watching() -> Word {
   var held: Word = 0;
   for i in 0..g_m[0].life.watch_room {
     if (g_m[0].life.watches[i].ref != 0) {
-      held = held + 1;
+      held++;
     }
   }
   return held;
@@ -100,13 +100,13 @@ fn main() -> int32 {
   var taken: Word = 0;
   for i in 0..ALPH_PEERS + 1 {
     if (g_lone.peer((Word)(200 + i * 2), 2, here, port) == ALPH_OK) {
-      taken = taken + 1;
+      taken++;
     }
   }
   var far: Word = 0;
   for i in 0..g_lone.places.count {
     if (g_lone.seats[i].way == ALPH_FAR) {
-      far = far + 1;
+      far++;
     }
   }
   expect(
@@ -146,7 +146,7 @@ fn main() -> int32 {
          waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   for i in 0..100 {
     g_m[0].core[0].node.turn();
@@ -166,7 +166,7 @@ fn main() -> int32 {
   while (workers() < (MACHINES - 1) * KINDS && waited < 1500) {
     g_m[0].core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(
     workers() == (MACHINES - 1) * KINDS,
@@ -186,9 +186,9 @@ fn main() -> int32 {
   var idle: Word = 0;
   var served: Word = 0;
   for i in 1..MACHINES {
-    served = served + g_m[i].served;
+    served += g_m[i].served;
     if (g_m[i].served == 0) {
-      idle = idle + 1;
+      idle++;
     }
   }
   expect(g_batch[0].over() && g_wrong == 0, "every piece is answered rightly ({g_wrong} wrong)");
@@ -206,10 +206,10 @@ fn main() -> int32 {
   waited = 0;
   while (over < MACHINES && waited < 10000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
     over = 0;
     for i in 0..MACHINES {
-      over = over + g_done[i];
+      over += g_done[i];
     }
   }
   expect(over == MACHINES && g_wrong == 0,

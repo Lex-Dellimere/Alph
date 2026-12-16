@@ -87,7 +87,7 @@ export struct AlphSure {
       return n + 1;
     }
     out[n] = (uint8)(low | 128);
-    n = n + 1;
+    n++;
   }
   return n;
 }
@@ -103,7 +103,7 @@ export struct AlphSure {
     if (b < 128) {
       return v;
     }
-    shift = shift + 7;
+    shift += 7;
   }
   *at = end + 1;
   return 0;
@@ -145,7 +145,7 @@ theorem alph_tether_fold_back(
 // the byte count. a bigger machine's pid needs place below 256, slot 1,024, generation 8,192.
 @noinline fn alph_tether_pack(out: uint8*, pid: AlphPid) -> Word {
   var n = alph_tether_small(out, alph_pid_place(pid));
-  n = n + alph_tether_small(&out[n], alph_pid_gen(pid));
+  n += alph_tether_small(&out[n], alph_pid_gen(pid));
   return n + alph_tether_small(&out[n], alph_pid_slot(pid));
 }
 
@@ -178,10 +178,10 @@ fn alph_tether_byte(byte: int32) {
 export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc {
   var out: uint8[47];
   var n = alph_tether_pack(&out[0], to);
-  n = n + alph_tether_pack(&out[n], m->from);
-  n = n + alph_tether_small(&out[n], alph_tether_fold(m->tag));
-  n = n + alph_tether_small(&out[n], alph_tether_fold(m->arg));
-  n = n + alph_tether_small(&out[n], alph_tether_fold(m->ref));
+  n += alph_tether_pack(&out[n], m->from);
+  n += alph_tether_small(&out[n], alph_tether_fold(m->tag));
+  n += alph_tether_small(&out[n], alph_tether_fold(m->arg));
+  n += alph_tether_small(&out[n], alph_tether_fold(m->ref));
   var sum = alph_sure_sum(&out[0], n);
   out[n] = (uint8)(sum & 255);
   out[n + 1] = (uint8)(sum >> 8);
@@ -220,7 +220,7 @@ fn alph_tether_take(ctx: rawptr, byte: int32) {
       t->frame[t->have] = (uint8)b;
     }
     if (t->have <= MOST) {
-      t->have = t->have + 1;
+      t->have++;
     }
     return;
   }
@@ -254,7 +254,7 @@ fn alph_tether_take(ctx: rawptr, byte: int32) {
     mine = place < t->first || place >= t->first + t->count;
   }
   if (!whole || to < 0 || from < 0 || !mine) {
-    t->dropped = t->dropped + 1;
+    t->dropped++;
     return;
   }
   t->full = 0;
@@ -318,7 +318,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
       slot = (Word)((s->acked + s->posted + 1) & (s->room - 1));
       out[0] = (uint8)MSG;
       out[1] = (uint8)((s->acked + s->posted + 1) & 127);
-      s->posted = s->posted + 1;
+      s->posted++;
       s->owe = (Word)(s->owe & OWE_CHASE);
     } else if (s->owe != 0) {
       s->owe = 0;
@@ -338,7 +338,7 @@ fn alph_sure_helper(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
     s->frames = (Word)(s->frames * 1103515245 + 12345);
     var n: Word = (Word)((s->frames >> 16) & 32767);
     if (s->damage != 0 && (Word)(n % s->damage) == 0) {
-      out[2] = out[2] + 1;
+      out[2]++;
     }
     if (s->lose == 0 || (Word)(n % s->lose) != 0) {
       alph_line_use(s->t->line);
@@ -380,8 +380,8 @@ fn alph_sure_heard(s: AlphSure*, f: uint8*) provides AlphGated {
     var had: Word = (Word)(((Word)f[2] - s->acked) & 127);
     if (had != 0 && had <= s->held) {
       s->acked = (Word)f[2];
-      s->held = s->held - had;
-      s->posted = s->posted - had;
+      s->held -= had;
+      s->posted -= had;
       if (s->posted < 0) {
         s->posted = 0;
       }
@@ -437,7 +437,7 @@ fn alph_sure_take(ctx: rawptr, byte: int32) provides AlphGated {
     s->gate.leave(was);
   } else {
     if (had != 0) {
-      t->dropped = t->dropped + 1;
+      t->dropped++;
     }
     return;
   }
@@ -460,7 +460,7 @@ export fn AlphTether_keep__ptr(
     s->gate.leave(was);
     return ALPH_FULL;
   }
-  s->held = s->held + 1;
+  s->held++;
   var at: AlphKept* = &s->kept[(Word)((s->acked + s->held) & (s->room - 1))];
   at->to = to;
   at->m.tag = m->tag;
@@ -493,7 +493,7 @@ export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
   if (s->stale == 0) {
     s->again = 1;
   }
-  s->stale = s->stale + 1;
+  s->stale++;
   if (s->held == 0) {
     s->stale = 0;
   }
@@ -506,7 +506,7 @@ export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
   if (s->quiet == 0 || s->gap != 0) {
     s->ask = 1;
   }
-  s->quiet = s->quiet + 1;
+  s->quiet++;
   if (s->quiet > s->ask) {
     s->owe = (Word)(s->owe | OWE_CHASE);
     s->quiet = 1;

@@ -28,9 +28,9 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     if (m->arg != count_primes(g_next + 3)) {
-      g_wrong = g_wrong + 1;
+      g_wrong++;
     }
-    g_next = g_next + 1;
+    g_next++;
     g_answered = 1;
     g_first = 0;
     if (g_next < ASKS) {
@@ -41,7 +41,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag != TICK) {
     return 0;
   }
-  g_ticks = g_ticks + 1;
+  g_ticks++;
   if (g_next >= ASKS || g_ticks > 200) {
     a->node->stop();
     return 0;

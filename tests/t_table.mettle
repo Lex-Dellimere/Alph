@@ -40,14 +40,14 @@ var g_chased: Word[3];
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn next() -> uint64 {
-  g_seed = g_seed ^ (g_seed << 13);
-  g_seed = g_seed ^ (g_seed >> 7);
-  g_seed = g_seed ^ (g_seed << 17);
+  g_seed ^= g_seed << 13;
+  g_seed ^= g_seed >> 7;
+  g_seed ^= g_seed << 17;
   return g_seed;
 }
 
@@ -72,7 +72,7 @@ fn matches() -> bool {
       return false;
     }
     if (g_in[i]) {
-      live = live + 1;
+      live++;
     }
   }
   return live == g_table.count();
@@ -98,14 +98,14 @@ fn model() {
       var got = g_table.put(key_of(i), v);
       if (got == ALPH_OK) {
         if (!g_in[i]) {
-          live = live + 1;
+          live++;
         }
         g_in[i] = true;
         g_model[i] = v;
       } else {
-        full = full + 1;
+        full++;
         if (g_in[i] || live < 64 * 7 / 2) {
-          wrong_full = wrong_full + 1;
+          wrong_full++;
         }
       }
     } else {
@@ -114,7 +114,7 @@ fn model() {
         same = false;
       }
       if (g_in[i]) {
-        live = live - 1;
+        live--;
       }
       g_in[i] = false;
     }
@@ -134,8 +134,8 @@ fn tidy() {
   var put: Word = 0;
   var k: Word = 1;
   while (t.put(k, k) == ALPH_OK) {
-    put = put + 1;
-    k = k + 1;
+    put++;
+    k++;
   }
   expect(put == 28 && t.count() == 28, "4 groups take 28 keys, 7 in 8 slots ({put})");
   for i in 1..k {
@@ -145,7 +145,7 @@ fn tidy() {
   var again: Word = 0;
   for i in 0..28 {
     if (t.put((Word)(1000 + i), (Word)i) == ALPH_OK) {
-      again = again + 1;
+      again++;
     }
   }
   expect(again == 28, "the slots of taken keys hold 28 new ones ({again})");
@@ -174,19 +174,19 @@ fn reader(arg: cstring) -> uint32 {
   var missed: Word = 0;
   var v: Word = 0;
   while (g_done == 0) {
-    seed = seed ^ (seed << 13);
-    seed = seed ^ (seed >> 7);
-    seed = seed ^ (seed << 17);
+    seed ^= seed << 13;
+    seed ^= seed >> 7;
+    seed ^= seed << 17;
     var i: Word = (Word)(seed % (uint64)(STAYING + COMING));
     var key: Word = key_of(i);
     if (g_shared.get(key, &v)) {
       if ((v >> 4) != key) {
-        wrong = wrong + 1;
+        wrong++;
       }
     } else if (i < STAYING) {
-      missed = missed + 1;
+      missed++;
     }
-    reads = reads + 1;
+    reads++;
   }
   g_reads[me] = reads;
   g_wrong[me] = wrong;
@@ -221,13 +221,13 @@ fn shared() {
     if (coming[c]) {
       g_shared.take(key);
       coming[c] = false;
-      live = live - 1;
+      live--;
     } else if (live < 60) {
       if (g_shared.put(key, value_for(key, (Word)n)) == ALPH_OK) {
         coming[c] = true;
-        live = live + 1;
+        live++;
       } else {
-        refused = refused + 1;
+        refused++;
       }
     }
   }
@@ -240,9 +240,9 @@ fn shared() {
   var wrong: Word = 0;
   var missed: Word = 0;
   for i in 0..READERS {
-    reads = reads + g_reads[i];
-    wrong = wrong + g_wrong[i];
-    missed = missed + g_missed[i];
+    reads += g_reads[i];
+    wrong += g_wrong[i];
+    missed += g_missed[i];
   }
   expect(refused == 0 && g_shared.count() == STAYING + live,
          "100 keys at most fit 128 slots ({refused} refused)");
@@ -263,9 +263,9 @@ fn chaser(arg: cstring) -> uint32 {
       continue;
     }
     if (!g_rounds[r].get(g_hot[r], &v) || v != g_hot[r]) {
-      lost = lost + 1;
+      lost++;
     }
-    reads = reads + 1;
+    reads++;
   }
   g_lost[me] = lost;
   g_chased[me] = reads;
@@ -288,12 +288,12 @@ fn moves() {
     probe.put(key, key);
     if (probe_groups[0].ctrl != ~(uint64)0 && homes[0] < 9) {
       firsts[homes[0]] = key;
-      homes[0] = homes[0] + 1;
+      homes[0]++;
     } else if (probe_groups[1].ctrl != ~(uint64)0 && homes[1] < 6) {
       seconds[homes[1]] = key;
-      homes[1] = homes[1] + 1;
+      homes[1]++;
     }
-    key = key + 1;
+    key++;
   }
   g_done = 0;
   var threads: int64[3];
@@ -319,7 +319,7 @@ fn moves() {
     t.take(firsts[0]);
     t.put(seconds[5], seconds[5]);
     if (t->moves == 2) {
-      moved = moved + 1;
+      moved++;
     }
     for i in 0..2000 {
       alph_sys_relax();
@@ -333,8 +333,8 @@ fn moves() {
   var lost: Word = 0;
   var reads: Word = 0;
   for i in 0..READERS {
-    lost = lost + g_lost[i];
-    reads = reads + g_chased[i];
+    lost += g_lost[i];
+    reads += g_chased[i];
   }
   expect(moved == ROUNDS, "each round's tidy moved its key once ({moved} of {ROUNDS})");
   expect(lost == 0 && reads > 0,

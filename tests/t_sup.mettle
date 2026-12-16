@@ -39,7 +39,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: cstring) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -47,13 +47,13 @@ fn note(code: Word) {
   if (g_logged < 64) {
     g_log[g_logged] = code;
   }
-  g_logged = g_logged + 1;
+  g_logged++;
 }
 
 fn kid(a: AlphActor*, m: AlphMsg*) -> Word {
   var k = (Kid*)a->state;
   if (m->tag == ALPH_BEGIN) {
-    k->begins = k->begins + 1;
+    k->begins++;
     note(100 + k->index);
   } else if (m->tag == ALPH_QUIT) {
     note(200 + k->index);
@@ -65,14 +65,14 @@ fn kid(a: AlphActor*, m: AlphMsg*) -> Word {
   } else if (m->tag == CRASH) {
     return (Word)(10 / m->arg);
   } else if (m->tag == PING) {
-    k->pings = k->pings + 1;
+    k->pings++;
   }
   return 0;
 }
 
 fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_ENDED) {
-    g_ends = g_ends + 1;
+    g_ends++;
     g_end_from = m->from;
     g_end_reason = m->arg;
   }

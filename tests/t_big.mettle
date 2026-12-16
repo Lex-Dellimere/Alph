@@ -34,7 +34,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -87,7 +87,7 @@ fn sum_once(job: AlphJob*) -> Word {
   for i in 0..job->count {
     sum = sum + (Word)job->bytes[i];
   }
-  g_runs[job->in] = g_runs[job->in] + 1;
+  g_runs[job->in]++;
   job->out = sum;
   return 0;
 }
@@ -116,27 +116,27 @@ fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
   var bad: Word = 0;
   if (g_kind == ONCE) {
     for i in 0..count {
-      sum = sum + (Word)byte_of(piece, (Word)i);
+      sum += (Word)byte_of(piece, (Word)i);
     }
     if (job->status == ALPH_LOST && g_runs[piece] <= 1) {
-      g_lost = g_lost + 1;
+      g_lost++;
     } else if (job->status != ALPH_OK || job->out != sum || g_runs[piece] != 1) {
-      g_wrong = g_wrong + 1;
+      g_wrong++;
     }
     return;
   }
   if (job->status != ALPH_OK || job->back_count != count) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
     return;
   }
   for i in 0..count {
-    sum = sum + (Word)byte_of(piece, (Word)i);
+    sum += (Word)byte_of(piece, (Word)i);
     if (job->back[i] != (byte_of(piece, count - 1 - (Word)i) ^ 90)) {
       bad = 1;
     }
   }
   if (bad != 0 || job->out != sum) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   }
 }
 
@@ -199,7 +199,7 @@ fn main() -> int32 {
          waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_m[0].seats[1].workers[FLIP] != 0, "the first machine finds the other's worker");
 
@@ -221,7 +221,7 @@ fn main() -> int32 {
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(in_use() == 0, "every long buffer is back in its pool ({in_use()} are not)");
 
@@ -243,7 +243,7 @@ fn main() -> int32 {
   waited = 0;
   while (in_use() != 0 && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(in_use() == 0, "with every long buffer back again ({in_use()} are not)");
 
@@ -271,7 +271,7 @@ fn main() -> int32 {
   var twice: Word = 0;
   for i in 0..PIECES {
     if (g_runs[i] > 1) {
-      twice = twice + 1;
+      twice++;
     }
   }
   expect(g_batch.over() && g_wrong == 0 && twice == 0,

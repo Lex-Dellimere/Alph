@@ -27,7 +27,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -35,7 +35,7 @@ fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
     var took: Word = 0;
     while (took < NOTES && g_ring.write(g_slow, g_chunk) == ALPH_OK) {
-      took = took + 1;
+      took++;
     }
     expect(took == MOST, "a descriptor takes its most and no more ({took})");
     expect(g_ring.write(g_other, g_chunk) == ALPH_OK, "another descriptor still takes a write");
@@ -44,7 +44,7 @@ fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
     expect(g_ring.room(g_slow, a->pid, ROOM) == ALPH_OK, "and the same waiter twice");
     return 0;
   }
-  g_rooms = g_rooms + 1;
+  g_rooms++;
   expect(m->tag == ROOM && m->arg == (Word)g_slow, "the waiter hears which descriptor has room");
   expect(g_ring.write(g_slow, g_chunk) == ALPH_OK, "and that one takes a write again");
   g_cores.stop();

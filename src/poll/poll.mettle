@@ -146,11 +146,11 @@ fn alph_poll_settle(p: AlphPoll*) requires AlphGated {
 fn alph_poll_free(p: AlphPoll*, e: AlphEar*) requires AlphGated {
   var slot: Word = (Word)(((int64)e - (int64)p->ears) / (int64)sizeof(AlphEar));
   if ((Word)e->fd != slot) {
-    p->strays = p->strays - 1;
+    p->strays--;
   }
   e->fd = -1;
   e->owed = 0;
-  e->turn = e->turn + 1;
+  e->turn++;
 }
 
 // the ear that holds a descriptor, or -1.
@@ -175,7 +175,7 @@ fn alph_poll_reach(p: AlphPoll*, slot: Word) requires AlphGated {
     p->ears[p->born].owed = 0;
     p->ears[p->born].turn = 0;
     p->ears[p->born].after = -2;
-    p->born = p->born + 1;
+    p->born++;
   }
 }
 
@@ -393,10 +393,10 @@ fn alph_poll_ask(
     // another descriptor in the slot, or another actor asking: what was ready for
     // the last one is not theirs.
     e->owed = 0;
-    e->turn = e->turn + 1;
+    e->turn++;
   }
   if (e->fd != fd && stray) {
-    p->strays = p->strays + 1;
+    p->strays++;
   }
   e->fd = fd;
   e->to = to;
@@ -406,7 +406,7 @@ fn alph_poll_ask(
     event.events = event.events | EPOLLIN | EPOLLRDHUP;
   }
   if ((Word)(what & ALPH_WRITE) != 0) {
-    event.events = event.events | EPOLLOUT;
+    event.events |= EPOLLOUT;
   }
   // handed back with each event: the slot and its turn, so word about a
   // descriptor the slot has let go of is dropped.

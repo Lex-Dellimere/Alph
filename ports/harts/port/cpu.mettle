@@ -29,7 +29,7 @@ export fn alph_cpu_start(index: int32, run: fn(cstring) -> uint32, arg: cstring)
     return -1;
   }
   var top: int32 = (int32)&g_stacks[0] + (index + 1) * STACK;
-  top = top - top % 16;
+  top -= top % 16;
   g_run[index] = run;
   g_arg[index] = arg;
   g_done[index] = 0;

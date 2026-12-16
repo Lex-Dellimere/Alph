@@ -188,7 +188,7 @@ export fn AlphCores_spawn__ptr(
   var i: Word = 0;
   while (pid == 0 && i < c->count) {
     pid = c->cores[i].node.spawn(handle, state);
-    i = i + 1;
+    i++;
   }
   return pid;
 }
@@ -211,7 +211,7 @@ export fn AlphCores_spawn_free__ptr(
   var i: Word = 0;
   while (pid == 0 && i < c->count) {
     pid = c->cores[i].node.spawn_free(handle, state);
-    i = i + 1;
+    i++;
   }
   return pid;
 }

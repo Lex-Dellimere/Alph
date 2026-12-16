@@ -44,11 +44,11 @@ fn child(a: AlphActor*, m: AlphMsg*) -> Word {
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == UP) {
     if (m->arg == g_last) {
-      g_bad = g_bad + 1;
+      g_bad++;
     }
     if (g_at != 0) {
       g_took[g_n] = alph_ns() - g_at;
-      g_n = g_n + 1;
+      g_n++;
     }
     g_last = m->arg;
     if (g_n == C) {

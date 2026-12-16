@@ -27,7 +27,7 @@ var g_gen: int64 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -41,7 +41,7 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   if (s->notes < 16) {
     s->args[s->notes] = m->arg;
   }
-  s->notes = s->notes + 1;
+  s->notes++;
   return 0;
 }
 
@@ -66,8 +66,8 @@ fn small(out: uint8*, value: int64) -> int64 {
   var n: int64 = 0;
   while (v >= 128) {
     out[n] = (uint8)((v & 127) | 128);
-    v = v >> 7;
-    n = n + 1;
+    v >>= 7;
+    n++;
   }
   out[n] = (uint8)v;
   return n + 1;
@@ -77,14 +77,14 @@ fn small(out: uint8*, value: int64) -> int64 {
 // length. the tag and the arg are not below 0, so each goes as twice itself.
 fn message(out: uint8*, arg: int64) -> int64 {
   var n: int64 = small(&out[0], 5);
-  n = n + small(&out[n], g_gen);
-  n = n + small(&out[n], 0);
-  n = n + small(&out[n], 1);
-  n = n + small(&out[n], 3);
-  n = n + small(&out[n], 7);
-  n = n + small(&out[n], (int64)NOTE * 2);
-  n = n + small(&out[n], arg * 2);
-  n = n + small(&out[n], 0);
+  n += small(&out[n], g_gen);
+  n += small(&out[n], 0);
+  n += small(&out[n], 1);
+  n += small(&out[n], 3);
+  n += small(&out[n], 7);
+  n += small(&out[n], (int64)NOTE * 2);
+  n += small(&out[n], arg * 2);
+  n += small(&out[n], 0);
   var s: int64 = sum(&out[0], n);
   out[n] = (uint8)(s & 255);
   out[n + 1] = (uint8)(s >> 8);
@@ -98,14 +98,14 @@ fn speak(plain: uint8*, count: int64) {
     if (plain[i] == END) {
       out[n] = ESC;
       out[n + 1] = 220;
-      n = n + 2;
+      n += 2;
     } else if (plain[i] == ESC) {
       out[n] = ESC;
       out[n + 1] = 221;
-      n = n + 2;
+      n += 2;
     } else {
       out[n] = plain[i];
-      n = n + 1;
+      n++;
     }
   }
   out[n] = END;
@@ -162,7 +162,7 @@ fn hear(out: uint8*) -> int64 {
     if (n < 64) {
       out[n] = c;
     }
-    n = n + 1;
+    n++;
   }
   return n;
 }
@@ -188,9 +188,9 @@ fn hear_message(what: string) -> int64 {
     value = 0;
     while (at < n - 2) {
       var b = (int64)f[at];
-      at = at + 1;
-      value = value | ((b & 127) << shift);
-      shift = shift + 7;
+      at++;
+      value |= (b & 127) << shift;
+      shift += 7;
       if (b < 128) {
         break;
       }
@@ -318,7 +318,7 @@ fn main() -> int32 {
   for i in 0..8 {
     if (hear(&h[0]) == 7) {
       if (h[0] == (uint8)MSG) {
-        again = again + 1;
+        again++;
         hear(&f[0]);
       } else if (h[0] == (uint8)CHASE) {
         asked = true;

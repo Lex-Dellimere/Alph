@@ -62,7 +62,7 @@ fn alph_relay_main(arg: cstring) -> uint32 {
       if (r->count > 0) {
         next = r->waiting[r->first];
         r->first = (r->first + 1) % ROOM;
-        r->count = r->count - 1;
+        r->count--;
         have = true;
       }
       mettle_atomic_compare_exchange_i32(&r->lock, 0, 1);
@@ -101,10 +101,10 @@ fn alph_relay_beyond(l: AlphLink*, to: AlphPid, m: AlphMsg*) -> Word {
     var at: int32 = (r->first + r->count) % ROOM;
     r->waiting[at].to = to;
     r->waiting[at].m = *m;
-    r->count = r->count + 1;
+    r->count++;
     out = ALPH_OK;
   } else {
-    r->tether->dropped = r->tether->dropped + 1;
+    r->tether->dropped++;
   }
   mettle_atomic_compare_exchange_i32(&r->lock, 0, 1);
   if (out == ALPH_OK) {
@@ -131,6 +131,6 @@ export fn AlphTether_relay__ptr(t: AlphTether*, link: AlphLink*, first: Word, co
   link->beyond = &alph_relay_beyond;
   link->beyond_ctx = 0;
   t->open(&link->cores->cores[0].node, first, count);
-  g_relay_count = g_relay_count + 1;
+  g_relay_count++;
   alph_thread(&alph_relay_main, (cstring)r);
 }

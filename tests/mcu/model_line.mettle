@@ -18,8 +18,8 @@ fn small(out: uint8*, value: int64) -> int64 {
   var n: int64 = 0;
   while (v >= 128) {
     out[n] = (uint8)((v & 127) | 128);
-    v = v >> 7;
-    n = n + 1;
+    v >>= 7;
+    n++;
   }
   out[n] = (uint8)v;
   return n + 1;
@@ -53,14 +53,14 @@ fn unfold(z: int64) -> int64 {
 fn tell(to_place: int64, to_slot: int64, from_slot: int64, tag: int64, arg: int64, ref: int64) {
   var f: uint8[48];
   var n: int64 = small(&f[0], to_place);
-  n = n + small(&f[n], 1);
-  n = n + small(&f[n], to_slot);
-  n = n + small(&f[n], 0);
-  n = n + small(&f[n], 1);
-  n = n + small(&f[n], from_slot);
-  n = n + small(&f[n], fold(tag));
-  n = n + small(&f[n], fold(arg));
-  n = n + small(&f[n], fold(ref));
+  n += small(&f[n], 1);
+  n += small(&f[n], to_slot);
+  n += small(&f[n], 0);
+  n += small(&f[n], 1);
+  n += small(&f[n], from_slot);
+  n += small(&f[n], fold(tag));
+  n += small(&f[n], fold(arg));
+  n += small(&f[n], fold(ref));
   var s: int64 = sum_of(&f[0], n);
   f[n] = (uint8)(s & 255);
   f[n + 1] = (uint8)(s >> 8);
@@ -96,12 +96,12 @@ fn primes_in(c: int64) -> int64 {
       if (n % d == 0) {
         prime = false;
       }
-      d = d + 1;
+      d++;
     }
     if (prime) {
-      found = found + 1;
+      found++;
     }
-    n = n + 1;
+    n++;
   }
   return found;
 }
@@ -126,7 +126,7 @@ fn want(parts: int64*, to_slot: int64, from_slot: int64, tag: int64, arg: int64,
   if (parts[0] != 0 || parts[1] != 1 || parts[2] != to_slot || parts[3] != BOARD ||
       parts[4] != 1 || parts[5] != from_slot || unfold(parts[6]) != tag ||
       unfold(parts[7]) != arg || unfold(parts[8]) != ref) {
-    g_bad = g_bad + 1;
+    g_bad++;
     println("answer {g_at}: from slot {parts[5]} to slot {parts[2]}, " +
             "tag {unfold(parts[6])} arg {unfold(parts[7])} ref {unfold(parts[8])}; " +
             "wanted from slot {from_slot} to slot {to_slot}, tag {tag} arg {arg} ref {ref}");
@@ -156,7 +156,7 @@ fn arm_answer(parts: int64*) {
     // an asker that never said hello is refused.
     want(parts, 6, 4, REFUSED, LOST, RUN + 1);
   }
-  g_at = g_at + 1;
+  g_at++;
 }
 
 fn big(f: uint8*, at: int64*, end: int64) -> int64 {
@@ -165,8 +165,8 @@ fn big(f: uint8*, at: int64*, end: int64) -> int64 {
   while (*at < end) {
     var b: int64 = (int64)f[*at];
     *at = *at + 1;
-    v = v | ((b & 127) << shift);
-    shift = shift + 7;
+    v |= (b & 127) << shift;
+    shift += 7;
     if (b < 128) {
       return v;
     }
@@ -179,7 +179,7 @@ fn number(text: cstring) -> int64 {
   var i: int32 = 0;
   while (text[i] >= 48 && text[i] <= 57) {
     n = n * 10 + (int64)(text[i] - 48);
-    i = i + 1;
+    i++;
   }
   return n;
 }
@@ -239,7 +239,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     if (got <= 0) {
       break;
     }
-    have = have + got;
+    have += got;
   }
   var f: uint8[64];
   var n: int64 = 0;
@@ -263,7 +263,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       if (n < 64) {
         f[n] = (uint8)b;
       }
-      n = n + 1;
+      n++;
       continue;
     }
     if (n == 0) {
@@ -279,7 +279,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     }
     if (arm) {
       if (!sound || at != end) {
-        wrong = wrong + 1;
+        wrong++;
       } else {
         arm_answer(&parts[0]);
         wrong = g_bad;
@@ -289,9 +289,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
                parts[7] != (answers * 7 + 1) * 2 || parts[8] != (answers + 1) * 2) {
       // to the computer's actor, from the board's: tag PONG, arg the
       // question's number plus one, with the question's ref.
-      wrong = wrong + 1;
+      wrong++;
     }
-    answers = answers + 1;
+    answers++;
     n = 0;
   }
   println("{answers} answers over the board's UART, {wrong} wrong");

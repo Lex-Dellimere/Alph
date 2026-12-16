@@ -53,7 +53,7 @@ var g_count: Word = 4;
   for i in 0..count {
     var b: uint8 = in[i];
     if (b == end[at]) {
-      at = at + 1;
+      at++;
     } else if (b == 13) {
       at = 1;
     } else {
@@ -61,7 +61,7 @@ var g_count: Word = 4;
     }
     if (at == 4) {
       at = 0;
-      ends = ends + 1;
+      ends++;
     }
   }
   *matched = at;
@@ -83,16 +83,16 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   for k in 0..ends {
     if (put + g_answer_len > OUT) {
       if (r->write(c->fd, { data: out, length: put }) != ALPH_OK) {
-        g_dropped = g_dropped + 1;
+        g_dropped++;
       }
       put = 0;
     }
     mem_copy((cstring)&out[put], (cstring)&g_answer[0], (int64)g_answer_len);
-    put = put + g_answer_len;
+    put += g_answer_len;
   }
   r->give(m->ref);
   if (put > 0 && r->write(c->fd, { data: out, length: put }) != ALPH_OK) {
-    g_dropped = g_dropped + 1;
+    g_dropped++;
   }
   return 0;
 }
@@ -125,7 +125,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var i: Word = 0;
   while (argv[1][i] != 0) {
     port = port * 10 + (int64)argv[1][i] - 48;
-    i = i + 1;
+    i++;
   }
   if (argc > 2) {
     g_count = (Word)argv[2][0] - 48;
@@ -134,7 +134,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 13\r\n\r\nHello, World!";
   while (answer[g_answer_len] != 0) {
     g_answer[g_answer_len] = (uint8)answer[g_answer_len];
-    g_answer_len = g_answer_len + 1;
+    g_answer_len++;
   }
   g_end[0] = 13;
   g_end[1] = 10;

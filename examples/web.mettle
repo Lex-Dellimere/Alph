@@ -57,7 +57,7 @@ fn text(t: Text*, s: cstring) {
   t->count = 0;
   while (s[t->count] != 0) {
     t->bytes[t->count] = (uint8)s[t->count];
-    t->count = t->count + 1;
+    t->count++;
   }
 }
 
@@ -105,7 +105,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     if (got > 0) {
-      c->have = c->have + got;
+      c->have += got;
     }
     var size: int64 = request(c);
     while (got > 0 && size > 0) {
@@ -115,7 +115,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
       for i in size..c->have {
         c->bytes[i - size] = c->bytes[i];
       }
-      c->have = c->have - size;
+      c->have -= size;
       size = request(c);
     }
     if (got <= 0 || c->have == ROOM) {
@@ -143,7 +143,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
     c->fd = fd;
     c->have = 0;
     var pid: AlphPid = a->cores()->spawn_on((Word)(g_accepted % CORES), &conn, (rawptr)c);
-    g_accepted = g_accepted + 1;
+    g_accepted++;
     if (pid == 0 || a->send(pid, START, 0) != ALPH_OK) {
       alph_close(fd);
     }
@@ -179,7 +179,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       if (put < 0) {
         break;
       }
-      c->sent = c->sent + put;
+      c->sent += put;
       continue;
     }
     var got = alph_read(c->fd, &c->bytes[c->have], want->count - c->have);
@@ -190,14 +190,14 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
     if (got <= 0) {
       break;
     }
-    c->have = c->have + got;
+    c->have += got;
     if (c->have == want->count) {
       if (!same(&c->bytes[0], want, want->count)) {
-        c->wrong = c->wrong + 1;
+        c->wrong++;
       } else if (want == &g_not_found) {
-        c->missing = c->missing + 1;
+        c->missing++;
       }
-      c->asked = c->asked + 1;
+      c->asked++;
       c->sent = 0;
       c->have = 0;
     }
@@ -208,7 +208,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_done = g_done + 1;
+  g_done++;
   if (g_done == CLIENTS) {
     a->cores()->stop();
   }
@@ -246,9 +246,9 @@ fn main() -> int32 {
   var missing: Word = 0;
   var wrong: Word = 0;
   for i in 0..CLIENTS {
-    asked = asked + g_clients[i].asked;
-    missing = missing + g_clients[i].missing;
-    wrong = wrong + g_clients[i].wrong;
+    asked += g_clients[i].asked;
+    missing += g_clients[i].missing;
+    wrong += g_clients[i].wrong;
   }
   println("{asked} requests over {CLIENTS} connections answered by {CORES} cores, " +
           "{missing} of them 404, {wrong} wrong");

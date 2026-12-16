@@ -54,7 +54,7 @@ fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
       }
       return 0;
     }
-    p->sent = p->sent + 1;
+    p->sent++;
   }
   return 0;
 }
@@ -67,8 +67,8 @@ fn producer(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn consumer(a: AlphActor*, m: AlphMsg*) -> Word {
   var t = &g_tally;
-  t->count[m->arg] = t->count[m->arg] + 1;
-  t->total = t->total + 1;
+  t->count[m->arg]++;
+  t->total++;
   if (t->total == P * M) {
     finish(a);
   }

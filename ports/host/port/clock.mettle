@@ -20,7 +20,7 @@ fn alph_auxv(key: int64) -> int64 {
     if (buf[i] == key) {
       return buf[i + 1];
     }
-    i = i + 2;
+    i += 2;
   }
   return 0;
 }
@@ -79,7 +79,7 @@ fn alph_vdso_sym(base: int64, want: string) -> int64 {
     } else if (tag == 4) {
       hash = val;
     }
-    dyn = dyn + 16;
+    dyn += 16;
   }
   if (symtab == 0 || strtab == 0) {
     return 0;

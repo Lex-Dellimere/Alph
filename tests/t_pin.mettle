@@ -18,7 +18,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -41,7 +41,7 @@ fn cpus_now(out: Cpus*) {
       if (out->count == 0) {
         out->lowest = (Word)cpu;
       }
-      out->count = out->count + 1;
+      out->count++;
     }
   }
 }
@@ -64,7 +64,7 @@ fn core_of(cpu: Word) -> Word {
   var digits: int64 = 0;
   while (digits < got && text[digits] >= 48 && text[digits] <= 57) {
     first = first * 10 + (Word)(text[digits] - 48);
-    digits = digits + 1;
+    digits++;
   }
   return if (digits > 0) first else cpu;
 }
@@ -82,7 +82,7 @@ fn placed(a: AlphActor*, m: AlphMsg*) -> Word {
 
 // stops the cores once every core's actor has told.
 fn teller(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_told = g_told + 1;
+  g_told++;
   if (g_told == CORES) {
     a->cores()->stop();
   }
@@ -126,13 +126,13 @@ fn main() -> int32 {
     var beside: Word = 0;
     for i in 0..CORES {
       if (g_seen[i].count == 1 && has(&before, g_seen[i].lowest)) {
-        alone = alone + 1;
+        alone++;
       }
       for j in 0..i {
         if (g_seen[i].lowest == g_seen[j].lowest) {
-          shared = shared + 1;
+          shared++;
         } else if (core_of(g_seen[i].lowest) == core_of(g_seen[j].lowest)) {
-          beside = beside + 1;
+          beside++;
         }
       }
     }
@@ -141,7 +141,7 @@ fn main() -> int32 {
     var whole: Word = 0;
     for cpu in 0..1024 {
       if (has(&before, (Word)cpu) && core_of((Word)cpu) == (Word)cpu) {
-        whole = whole + 1;
+        whole++;
       }
     }
     if (whole >= CORES) {
@@ -162,7 +162,7 @@ fn main() -> int32 {
     var free: Word = 0;
     for i in 1..CORES {
       if (g_seen[i].count == before.count) {
-        free = free + 1;
+        free++;
       }
     }
     expect(free == CORES - 1, "and then no thread is kept to a cpu ({free} of {CORES - 1})");

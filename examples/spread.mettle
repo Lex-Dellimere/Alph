@@ -26,7 +26,7 @@ fn is_prime(n: Word) -> bool {
     if (n % d == 0) {
       return false;
     }
-    d = d + 1;
+    d++;
   }
   return true;
 }
@@ -37,9 +37,9 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   var found: Word = 0;
   while (n < end) {
     if (is_prime(n)) {
-      found = found + 1;
+      found++;
     }
-    n = n + 1;
+    n++;
   }
   a->reply(m, DONE, found);
   return 0;
@@ -57,15 +57,15 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
     for i in 0..CORES {
       a->send(b->workers[i], COUNT, b->next);
-      b->next = b->next + 1;
+      b->next++;
     }
     return 0;
   }
   b->primes = b->primes + m->arg;
-  b->back = b->back + 1;
+  b->back++;
   if (b->next < CHUNKS) {
     a->send(m->from, COUNT, b->next);
-    b->next = b->next + 1;
+    b->next++;
   }
   if (b->back == CHUNKS) {
     println("{b->primes} primes below {CHUNK * CHUNKS}");

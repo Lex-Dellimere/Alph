@@ -58,7 +58,7 @@ export fn alph_once_lay(o: AlphOnce*, rows: AlphOnceRow*, room: Word) {
   for i in 0..o->room {
     var r = &o->rows[i];
     if (r->asker == from) {
-      o->clock = o->clock + 1;
+      o->clock++;
       r->last = o->clock;
       return r;
     }
@@ -94,7 +94,7 @@ export fn AlphOnce_hello__ptr(o: AlphOnce*, from: AlphPid, h: Word) -> bool {
       return false;
     }
     row->asker = from;
-    o->clock = o->clock + 1;
+    o->clock++;
     row->last = o->clock;
   }
   row->floor = h;

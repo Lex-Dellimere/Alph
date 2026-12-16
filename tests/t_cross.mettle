@@ -45,7 +45,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -93,21 +93,21 @@ fn filler(a: AlphActor*, m: AlphMsg*) -> Word {
     if (sent_y < TO_Y) {
       out = a->send(f->y, NOTE, sent_y);
       if (out == ALPH_OK) {
-        sent_y = sent_y + 1;
+        sent_y++;
       }
     } else {
       out = a->send(f->z, NOTE, sent_z);
       if (out == ALPH_OK) {
-        sent_z = sent_z + 1;
+        sent_z++;
       }
     }
     if (out != ALPH_OK) {
       if (out != ALPH_FULL) {
-        f->bad = f->bad + 1;
+        f->bad++;
       }
       break;
     }
-    f->oks = f->oks + 1;
+    f->oks++;
   }
   g_release = 1;
   return 1;
@@ -117,17 +117,17 @@ fn catcher(a: AlphActor*, m: AlphMsg*) -> Word {
   var f = &g_fill;
   if (a->pid == f->y) {
     if (m->arg != f->y_got) {
-      f->bad = f->bad + 1;
+      f->bad++;
     }
-    f->y_got = f->y_got + 1;
+    f->y_got++;
   } else {
     if (f->z_got == 0) {
       f->y_at_z = f->y_got;
     }
     if (m->arg != f->z_got) {
-      f->bad = f->bad + 1;
+      f->bad++;
     }
-    f->z_got = f->z_got + 1;
+    f->z_got++;
   }
   if (f->y_got + f->z_got == LANE - 2) {
     a->cores()->stop();
@@ -175,7 +175,7 @@ fn talker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag >= DATA) {
     var from: Word = m->tag - DATA;
     if (m->arg != t->next[from]) {
-      t->bad = t->bad + 1;
+      t->bad++;
     }
     t->next[from] = m->arg + 1;
     if (mettle_atomic_inc_i32(&g_got) == g_total) {
@@ -191,20 +191,20 @@ fn talker(a: AlphActor*, m: AlphMsg*) -> Word {
     t->seed = (Word)((t->seed * 1103515245 + 12345) & 2147483647);
     var to: Word = (Word)((t->seed >> 8) % (TALKERS - 1));
     if (to >= t->id) {
-      to = to + 1;
+      to++;
     }
     var out: Word = a->send(g_pids[to], DATA + t->id, t->sent[to]);
     if (out == ALPH_FULL) {
-      t->full = t->full + 1;
+      t->full++;
       again(a, t);
       return 0;
     }
     if (out != ALPH_OK) {
-      t->bad = t->bad + 1;
+      t->bad++;
     }
-    t->sent[to] = t->sent[to] + 1;
-    t->left = t->left - 1;
-    burst = burst + 1;
+    t->sent[to]++;
+    t->left--;
+    burst++;
   }
   return 0;
 }
@@ -222,9 +222,9 @@ var g_outside_full: Word = 0;
 fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
   var l = (Listener*)a->state;
   if (m->arg != l->got) {
-    l->bad = l->bad + 1;
+    l->bad++;
   }
-  l->got = l->got + 1;
+  l->got++;
   if (mettle_atomic_inc_i32(&g_got) == g_total) {
     a->cores()->stop();
   }
@@ -236,9 +236,9 @@ fn outside(arg: cstring) -> uint32 {
   while (i < OUTSIDE) {
     var out: Word = g_cores.send(g_listener_pid, NOTE, i);
     if (out == ALPH_OK) {
-      i = i + 1;
+      i++;
     } else {
-      g_outside_full = g_outside_full + 1;
+      g_outside_full++;
       syscall(ALPH_NR_SCHED_YIELD);
     }
   }
@@ -266,7 +266,7 @@ fn guest(arg: cstring) -> uint32 {
     var moved: Word = 0;
     m.arg = one;
     if (one < GUESTED && g_cores.guest_send(g_guest_pids[0], &m) == ALPH_OK) {
-      one = one + 1;
+      one++;
       moved = 1;
     }
     var n: Word = if (GUESTED - run < GUEST_RUN) GUESTED - run else GUEST_RUN;
@@ -275,7 +275,7 @@ fn guest(arg: cstring) -> uint32 {
     }
     var part: int64[] = { data: &args[0], length: n };
     var took = g_cores.guest_args(g_guest_pids[1], &m, part);
-    run = run + took;
+    run += took;
     if (moved + took == 0) {
       syscall(ALPH_NR_SCHED_YIELD);
     }
@@ -300,7 +300,7 @@ fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
     a->cores()->stop();
     return 0;
   }
-  g_passes = g_passes + 1;
+  g_passes++;
   a->send(g_pair[(Word)(int64)a->state], NOTE, 0);
   return 0;
 }
@@ -314,7 +314,7 @@ fn storm(with_outside: bool) {
   g_got = 0;
   g_total = (int32)(TALKERS * PER);
   if (with_outside) {
-    g_total = g_total + (int32)OUTSIDE;
+    g_total += (int32)OUTSIDE;
   }
   for i in 0..TALKERS {
     g_talkers[i].left = PER;
@@ -336,11 +336,11 @@ fn check_storm(run: Word) {
   var lost: Word = 0;
   var left: Word = 0;
   for i in 0..TALKERS {
-    bad = bad + g_talkers[i].bad;
-    left = left + g_talkers[i].left;
+    bad += g_talkers[i].bad;
+    left += g_talkers[i].left;
     for j in 0..TALKERS {
       if (g_talkers[i].sent[j] != g_talkers[j].next[i]) {
-        lost = lost + 1;
+        lost++;
       }
     }
   }
@@ -402,7 +402,7 @@ fn main() -> int32 {
   expect(g_listener.bad == 0, "in order ({g_listener.bad} were not)");
   var full: Word = 0;
   for i in 0..TALKERS {
-    full = full + g_talkers[i].full;
+    full += g_talkers[i].full;
   }
 
   var woke: Word = 0;
@@ -445,7 +445,7 @@ fn main() -> int32 {
   var over: Word = 0;
   for i in 0..16 {
     if (behind[i] != 1) {
-      over = over + 1;
+      over++;
     }
   }
   expect(over == 0, "no letter is written behind the room the lanes were given ({over} words)");

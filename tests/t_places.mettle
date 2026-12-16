@@ -37,7 +37,7 @@ var g_cpu_saw_gpu_data: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -65,7 +65,7 @@ fn trade_gpu(job: AlphJob*) -> Word {
 
 fn slow_cpu(job: AlphJob*) -> Word {
   if (g_seats[0].waiting > 1 || g_seats[1].waiting > 1) {
-    g_over = g_over + 1;
+    g_over++;
   }
   burn(200000);
   return 0;
@@ -142,17 +142,17 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   var b = (Boss*)a->state;
   if (m->tag == ALPH_DONE) {
     var done = (AlphJob*)m->arg;
-    b->back = b->back + 1;
+    b->back++;
     if (done->status == ALPH_OK) {
-      b->by_way[done->way] = b->by_way[done->way] + 1;
+      b->by_way[done->way]++;
     } else {
-      b->gone = b->gone + 1;
+      b->gone++;
     }
     if (done->kind != b->kind || done->size != b->size) {
-      b->strays = b->strays + 1;
+      b->strays++;
     }
     if (done->status == ALPH_OK && done->home != done->way) {
-      b->lost = b->lost + 1;
+      b->lost++;
     }
     done->next = b->free;
     b->free = done;
@@ -169,13 +169,13 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       b->free = job;
     }
     if (out == ALPH_FULL) {
-      b->refused = b->refused + 1;
+      b->refused++;
       break;
     }
-    b->sent = b->sent + 1;
+    b->sent++;
     if (out == ALPH_GONE) {
-      b->back = b->back + 1;
-      b->gone = b->gone + 1;
+      b->back++;
+      b->gone++;
     }
   }
   if (b->linger > 0 && m->tag == GO) {
@@ -216,7 +216,7 @@ fn run(kind: Word, size: Word, total: Word, window: Word, linger: Word) {
   var free: Word = 0;
   var j: AlphJob* = g_boss.free;
   while (j != 0 && free < 100) {
-    free = free + 1;
+    free++;
     j = j->next;
   }
   expect(free == 16, "every job came back once ({free} of 16 free)");

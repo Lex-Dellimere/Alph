@@ -50,7 +50,7 @@ fn escape(i: int32) -> int32 {
     var t: float32 = zr * zr - zi * zi + cr;
     zi = (float32)2 * zr * zi + ci;
     zr = t;
-    n = n + 1;
+    n++;
   }
   return n;
 }
@@ -157,7 +157,7 @@ fn finish(b: Boss*, s: Step*) {
   if (s->gone == 0) {
     for i in 0..PIXELS {
       if (g_image[i] != g_truth[i]) {
-        s->wrong = s->wrong + 1;
+        s->wrong++;
       }
     }
   }
@@ -169,15 +169,15 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_DONE) {
     var done = (AlphJob*)m->arg;
     var t = (Tile*)done->data;
-    b->back = b->back + 1;
+    b->back++;
     if (done->status != ALPH_OK) {
-      s->gone = s->gone + 1;
+      s->gone++;
     } else if (done->kind == FETCH) {
     } else if (done->way == ALPH_GPU) {
-      s->on_gpu = s->on_gpu + 1;
+      s->on_gpu++;
       g_on_gpu[t->first / s->tile] = 1;
     } else {
-      s->on_cores = s->on_cores + 1;
+      s->on_cores++;
       g_on_gpu[t->first / s->tile] = 0;
     }
     done->next = b->free;
@@ -203,10 +203,10 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       if (out == ALPH_FULL) {
         return 0;
       }
-      b->sent = b->sent + 1;
+      b->sent++;
       if (out == ALPH_GONE) {
-        b->back = b->back + 1;
-        s->gone = s->gone + 1;
+        b->back++;
+        s->gone++;
       }
     }
     if (b->back < s->total) {
@@ -219,17 +219,17 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       fetch->size = (Word)PIXELS;
       fetch->home = ALPH_GPU;
       b->fetching = true;
-      b->back = b->back - 1;
+      b->back--;
       if (g_places.ask(a, fetch) > 0) {
         return 0;
       }
-      s->gone = s->gone + 1;
-      b->back = b->back + 1;
+      s->gone++;
+      b->back++;
       fetch->next = b->free;
       b->free = fetch;
     }
     finish(b, s);
-    b->step = b->step + 1;
+    b->step++;
     if (b->step == STEPS) {
       a->cores()->stop();
       return 1;
@@ -277,8 +277,8 @@ fn main() -> int32 {
         total: (Word)(pictures * (PIXELS / tile))
       };
     }
-    tile = tile * 16;
-    pictures = pictures * 4;
+    tile *= 16;
+    pictures *= 4;
   }
   g_cores.send(boss_pid, GO, 0);
   g_cores.run();

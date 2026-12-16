@@ -42,14 +42,14 @@ fn ask_more(a: AlphActor*, s: Asker*) {
   while (s->sent < s->rounds && s->sent - s->answered < AHEAD) {
     var out: Word = a->send(s->board, PING, s->sent);
     if (out == ALPH_FULL) {
-      s->fulls = s->fulls + 1;
+      s->fulls++;
       return;
     }
     if (out != ALPH_OK) {
-      s->bad = s->bad + 1;
+      s->bad++;
       return;
     }
-    s->sent = s->sent + 1;
+    s->sent++;
   }
 }
 
@@ -62,15 +62,15 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (m->tag == PONG) {
     if (m->arg != s->answered + 1 || m->from != s->board) {
-      s->bad = s->bad + 1;
+      s->bad++;
     }
-    s->answered = s->answered + 1;
+    s->answered++;
   }
   if (m->tag == TICK) {
     g_tether.tick();
     g_time.after(50, a->pid, TICK, 0);
     if (s->answered >= s->rounds) {
-      s->done = s->done + 1;
+      s->done++;
     }
   }
   if (s->answered >= s->rounds) {
@@ -97,7 +97,7 @@ fn number(text: cstring) -> int64 {
   var i: int32 = 0;
   while (text[i] >= 48 && text[i] <= 57) {
     n = n * 10 + (int64)(text[i] - 48);
-    i = i + 1;
+    i++;
   }
   return n;
 }
@@ -149,7 +149,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     var waited: int32 = 0;
     while (line < 0 && waited < 2000) {
       line = alph_tcp_accept(listening);
-      waited = waited + 1;
+      waited++;
       Sleep(10);
     }
     if (line >= 0) {

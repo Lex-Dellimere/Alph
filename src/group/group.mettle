@@ -101,7 +101,7 @@ export fn AlphGroups_members__ptr(
       if (count < room) {
         pids[count] = g->slots[i].pid;
       }
-      count = count + 1;
+      count++;
     }
   }
   g->gate.leave(was);
@@ -126,15 +126,15 @@ export fn AlphGroups_send__ptr(
     while (at < g->room && n < BATCH) {
       if (g->slots[at].pid != 0 && g->slots[at].group == group) {
         pids[n] = g->slots[at].pid;
-        n = n + 1;
+        n++;
       }
-      at = at + 1;
+      at++;
     }
     g->gate.leave(was);
     for i in 0..n {
       var out: Word = a->send(pids[i], tag, arg);
       if (out == ALPH_OK) {
-        sent = sent + 1;
+        sent++;
       } else if (out == ALPH_GONE) {
         g->leave(group, pids[i]);
       }

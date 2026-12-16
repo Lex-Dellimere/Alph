@@ -38,7 +38,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -77,23 +77,23 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
   var sum: Word = 0;
   c->word = p->word;
   if (n != c->next || p->count != size_of(n)) {
-    c->bad = c->bad + 1;
+    c->bad++;
   }
   c->next = n + 1;
   for i in 0..p->count {
     if (p->bytes[i] != byte_of(n, (Word)i)) {
-      c->bad = c->bad + 1;
+      c->bad++;
     }
     sum = sum + (Word)p->bytes[i];
   }
   if (c->hoard != 0 && c->keeping < 4) {
     c->kept[c->keeping] = p;
-    c->keeping = c->keeping + 1;
+    c->keeping++;
   } else {
     c->link->release(p);
   }
   if (a->reply(m, SUM, sum) != ALPH_OK) {
-    c->bad = c->bad + 1;
+    c->bad++;
   }
   return 0;
 }
@@ -114,12 +114,12 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == SUM) {
     var want: Word = 0;
     for i in 0..size_of(m->ref) {
-      want = want + (Word)byte_of(m->ref, (Word)i);
+      want += (Word)byte_of(m->ref, (Word)i);
     }
     if (m->ref != s->back || m->arg != want) {
-      s->bad = s->bad + 1;
+      s->bad++;
     }
-    s->back = s->back + 1;
+    s->back++;
   }
   while (s->sent < s->total && s->sent - s->back < 4) {
     var count: Word = size_of(s->sent);
@@ -134,16 +134,16 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
       { data: &bytes[0], length: count }
     );
     if (out == ALPH_FULL) {
-      s->refused = s->refused + 1;
+      s->refused++;
       a->send(a->pid, MORE, 0);
       return 0;
     }
     if (out != ALPH_OK) {
-      s->bad = s->bad + 1000;
+      s->bad += 1000;
       a->cores()->stop();
       return 0;
     }
-    s->sent = s->sent + 1;
+    s->sent++;
   }
   if (s->back == s->total) {
     a->cores()->stop();
@@ -154,7 +154,7 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
 // on machine A: counts the times its link says parcels are free again.
 fn roomer(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_ROOM && m->arg == -1) {
-    g_rooms = g_rooms + 1;
+    g_rooms++;
   }
   return 0;
 }
@@ -223,7 +223,7 @@ fn main() -> int32 {
   var waited: int32 = 0;
   while (!g_a_link.reaches(2) && waited < 3000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_a_link.reaches(2), "A hears B");
 
@@ -249,13 +249,13 @@ fn main() -> int32 {
   while (used != 0 && waited < 2000) {
     used = 0;
     for i in 0..8 {
-      used = used + g_a_parcels[i].used;
+      used += g_a_parcels[i].used;
     }
     for i in 0..4 {
-      used = used + g_b_parcels[i].used;
+      used += g_b_parcels[i].used;
     }
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(used == 0, "every parcel is back in its pool ({used} are not)");
 
@@ -270,7 +270,7 @@ fn main() -> int32 {
   while (s.back < TOTAL + 4 && waited < 3000) {
     g_a_core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   for i in 0..300 {
     g_a_core[0].node.turn();
@@ -294,10 +294,10 @@ fn main() -> int32 {
   while (used != 0 && waited < 2000) {
     used = 0;
     for i in 0..8 {
-      used = used + g_a_parcels[i].used;
+      used += g_a_parcels[i].used;
     }
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
 
   var near: AlphPid = g_a.spawn_on(1, &checker, (rawptr)&local);
@@ -314,7 +314,7 @@ fn main() -> int32 {
   expect(local.next == 1 && local.bad == 0, "and arrive whole");
   used = 0;
   for i in 0..8 {
-    used = used + g_a_parcels[i].used;
+    used += g_a_parcels[i].used;
   }
   expect(used == 0, "and its parcel is back in A's pool ({used} are not)");
   expect(local.word == 0 && c.word == 0, "bytes sent with no word arrive with none");
@@ -342,7 +342,7 @@ fn main() -> int32 {
     if (g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + (Word)i, eight) != ALPH_OK) {
       break;
     }
-    taken = taken + 1;
+    taken++;
   }
   expect(taken == 4, "what is sent leaves half the pool for what arrives ({taken} of 8 taken)");
   g_b_link.deaf = 0;
@@ -350,7 +350,7 @@ fn main() -> int32 {
   while (g_rooms == 0 && waited < 2000) {
     g_a_core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_rooms == 1, "once B has them, A's link says parcels are free again ({g_rooms})");
 
@@ -359,7 +359,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_b_link.parcel_free != 4 && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_a_link.deaf = 1;
   g_a_link.lose = 1;
@@ -370,13 +370,13 @@ fn main() -> int32 {
   waited = 0;
   while (g_b_link.early == 0 && waited < 200) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var early: Word = g_b_link.early;
   waited = 0;
   while (g_b_link.parcel_free != 4 && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(early == 1 && g_b_link.early == 0 && g_b_link.parcel_free == 4,
          "a parcel kept for a machine that is lost goes back to the pool " +

@@ -52,12 +52,12 @@ fn count_primes(chunk: Word) -> Word {
       if (n % d == 0) {
         prime = false;
       }
-      d = d + 1;
+      d++;
     }
     if (prime) {
-      found = found + 1;
+      found++;
     }
-    n = n + 1;
+    n++;
   }
   return found;
 }
@@ -111,15 +111,15 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   } else if (m->tag == ALPH_DONE) {
     var done = (AlphJob*)m->arg;
     if (done->status == ALPH_OK) {
-      b->back = b->back + 1;
+      b->back++;
       b->primes = b->primes + done->out;
       if (done->way == ALPH_FAR) {
-        b->there = b->there + 1;
+        b->there++;
       } else {
-        b->here = b->here + 1;
+        b->here++;
       }
     } else {
-      b->sent = b->sent - 1;
+      b->sent--;
     }
     done->next = b->free;
     b->free = done;
@@ -136,7 +136,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       b->free = job;
       break;
     }
-    b->sent = b->sent + 1;
+    b->sent++;
   }
   if (b->back == CHUNKS) {
     if (b->helper != 0) {
@@ -198,14 +198,14 @@ fn address(text: cstring) -> uint32 {
   part[0] = 0;
   while (text[i] != 0) {
     if (text[i] == 46 && at < 3) {
-      at = at + 1;
+      at++;
       part[at] = 0;
     } else if (text[i] >= 48 && text[i] <= 57) {
       part[at] = part[at] * 10 + (int64)(text[i] - 48);
     } else {
       return 0;
     }
-    i = i + 1;
+    i++;
   }
   if (at != 3) {
     return 0;

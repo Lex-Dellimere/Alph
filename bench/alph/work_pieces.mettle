@@ -19,7 +19,7 @@ var g_sum: uint64 = 0;
   var x = (uint64)n;
   for i in 0..200 {
     x = x * 6364136223846793005 + 1442695040888963407;
-    x = x ^ (x >> 29);
+    x ^= x >> 29;
   }
   return (Word)x;
 }
@@ -28,13 +28,13 @@ var g_sum: uint64 = 0;
   var x = (uint64)n;
   for i in 0..20000 {
     x = x * 6364136223846793005 + 1442695040888963407;
-    x = x ^ (x >> 29);
+    x ^= x >> 29;
   }
   return (Word)x;
 }
 
 fn took(piece: Word, out: Word, ctx: rawptr) {
-  g_sum = g_sum + (uint64)out;
+  g_sum += (uint64)out;
 }
 
 fn number(s: cstring) -> Word {
@@ -42,7 +42,7 @@ fn number(s: cstring) -> Word {
   var i: Word = 0;
   while (s[i] != 0) {
     n = n * 10 + (Word)s[i] - 48;
-    i = i + 1;
+    i++;
   }
   return n;
 }

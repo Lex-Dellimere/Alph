@@ -36,7 +36,7 @@ fn escape(i: int32) -> int32 {
     var t: float32 = zr * zr - zi * zi + cr;
     zi = (float32)2 * zr * zi + ci;
     zr = t;
-    n = n + 1;
+    n++;
   }
   return n;
 }
@@ -140,7 +140,7 @@ fn main() -> int32 {
   var wrong: int32 = 0;
   for i in 0..PIXELS {
     if (g_image[i] != escape(i)) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   println("{TILES * PICTURES} tiles: {g_batch.by_way[ALPH_CPU]} rendered on the cores, " +

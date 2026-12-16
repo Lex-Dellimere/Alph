@@ -41,7 +41,7 @@ var g_cpu: int64;
 fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
   g_pong.core = a->node->place;
   if (a->send(m->from, PONG, m->arg + 1) != ALPH_OK) {
-    g_p.bad = g_p.bad + 1;
+    g_p.bad++;
   }
   return 0;
 }
@@ -52,12 +52,12 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   p->core = a->node->place;
   if (m->tag == PONG) {
     if (m->arg != p->n + 1) {
-      p->bad = p->bad + 1;
+      p->bad++;
     }
     if (p->n >= WARM) {
       g_rtt[p->n - WARM] = now - p->at;
     }
-    p->n = p->n + 1;
+    p->n++;
     if (p->n == WARM) {
       g_wall = alph_ns();
       g_cpu = bench_cpu_ns();
@@ -71,7 +71,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   p->at = alph_ns();
   if (a->send_last(p->ponger, PING, p->n) != ALPH_OK) {
-    p->bad = p->bad + 1;
+    p->bad++;
   }
   return 0;
 }

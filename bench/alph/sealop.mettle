@@ -68,7 +68,7 @@ fn time(what: string) {
   began = alph_sys_stamp();
   for i in 0..ROUNDS {
     if (open(&g_d_link, &sealed[0], n) == 80) {
-      good = good + 1;
+      good++;
     }
   }
   var opening: int64 = alph_sys_stamp() - began;

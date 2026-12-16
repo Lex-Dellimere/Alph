@@ -33,9 +33,9 @@ fn each(b: AlphBatch*, job: AlphJob*, piece: Word) {
 fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   var back = g_m.now();
   var at = g_m.board_now(BOARD, job->out);
-  g_done = g_done + 1;
+  g_done++;
   if (job->status != ALPH_OK || at < 0) {
-    g_unknown = g_unknown + 1;
+    g_unknown++;
     return;
   }
   var off: Word = 0;
@@ -48,7 +48,7 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
     g_worst = off;
   }
   if (off > SLACK) {
-    g_outside = g_outside + 1;
+    g_outside++;
   }
 }
 

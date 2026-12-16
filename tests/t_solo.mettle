@@ -19,12 +19,12 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn brief(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_briefs = g_briefs + 1;
+  g_briefs++;
   return 1;
 }
 

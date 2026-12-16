@@ -30,7 +30,7 @@ var g_cpu: int64;
 fn piece(x: uint64, iters: Word) -> uint64 {
   for i in 0..iters {
     x = x * 6364136223846793005 + 1442695040888963407;
-    x = x ^ (x >> 29);
+    x ^= x >> 29;
   }
   return x;
 }
@@ -38,7 +38,7 @@ fn piece(x: uint64, iters: Word) -> uint64 {
 fn work(ctx: rawptr, from: Word, to: Word, runner: Word) {
   var sum: uint64 = 0;
   for i in from..to {
-    sum = sum + piece((uint64)i, g_iters);
+    sum += piece((uint64)i, g_iters);
   }
   g_sums.at[8 + runner * 16] = g_sums.at[8 + runner * 16] + sum;
 }
@@ -55,7 +55,7 @@ fn number(s: cstring) -> Word {
   var i: Word = 0;
   while (s[i] != 0) {
     n = n * 10 + (Word)s[i] - 48;
-    i = i + 1;
+    i++;
   }
   return n;
 }
@@ -78,7 +78,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_cores.run();
   var sum: uint64 = 0;
   for i in 0..CORES {
-    sum = sum + g_sums.at[8 + i * 16];
+    sum += g_sums.at[8 + i * 16];
   }
   println("RESULT work pieces_per_s={(int64)g_pieces * 1000000000 / g_wall} " +
           "check={sum % 1000000} cpu_pct={g_cpu * 100 / g_wall}");

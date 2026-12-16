@@ -18,7 +18,7 @@ export fn alph_board_fresh() -> Word {
   for i in 0..18 {
     var folded: uint32 = 0;
     for j in 0..64 {
-      folded = folded ^ (*bit & 1);
+      folded ^= *bit & 1;
     }
     out = (Word)((out << 1) | (Word)folded);
   }

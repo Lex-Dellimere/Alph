@@ -40,16 +40,16 @@ fn each(b: AlphBatch*, job: AlphJob*, piece: Word) {
 
 fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   if (job->status != ALPH_OK) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   } else if (b->kind == MOVE) {
-    g_moved = g_moved + 1;
+    g_moved++;
     if (job->out > g_arm_at) {
       g_arm_at = job->out;
     }
   } else if (b->kind == ANGLE) {
-    g_angles = g_angles + 1;
+    g_angles++;
     if (job->out != (Word)(piece * 3) + 1 || job->way != ALPH_FAR) {
-      g_wrong = g_wrong + 1;
+      g_wrong++;
     }
   } else {
     g_primes = g_primes + job->out;

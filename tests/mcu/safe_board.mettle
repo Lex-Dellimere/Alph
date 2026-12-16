@@ -24,8 +24,8 @@ fn watch(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag != TICK) {
     return 0;
   }
-  g_ticks = g_ticks + 1;
-  g_still = g_still + 1;
+  g_ticks++;
+  g_still++;
   if (g_board.heard != g_seen) {
     g_seen = g_board.heard;
     g_still = 0;

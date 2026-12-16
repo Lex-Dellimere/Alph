@@ -236,7 +236,7 @@ fn alph_ring_sqe(r: AlphRing*) -> AlphSqe* {
   var s = &r->sqes[r->queued & r->sq_mask];
   var z: AlphSqe;
   *s = z;
-  r->queued = r->queued + 1;
+  r->queued++;
   return s;
 }
 
@@ -267,7 +267,7 @@ fn alph_ring_ask_recv(r: AlphRing*, fd: Word) {
   s->buf_index = GROUP;
   s->user_data = alph_ring_data(RECV, r->fds[fd].turn, fd);
   r->fds[fd].asked = 1;
-  r->armed = r->armed + 1;
+  r->armed++;
 }
 
 fn alph_ring_ask_accept(r: AlphRing*, fd: Word) {
@@ -278,13 +278,13 @@ fn alph_ring_ask_accept(r: AlphRing*, fd: Word) {
   s->op_flags = SOCK_NONBLOCK_CLOEXEC;
   s->user_data = alph_ring_data(ACCEPT, r->fds[fd].turn, fd);
   r->fds[fd].asked = 1;
-  r->armed = r->armed + 1;
+  r->armed++;
 }
 
 fn alph_ring_free_note(r: AlphRing*, n: Word) {
   r->notes[n].next = r->note_free;
   r->note_free = n;
-  r->notes_left = r->notes_left + 1;
+  r->notes_left++;
 }
 
 fn alph_ring_fits(r: AlphRing*, f: AlphRingFd*) -> bool {
@@ -296,7 +296,7 @@ fn alph_ring_done_note(r: AlphRing*, n: Word) {
   var note = &r->notes[n];
   var of = &r->fds[note->fd];
   if (note->turn == of->turn) {
-    of->held = of->held - 1;
+    of->held--;
   }
   alph_ring_free_note(r, n);
   var before: Word = -1;
@@ -332,7 +332,7 @@ fn alph_ring_take_note(r: AlphRing*, fd: Word, bytes: uint8*, count: Word) -> Wo
   var n: Word = r->note_free;
   var note = &r->notes[n];
   r->note_free = note->next;
-  r->notes_left = r->notes_left - 1;
+  r->notes_left--;
   note->fd = fd;
   note->turn = r->fds[fd].turn;
   note->next = -1;
@@ -359,7 +359,7 @@ fn alph_ring_issue(r: AlphRing*, n: Word) {
 // interleave their bytes when the first goes out in parts.
 fn alph_ring_out(r: AlphRing*, n: Word) {
   var f = &r->fds[r->notes[n].fd];
-  f->held = f->held + 1;
+  f->held++;
   if (f->out_first < 0) {
     f->out_first = n;
     f->out_last = n;
@@ -374,14 +374,14 @@ fn alph_ring_out(r: AlphRing*, n: Word) {
 // dropped: their senders hear ECANCELED at the next turn.
 fn alph_ring_forget(r: AlphRing*, fd: Word) {
   var f = &r->fds[fd];
-  f->turn = f->turn + 1;
+  f->turn++;
   f->to = 0;
   f->asked = 0;
   f->held = 0;
   f->waiter = 0;
   if (f->starved != 0) {
     f->starved = 0;
-    r->starved = r->starved - 1;
+    r->starved--;
   }
   if (f->out_first >= 0) {
     var n: Word = r->notes[f->out_first].next;
@@ -413,7 +413,7 @@ fn alph_ring_put_buffer(r: AlphRing*, bid: Word) {
   e->addr = (uint64)(Word)at;
   e->len = (uint32)r->buf_size;
   e->bid = (uint16)bid;
-  r->buf_tail = r->buf_tail + 1;
+  r->buf_tail++;
 }
 
 // the tail goes out with the first entry's bid in one 4-byte store.
@@ -459,7 +459,7 @@ fn alph_ring_tell(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
   h->to = to;
   h->what = what;
   h->msg = *m;
-  r->held_count = r->held_count + 1;
+  r->held_count++;
 }
 
 // what waited for room first, then the completions, while held has room.
@@ -474,7 +474,7 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
       alph_ring_orphan(r, h->to, h->what, &h->msg);
     }
     r->held_first = (Word)((r->held_first + 1) % r->held_room);
-    r->held_count = r->held_count - 1;
+    r->held_count--;
   }
   while (r->dropped >= 0 && r->held_count < r->held_room) {
     var n: Word = r->dropped;
@@ -492,7 +492,7 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   var rearm = false;
   while (head != tail && r->held_count < r->held_room) {
     var c: AlphCqe = r->cqes[head & r->cq_mask];
-    head = head + 1;
+    head++;
     var what = alph_ring_what(c.user_data);
     var turn = alph_ring_turn(c.user_data);
     var fd = alph_ring_fd(c.user_data);
@@ -529,7 +529,7 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
       rearm = true;
     }
     if (!more && (what == RECV || what == ACCEPT)) {
-      r->armed = r->armed - 1;
+      r->armed--;
       if (!stale) {
         f->asked = 0;
       }
@@ -563,11 +563,11 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
       }
       if (c.res == ENOBUFS) {
         f->starved = 1;
-        r->starved = r->starved + 1;
+        r->starved++;
         continue;
       }
       if (c.res > 0) {
-        r->lent = r->lent + 1;
+        r->lent++;
         m.ref = (Word)(((Word)(c.flags >> 16) << 32) | (Word)c.res);
         if (!more) {
           alph_ring_ask_recv(r, fd);
@@ -657,7 +657,7 @@ export fn AlphRing_init__ptr(
   var room = (Word)fds.length;
   var count: Word = 1;
   while (count * 2 * size <= (Word)bufs.length) {
-    count = count * 2;
+    count *= 2;
   }
   if (node->gate.nap != 0 || size == 0 || size > (Word)bufs.length) {
     r->fd = -1;
@@ -785,7 +785,7 @@ export fn AlphRing_recv__ptr(r: AlphRing*, fd: int64, to: AlphPid, tag: Word) ->
   }
   if (f->starved != 0) {
     f->starved = 0;
-    r->starved = r->starved - 1;
+    r->starved--;
   }
   alph_ring_ask_recv(r, (Word)fd);
   return ALPH_OK;
@@ -802,7 +802,7 @@ export fn AlphRing_bytes__ptr(r: AlphRing*, handle: Word) -> uint8[] {
 
 // gives a recv handle's buffer back, and asks again for reads that waited for one.
 export fn AlphRing_give__ptr(r: AlphRing*, handle: Word) {
-  r->lent = r->lent - 1;
+  r->lent--;
   alph_ring_put_buffer(r, (Word)(handle >> 32));
   alph_ring_publish_buffers(r);
   if (r->starved == 0) {
@@ -811,7 +811,7 @@ export fn AlphRing_give__ptr(r: AlphRing*, handle: Word) {
   for i in 0..r->room {
     if (r->fds[i].starved != 0) {
       r->fds[i].starved = 0;
-      r->starved = r->starved - 1;
+      r->starved--;
       alph_ring_ask_recv(r, (Word)i);
       return;
     }
@@ -851,7 +851,7 @@ export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[]
   r->slot_size = if (count == 0) 0 else (Word)((Word)slots.length / count);
   var n: Word = count;
   while (n > 0) {
-    n = n - 1;
+    n--;
     alph_ring_free_note(r, n);
   }
 }
@@ -940,7 +940,7 @@ export fn AlphRing_stop__ptr(r: AlphRing*) {
       if (s->opcode == OP_CLOSE) {
         syscall(ALPH_NR_CLOSE, (int64)s->fd);
       }
-      head = head + 1;
+      head++;
     }
     syscall(ALPH_NR_CLOSE, r->fd);
     syscall(ALPH_NR_CLOSE, r->rouser);

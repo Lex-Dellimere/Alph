@@ -38,7 +38,7 @@ fn alph_door_owe(d: AlphDoor*, to: AlphPid, m: AlphMsg*) -> bool {
   }
   d->owed_to[d->owed_count] = to;
   d->owed[d->owed_count] = *m;
-  d->owed_count = d->owed_count + 1;
+  d->owed_count++;
   return true;
 }
 
@@ -49,7 +49,7 @@ fn alph_door_settle(a: AlphActor*, d: AlphDoor*) {
     if (a->node->put(d->owed_to[i], &d->owed[i]) == ALPH_FULL) {
       d->owed_to[kept] = d->owed_to[i];
       d->owed[kept] = d->owed[i];
-      kept = kept + 1;
+      kept++;
     }
   }
   d->owed_count = kept;

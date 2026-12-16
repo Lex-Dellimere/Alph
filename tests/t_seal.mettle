@@ -47,7 +47,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -82,7 +82,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
     d->ref = a->ask(g_ponger, PING, 0);
   } else if (m->tag == PONG) {
     if (m->ref != d->ref || m->arg != d->rounds + 1) {
-      d->bad = d->bad + 1;
+      d->bad++;
     }
     d->rounds = m->arg;
     if (d->rounds >= d->want) {
@@ -94,7 +94,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
     d->sum = m->arg;
     a->cores()->stop();
   } else if (m->tag == NOTE) {
-    d->notes = d->notes + 1;
+    d->notes++;
   } else if (m->tag == END) {
     a->cores()->stop();
   }
@@ -203,7 +203,7 @@ fn main() -> int32 {
   var back: int32 = 0;
   while (g_a_peers[0].port != port_b && back < 1000) {
     thread_sleep_ms(1);
-    back = back + 1;
+    back++;
   }
   expect(g_a_peers[0].port == port_b, "B's beat from its port moves it back ({back} ms)");
 
@@ -211,7 +211,7 @@ fn main() -> int32 {
   var want: Word = 1024;
   for i in 0..1024 {
     bytes[i] = (uint8)(i * 5 & 255);
-    want = want + (Word)bytes[i];
+    want += (Word)bytes[i];
   }
   d.sum = 0;
   expect(
@@ -253,7 +253,7 @@ fn main() -> int32 {
   n = g_other_seal.make(0, &sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);      // sealed with another key
   n = g_b_seal.make(0, &sealed[0], (uint8*)&k, 80);
-  sealed[40] = sealed[40] + 1;
+  sealed[40]++;
   third.send(here, port_a, &sealed[0], n);      // changed on the way
   n = g_b_seal.make(4, &sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);      // sealed for another machine
@@ -265,14 +265,14 @@ fn main() -> int32 {
   var waited: int32 = 0;
   while (g_a_link.refused < 5 && waited < 100000) {
     thread_sleep_ms(0);
-    waited = waited + 1;
+    waited++;
   }
   expect(
     g_a_peers[0].port != port_a + 3,
     "a datagram played again from elsewhere does not move B ({g_a_peers[0].port - port_a})"
   );
   fourth.close();
-  k.seq = k.seq + 1;
+  k.seq++;
   k.tag = (int64)END;
   n = g_b_seal.make(0, &sealed[0], (uint8*)&k, 80);
   third.send(here, port_a, &sealed[0], n);

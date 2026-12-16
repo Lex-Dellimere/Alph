@@ -21,7 +21,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -45,35 +45,35 @@ var g_stop_at: Word = 0;
 var g_seen: Word = 0;
 
 fn number() -> Word {
-  g_number = g_number + 1;
+  g_number++;
   return g_number;
 }
 
 fn member(a: AlphActor*, m: AlphMsg*) -> Word {
   var me = (Member*)a->state;
   var arg: Word = m->arg;
-  me->got = me->got + 1;
+  me->got++;
   if (arg <= me->last) {
-    me->bad = me->bad + 1;
+    me->bad++;
   }
   me->last = arg;
   if (m->tag == SECOND) {
     return 0;
   }
-  g_passes = g_passes + 1;
+  g_passes++;
   if (g_passes == g_most) {
     a->node->stop();
     return 0;
   }
   a->send(me->next, PASS, number());
-  g_until = g_until - 1;
+  g_until--;
   if (g_until == 0) {
     a->send(me->next, SECOND, number());
-    g_gap = g_gap + 1;
+    g_gap++;
     g_until = g_gap;
   }
   if (m->arg != arg || m->tag != PASS) {
-    me->bad = me->bad + 1;
+    me->bad++;
   }
   if (g_passes == g_stop_at) {
     a->node->stop();
@@ -82,7 +82,7 @@ fn member(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
-  g_seen = g_seen + 1;
+  g_seen++;
 }
 
 // most passes round the ring. the first second number comes after until passes, and gap grows by
@@ -107,7 +107,7 @@ fn ring(most: Word, until: Word, gap: Word, stop_at: Word) -> Word {
   var got: Word = g_members[0].got + g_members[1].got + g_members[2].got;
   var bad: Word = g_members[0].bad + g_members[1].bad + g_members[2].bad;
   if (g_passes != most || got != g_number - sent) {
-    bad = bad + 1;
+    bad++;
   }
   return bad;
 }
@@ -130,7 +130,7 @@ fn rings() {
   // the one second number comes as the row of turns reaches its most, a pass sooner and later
   bad = 0;
   for near in 0..6 {
-    bad = bad + ring(4 * ALPH_DIRECT_RUN, ALPH_DIRECT_RUN - 2 + (Word)near, PASSES, 0);
+    bad += ring(4 * ALPH_DIRECT_RUN, ALPH_DIRECT_RUN - 2 + (Word)near, PASSES, 0);
   }
   expect(bad == 0,
          "a second number sent where a row of turns ends stays behind the first ({bad} wrong)");
@@ -142,13 +142,13 @@ var g_first_at: Word = 0;
 var g_later_at: Word = 0;
 
 fn first(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_ran = g_ran + 1;
+  g_ran++;
   g_first_at = g_ran;
   return ALPH_END;
 }
 
 fn later(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_ran = g_ran + 1;
+  g_ran++;
   g_later_at = g_ran;
   a->node->stop();
   return ALPH_END;
@@ -175,7 +175,7 @@ var g_doomed_ran: Word = 0;
 var g_ended: Word = 0;
 
 fn doomed(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_doomed_ran = g_doomed_ran + 1;
+  g_doomed_ran++;
   return 0;
 }
 
@@ -219,9 +219,9 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   var k = (Asker*)a->state;
   if (m->tag == ANSWER) {
     if (m->ref != k->ref || m->arg != k->round + 1) {
-      k->bad = k->bad + 1;
+      k->bad++;
     }
-    k->round = k->round + 1;
+    k->round++;
     if (k->round == ROUNDS) {
       a->node->stop();
       return 0;

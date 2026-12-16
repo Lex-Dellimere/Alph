@@ -40,7 +40,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
       if (put < 0) {
         break;
       }
-      c->sent = c->sent + put;
+      c->sent += put;
       continue;
     }
     var got = alph_read(c->fd, &c->bytes[0], 64);
@@ -107,7 +107,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       if (put < 0) {
         break;
       }
-      c->sent = c->sent + put;
+      c->sent += put;
       continue;
     }
     var got = alph_read(c->fd, (uint8*)&c->back + c->have, 8 - c->have);
@@ -118,12 +118,12 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
     if (got <= 0) {
       break;
     }
-    c->have = c->have + got;
+    c->have += got;
     if (c->have == 8) {
       if (c->back != c->line) {
-        c->wrong = c->wrong + 1;
+        c->wrong++;
       }
-      c->line = c->line + 1;
+      c->line++;
       c->sent = 0;
       c->have = 0;
     }

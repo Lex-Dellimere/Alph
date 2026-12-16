@@ -59,20 +59,20 @@ fn each(b: AlphBatch*, job: AlphJob*, piece: Word) {
 
 fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   if (job->status != ALPH_OK) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   } else if (g_two) {
     // the first board answers times 3 plus 1, the second plus 2.
     if (job->out == (Word)(piece * 3) + 1) {
-      g_by_first = g_by_first + 1;
+      g_by_first++;
     } else if (job->out == (Word)(piece * 3) + 2) {
-      g_by_second = g_by_second + 1;
+      g_by_second++;
     } else {
-      g_wrong = g_wrong + 1;
+      g_wrong++;
     }
   } else if (b->kind == ANGLE) {
-    g_angles = g_angles + 1;
+    g_angles++;
     if (job->out != (Word)(piece * 3) + 1 || job->way != ALPH_FAR) {
-      g_wrong = g_wrong + 1;
+      g_wrong++;
     }
   } else {
     g_primes = g_primes + job->out;
@@ -98,7 +98,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (g_two) {
     if (m->tag == ALPH_UP && (m->arg == BOARD || m->arg == BOARD + 1)) {
-      g_ups = g_ups + 1;
+      g_ups++;
       if (g_ups == 2) {
         g_batch.begin(a, ANGLE, 60, &each, &answered, 0);
       }
@@ -184,7 +184,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var i: int32 = 0;
   while (argv[1][i] >= 48 && argv[1][i] <= 57) {
     port = port * 10 + (int64)(argv[1][i] - 48);
-    i = i + 1;
+    i++;
   }
   g_lost = argv[2][0] == 108;
   g_slow = argv[2][0] == 115;
@@ -202,7 +202,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var waited: int32 = 0;
   while (line < 0 && waited < 2000) {
     line = alph_tcp_accept(listening);
-    waited = waited + 1;
+    waited++;
     Sleep(10);
   }
   if (line < 0) {
@@ -234,7 +234,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     waited = 0;
     while (listening2 >= 0 && line2 < 0 && waited < 2000) {
       line2 = alph_tcp_accept(listening2);
-      waited = waited + 1;
+      waited++;
       Sleep(10);
     }
     if (line2 < 0) {
@@ -342,27 +342,27 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   if (g_late != 0) {
     println("FAIL not done in 25 seconds");
-    failures = failures + 1;
+    failures++;
   }
   if (g_wrong != 0 || (!g_slow && g_primes != 17984)) {
     println("FAIL {g_wrong} pieces wrong, {g_primes} primes counted and not 17984");
-    failures = failures + 1;
+    failures++;
   }
   if (!g_slow && g_on_board < 1) {
     println("FAIL the board did none of the chunks");
-    failures = failures + 1;
+    failures++;
   }
   if (g_slow && g_near.places.late != 0) {
     println("FAIL {g_near.places.late} jobs were taken for lost while the board was working");
-    failures = failures + 1;
+    failures++;
   }
   if (g_lost && g_down == 0) {
     println("FAIL the board's loss was not told");
-    failures = failures + 1;
+    failures++;
   }
   if (!g_lost && g_angles != JOINTS) {
     println("FAIL {g_angles} angles of {JOINTS}");
-    failures = failures + 1;
+    failures++;
   }
   if (failures != 0) {
     return 1;

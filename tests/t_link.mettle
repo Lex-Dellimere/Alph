@@ -35,7 +35,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -73,7 +73,7 @@ struct Driver {
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   var d = (Driver*)a->state;
   if (m->tag == ALPH_DOWN) {
-    d->downs = d->downs + 1;
+    d->downs++;
     d->down_at = now_ms();
     if (d->want == 0) {
       a->cores()->stop();
@@ -81,15 +81,15 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (m->tag == ALPH_UP) {
-    d->ups = d->ups + 1;
+    d->ups++;
     if (m->arg != 2) {
-      d->bad = d->bad + 1;
+      d->bad++;
     }
     d->ref = a->ask(g_ponger, PING, 0);
     return 0;
   }
   if (m->ref != d->ref || m->from != g_ponger || m->arg != d->rounds + 1) {
-    d->bad = d->bad + 1;
+    d->bad++;
   }
   d->rounds = m->arg;
   if (d->rounds == d->want / 2) {
@@ -111,7 +111,7 @@ fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
   var waited: Word = 0;
   while (g_a_link.reaches(2) && waited < 2000) {
     thread_sleep_ms(1);
-    waited = waited + 1;
+    waited++;
   }
   *late = a->send((AlphPid)m->arg, PING, 0);
   return 1;
@@ -169,16 +169,16 @@ fn slow(a: AlphActor*, m: AlphMsg*) -> Word {
     Sleep(5);
   }
   if (m->tag == NOTE) {
-    g_slow_seen = g_slow_seen + 1;
+    g_slow_seen++;
   }
   if (m->tag == NOTE && m->arg >= 100 && g_slow_drag != 0) {
     Sleep(1);
   }
   if (m->tag == NOTE && m->arg < 100) {
     if (m->arg != g_slow_got) {
-      g_slow_bad = g_slow_bad + 1;
+      g_slow_bad++;
     }
-    g_slow_got = g_slow_got + 1;
+    g_slow_got++;
     Sleep(2);
   }
   return 0;
@@ -192,9 +192,9 @@ var g_tally_bad: Word = 0;
 fn tally(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == NOTE) {
     if (m->arg != g_tally_got) {
-      g_tally_bad = g_tally_bad + 1;
+      g_tally_bad++;
     }
-    g_tally_got = g_tally_got + 1;
+    g_tally_got++;
   }
   return 0;
 }
@@ -268,7 +268,7 @@ fn main() -> int32 {
   var beats: Word = 0;
   while (g_a_peers[0].count != 2 && beats < 2000) {
     thread_sleep_ms(1);
-    beats = beats + 1;
+    beats++;
   }
   expect(g_a_peers[0].count == 2, "B's beats give back its two places ({g_a_peers[0].count})");
   var first_life: uint32 = g_a_peers[0].life;
@@ -346,16 +346,16 @@ fn main() -> int32 {
   var tries: Word = 0;
   while (sent < 40 && tries < 20000) {
     if (g_a.send(g_slow, NOTE, sent) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     } else {
       Sleep(1);
     }
-    tries = tries + 1;
+    tries++;
   }
   var waited: Word = 0;
   while (g_slow_got < 40 && waited < 8000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(
     sent == 40 && g_slow_got == 40,
@@ -378,11 +378,11 @@ fn main() -> int32 {
   tries = 0;
   while (sent < 20 && tries < 20000) {
     if (g_a.send(g_slow, NOTE, sent) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     } else {
       Sleep(1);
     }
-    tries = tries + 1;
+    tries++;
   }
   d.rounds = 0;
   d.want = 20;
@@ -397,7 +397,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_slow_got < 20 && waited < 8000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_slow_got == 20 && g_slow_bad == 0 && g_b_link.shed == shed,
          "and the one that did not read gets all of its own in order ({g_slow_got} of 20, " +
@@ -413,23 +413,23 @@ fn main() -> int32 {
   waited = 0;
   while (g_slow_in == 0 && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var full: Word = g_b_link.full;
   sent = 1;
   tries = 0;
   while (g_b_link.full == full && tries < 20000) {
     if (g_a.send(g_slow, NOTE, 100 + sent) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     } else {
       Sleep(1);
     }
-    tries = tries + 1;
+    tries++;
   }
   // B's park is full, so its acks say little room: A keeps what it has no room for
   for i in 0..100 {
     if (g_a.send(g_slow, NOTE, 100 + sent) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     }
   }
   Sleep(20);
@@ -454,7 +454,7 @@ fn main() -> int32 {
   while (d.ref == ALPH_FULL && tries < 4000) {
     Sleep(1);
     d.ref = g_a_actors[0].ask(g_ponger, PING, 0);
-    tries = tries + 1;
+    tries++;
   }
   g_a.run();
   crossed = now_ms() - crossed;
@@ -475,7 +475,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_slow_seen <= seen + ROOM && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_slow_got = 0;
   g_slow_bad = 0;
@@ -484,16 +484,16 @@ fn main() -> int32 {
   tries = 0;
   while (sent < 40 && tries < 20000) {
     if (g_a.send(g_slow, NOTE, sent) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     } else {
       Sleep(1);
     }
-    tries = tries + 1;
+    tries++;
   }
   waited = 0;
   while (g_slow_got < 40 && waited < 8000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_slow_drag = 0;
   expect(g_slow_got == 40 && g_slow_bad == 0 && g_b_link.shed == shed,
@@ -505,7 +505,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_a_peers[0].acked != g_a_peers[0].sent && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_a_peers[0].cwnd = 16;
   g_a_peers[0].ssthresh = 64;
@@ -516,7 +516,7 @@ fn main() -> int32 {
   sent = 0;
   for i in 0..40 {
     if (g_a.send(g_tally, NOTE, (Word)i) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     }
   }
   var wired: Word = (Word)(g_a_peers[0].wired - base);
@@ -528,7 +528,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_tally_got < 40 && waited < 4000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(
     g_tally_got == 40 && g_tally_bad == 0,
@@ -547,13 +547,13 @@ fn main() -> int32 {
   sent = 0;
   for i in 0..60 {
     if (g_a.send(g_tally, NOTE, (Word)i) == ALPH_OK) {
-      sent = sent + 1;
+      sent++;
     }
   }
   waited = 0;
   while (g_tally_got < 60 && waited < 4000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_a_link.lose = 0;
   var dropped: Word = (Word)(g_a_link.lost / 5 - lost / 5);
@@ -571,7 +571,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_a_peers[0].acked != g_a_peers[0].sent && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_tally_got = 0;
   g_tally_bad = 0;
@@ -588,7 +588,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_tally_got < 30 && waited < 4000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   again = g_a_link.resent - again;
   expect(
@@ -628,29 +628,29 @@ fn main() -> int32 {
   third.send(here, port_a, (uint8*)&f, 80);
   // the same one again
   third.send(here, port_a, (uint8*)&f, 80);
-  f.seq = f.seq + 1;
+  f.seq++;
   f.to_life = g_a_link.life + 1;
   // meant for another run of machine a
   third.send(here, port_a, (uint8*)&f, 80);
   f.to_life = g_a_link.life;
   f.to_place = 0;
   // spills into the place: names core 1 from core 0
-  f.to_gen = f.to_gen + 16777216;
+  f.to_gen += 16777216;
   // taken in its turn, so nothing waits behind it, then dropped
   third.send(here, port_a, (uint8*)&f, 80);
-  f.seq = f.seq + 1;
+  f.seq++;
   f.to_place = 1;
-  f.to_gen = f.to_gen - 16777216;
+  f.to_gen -= 16777216;
   // cut short
   third.send(here, port_a, (uint8*)&f, 40);
   // from a run of machine b before this one
   f.from_life = b_life - 5000;
   third.send(here, port_a, (uint8*)&f, 80);
   f.from_life = b_life;
-  f.seq = f.seq + 3;
+  f.seq += 3;
   // too early: the ones before it never came
   third.send(here, port_a, (uint8*)&f, 80);
-  f.seq = f.seq - 3;
+  f.seq -= 3;
   f.tag = (int64)END;
   third.send(here, port_a, (uint8*)&f, 80);
   g_a.run();

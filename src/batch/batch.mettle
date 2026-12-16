@@ -82,12 +82,12 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
     var asked = b->places->offer(a, job);
     if (asked == ALPH_GONE) {
       job->status = ALPH_GONE;
-      b->gone = b->gone + 1;
-      b->back = b->back + 1;
+      b->gone++;
+      b->back++;
       if (retried) {
-        b->again_count = b->again_count - 1;
+        b->again_count--;
       } else {
-        b->next = b->next + 1;
+        b->next++;
       }
       b->each(b, job, i);
       continue;
@@ -106,12 +106,12 @@ fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
       return;
     }
     b->slots[slot].piece = i;
-    b->free_count = b->free_count - 1;
-    b->out = b->out + 1;
+    b->free_count--;
+    b->out++;
     if (retried) {
-      b->again_count = b->again_count - 1;
+      b->again_count--;
     } else {
-      b->next = b->next + 1;
+      b->next++;
     }
   }
 }
@@ -179,26 +179,26 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
   }
   var slot: Word = (Word)(off / (int64)sizeof(AlphBatchSlot));
   var piece: Word = b->slots[slot].piece;
-  b->out = b->out - 1;
+  b->out--;
   b->slots[b->free_count].free = slot;
-  b->free_count = b->free_count + 1;
+  b->free_count++;
   if (job->status == ALPH_OK) {
-    b->back = b->back + 1;
-    b->by_way[job->way] = b->by_way[job->way] + 1;
+    b->back++;
+    b->by_way[job->way]++;
     b->each(b, job, piece);
   } else if (job->status == ALPH_LOST || job->status == ALPH_CRASHED) {
     // it may have been done, or would crash again: it is not handed out again, and the program is
     // told and decides.
-    b->back = b->back + 1;
+    b->back++;
     if (job->status == ALPH_LOST) {
-      b->lost = b->lost + 1;
+      b->lost++;
     } else {
-      b->crashed = b->crashed + 1;
+      b->crashed++;
     }
     b->each(b, job, piece);
   } else {
     b->slots[b->again_count].again = piece;
-    b->again_count = b->again_count + 1;
+    b->again_count++;
   }
   alph_batch_more(b, a);
   return true;

@@ -33,7 +33,7 @@ fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
       k->memory.begin(m->from, m->ref);
       answer.arg = run(m->arg);
       k->memory.done(m->from, m->ref, answer.arg);
-      k->board->served = k->board->served + 1;
+      k->board->served++;
     } else if (seen != ALPH_ONCE_DONE) {
       return 0;
     }

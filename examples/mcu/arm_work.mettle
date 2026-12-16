@@ -19,12 +19,12 @@ export fn count_primes(chunk: Word) -> Word {
       if ((Word)(n % d) == 0) {
         prime = false;
       }
-      d = d + 1;
+      d++;
     }
     if (prime) {
-      found = found + 1;
+      found++;
     }
-    n = n + 1;
+    n++;
   }
   return found;
 }

@@ -100,14 +100,14 @@ fn alph_time_add(
   var free: Word = 0;
   for i in 0..t->room {
     if (t->slots[i].ref == 0) {
-      free = free + 1;
+      free++;
       if (x == 0) {
         x = &t->slots[i];
       }
     }
   }
   if (free > leave) {
-    t->refs = t->refs + 1;
+    t->refs++;
     if (t->refs <= 0) {
       t->refs = 1;
     }

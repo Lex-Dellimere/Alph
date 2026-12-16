@@ -34,12 +34,12 @@ var g_other: Word = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn tick() -> Word {
-  g_ticks = g_ticks + 1000;
+  g_ticks += 1000;
   return g_ticks;
 }
 
@@ -76,18 +76,18 @@ fn path(to: uint8*) {
   var n: int32 = 0;
   while (base[n] != 0) {
     to[n] = (uint8)base[n];
-    n = n + 1;
+    n++;
   }
   var pid: int64 = syscall(ALPH_NR_GETPID);
   var digits: int32 = 0;
   var p: int64 = pid;
   while (p > 0) {
-    digits = digits + 1;
-    p = p / 10;
+    digits++;
+    p /= 10;
   }
   for i in 0..digits {
     to[n + digits - 1 - i] = (uint8)(48 + pid % 10);
-    pid = pid / 10;
+    pid /= 10;
   }
   to[n + digits] = 0;
 }
@@ -209,14 +209,14 @@ fn main() -> int32 {
     }
     var s = r->back((Word)(back / 2));
     if (s->tag == BALL && s->arg == hop) {
-      hops = hops + 1;
+      hops++;
     }
     var at = r->when(s);
     if (back == 0) {
       newest = at;
     }
     if (back > 0 && at > before) {
-      late = late + 1;
+      late++;
     }
     before = at;
   }

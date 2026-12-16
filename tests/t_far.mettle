@@ -52,7 +52,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -89,7 +89,7 @@ fn double_here(job: AlphJob*) -> Word {
 // on machine b it takes no time.
 fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_WORK) {
-    g_asked = g_asked + 1;
+    g_asked++;
     if (g_forgetful != 0 && g_asked % 4 != 0) {
       return 0;
     }
@@ -120,15 +120,15 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_DONE) {
     var done = (AlphJob*)m->arg;
     if (done->status == ALPH_OK) {
-      b->back = b->back + 1;
-      b->by_way[done->way] = b->by_way[done->way] + 1;
+      b->back++;
+      b->by_way[done->way]++;
       if (done->out != done->in * 2) {
-        b->wrong = b->wrong + 1;
+        b->wrong++;
       }
     } else {
       // the way to machine b was gone or full: asked again below
-      b->refused = b->refused + 1;
-      b->sent = b->sent - 1;
+      b->refused++;
+      b->sent--;
     }
     done->next = b->free;
     b->free = done;
@@ -145,7 +145,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       b->free = job;
       break;
     }
-    b->sent = b->sent + 1;
+    b->sent++;
   }
   if (b->back == b->total) {
     a->cores()->stop();

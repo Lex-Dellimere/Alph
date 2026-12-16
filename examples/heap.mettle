@@ -33,7 +33,7 @@ fn lister(a: AlphActor*, m: AlphMsg*) -> Word {
       c->value = (Word)i;
       c->next = l->head;
       l->head = c;
-      l->count = l->count + 1;
+      l->count++;
     }
   } else if (m->tag == FAIL) {
     return 7;

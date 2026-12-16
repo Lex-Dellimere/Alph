@@ -33,7 +33,7 @@ fn now_us() -> Word {
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -53,21 +53,21 @@ struct Log {
 fn logger(a: AlphActor*, m: AlphMsg*) -> Word {
   var l = (Log*)a->state;
   if (m->tag == NOTE) {
-    l->notes = l->notes + 1;
+    l->notes++;
     return 0;
   }
   if ((Word)(now_us() - l->start) < (Word)(m->arg * 1000)) {
-    l->early = l->early + 1;
+    l->early++;
   }
   if (m->arg < l->last) {
-    l->out_of_order = l->out_of_order + 1;
+    l->out_of_order++;
   }
   l->last = m->arg;
   if (l->got < 8) {
     l->refs[l->got] = m->ref;
   }
   l->notes_before = l->notes;
-  l->got = l->got + 1;
+  l->got++;
   if (l->got == l->want) {
     a->node->stop();
   }
@@ -91,7 +91,7 @@ struct Beat {
 
 fn beater(a: AlphActor*, m: AlphMsg*) -> Word {
   var b = (Beat*)a->state;
-  b->count = b->count + 1;
+  b->count++;
   if (b->count == 5) {
     a->node->stop();
     return 1;
@@ -215,7 +215,7 @@ fn main() -> int32 {
     seed = seed * 6364136223846793005 + 1442695040888963407;
     var ms: Word = (Word)((seed >> 33) % 60);
     if (g_wheel.after(ms, log, DUE, ms) > 0) {
-      fit = fit + 1;
+      fit++;
     }
   }
   expect(fit == MANY, "{MANY} timers fit ({fit})");

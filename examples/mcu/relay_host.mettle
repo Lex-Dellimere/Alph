@@ -56,7 +56,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (m->tag == PONG) {
     if (m->ref != p->ref || m->arg != p->rounds + 1 || m->from != p->board) {
-      p->bad = p->bad + 1;
+      p->bad++;
     }
     p->rounds = m->arg;
     if (p->rounds >= ROUNDS) {
@@ -81,7 +81,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     var i: int32 = 0;
     while (argv[1][i] >= 48 && argv[1][i] <= 57) {
       port = port * 10 + (int64)(argv[1][i] - 48);
-      i = i + 1;
+      i++;
     }
   }
   var here = alph_ip4(127, 0, 0, 1);
@@ -94,7 +94,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var waited: int32 = 0;
   while (line < 0 && waited < 2000) {
     line = alph_tcp_accept(listening);
-    waited = waited + 1;
+    waited++;
     Sleep(10);
   }
   if (line < 0) {

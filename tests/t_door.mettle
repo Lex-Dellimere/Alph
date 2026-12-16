@@ -44,7 +44,7 @@ var g_door_runs: Word = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -90,10 +90,10 @@ struct Driver {
 fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
   var d = (Driver*)a->state;
   if (m->tag == ALPH_UP) {
-    d->ups = d->ups + 1;
+    d->ups++;
   }
   if (m->tag == ALPH_DOWN) {
-    d->downs = d->downs + 1;
+    d->downs++;
   }
   if (m->tag == d->wait) {
     d->from = m->from;
@@ -107,7 +107,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
 
 fn count_door(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
   if (g_counting != 0 && a->pid == alph_door_of(2)) {
-    g_door_runs = g_door_runs + 1;
+    g_door_runs++;
   }
 }
 
@@ -117,7 +117,7 @@ fn kept(m: Machine*, watcher: AlphPid, target: AlphPid, tie: Word) -> Word {
   for i in 0..4 {
     var w = &m->watches[i];
     if (w->ref != 0 && w->watcher == watcher && w->target == target && w->tie == tie) {
-      count = count + 1;
+      count++;
     }
   }
   return count;
@@ -143,7 +143,7 @@ fn frees(m: Machine*, count: Word) -> bool {
     free = 0;
     for i in 0..4 {
       if (m->watches[i].ref == 0) {
-        free = free + 1;
+        free++;
       }
     }
     if (free == count || (Word)(now_ms() - from) >= 2000) {
@@ -222,7 +222,7 @@ fn main() -> int32 {
   g_a.link.deaf = 1;
   var noted: Word = 0;
   while (noted < 4000 && g_b.cores.send(driver_pid, NOTE, noted) == ALPH_OK) {
-    noted = noted + 1;
+    noted++;
   }
   expect(noted > 0 && noted < 4000, "notes fill the way from B to A ({noted})");
   g_door_runs = 0;

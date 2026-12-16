@@ -26,7 +26,7 @@ var g_p: Parent;
 
 fn child(a: AlphActor*, m: AlphMsg*) -> Word {
   if (a->send(m->from, HELLO, 0) != ALPH_OK) {
-    g_p.bad = g_p.bad + 1;
+    g_p.bad++;
   }
   return ALPH_END;
 }
@@ -35,17 +35,17 @@ fn more(a: AlphActor*, p: Parent*) {
   while (p->spawned < N && p->spawned - p->back < WINDOW) {
     var pid: AlphPid = a->node->spawn(&child, (rawptr)0);
     if (pid == 0 || a->send(pid, GO, 0) != ALPH_OK) {
-      p->bad = p->bad + 1;
+      p->bad++;
       return;
     }
-    p->spawned = p->spawned + 1;
+    p->spawned++;
   }
 }
 
 fn parent(a: AlphActor*, m: AlphMsg*) -> Word {
   var p = (Parent*)a->state;
   if (m->tag == HELLO) {
-    p->back = p->back + 1;
+    p->back++;
     if (p->back == N) {
       a->node->stop();
       return 0;

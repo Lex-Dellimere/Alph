@@ -23,18 +23,18 @@ var g_primes: Word = 0;
       if (n % d == 0) {
         prime = false;
       }
-      d = d + 1;
+      d++;
     }
     if (prime) {
-      found = found + 1;
+      found++;
     }
-    n = n + 1;
+    n++;
   }
   return found;
 }
 
 fn counted(chunk: Word, found: Word, ctx: rawptr) {
-  g_primes = g_primes + found;
+  g_primes += found;
 }
 
 fn main() -> int32 {

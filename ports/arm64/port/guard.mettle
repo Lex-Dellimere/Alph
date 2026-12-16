@@ -89,7 +89,7 @@ fn alph_guard_point(stack: int64) -> int64 {
 fn alph_guard_wait(slot: int64) -> int64 {
   var g: AlphGuard* = (AlphGuard*)slot;
   g->armed = 0;
-  g->crashes = g->crashes + 1;
+  g->crashes++;
   // the runtime has reported this crash, as recovery is quiet only after the first
   if (mettle_atomic_exchange_i32(&g_guard_told, 1) == 0) {
     var said: string =

@@ -47,7 +47,7 @@ fn alph_record_seen(n: AlphNode*, a: AlphActor*, m: AlphMsg*) {
   if (r->clock != 0) {
     s->at = r->clock();
   }
-  h->count = h->count + 1;
+  h->count++;
 }
 
 // an empty record in memory. returns the messages it holds (a power of two, 48 bytes each after
@@ -59,7 +59,7 @@ export fn AlphRecord_init__ptr(r: AlphRecord*, memory: uint8[]) -> Word {
   if (fits >= 1) {
     room = 1;
     while (room * 2 <= fits) {
-      room = room * 2;
+      room *= 2;
     }
   }
   r->head = (AlphRecordHead*)memory.data;
@@ -181,8 +181,8 @@ export fn alph_records_open(r: AlphRecord[], memory: uint8[]) -> Word {
     if (r[count].open(rest) < 0) {
       break;
     }
-    at = at + r[count].bytes();
-    count = count + 1;
+    at += r[count].bytes();
+    count++;
   }
   return count;
 }

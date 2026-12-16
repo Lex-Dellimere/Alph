@@ -37,7 +37,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     if (m->arg != s->number + 1) {
-      s->wrong = s->wrong + 1;
+      s->wrong++;
     }
     s->number = m->arg;
     s->answered = 1;

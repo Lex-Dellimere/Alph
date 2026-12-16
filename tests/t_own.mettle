@@ -21,7 +21,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -52,9 +52,9 @@ fn quick(job: AlphJob*) -> Word {
 // asks for one job at a time.
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_DONE) {
-    g_back = g_back + 1;
+    g_back++;
     if (g_job.status != ALPH_OK || g_job.out != g_job.in + 1 || g_job.way != ALPH_FAR) {
-      g_wrong = g_wrong + 1;
+      g_wrong++;
     }
   } else if (m->tag != GO) {
     return 0;
@@ -70,7 +70,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   g_job.count = 0;
   g_job.in = g_back;
   if (g_m[0].places.ask(a, &g_job) < 0) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
     a->cores()->stop();
   }
   return 0;
@@ -113,7 +113,7 @@ fn main() -> int32 {
          waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(
     g_m[0].seats[1].workers[WORK] != 0 && g_m[0].seats[2].workers[WORK] != 0,

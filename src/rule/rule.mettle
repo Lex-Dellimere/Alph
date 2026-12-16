@@ -39,7 +39,7 @@ fn alph_hash(s: string) -> int64 {
 fn alph_index(p: Program) -> AlphIndex {
   var size: int64 = 64;
   while (size < p.functions.length * 2) {
-    size = size * 2;
+    size *= 2;
   }
   var ix: AlphIndex = { slots: new int64[size], mask: size - 1 };
   for i in 0..size {

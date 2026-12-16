@@ -51,13 +51,13 @@ fn alph_life_hash(pid: AlphPid) -> Word {
 fn alph_life_mark(l: AlphLife*, w: AlphWatch*, by: int32) requires AlphGated {
   var from = alph_life_hash(w->watcher);
   var to = alph_life_hash(w->target);
-  l->marks[from] = l->marks[from] + by;
-  l->marks[to] = l->marks[to] + by;
+  l->marks[from] += by;
+  l->marks[to] += by;
 }
 
 fn alph_life_drop(l: AlphLife*, w: AlphWatch*) requires AlphGated {
   if (w->owed != 0) {
-    l->owed = l->owed - 1;
+    l->owed--;
   }
   alph_life_mark(l, w, -1);
   w->ref = 0;
@@ -67,14 +67,14 @@ fn alph_life_drop(l: AlphLife*, w: AlphWatch*) requires AlphGated {
 fn alph_life_owe(l: AlphLife*, w: AlphWatch*, reason: Word) requires AlphGated {
   w->owed = 1;
   w->reason = reason;
-  l->owed = l->owed + 1;
+  l->owed++;
 }
 
 // the first free watch from i on, or watch_room.
 fn alph_life_free(l: AlphLife*, i: Word) -> Word requires AlphGated {
   var at: Word = i;
   while (at < l->watch_room && l->watches[at].ref != 0) {
-    at = at + 1;
+    at++;
   }
   return at;
 }
@@ -117,7 +117,7 @@ fn alph_life_settle_via(l: AlphLife*, via: AlphNode*) provides AlphGated {
     if (w->ref != 0 && w->owed != 0 && alph_life_tell(l, w, via)) {
       alph_life_drop(l, w);
     }
-    i = i + 1;
+    i++;
   }
   l->gate.leave(was);
 }
@@ -147,13 +147,13 @@ fn alph_life_ended(n: AlphNode*, a: AlphActor*, reason: Word) -> Word provides A
     var k = &l->keeps[i];
     if (k->pid == a->pid) {
       if (reason != ALPH_END && reason != ALPH_STOPPED && k->left > 0) {
-        k->left = k->left - 1;
-        k->restarts = k->restarts + 1;
+        k->left--;
+        k->restarts++;
         reset = k->reset;
         kept = 1;
       } else {
         k->pid = 0;
-        l->marks[h] = l->marks[h] - 1;
+        l->marks[h]--;
       }
       break;
     }
@@ -225,7 +225,7 @@ export fn AlphLife_watch__ptr(
     for i in 0..l->watch_room {
       var w = &l->watches[i];
       if (w->ref == 0) {
-        l->refs = l->refs + 1;
+        l->refs++;
         if (l->refs <= 0) {
           l->refs = 1;
         }
@@ -339,7 +339,7 @@ fn alph_life_half(
 }
 
 fn alph_life_set_half(l: AlphLife*, w: AlphWatch*, watcher: AlphPid, target: AlphPid) {
-  l->refs = l->refs + 1;
+  l->refs++;
   if (l->refs <= 0) {
     l->refs = 1;
   }
@@ -474,7 +474,7 @@ export fn AlphLife_keep__ptr(
       if (mine->pid != pid) {
         mine->restarts = 0;
         var h = alph_life_hash(pid);
-        l->marks[h] = l->marks[h] + 1;
+        l->marks[h]++;
       }
       mine->pid = pid;
       mine->reset = reset;

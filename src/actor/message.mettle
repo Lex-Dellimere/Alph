@@ -8,8 +8,8 @@ import "std/rule";
 fn alph_message_tag(name: string) -> int64 {
   var h: int64 = 1469598103934665603;
   for i in 0..name.length {
-    h = h ^ (int64)name[i];
-    h = h * 1099511628211;
+    h ^= (int64)name[i];
+    h *= 1099511628211;
   }
   return 1073741824 + (h & 1073741823);
 }

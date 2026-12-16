@@ -53,7 +53,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_sunk = g_sunk + 1;
+  g_sunk++;
   if (g_sunk % ACK == 0) {
     a->send(m->from, ACKED, g_sunk);
   }
@@ -66,7 +66,7 @@ fn stream(a: AlphActor*, c: Client*) {
       // the link says when it has room again
       return;
     }
-    c->sent = c->sent + 1;
+    c->sent++;
   }
 }
 
@@ -80,12 +80,12 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (m->tag == PONG) {
     if (m->arg != c->n + 1) {
-      c->bad = c->bad + 1;
+      c->bad++;
     }
     if (c->n >= WARM) {
       g_rtt[c->n - WARM] = now - c->at;
     }
-    c->n = c->n + 1;
+    c->n++;
     if (c->n < WARM + K) {
       c->at = alph_ns();
       a->send(c->echo, PING, c->n);

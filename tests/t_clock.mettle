@@ -14,7 +14,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -74,7 +74,7 @@ fn main() -> int32 {
   var waited: int32 = 0;
   while ((g_m[1].time_rounds < 8 || g_m[2].time_rounds < 8) && waited < 5000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_m[1].time_rounds >= 8 && g_m[2].time_rounds >= 8,
          "the two that follow have asked the time ({g_m[1].time_rounds} and " +
@@ -101,20 +101,20 @@ fn main() -> int32 {
   var back: Word = 0;
   var after_ms: int32 = -1;
   waited = 0;
-  g_m[1].time_skew = g_m[1].time_skew + 50000000;
+  g_m[1].time_skew += 50000000;
   while (after_ms < 150 && waited < 5000) {
     var t: Word = g_m[1].now();
     if (t < last) {
-      back = back + 1;
+      back++;
     }
     last = t;
     if (after_ms < 0 && apart(g_m[1].time_off, goal) < 5000000) {
       after_ms = 0;
     } else if (after_ms >= 0) {
-      after_ms = after_ms + 1;
+      after_ms++;
     }
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var d4: Word = worst(&g_m[0], &g_m[1]);
   expect(after_ms >= 0, "the time is pulled back ({waited} ms)");

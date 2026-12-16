@@ -31,7 +31,7 @@ fn is_prime(n: Word) -> bool {
     if (n % d == 0) {
       return false;
     }
-    d = d + 1;
+    d++;
   }
   return true;
 }
@@ -42,12 +42,12 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   var found: Word = 0;
   while (n < end) {
     if (is_prime(n)) {
-      found = found + 1;
+      found++;
     }
-    n = n + 1;
+    n++;
   }
   var hart: int32 = mettle_board_hart_id();
-  g_chunks[hart] = g_chunks[hart] + 1;
+  g_chunks[hart]++;
   a->reply(m, DONE, found);
   return 0;
 }
@@ -64,15 +64,15 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == GO) {
     for i in 0..CORES {
       a->send(b->workers[i], COUNT, b->next);
-      b->next = b->next + 1;
+      b->next++;
     }
     return 0;
   }
   b->primes = b->primes + m->arg;
-  b->back = b->back + 1;
+  b->back++;
   if (b->next < CHUNKS) {
     a->send(m->from, COUNT, b->next);
-    b->next = b->next + 1;
+    b->next++;
   }
   if (b->back == CHUNKS) {
     a->cores()->stop();
@@ -88,10 +88,10 @@ fn print(n: Word) {
   while (left > 0 || count == 0) {
     digits[count] = (uint8)(48 + left % 10);
     left = (Word)(left / 10);
-    count = count + 1;
+    count++;
   }
   while (count > 0) {
-    count = count - 1;
+    count--;
     mettle_board_putc(digits[count]);
   }
   mettle_board_putc(32);

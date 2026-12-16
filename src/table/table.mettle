@@ -55,7 +55,7 @@ export fn AlphTable_init__ptr(t: AlphTable*, groups: AlphTableGroup[]) {
   var count = (Word)groups.length;
   var n: Word = 1;
   while (n * 2 <= count) {
-    n = n * 2;
+    n *= 2;
   }
   *t = { groups: groups.data, mask: n - 1, most: n * 7 };
   t->gate.init();
@@ -143,7 +143,7 @@ fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
         found = true;
         break;
       }
-      hits = hits & (hits - 1);
+      hits &= hits - 1;
     }
     alph_sys_loads_done();
     if ((seq & 1) != 0 || alph_sys_seen(&x->seq) != seq) {
@@ -157,7 +157,7 @@ fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
     if (alph_table_empties(ctrl) != 0) {
       return false;
     }
-    step = step + 1;
+    step++;
     g = (Word)((g + step) & t->mask);
   }
   return false;
@@ -183,7 +183,7 @@ fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires
         s->slot = j;
         return true;
       }
-      hits = hits & (hits - 1);
+      hits &= hits - 1;
     }
     if (s->free == 0 && (ctrl & HIGHS) != 0) {
       s->free = x;
@@ -193,7 +193,7 @@ fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires
     if (alph_table_empties(ctrl) != 0) {
       return false;
     }
-    step = step + 1;
+    step++;
     g = (Word)((g + step) & t->mask);
   }
   return false;
@@ -224,7 +224,7 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
       var full: uint64 = ~x->ctrl & HIGHS;
       while (full != 0) {
         var j = alph_table_slot(full);
-        full = full & (full - 1);
+        full &= full - 1;
         var h = alph_table_hash(x->pairs[j].key);
         var g: Word = (Word)(h & (uint64)t->mask);
         var step: Word = 0;
@@ -235,7 +235,7 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
             moved = true;
             break;
           }
-          step = step + 1;
+          step++;
           g = (Word)((g + step) & t->mask);
         }
       }
@@ -249,14 +249,14 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
       continue;
     }
     alph_table_open(x);
-    x->ctrl = x->ctrl | ((gones >> 7) * 127);
+    x->ctrl |= (gones >> 7) * 127;
     alph_table_close(x);
     while (gones != 0) {
-      freed = freed + 1;
-      gones = gones & (gones - 1);
+      freed++;
+      gones &= gones - 1;
     }
   }
-  t->used = t->used - freed;
+  t->used -= freed;
   return freed;
 }
 
@@ -294,9 +294,9 @@ export fn AlphTable_put__ptr(
   alph_table_mark(x, s.free_slot, s.tag);
   alph_table_close(x);
   if (fresh) {
-    t->used = t->used + 1;
+    t->used++;
   }
-  t->live = t->live + 1;
+  t->live++;
   t->gate.leave(was);
   return ALPH_OK;
 }
@@ -313,12 +313,12 @@ export fn AlphTable_take__ptr(t: AlphTable*, key: Word) -> bool provides AlphGat
   var byte: uint64 = GONE;
   if (alph_table_empties(s.x->ctrl) != 0) {
     byte = EMPTY;
-    t->used = t->used - 1;
+    t->used--;
   }
   alph_table_open(s.x);
   alph_table_mark(s.x, s.slot, byte);
   alph_table_close(s.x);
-  t->live = t->live - 1;
+  t->live--;
   t->gate.leave(was);
   return true;
 }

@@ -44,7 +44,7 @@ fn lanes_add(l: Lanes*, name: string) -> bool {
     l.varying = more;
   }
   l.varying[l.count] = name;
-  l.count = l.count + 1;
+  l.count++;
   return true;
 }
 
@@ -154,11 +154,11 @@ fn lanes_code(l: Lanes*, ops: IROp[]) -> IROp[] {
     if (lanes_varies(l, ops[i].dest) || lanes_op_varies(l, ops[i])) {
       for k in 0..ALPH_LANES {
         out[at] = lanes_op(l, ops[i], k);
-        at = at + 1;
+        at++;
       }
     } else {
       out[at] = ops[i];
-      at = at + 1;
+      at++;
     }
   }
   return out;
@@ -212,7 +212,7 @@ fn lanes_nodes(l: Lanes*, nodes: IRNode[]) -> IRNode[] {
 fn lanes_locals(l: Lanes*, all: LocalInfo[]) -> LocalInfo[] {
   var count: int64 = 0;
   for i in 0..all.length {
-    count = count + (if (lanes_has(l, all[i].name)) ALPH_LANES else 1);
+    count += if (lanes_has(l, all[i].name)) ALPH_LANES else 1;
   }
   var out: LocalInfo[] = new LocalInfo[count];
   var at: int64 = 0;
@@ -221,11 +221,11 @@ fn lanes_locals(l: Lanes*, all: LocalInfo[]) -> LocalInfo[] {
       for k in 0..ALPH_LANES {
         out[at] = all[i];
         out[at].name = "{all[i].name}__l{k}";
-        at = at + 1;
+        at++;
       }
     } else {
       out[at] = all[i];
-      at = at + 1;
+      at++;
     }
   }
   return out;
@@ -263,7 +263,7 @@ fn wide_value(w: Wide*, v: IRValue) -> IRValue {
   }
   var k: int64 = 0;
   while (k < w.count && w.values[k].text != v.text) {
-    k = k + 1;
+    k++;
   }
   if (k == w.count) {
     if (k == w.values.length) {

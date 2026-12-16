@@ -48,9 +48,9 @@ fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag != ALARM) {
     return 0;
   }
-  g_alarms = g_alarms + 1;
+  g_alarms++;
   if (m->arg != RTC_IRQ || m->ref != g_alarms) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   }
   if (g_alarms == 5) {
     a->node->stop();

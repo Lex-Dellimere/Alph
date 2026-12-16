@@ -9,7 +9,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -22,8 +22,8 @@ fn twist(x: Word) -> Word {
   var y: Word = 3;
   for i in 0..37 {
     x = x * 6364136223846793005 + 1442695040888963407;
-    x = x ^ (x >> 29);
-    y = y + i;
+    x ^= x >> 29;
+    y += i;
   }
   return (Word)x + y;
 }
@@ -69,11 +69,11 @@ fn compare(
     rows(first, (uint8*)0, 0, count, &g_outs[0]);
     for i in 0..count {
       if (g_outs[i] != piece(first + i)) {
-        wrong = wrong + 1;
+        wrong++;
       }
     }
     if (g_outs[count] != -1) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   expect(wrong == 0, "{name}: each answer of a run matches the piece alone ({wrong} did not)");

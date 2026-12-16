@@ -60,7 +60,7 @@ var g_retries: Word = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -68,26 +68,26 @@ fn expect(ok: bool, what: string) {
 fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
   var s = (Sender*)a->state;
   if (m->tag == ALPH_ROOMY) {
-    s->woken = s->woken + 1;
+    s->woken++;
     if (m->arg != (Word)s->sink) {
-      s->wrong = s->wrong + 1;
+      s->wrong++;
     }
   }
   while (s->sent < PER) {
     var out: Word = a->send(s->sink, DATA + s->index, s->sent);
     if (out == ALPH_FULL) {
       if (a->room(s->sink) == ALPH_OK) {
-        s->waits = s->waits + 1;
+        s->waits++;
       } else {
-        s->retries = s->retries + 1;
+        s->retries++;
         a->send(a->pid, MORE, 0);
       }
       return 0;
     }
     if (out != ALPH_OK) {
-      s->wrong = s->wrong + 1;
+      s->wrong++;
     }
-    s->sent = s->sent + 1;
+    s->sent++;
   }
   return 0;
 }
@@ -96,11 +96,11 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   var k = &g_sink;
   var from: Word = m->tag - DATA;
   if (from < 0 || from >= SENDERS || m->arg != k->next[from]) {
-    k->bad = k->bad + 1;
+    k->bad++;
   } else {
-    k->next[from] = k->next[from] + 1;
+    k->next[from]++;
   }
-  k->got = k->got + 1;
+  k->got++;
   if (k->got == SENDERS * PER) {
     a->cores()->stop();
   }
@@ -170,7 +170,7 @@ fn keep(n: AlphNode*, a: AlphActor*, why: Word) -> Word {
 fn waiter(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_ROOMY) {
     g_roomy_from = (AlphPid)m->arg;
-    g_roomy_count = g_roomy_count + 1;
+    g_roomy_count++;
   }
   return 0;
 }

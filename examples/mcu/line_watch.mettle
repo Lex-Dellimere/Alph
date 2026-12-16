@@ -19,8 +19,8 @@ fn small(out: uint8*, value: int64) -> int64 {
   var n: int64 = 0;
   while (v >= 128) {
     out[n] = (uint8)((v & 127) | 128);
-    v = v >> 7;
-    n = n + 1;
+    v >>= 7;
+    n++;
   }
   out[n] = (uint8)v;
   return n + 1;
@@ -54,8 +54,8 @@ fn big(f: uint8*, at: int64*, end: int64) -> int64 {
   while (*at < end) {
     var b: int64 = (int64)f[*at];
     *at = *at + 1;
-    v = v | ((b & 127) << shift);
-    shift = shift + 7;
+    v |= (b & 127) << shift;
+    shift += 7;
     if (b < 128) {
       return v;
     }
@@ -67,14 +67,14 @@ fn ask(place: int64, kind: int64) {
   var f: uint8[48];
   var out: uint8[100];
   var n: int64 = small(&f[0], place);
-  n = n + small(&f[n], 1);
-  n = n + small(&f[n], 0);
-  n = n + small(&f[n], 0);
-  n = n + small(&f[n], 1);
-  n = n + small(&f[n], 5);
-  n = n + small(&f[n], fold(-10));
-  n = n + small(&f[n], fold(SHARED + kind));
-  n = n + small(&f[n], fold(kind + 1));
+  n += small(&f[n], 1);
+  n += small(&f[n], 0);
+  n += small(&f[n], 0);
+  n += small(&f[n], 1);
+  n += small(&f[n], 5);
+  n += small(&f[n], fold(-10));
+  n += small(&f[n], fold(SHARED + kind));
+  n += small(&f[n], fold(kind + 1));
   var s: int64 = sum_of(&f[0], n);
   f[n] = (uint8)(s & 255);
   f[n + 1] = (uint8)(s >> 8);
@@ -84,14 +84,14 @@ fn ask(place: int64, kind: int64) {
     if (b == END) {
       out[m] = (uint8)ESC;
       out[m + 1] = 220;
-      m = m + 2;
+      m += 2;
     } else if (b == ESC) {
       out[m] = (uint8)ESC;
       out[m + 1] = 221;
-      m = m + 2;
+      m += 2;
     } else {
       out[m] = (uint8)b;
-      m = m + 1;
+      m++;
     }
   }
   out[m] = (uint8)END;
@@ -129,7 +129,7 @@ fn show(f: uint8*, n: int64) {
   var parts: int64[9];
   if (n == 7) {
     println("<- a sure line's header: kind {f[0]}, number {f[1]}, has up to {f[2]}");
-    g_whole = g_whole + 1;
+    g_whole++;
     return;
   }
   var sound = n >= 11 && n <= 47 && (int64)f[end] + (int64)f[end + 1] * 256 == sum_of(f, end);
@@ -139,7 +139,7 @@ fn show(f: uint8*, n: int64) {
     }
   }
   if (!sound || at != end) {
-    g_damaged = g_damaged + 1;
+    g_damaged++;
     print("<- {n} bytes that are not a whole message:");
     for i in 0..n {
       if (i < 24) {
@@ -149,7 +149,7 @@ fn show(f: uint8*, n: int64) {
     println("");
     return;
   }
-  g_whole = g_whole + 1;
+  g_whole++;
   var tag: int64 = unfold(parts[6]);
   println("<- to place {parts[0]} slot {parts[2]}, from place {parts[3]} slot {parts[5]}: " +
           "tag {tag} ({name_of(tag)}), arg {unfold(parts[7])}, ref {unfold(parts[8])}");
@@ -160,7 +160,7 @@ fn number(text: cstring) -> int64 {
   var i: int32 = 0;
   while (text[i] >= 48 && text[i] <= 57) {
     n = n * 10 + (int64)(text[i] - 48);
-    i = i + 1;
+    i++;
   }
   return n;
 }
@@ -209,7 +209,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       Sleep(2);
       continue;
     }
-    g_bytes = g_bytes + got;
+    g_bytes += got;
     for i in 0..got {
       var b = (int64)buffer[i];
       if (b == END) {
@@ -234,7 +234,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       if (n < 64) {
         f[n] = (uint8)b;
       }
-      n = n + 1;
+      n++;
     }
   }
   println("{g_bytes} bytes came in {seconds} seconds: " +

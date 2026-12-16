@@ -19,7 +19,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -27,7 +27,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (g_ran < 32) {
     g_order[g_ran] = *(Word*)a->state;
   }
-  g_ran = g_ran + 1;
+  g_ran++;
   if (m->tag == AGAIN && m->arg > 0) {
     a->send(a->pid, AGAIN, m->arg - 1);
   }

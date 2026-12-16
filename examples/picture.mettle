@@ -37,7 +37,7 @@ fn pixel(i: int32) -> int32 {
     var next: float32 = zr * zr - zi * zi + cr;
     zi = (float32)2 * zr * zi + ci;
     zr = next;
-    steps = steps + 1;
+    steps++;
   }
   return steps;
 }
@@ -82,7 +82,7 @@ fn draw_row_gpu(job: AlphJob*) -> Word {
     job->back[x] = (uint8)g_row[x];
   }
   job->back_count = WIDE;
-  g_gpu_rows = g_gpu_rows + 1;
+  g_gpu_rows++;
   return 0;
 }
 
@@ -104,7 +104,7 @@ fn each_row(b: AlphBatch*, job: AlphJob*, row: Word) {
 
 fn drawn(b: AlphBatch*, job: AlphJob*, row: Word) {
   if (job->status != ALPH_OK || job->back_count != WIDE) {
-    g_short = g_short + 1;
+    g_short++;
   }
 }
 
@@ -134,10 +134,10 @@ fn run_boss(helper_ip: uint32) -> int32 {
   for i in 0..1200000 {
     var right = (uint8)pixel(i);
     if (g_picture[i] != right) {
-      wrong = wrong + 1;
+      wrong++;
     }
     if (right == 255) {
-      inside = inside + 1;
+      inside++;
     }
   }
   println("{HIGH} rows of {WIDE} pixels: {g_batch.by_way[ALPH_CPU]} rows drawn here, " +
@@ -191,14 +191,14 @@ fn address(text: cstring) -> uint32 {
   part[0] = 0;
   while (text[i] != 0) {
     if (text[i] == 46 && at < 3) {
-      at = at + 1;
+      at++;
       part[at] = 0;
     } else if (text[i] >= 48 && text[i] <= 57) {
       part[at] = part[at] * 10 + (int64)(text[i] - 48);
     } else {
       return 0;
     }
-    i = i + 1;
+    i++;
   }
   if (at != 3) {
     return 0;
@@ -231,7 +231,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var waited: int32 = 0;
   while (g_warmed == 0 && waited < 300) {
     thread_sleep_ms(10);
-    waited = waited + 1;
+    waited++;
   }
   var out: int32 = run_boss(here);
   g_helper.stop();

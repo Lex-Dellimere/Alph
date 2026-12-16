@@ -118,7 +118,7 @@ fn alph_pairs_put(out: uint8*, value: int64, bytes: int64) {
 fn alph_pairs_get(from: uint8*, bytes: int64) -> int64 {
   var value: int64 = 0;
   for i in 0..bytes {
-    value = value | ((int64)from[i] << ((int64)i * 8));
+    value |= (int64)from[i] << ((int64)i * 8);
   }
   return value;
 }
@@ -213,7 +213,7 @@ fn alph_kk_encrypt(s: AlphKK*, out: uint8*, plain: uint8*, len: int64) -> bool {
   if (got != CR_OK) {
     return false;
   }
-  s->n = s->n + 1;
+  s->n++;
   return alph_kk_mix_hash(s, out, len + TAG);
 }
 
@@ -235,7 +235,7 @@ fn alph_kk_decrypt(s: AlphKK*, out: uint8*, sealed: uint8*, len: int64) -> bool 
   if (got != CR_OK) {
     return false;
   }
-  s->n = s->n + 1;
+  s->n++;
   return alph_kk_mix_hash(s, sealed, len);
 }
 
@@ -467,7 +467,7 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
 // a datagram from x that did not open. called on the link's thread.
 fn alph_pairs_missed(p: AlphSealPairs*, x: AlphPair*) {
   var now = alph_pairs_now();
-  x->missed = x->missed + 1;
+  x->missed++;
   if (x->missed < MISSES || now - x->heard < QUIET_NS) {
     return;
   }
@@ -507,7 +507,7 @@ fn alph_pairs_shake(
     }
   }
   if (!ok) {
-    p->refused = p->refused + 1;
+    p->refused++;
   }
   if (answered) {
     // to where the hello came from: the address x is known by moves once a datagram opens
@@ -537,7 +537,7 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
     ready = x->ready;
     if (ready != 0) {
       key = x->send;
-      p->sealed = p->sealed + 1;
+      p->sealed++;
       mine = p->sealed;
       aes = p->opens != 0 && x->gcm != 0;
       gen = x->gen;
@@ -689,7 +689,7 @@ fn alph_pairs_open(
   alph_pairs_enter(p);
   var x = alph_pairs_find(p, from);
   if (x == 0) {
-    p->refused = p->refused + 1;
+    p->refused++;
     alph_pairs_leave(p);
     return -1;
   }
@@ -792,7 +792,7 @@ export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*)
   if (cr_x25519_shared(&x->ss, &p->s_sk, &x->public) != CR_OK) {
     return ALPH_GONE;
   }
-  p->count = p->count + 1;
+  p->count++;
   return ALPH_OK;
 }
 

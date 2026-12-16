@@ -50,7 +50,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -77,7 +77,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (g_reboot != 0) {
     g_reboot = 0;
     g_memory.forget();
-    g_reboots = g_reboots + 1;
+    g_reboots++;
   }
   var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: 0, ref: m->ref };
   if (m->tag == ALPH_HELLO) {
@@ -90,14 +90,14 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
     if (seen == ALPH_ONCE_STRANGER) {
       answer.tag = ALPH_REFUSED;
       answer.arg = ALPH_LOST;
-      g_strangers = g_strangers + 1;
+      g_strangers++;
     } else if (seen == ALPH_ONCE_RUN) {
       g_memory.begin(m->from, m->ref);
-      g_runs[m->arg] = g_runs[m->arg] + 1;
+      g_runs[m->arg]++;
       answer.arg = (Word)(m->arg * 2) + 1;
       g_memory.done(m->from, m->ref, answer.arg);
     } else if (seen == ALPH_ONCE_DONE) {
-      g_again = g_again + 1;
+      g_again++;
     } else {
       return 0;
     }
@@ -115,16 +115,16 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     var id: Word = job->in;
     if (job->status == ALPH_OK) {
       if (g_state[id] != 1 || job->out != (Word)(id * 2) + 1) {
-        g_wrong = g_wrong + 1;
+        g_wrong++;
       }
       g_state[id] = 2;
-      g_answered = g_answered + 1;
+      g_answered++;
     } else if (job->status == ALPH_LOST) {
       g_state[id] = 3;
-      g_lost = g_lost + 1;
+      g_lost++;
     } else {
       g_state[id] = 0;  // not sent: asked for again below
-      g_unsent = g_unsent + 1;
+      g_unsent++;
     }
     job->kind = -1;
   }
@@ -271,16 +271,16 @@ fn main() -> int32 {
   var lost_done: Word = 0;
   for i in 0..JOBS {
     if (g_runs[i] > 1) {
-      twice = twice + 1;
+      twice++;
     }
     if (g_state[i] != 2 && g_state[i] != 3) {
-      unsaid = unsaid + 1;
+      unsaid++;
     }
     if (g_state[i] == 2 && g_runs[i] != 1) {
-      not_done = not_done + 1;
+      not_done++;
     }
     if (g_state[i] == 3 && g_runs[i] == 1) {
-      lost_done = lost_done + 1;
+      lost_done++;
     }
   }
   expect(twice == 0, "no job is done twice ({twice} were)");
@@ -317,13 +317,13 @@ fn trouble_main(arg: cstring) -> uint32 {
   var turn: Word = 0;
   while (g_trouble_over == 0) {
     Sleep(300);
-    turn = turn + 1;
+    turn++;
     if (turn % 2 == 0) {
       g_reboot = 1;
     } else {
       var ended: AlphMsg = { tag: ALPH_ENDED, from: g_worker, arg: ALPH_LOST, ref: 0 };
       if (g_a.cores[0].node.put(g_far_place, &ended) == ALPH_OK) {
-        g_ended = g_ended + 1;
+        g_ended++;
       }
       Sleep(5);
       g_places.far(MOVE, g_worker);

@@ -60,10 +60,10 @@ fn smooth_at(px: uint8*, i: int32) -> int32 {
       if (xx > WIDE - 1) {
         xx = WIDE - 1;
       }
-      sum = sum + (int32)px[yy * WIDE + xx];
-      dx = dx + 1;
+      sum += (int32)px[yy * WIDE + xx];
+      dx++;
     }
-    dy = dy + 1;
+    dy++;
   }
   return sum / 225;
 }
@@ -108,7 +108,7 @@ fn smooth_gpu(job: AlphJob*) -> Word {
     return 1;
   }
   job->back_count = FRAME;
-  g_gpu_frames = g_gpu_frames + 1;
+  g_gpu_frames++;
   return 0;
 }
 
@@ -160,7 +160,7 @@ fn sum_of(px: uint8*) -> Word {
   var plain: Word = 0;
   var placed: Word = 0;
   for i in 0..FRAME {
-    plain = plain + (Word)px[i];
+    plain += (Word)px[i];
     placed = (Word)((placed * 31 + (Word)px[i]) & 1073741823);
   }
   return (Word)(plain * 1073741824 + placed);
@@ -168,7 +168,7 @@ fn sum_of(px: uint8*) -> Word {
 
 fn worked(b: AlphBatch*, job: AlphJob*, n: Word) {
   if (job->status != ALPH_OK || job->back_count != FRAME) {
-    g_short = g_short + 1;
+    g_short++;
     return;
   }
   g_sums[n] = sum_of(job->back);
@@ -204,7 +204,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
     camera((Word)n, &g_check[0]);
     smooth(&here);
     if (sum_of(&g_right[0]) != g_sums[n]) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   println("{FRAMES} frames of {WIDE} by {HIGH} in {ms} ms: {g_batch.by_way[ALPH_CPU]} " +
@@ -260,14 +260,14 @@ fn address(text: cstring) -> uint32 {
   part[0] = 0;
   while (text[i] != 0) {
     if (text[i] == 46 && at < 3) {
-      at = at + 1;
+      at++;
       part[at] = 0;
     } else if (text[i] >= 48 && text[i] <= 57) {
       part[at] = part[at] * 10 + (int64)(text[i] - 48);
     } else {
       return 0;
     }
-    i = i + 1;
+    i++;
   }
   if (at != 3) {
     return 0;
@@ -300,7 +300,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var waited: int32 = 0;
   while (g_warmed == 0 && waited < 300) {
     thread_sleep_ms(10);
-    waited = waited + 1;
+    waited++;
   }
   var out: int32 = run_boss(here);
   g_helper.stop();

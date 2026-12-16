@@ -24,7 +24,7 @@ var g_walker: AlphPid = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -42,7 +42,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
     var r: Moved = Moved__of(m);
     expect(r.ok == (g_answers == 0), "the answer says whether x was not negative");
     expect((Word)r.steps == (if (g_answers == 0) 7 else 2), "and counts x and y ({r.steps})");
-    g_answers = g_answers + 1;
+    g_answers++;
     if (g_answers == 2) {
       a->node->stop();
     }

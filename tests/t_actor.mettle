@@ -46,7 +46,7 @@ var g_idle_full: Word = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -72,7 +72,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (m->ref != p->ref) {
-    g_bad_ref = g_bad_ref + 1;
+    g_bad_ref++;
   }
   g_rounds = m->arg;
   if (m->arg >= ROUNDS) {
@@ -89,9 +89,9 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
     return 1;
   }
   if (m->arg != g_notes) {
-    g_out_of_order = g_out_of_order + 1;
+    g_out_of_order++;
   }
-  g_notes = g_notes + 1;
+  g_notes++;
   return 0;
 }
 
@@ -99,7 +99,7 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
 // 3, 4 and 5 taken for the same turn.
 fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->arg != g_seq_next) {
-    g_seq_bad = g_seq_bad + 1;
+    g_seq_bad++;
   }
   g_seq_next = m->arg + 1;
   if (m->arg == 1) {
@@ -115,7 +115,7 @@ fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
 // with 4 taken for the same turn, when its mailbox's oldest place has come round to the start.
 fn rounder(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->arg != g_seq_next) {
-    g_seq_bad = g_seq_bad + 1;
+    g_seq_bad++;
   }
   g_seq_next = m->arg + 1;
   if (m->arg == 2) {
@@ -141,9 +141,9 @@ struct Reader {
 fn reader_of(a: AlphActor*, m: AlphMsg*) -> Word {
   var r = (Reader*)a->state;
   if (m->arg != r->next) {
-    r->bad = r->bad + 1;
+    r->bad++;
   }
-  r->next = r->next + 1;
+  r->next++;
   if (r->next == r->stop_at) {
     a->node->stop();
   }
@@ -161,9 +161,9 @@ var g_halt_bad: Word = 0;
 // stops its node at its third note, and at its sixth, which ends it.
 fn halter(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->arg != g_halted) {
-    g_halt_bad = g_halt_bad + 1;
+    g_halt_bad++;
   }
-  g_halted = g_halted + 1;
+  g_halted++;
   if (m->arg == 2) {
     a->node->stop();
   }
@@ -179,7 +179,7 @@ fn outside(arg: cstring) -> uint32 {
   while (i < FROM_THREAD) {
     var out: Word = g_node.send(g_sink, NOTE, i);
     if (out == ALPH_OK) {
-      i = i + 1;
+      i++;
     } else if (out == ALPH_FULL) {
       atomic_inc_i32(&g_refused);
     } else {
@@ -194,12 +194,12 @@ fn outside(arg: cstring) -> uint32 {
 // gathers its notes and sends them as one batch once the node has nothing else to run.
 fn batcher(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == NOTE) {
-    g_pending = g_pending + 1;
+    g_pending++;
     a->when_idle(FLUSH);
   } else if (m->tag == FLUSH) {
     g_flushed = g_pending;
     g_pending = 0;
-    g_flushes = g_flushes + 1;
+    g_flushes++;
     // asked again with nothing new, it waits for other work, so a careless actor does not spin
     if (g_flushes < 3) {
       a->when_idle(FLUSH);
@@ -272,10 +272,10 @@ fn main() -> int32 {
   for i in 0..8 {
     var pid: AlphPid = g_one.spawn(&idle, 0);
     if (pid <= 0 || alph_pid_place(pid) != 0 || alph_pid_slot(pid) != 0 || pid == before) {
-      bad_pids = bad_pids + 1;
+      bad_pids++;
     }
     if ((Word)pid == step) {
-      wrapped = wrapped + 1;
+      wrapped++;
     }
     before = pid;
     g_one.send(pid, NOTE, 0);
@@ -318,7 +318,7 @@ fn main() -> int32 {
   var deep: AlphPid = g_deep.spawn(&reader_of, (rawptr)&reader);
   var took: Word = 0;
   while (took < 40000 && g_deep.send(deep, NOTE, took) == ALPH_OK) {
-    took = took + 1;
+    took++;
   }
   expect(took == ALPH_ROOM_MOST, "a mailbox takes {ALPH_ROOM_MOST} messages of a room of 40,000 " +
                                  "({took})");
@@ -327,7 +327,7 @@ fn main() -> int32 {
   g_deep.run();
   var sent: Word = took;
   while (g_deep.send(deep, NOTE, sent) == ALPH_OK) {
-    sent = sent + 1;
+    sent++;
   }
   reader.stop_at = sent;
   g_deep.run();
@@ -347,9 +347,9 @@ fn main() -> int32 {
     var few: AlphPid = g_few.spawn(&idle, 0);
     var slot = alph_pid_slot(few);
     if (slot == slot_before) {
-      same = same + 1;
+      same++;
     }
-    used[slot] = used[slot] + 1;
+    used[slot]++;
     slot_before = slot;
     g_few.send(few, QUIT, 0);
     g_few.run();

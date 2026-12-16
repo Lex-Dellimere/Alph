@@ -152,14 +152,14 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     var done = (AlphJob*)m->arg;
     if (done->status == ALPH_OK) {
       b->status[done->in] = done->out;
-      b->back = b->back + 1;
+      b->back++;
       if (done->way == ALPH_FAR) {
-        b->there = b->there + 1;
+        b->there++;
       } else {
-        b->here = b->here + 1;
+        b->here++;
       }
     } else {
-      b->sent = b->sent - 1;
+      b->sent--;
       g_commands[COMMANDS - 1 - b->sent] = (cstring)done->data;
     }
     done->next = b->free;
@@ -170,7 +170,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     var text: cstring = g_commands[COMMANDS - 1 - b->sent];
     var length: Word = 0;
     while (text[length] != 0) {
-      length = length + 1;
+      length++;
     }
     b->free = job->next;
     job->kind = RUN;
@@ -188,7 +188,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
       b->free = job;
       break;
     }
-    b->sent = b->sent + 1;
+    b->sent++;
   }
   if (b->back == COMMANDS) {
     if (b->helper != 0) {
@@ -230,7 +230,7 @@ fn run_boss(helper_ip: uint32) -> int32 {
   var right: Word = 0;
   for i in 0..COMMANDS {
     if (g_boss.status[i] == (Word)i) {
-      right = right + 1;
+      right++;
     }
   }
   println("{COMMANDS} commands run, {right} with the status they should have: " +
@@ -260,14 +260,14 @@ fn address(text: cstring) -> uint32 {
   part[0] = 0;
   while (text[i] != 0) {
     if (text[i] == 46 && at < 3) {
-      at = at + 1;
+      at++;
       part[at] = 0;
     } else if (text[i] >= 48 && text[i] <= 57) {
       part[at] = part[at] * 10 + (int64)(text[i] - 48);
     } else {
       return 0;
     }
-    i = i + 1;
+    i++;
   }
   if (at != 3) {
     return 0;

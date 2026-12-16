@@ -71,21 +71,21 @@ var g_far_waited: Word = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
   var w = (Worker*)a->state;
   if (mettle_atomic_exchange_i32(&w->busy, 1) != 0) {
-    w->overlaps = w->overlaps + 1;
+    w->overlaps++;
   }
   if (m->arg != w->last + 1) {
-    w->gaps = w->gaps + 1;
+    w->gaps++;
   }
   w->last = m->arg;
   if (alph_cpu_self() != g_home) {
-    w->away = w->away + 1;
+    w->away++;
   }
   if (g_hog_busy != 0) {
     for i in 0..4 {
@@ -126,7 +126,7 @@ fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
   mettle_atomic_exchange_i32(&g_hog_busy, 1);
   var began = alph_now();
   while (alph_now() - began < alph_ms(40)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   mettle_atomic_exchange_i32(&g_hog_busy, 0);
   if (mettle_atomic_inc_i32(&g_finished) == (int32)WORKERS) {
@@ -138,7 +138,7 @@ fn hog(a: AlphActor*, m: AlphMsg*) -> Word {
 // on core 1, once the cores run: free actors spawned now still find idle cores.
 fn late(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_hog_busy == 0) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   for i in 0..WORKERS / 2 {
     g_workers[i].last = 0;
@@ -147,7 +147,7 @@ fn late(a: AlphActor*, m: AlphMsg*) -> Word {
   // the other idle cores are asleep again before the work comes
   var began = alph_now();
   while (alph_now() - began < alph_ms(5)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   for i in 0..WORKERS / 2 {
     a->send(g_pids[i], NEXT, 1);
@@ -203,7 +203,7 @@ fn flag(at: int32*) -> bool {
 fn blocker(a: AlphActor*, m: AlphMsg*) -> Word {
   var began = alph_now();
   while (!flag(&g_long_began) && alph_now() - began < alph_ms(50)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   return 0;
 }
@@ -213,10 +213,10 @@ fn long_free(a: AlphActor*, m: AlphMsg*) -> Word {
   mettle_atomic_exchange_i32(&g_long_began, 1);
   var began = alph_now();
   while (!flag(&g_short_ran) && alph_now() - began < alph_ms(50)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   if (!flag(&g_short_ran)) {
-    g_waited = g_waited + 1;
+    g_waited++;
   }
   mettle_atomic_exchange_i32(&g_long_done, 1);
   return 0;
@@ -243,13 +243,13 @@ fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
   a->send(c->blocker, NEXT, 0);
   a->send(c->long, NEXT, 0);
   while (!flag(&g_long_began)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   a->send(c->short, NEXT, 0);
   while (!flag(&g_long_done)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
-  g_trials = g_trials + 1;
+  g_trials++;
   if (g_trials == TRIALS) {
     a->cores()->stop();
     return 0;
@@ -263,7 +263,7 @@ fn conductor(a: AlphActor*, m: AlphMsg*) -> Word {
 fn busy(a: AlphActor*, m: AlphMsg*) -> Word {
   var began = alph_now();
   while (!flag(&g_lent_on) && alph_now() - began < alph_ms(200)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   return 0;
 }
@@ -303,10 +303,10 @@ fn on_core0() -> bool {
 // a free actor of core 1: answers each message sent last
 fn pong(a: AlphActor*, m: AlphMsg*) -> Word {
   if (on_core0()) {
-    g_near = g_near + 1;
+    g_near++;
   }
   if (m->arg != g_got + 1) {
-    g_order = g_order + 1;
+    g_order++;
   }
   g_got = m->arg;
   if (!g_pairs || m->arg % 2 == 0) {
@@ -346,14 +346,14 @@ fn pingpong(pairs: bool) {
 
 // on core 0: its own work, BUSY turns of it. the last waits up to 50 ms for core 2's free actor.
 fn own(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_own = g_own + 1;
+  g_own++;
   if (g_own < BUSY) {
     a->send(a->pid, NEXT, 0);
     return 0;
   }
   var began = alph_now();
   while (!flag(&g_late_ran) && alph_now() - began < alph_ms(50)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   a->cores()->stop();
   return 0;
@@ -377,11 +377,11 @@ fn beside(a: AlphActor*, m: AlphMsg*) -> Word {
 // actors of cores 1 and 2
 fn both(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_cores.cores[1].self == 0 || g_cores.cores[2].self == 0) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   var began = alph_now();
   while (alph_now() - began < alph_ms(2)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   a->send((AlphPid)m->arg, NEXT, 0);
   a->send_last(g_lasts[1], NEXT, 0);
@@ -405,11 +405,11 @@ fn lent_last(a: AlphActor*, m: AlphMsg*) -> Word {
     }
   }
   while (g_cores.cores[to].self == 0) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   var began = alph_now();
   while (alph_now() - began < alph_ms(2)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   a->send_last(g_lasts[to], NEXT, 0);
   return 0;
@@ -419,10 +419,10 @@ fn lent_last(a: AlphActor*, m: AlphMsg*) -> Word {
 fn hold(a: AlphActor*, m: AlphMsg*) -> Word {
   var began = alph_now();
   while (!flag(&g_far_ran) && alph_now() - began < alph_ms(50)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   if (!flag(&g_far_ran)) {
-    g_far_waited = g_far_waited + 1;
+    g_far_waited++;
   }
   a->cores()->stop();
   return 0;
@@ -443,11 +443,11 @@ fn wake_up(a: AlphActor*, m: AlphMsg*) -> Word {
 // stops core 0 alone
 fn quit(a: AlphActor*, m: AlphMsg*) -> Word {
   while (g_cores.cores[1].self == 0) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   var began = alph_now();
   while (alph_now() - began < alph_ms(2)) {
-    g_sink = g_sink + 1;
+    g_sink++;
   }
   a->send_last(g_lasts[1], NEXT, 0);
   a->node->stop();
@@ -458,7 +458,7 @@ fn main() -> int32 {
   var bound: Word = run(false);
   var away: Word = 0;
   for i in 0..WORKERS {
-    away = away + g_workers[i].away;
+    away += g_workers[i].away;
   }
   expect(away == 0, "actors that are not free run only on their own core ({away} ran elsewhere)");
 
@@ -467,9 +467,9 @@ fn main() -> int32 {
   var overlaps: Word = 0;
   away = 0;
   for i in 0..WORKERS {
-    gaps = gaps + g_workers[i].gaps;
-    overlaps = overlaps + g_workers[i].overlaps;
-    away = away + g_workers[i].away;
+    gaps += g_workers[i].gaps;
+    overlaps += g_workers[i].overlaps;
+    away += g_workers[i].away;
     if (i != 3) {
       expect(g_workers[i].last == STEPS, "a free actor gets every message ({g_workers[i].last})");
     }

@@ -25,7 +25,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -53,7 +53,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
       if (put < 0) {
         break;
       }
-      c->sent = c->sent + put;
+      c->sent += put;
       continue;
     }
     var got = alph_read(c->fd, &c->bytes[0], 64);
@@ -82,7 +82,7 @@ fn listener(a: AlphActor*, m: AlphMsg*) -> Word {
       break;
     }
     var c = &g_conns[g_conn_count];
-    g_conn_count = g_conn_count + 1;
+    g_conn_count++;
     c->fd = conn;
     c->have = 0;
     c->sent = 0;
@@ -117,14 +117,14 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
     c->out[0] = c->id;
     c->out[1] = 0;
     if (c->fd < 0 || g_poll.want(c->fd, ALPH_WRITE, a->pid, READY) != ALPH_OK) {
-      c->wrong = c->wrong + 1000;
+      c->wrong += 1000;
       a->cores()->stop();
       return ALPH_END;
     }
     return 0;
   }
   if ((Word)(m->ref & ALPH_ERROR) != 0 || alph_tcp_failed(c->fd)) {
-    c->wrong = c->wrong + 1000;
+    c->wrong += 1000;
     a->cores()->stop();
     return ALPH_END;
   }
@@ -135,7 +135,7 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
         g_poll.want(c->fd, ALPH_WRITE, a->pid, READY);
         return 0;
       }
-      c->sent = c->sent + put;
+      c->sent += put;
       continue;
     }
     var got = alph_read(c->fd, (uint8*)&c->back[0] + c->have, 16 - c->have);
@@ -144,15 +144,15 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     if (got <= 0) {
-      c->wrong = c->wrong + 1000;
+      c->wrong += 1000;
       break;
     }
-    c->have = c->have + got;
+    c->have += got;
     if (c->have == 16) {
       if (c->back[0] != c->id || c->back[1] != c->round) {
-        c->wrong = c->wrong + 1;
+        c->wrong++;
       }
-      c->round = c->round + 1;
+      c->round++;
       c->out[1] = c->round;
       c->sent = 0;
       c->have = 0;
@@ -189,9 +189,9 @@ fn main() -> int32 {
   listening = alph_tcp_listen(g_port);
   var tried: Word = 1;
   while (listening < 0 && tried < 50) {
-    g_port = g_port + 1;
+    g_port++;
     listening = alph_tcp_listen(g_port);
-    tried = tried + 1;
+    tried++;
   }
   expect(listening >= 0, "the server listens");
   g_cores.send(g_cores.spawn_on(0, &listener, (rawptr)&listening), GO, 0);
@@ -205,8 +205,8 @@ fn main() -> int32 {
   var wrong: Word = 0;
   var rounds: int64 = 0;
   for i in 0..CLIENTS {
-    wrong = wrong + g_clients[i].wrong;
-    rounds = rounds + g_clients[i].round;
+    wrong += g_clients[i].wrong;
+    rounds += g_clients[i].round;
   }
   expect(rounds == CLIENTS * ROUNDS, "every round of every client came back ({rounds})");
   expect(wrong == 0, "with the bytes that were sent ({wrong} wrong)");
@@ -215,14 +215,14 @@ fn main() -> int32 {
   var waited: Word = 0;
   while (g_closed < (int32)CLIENTS && waited < 2000) {
     g_core[0].node.turn();
-    waited = waited + 1;
+    waited++;
     Sleep(1);
   }
   expect(g_closed == (int32)CLIENTS, "the server noticed every connection close ({g_closed})");
   var live_ears: Word = 0;
   for i in 0..48 {
     if (g_ears[i].fd >= 0) {
-      live_ears = live_ears + 1;
+      live_ears++;
     }
   }
   expect(live_ears == 1, "only the listening socket is still asked about ({live_ears})");
@@ -233,7 +233,7 @@ fn main() -> int32 {
   waited = 0;
   while (theirs < 0 && waited < 2000) {
     theirs = alph_tcp_accept(listening);
-    waited = waited + 1;
+    waited++;
     Sleep(1);
   }
   expect(lost >= 0 && theirs >= 0, "one more connection, held by hand");
@@ -270,7 +270,7 @@ fn main() -> int32 {
     extra[i * 2] = (int64)pair[0];
     extra[i * 2 + 1] = (int64)pair[1];
     if (g_poll.want(extra[i * 2], ALPH_READ, 1, READY) == ALPH_OK) {
-      taken = taken + 1;
+      taken++;
     }
   }
   expect(taken == 47, "the ears fill up ({taken} more)");

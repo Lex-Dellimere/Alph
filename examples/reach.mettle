@@ -27,31 +27,28 @@ fn sine(angle: Word) -> Word {
   if (a < 128) {
     return (Word)(4 * a * (128 - a));
   }
-  a = a - 128;
+  a -= 128;
   return (Word)(0 - 4 * a * (128 - a));
 }
 
 fn reach(pose: Word, bytes: uint8*, count: Word) -> Word {
   var best: Word = 0;
-  var change: Word = 0;
-  while (change < 64) {
+  for change in 0..64 {
     var angle: Word = 0;
     var x: Word = 0;
     var y: Word = 0;
     var link: Word = 30;
-    var joint: Word = 0;
-    while (joint < 6) {
-      angle = angle + (Word)bytes[joint];
+    for joint in 0..6 {
+      angle += (Word)bytes[joint];
       if (joint == 4) {
         angle = angle + (Word)(change & 7) - 4;
       }
       if (joint == 5) {
         angle = angle + (Word)((change >> 3) & 7) - 4;
       }
-      x = x + link * sine(angle + 64);
-      y = y + link * sine(angle);
-      link = link - 5;
-      joint = joint + 1;
+      x += link * sine(angle + 64);
+      y += link * sine(angle);
+      link -= 5;
     }
     var dx: Word = (Word)(x / 16384) - TARGET_X;
     var dy: Word = (Word)(y / 16384) - TARGET_Y;
@@ -59,7 +56,6 @@ fn reach(pose: Word, bytes: uint8*, count: Word) -> Word {
     if (change == 0 || miss < best) {
       best = miss;
     }
-    change = change + 1;
   }
   return best;
 }
@@ -93,7 +89,7 @@ fn reach_gpu(first: Word, bytes: uint8*, each: Word, count: Word, answers: Word*
 }
 
 fn tried(pose: Word, miss: Word, ctx: rawptr) {
-  g_sum = g_sum + miss;
+  g_sum += miss;
   if (g_best < 0 || miss < g_best) {
     g_best = miss;
     g_best_pose = pose;
@@ -115,7 +111,7 @@ fn main() -> int32 {
 
   var sum: Word = 0;
   for i in 0..POSES {
-    sum = sum + reach((Word)i, &g_poses[(Word)i * EACH], EACH);
+    sum += reach((Word)i, &g_poses[(Word)i * EACH], EACH);
   }
   println("pose {g_best_pose} misses the point by {g_best / 64} squared: {POSES} poses tried, " +
           "{g_m.rows_by[ALPH_GPU]} on the GPU in {g_m.worked.by_way[ALPH_GPU]} " +

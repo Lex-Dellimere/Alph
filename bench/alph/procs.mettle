@@ -30,10 +30,10 @@ fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
   var l = (Launcher*)a->state;
   if (m->tag == ENDED) {
     if (alph_proc_result((int64)m->arg) != 0) {
-      l->bad = l->bad + 1;
+      l->bad++;
     }
     g_poll.close((int64)m->arg);
-    l->ended = l->ended + 1;
+    l->ended++;
     if (l->ended == N) {
       a->node->stop();
       return 0;
@@ -43,10 +43,10 @@ fn launcher(a: AlphActor*, m: AlphMsg*) -> Word {
     var p: AlphProc;
     p.init(&g_argv[0]);
     if (alph_proc_run(&p) != 0 || g_poll.want(p.ended, ALPH_READ, a->pid, ENDED) != ALPH_OK) {
-      l->bad = l->bad + 1;
-      l->ended = l->ended + 1;
+      l->bad++;
+      l->ended++;
     }
-    l->started = l->started + 1;
+    l->started++;
   }
   return 0;
 }

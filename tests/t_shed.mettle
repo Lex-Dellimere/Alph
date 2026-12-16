@@ -39,7 +39,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -58,7 +58,7 @@ fn holder(a: AlphActor*, m: AlphMsg*) -> Word {
     h->inside = 1;
     thread_sleep_ms(1);
   }
-  h->got = h->got + 1;
+  h->got++;
   return 0;
 }
 
@@ -75,8 +75,8 @@ var g_burst_pid: AlphPid = 0;
 fn burst(a: AlphActor*, m: AlphMsg*) -> Word {
   var b = (Burst*)a->state;
   while (b->left > 0 && a->send(b->to, NOTE, b->sent) == ALPH_OK) {
-    b->left = b->left - 1;
-    b->sent = b->sent + 1;
+    b->left--;
+    b->sent++;
   }
   a->cores()->stop();
   return 0;
@@ -102,7 +102,7 @@ fn until_above(word: volatile Word*, above: Word, ms: Word) -> bool {
   var waited: Word = 0;
   while (*word <= above && waited < ms) {
     thread_sleep_ms(1);
-    waited = waited + 1;
+    waited++;
   }
   return *word > above;
 }
@@ -125,7 +125,7 @@ fn main() -> int32 {
   var waited: Word = 0;
   while (!g_a_link.reaches(2) && waited < 3000) {
     thread_sleep_ms(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_a_link.reaches(2), "A hears B");
 
@@ -143,7 +143,7 @@ fn main() -> int32 {
   while (g_b_link.full == full && tries < 2000) {
     send(first, BURST);
     thread_sleep_ms(1);
-    tries = tries + 1;
+    tries++;
   }
   expect(g_b_link.full > full, "B's park fills with the first actor's mail");
   var shed: volatile Word* = (volatile Word*)&g_b_link.shed;

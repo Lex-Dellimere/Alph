@@ -41,7 +41,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (m->tag == PONG) {
     if (m->ref != p->ref || m->arg != p->rounds + 1 || m->from != p->board) {
-      p->bad = p->bad + 1;
+      p->bad++;
     }
     p->rounds = m->arg;
     if (p->rounds >= ROUNDS) {

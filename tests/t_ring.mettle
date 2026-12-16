@@ -63,7 +63,7 @@ var g_client_done: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -76,7 +76,7 @@ fn flush(c: Conn*, fd: int64) {
     for j in 0..n {
       c->out[put + j] = from[j];
     }
-    put = put + n;
+    put += n;
     g_ring.give(h);
   }
   c->held_count = 0;
@@ -90,9 +90,9 @@ fn flush(c: Conn*, fd: int64) {
 fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
   var c = (Conn*)a->state;
   if (m->tag == SENT) {
-    g_sent = g_sent + 1;
+    g_sent++;
     if (m->ref != PIECE || m->arg != (Word)c->fd) {
-      g_sent_bad = g_sent_bad + 1;
+      g_sent_bad++;
     }
     return 0;
   }
@@ -123,7 +123,7 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     g_ring.give(m->ref);
     g_ring.send(c->fd, { data: &c->out[0], length: n }, a->pid, SENT);
     var next = &g_conns[g_conn_count];
-    g_conn_count = g_conn_count + 1;
+    g_conn_count++;
     next->fd = c->fd;
     next->kind = 0;
     next->held_count = 0;
@@ -139,8 +139,8 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     return ALPH_END;
   }
   c->held[c->held_count] = m->ref;
-  c->held_count = c->held_count + 1;
-  c->bytes = c->bytes + (Word)(m->ref & 4294967295);
+  c->held_count++;
+  c->bytes += (Word)(m->ref & 4294967295);
   if (c->kind == 2) {
     flush(c, c->fd);
     atomic_inc_i32(&g_ended);
@@ -167,7 +167,7 @@ fn acceptor(a: AlphActor*, m: AlphMsg*) -> Word {
   c->kind = if (g_conn_count < 5) g_conn_count + 1 else 0;
   c->held_count = 0;
   c->bytes = 0;
-  g_conn_count = g_conn_count + 1;
+  g_conn_count++;
   var pid: AlphPid = a->node->spawn(&conn, (rawptr)c);
   expect(m->ref == (Word)g_listen, "an accept names its listener");
   expect(g_ring.recv(c->fd, pid, GOT) == ALPH_OK, "a connection is read");
@@ -179,7 +179,7 @@ fn open_fds() -> Word {
   var n: Word = 0;
   for fd in 0..1024 {
     if (syscall(ALPH_NR_FCNTL, (int64)fd, 1, 0) >= 0) {
-      n = n + 1;
+      n++;
     }
   }
   return n;
@@ -196,7 +196,7 @@ fn write_all(fd: int64, bytes: uint8*, count: int64) -> bool {
     if (put <= 0) {
       return false;
     }
-    done = done + put;
+    done += put;
   }
   return true;
 }
@@ -208,14 +208,14 @@ fn read_all(fd: int64, bytes: uint8*, count: int64) -> int64 {
   while (done < count && tries < 5000000) {
     var got = alph_read(fd, bytes + done, count - done);
     if (got == ALPH_LATER) {
-      tries = tries + 1;
+      tries++;
       syscall(ALPH_NR_SCHED_YIELD);
       continue;
     }
     if (got <= 0) {
       return done;
     }
-    done = done + got;
+    done += got;
   }
   if (done < count) {
     return -1;
@@ -288,7 +288,7 @@ fn clients(arg: cstring) -> uint32 {
   var waited: Word = 0;
   while (*left != 16 && waited < 5000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var stall: int64 = connect_narrow();
   write_all(stall, &one[0], 16);
@@ -298,7 +298,7 @@ fn clients(arg: cstring) -> uint32 {
   waited = 0;
   while ((*closed == was || *left != 16) && waited < 2000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var free_notes: Word = (Word)(*left);
   expect(*closed > was && free_notes == 16, "a close stops sends no one reads ({free_notes} free)");
@@ -313,7 +313,7 @@ fn clients(arg: cstring) -> uint32 {
     out[1] = 7;
     write_all(moved, (uint8*)&out[0], 16);
     if (read_all(moved, (uint8*)&back[0], 16) == 16 && back[0] == (int64)(100 + i)) {
-      echoed = echoed + 1;
+      echoed++;
     }
   }
   expect(echoed == 3, "reads that moved to another actor lose nothing ({echoed} of 3)");
@@ -332,7 +332,7 @@ fn clients(arg: cstring) -> uint32 {
     for k in 0..CONNS {
       if (read_all(fds[k], (uint8*)&back[0], 16) != 16 || back[0] != (int64)k ||
           back[1] != (int64)round) {
-        wrong = wrong + 1;
+        wrong++;
       }
     }
   }
@@ -346,7 +346,7 @@ fn clients(arg: cstring) -> uint32 {
     var fd = alph_tcp_connect(alph_ip4(127, 0, 0, 1), g_port);
     write_all(fd, &one[0], 16);
     if (k % 2 == 0 && read_all(fd, &one[0], 16) == 16) {
-      answered = answered + 1;
+      answered++;
     }
     alph_close(fd);
   }
@@ -355,7 +355,7 @@ fn clients(arg: cstring) -> uint32 {
   waited = 0;
   while ((*closed < (int32)(CONNS + 4 + SHORT) || *left != 16) && waited < 5000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   g_client_done = 1;
   g_cores.stop();

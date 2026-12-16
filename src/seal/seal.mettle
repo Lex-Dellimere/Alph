@@ -38,7 +38,7 @@ fn alph_seal_put(out: uint8*, value: int64, bytes: int64) {
 fn alph_seal_get(from: uint8*, bytes: int64) -> int64 {
   var value: int64 = 0;
   for i in 0..bytes {
-    value = value | ((int64)from[i] << ((int64)i * 8));
+    value |= (int64)from[i] << ((int64)i * 8);
   }
   return value;
 }
@@ -50,7 +50,7 @@ fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int6
   var sealed: int64 = 0;
   while (mettle_atomic_exchange_i32(&s->lock, 1) != 0) {
   }
-  s->count = s->count + 1;
+  s->count++;
   var mine: int64 = s->count;
   mettle_atomic_compare_exchange_i32(&s->lock, 0, 1);
   alph_seal_put(&out[0], (int64)s->link->cores->first, 4);

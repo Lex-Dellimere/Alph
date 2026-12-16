@@ -29,7 +29,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -45,9 +45,9 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   var p = (Pinger*)a->state;
   if (m->tag == PONG) {
     if (m->ref != p->ref || m->from != p->ponger || m->arg != p->round * 3 + 1) {
-      p->bad = p->bad + 1;
+      p->bad++;
     }
-    p->round = p->round + 1;
+    p->round++;
     if (p->round == ROUNDS) {
       a->cores()->stop();
       return 0;
@@ -55,7 +55,7 @@ fn pinger(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   p->ref = a->ask(p->ponger, PING, p->round);
   if (p->ref <= 0) {
-    p->bad = p->bad + 1;
+    p->bad++;
     a->cores()->stop();
   }
   return 0;
@@ -97,11 +97,11 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
       return 0;
     }
     if (out != ALPH_OK) {
-      s->bad = s->bad + 1;
+      s->bad++;
       a->cores()->stop();
       return 0;
     }
-    s->next = s->next + 1;
+    s->next++;
   }
   return 0;
 }
@@ -115,7 +115,7 @@ struct Counter {
 fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
   var c = (Counter*)a->state;
   if (m->arg != c->expect) {
-    c->bad = c->bad + 1;
+    c->bad++;
   }
   c->expect = m->arg + 1;
   if (c->expect % ROOM == 0) {
@@ -136,10 +136,10 @@ fn prober(a: AlphActor*, m: AlphMsg*) -> Word {
   var tag: Word = if (m->tag == GO) KILL else ITEM;
   var out: Word = a->send(p->victim, tag, 0);
   if (out == ALPH_GONE) {
-    p->gone = p->gone + 1;
+    p->gone++;
   } else if (p->gone > 0 || (out != ALPH_OK && out != ALPH_FULL)) {
     // the victim's node may wake after its mailbox filled: only a send after the end is wrong
-    p->bad = p->bad + 1;
+    p->bad++;
   }
   if (p->gone == LATE) {
     a->cores()->stop();
@@ -152,7 +152,7 @@ fn prober(a: AlphActor*, m: AlphMsg*) -> Word {
 var g_victim_ran: Word = 0;
 
 fn victim(a: AlphActor*, m: AlphMsg*) -> Word {
-  g_victim_ran = g_victim_ran + 1;
+  g_victim_ran++;
   return 1;
 }
 

@@ -50,9 +50,9 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
       right = (Word)(s->next * 2);
     }
     if (m->arg != right) {
-      s->wrong = s->wrong + 1;
+      s->wrong++;
     }
-    s->next = s->next + 1;
+    s->next++;
     s->answered = 1;
     s->first = 0;
     if (s->next < ASKS) {
@@ -63,7 +63,7 @@ fn asker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag != TICK) {
     return 0;
   }
-  s->idle = s->idle + 1;
+  s->idle++;
   if (g_board.served != s->served) {
     s->served = g_board.served;
     s->idle = 0;

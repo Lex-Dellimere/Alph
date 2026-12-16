@@ -41,7 +41,7 @@ var g_outs: Word[50000];
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -58,13 +58,13 @@ fn slow(n: Word) -> Word {
 }
 
 fn took_square(piece: Word, out: Word, ctx: rawptr) {
-  g_answers = g_answers + 1;
+  g_answers++;
   if (piece < 0 || piece >= MANY || out != (Word)(piece * piece + 7)) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
     return;
   }
   if (g_seen[piece] != 0) {
-    g_twice = g_twice + 1;
+    g_twice++;
   }
   g_seen[piece] = 1;
 }
@@ -72,7 +72,7 @@ fn took_square(piece: Word, out: Word, ctx: rawptr) {
 fn row_sum(piece: Word, bytes: uint8*, count: Word) -> Word {
   var sum: Word = (Word)(piece * 31 + count);
   for i in 0..count {
-    sum = sum + (Word)bytes[i] * (Word)(i + 1);
+    sum += (Word)bytes[i] * (Word)(i + 1);
   }
   return sum;
 }
@@ -86,22 +86,22 @@ fn took_row(piece: Word, out: Word, ctx: rawptr) {
   var each = (Word)(int64)ctx;
   var want: Word = (Word)(piece * 31 + each);
   for i in 0..each {
-    want = want + (Word)row_byte(piece, (Word)i) * (Word)(i + 1);
+    want += (Word)row_byte(piece, (Word)i) * (Word)(i + 1);
   }
-  g_answers = g_answers + 1;
+  g_answers++;
   if (piece < 0 || piece >= MANY || out != want) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
     return;
   }
   if (g_seen[piece] != 0) {
-    g_twice = g_twice + 1;
+    g_twice++;
   }
   g_seen[piece] = 1;
 }
 
 // what a kernel would do: every piece of the run, into outs.
 fn rows_gpu(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> Word {
-  g_gpu_jobs = g_gpu_jobs + 1;
+  g_gpu_jobs++;
   if (count > g_gpu_most) {
     g_gpu_most = count;
   }
@@ -117,13 +117,13 @@ fn rows_gpu(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) ->
 
 // a machine with no gpu after all.
 fn no_gpu(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> Word {
-  g_gpu_asked = g_gpu_asked + 1;
+  g_gpu_asked++;
   return 1;
 }
 
 // a gpu way for SLOW that does single pieces and fails on a run of them.
 fn runs_fail(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> Word {
-  g_gpu_asked = g_gpu_asked + 1;
+  g_gpu_asked++;
   if (count > 1) {
     return 1;
   }
@@ -132,9 +132,9 @@ fn runs_fail(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -
 }
 
 fn took_slow(piece: Word, out: Word, ctx: rawptr) {
-  g_answers = g_answers + 1;
+  g_answers++;
   if (out != (Word)(0 - piece - 3)) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   }
 }
 
@@ -146,11 +146,11 @@ fn right(count: Word, each: Word) -> Word {
     if (each > 0) {
       want = (Word)(i * 31 + each);
       for at in 0..each {
-        want = want + (Word)row_byte((Word)i, (Word)at) * (Word)(at + 1);
+        want += (Word)row_byte((Word)i, (Word)at) * (Word)(at + 1);
       }
     }
     if (g_outs[i] == want) {
-      n = n + 1;
+      n++;
     }
     g_outs[i] = -1;
   }
@@ -169,7 +169,7 @@ fn clear() {
 fn seen() -> Word {
   var n: Word = 0;
   for i in 0..50000 {
-    n = n + (Word)g_seen[i];
+    n += (Word)g_seen[i];
   }
   return n;
 }
@@ -406,7 +406,7 @@ fn main() -> int32 {
          waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_m[0].seats[3].workers[SQUARE] != 0, "the first machine finds the other's worker");
 

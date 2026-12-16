@@ -37,16 +37,16 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: cstring) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn ear(a: AlphActor*, m: AlphMsg*) -> Word {
   var e = (Ear*)a->state;
   if (m->tag == NEWS) {
-    e->got = e->got + 1;
+    e->got++;
     if (m->from != g_driver) {
-      e->bad = e->bad + 1;
+      e->bad++;
     }
   }
   a->send(g_driver, ACK, 0);
@@ -63,7 +63,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
     g_sent[1] = g_groups.send(a, SECOND, NEWS, 0);
     g_waiting = g_sent[0] + g_sent[1];
   } else {
-    g_acks = g_acks + 1;
+    g_acks++;
   }
   if (g_acks == g_waiting) {
     a->cores()->stop();

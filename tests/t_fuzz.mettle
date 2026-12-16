@@ -61,14 +61,14 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn next() -> uint64 {
-  g_rand = g_rand ^ (g_rand << 13);
-  g_rand = g_rand ^ (g_rand >> 7);
-  g_rand = g_rand ^ (g_rand << 17);
+  g_rand ^= g_rand << 13;
+  g_rand ^= g_rand >> 7;
+  g_rand ^= g_rand << 17;
   return g_rand;
 }
 
@@ -97,7 +97,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (m->tag != PONG || m->ref != d->ref || m->from != g_ponger) {
-    d->other = d->other + 1;
+    d->other++;
     return 0;
   }
   d->rounds = m->arg;
@@ -188,7 +188,7 @@ fn fuzz_main(arg: cstring) -> uint32 {
   for i in 0..SENDS {
     var life: uint32 = g_phantom.link.life;
     if (below(500) == 0) {
-      g_phantom.link.born = g_phantom.link.born + 1;
+      g_phantom.link.born++;
       g_phantom.link.life = (uint32)(g_phantom.link.born & 4294967295);
     }
     count = fuzz_one(&bytes[0], count, life);
@@ -206,7 +206,7 @@ fn fuzz_main(arg: cstring) -> uint32 {
     } else {
       wire.send(here, g_port_a, &bytes[0], count);
     }
-    g_sent = g_sent + 1;
+    g_sent++;
   }
   wire.close();
   return 0;
@@ -259,7 +259,7 @@ fn round(sealed: bool, port: int64, key: uint8*) {
   var waited: Word = 0;
   while (!g_a.link.reaches(4) && waited < 5000) {
     thread_sleep_ms(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_a.link.reaches(4), "A hears C");
 
@@ -294,7 +294,7 @@ fn main() -> int32 {
   for i in 0..32 {
     key[i] = (uint8)(i * 13 + 5);
   }
-  g_rand = g_rand ^ (uint64)syscall(ALPH_NR_GETPID);
+  g_rand ^= (uint64)syscall(ALPH_NR_GETPID);
   println("seed {g_rand}");
   round(false, port, &key[0]);
   round(true, port + 4, &key[0]);

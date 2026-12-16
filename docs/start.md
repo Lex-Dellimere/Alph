@@ -81,7 +81,7 @@ import "alph/gpu/gpu";
 }
 
 fn counted(chunk: Word, found: Word, ctx: rawptr) {
-  g_primes = g_primes + found;
+  g_primes += found;
 }
 
 fn main() -> int32 {
@@ -129,7 +129,7 @@ import "alph/actor/actor";
 
 fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
   var c: Counter* = (Counter*)a->state;
-  c->total = c->total + m->arg;
+  c->total += m->arg;
   if (c->total >= 6) {
     a->node->stop();
   }

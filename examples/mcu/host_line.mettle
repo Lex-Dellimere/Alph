@@ -22,7 +22,7 @@ export fn host_line(argc: int32, argv: cstring*, port: int64) -> int64 {
       var i: int32 = 0;
       while (argv[1][i] >= 48 && argv[1][i] <= 57) {
         at = at * 10 + (int64)(argv[1][i] - 48);
-        i = i + 1;
+        i++;
       }
     }
     var listening = alph_tcp_listen(at);
@@ -33,7 +33,7 @@ export fn host_line(argc: int32, argv: cstring*, port: int64) -> int64 {
     var waited: int32 = 0;
     while (line < 0 && waited < 2000) {
       line = alph_tcp_accept(listening);
-      waited = waited + 1;
+      waited++;
       Sleep(10);
     }
     alph_close(listening);

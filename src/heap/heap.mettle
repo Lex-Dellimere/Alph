@@ -81,7 +81,7 @@ export fn AlphHeaps_init__ptr(
   h->used = 0;
   var size: Word = 64;
   while (size < page && size < (16 << (CLASSES - 1))) {
-    size = size * 2;
+    size *= 2;
   }
   h->page = size;
   // the links come first, then the pages, each on a 16-byte line. on a 32-bit board, memory above
@@ -100,7 +100,7 @@ export fn AlphHeaps_init__ptr(
   h->spare = NONE;
   var i: Word = count;
   while (i > 0) {
-    i = i - 1;
+    i--;
     h->links[i] = h->spare;
     h->spare = i;
   }
@@ -133,7 +133,7 @@ fn alph_heap_grow(h: AlphHeaps*, heap: AlphHeap*) -> bool provides AlphGated {
   var i: Word = h->spare;
   if (i != NONE) {
     h->spare = h->links[i];
-    h->left = h->left - 1;
+    h->left--;
   }
   h->gate.leave(was);
   if (i == NONE) {
@@ -147,7 +147,7 @@ fn alph_heap_grow(h: AlphHeaps*, heap: AlphHeap*) -> bool provides AlphGated {
   }
   heap->last = i;
   heap->at = 0;
-  heap->pages = heap->pages + 1;
+  heap->pages++;
   return true;
 }
 
@@ -160,8 +160,8 @@ export fn AlphHeaps_alloc__ptr(h: AlphHeaps*, a: AlphActor*, size: Word) -> rawp
   var c: Word = 0;
   var bytes: Word = 16;
   while (bytes < size + HEADER) {
-    bytes = bytes * 2;
-    c = c + 1;
+    bytes *= 2;
+    c++;
   }
   var heap = alph_heap_of(a);
   var block: uint8* = heap->free[c];
@@ -174,7 +174,7 @@ export fn AlphHeaps_alloc__ptr(h: AlphHeaps*, a: AlphActor*, size: Word) -> rawp
       }
     }
     block = h->base + heap->last * h->page + heap->at;
-    heap->at = heap->at + bytes;
+    heap->at += bytes;
   }
   *(Word*)block = c;
   return (rawptr)(block + HEADER);

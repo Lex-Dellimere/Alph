@@ -40,19 +40,19 @@ var g_climbed: Word = 0;
 fn expect(ok: bool, what: cstring) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
 fn mark(ctx: rawptr, from: Word, to: Word, runner: Word) {
   var t = (Tally*)ctx;
   if (runner < 0 || runner >= CORES) {
-    t->bad_runner = t->bad_runner + 1;
+    t->bad_runner++;
     return;
   }
-  t->runs[runner] = t->runs[runner] + 1;
+  t->runs[runner]++;
   for i in from..to {
-    t->hits[i] = t->hits[i] + 1;
+    t->hits[i]++;
   }
 }
 
@@ -67,7 +67,7 @@ fn mark_slow(ctx: rawptr, from: Word, to: Word, runner: Word) {
       for k in 0..20000 {
         x = x * 6364136223846793005 + 1;
       }
-      g_spun = g_spun + (x & 1);
+      g_spun += x & 1;
     }
   }
   mark(ctx, from, to, runner);
@@ -81,7 +81,7 @@ fn watcher(a: AlphActor*, m: AlphMsg*) -> Word {
   if (g_dones < 4) {
     g_done_args[g_dones] = m->arg;
   }
-  g_dones = g_dones + 1;
+  g_dones++;
   if (g_dones == g_waiting) {
     a->cores()->stop();
   }
@@ -155,21 +155,21 @@ fn threads() -> Word {
   while (i + 8 < got) {
     var at: Word = 0;
     while (at < 8 && text[i + (int64)at] == (uint8)key[at]) {
-      at = at + 1;
+      at++;
     }
     if (at == 8) {
       var n: Word = 0;
       var j: int64 = i + 8;
       while (j < got && (text[j] == 9 || text[j] == 32)) {
-        j = j + 1;
+        j++;
       }
       while (j < got && text[j] >= 48 && text[j] <= 57) {
         n = n * 10 + (Word)text[j] - 48;
-        j = j + 1;
+        j++;
       }
       return n;
     }
-    i = i + 1;
+    i++;
   }
   return -1;
 }
@@ -221,7 +221,7 @@ fn main() -> int32 {
   var waited: Word = 0;
   while (threads() != before - (Word)ended && waited < 1000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(ended == (int32)CORES && threads() == before - (Word)ended,
          "released, the kept threads end ({ended} ended)");

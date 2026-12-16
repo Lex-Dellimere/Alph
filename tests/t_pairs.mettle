@@ -58,7 +58,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -87,7 +87,7 @@ struct Driver {
 fn ping(a: AlphActor*, d: Driver*) {
   d->ref = a->ask(g_ponger, PING, d->rounds);
   if (d->ref <= 0) {
-    d->bad = d->bad + 1;
+    d->bad++;
     a->cores()->stop();
   }
 }
@@ -99,7 +99,7 @@ fn driver(a: AlphActor*, m: AlphMsg*) -> Word {
     ping(a, d);
   } else if (m->tag == PONG) {
     if (m->ref != d->ref || m->arg != d->rounds + 1) {
-      d->bad = d->bad + 1;
+      d->bad++;
     }
     d->rounds = m->arg;
     if (d->rounds >= d->want) {
@@ -196,7 +196,7 @@ fn main() -> int32 {
     g_b_pairs.refused > refused,
     "B refuses the impostor's hello ({g_b_pairs.refused} refused, {refused} before)"
   );
-  d.want = d.want + MORE;
+  d.want += MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
   expect(
@@ -213,7 +213,7 @@ fn main() -> int32 {
   // the aes-gcm made from them goes with them
   cr_aes_gcm_wipe(&g_a_pair[0].send_aes);
   cr_aes_gcm_wipe(&g_a_pair[0].recv_aes);
-  d.want = d.want + MORE;
+  d.want += MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
   expect(
@@ -228,7 +228,7 @@ fn main() -> int32 {
     "A seals with aes-gcm, which B says its cpu opens"
   );
   g_b_pairs.opens = 0;
-  d.want = d.want + MORE;
+  d.want += MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
   expect(
@@ -263,10 +263,10 @@ fn main() -> int32 {
   var waited: int64 = 0;
   while (waited < 10000 && (g_a_peers[0].life != g_b2_link.life || g_a_peers[0].seen == stale)) {
     thread_sleep_ms(10);
-    waited = waited + 10;
+    waited += 10;
   }
   expect(waited < 10000, "A hears the new run of B ({waited} ms)");
-  d.want = d.want + MORE;
+  d.want += MORE;
   g_a.send(driver_pid, GO, 0);
   g_a.run();
   expect(

@@ -23,7 +23,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -58,13 +58,13 @@ fn fill(b: AlphBatch*, job: AlphJob*, piece: Word) {
 fn took(b: AlphBatch*, job: AlphJob*, piece: Word) {
   var t = (Tally*)b->ctx;
   if (t->seen[piece] != 0) {
-    t->twice = t->twice + 1;
+    t->twice++;
   }
   t->seen[piece] = 1;
   if (job->status == ALPH_GONE || job->status == ALPH_CRASHED) {
-    t->gone = t->gone + 1;
+    t->gone++;
   } else if (job->out != (piece + 5) * 2) {
-    t->wrong = t->wrong + 1;
+    t->wrong++;
   }
 }
 
@@ -84,7 +84,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (!g_batch.took(a, m)) {
-    s->tally->notes = s->tally->notes + 1;
+    s->tally->notes++;
     return 0;
   }
   for i in 0..2 {
@@ -165,7 +165,7 @@ fn main() -> int32 {
   g_m.run();
   var answered: Word = 0;
   for i in 0..1000 {
-    answered = answered + (Word)t.seen[i];
+    answered += (Word)t.seen[i];
   }
   expect(
     answered == PIECES && t.twice == 0,
@@ -185,7 +185,7 @@ fn main() -> int32 {
   g_m.run();
   answered = 0;
   for i in 0..1000 {
-    answered = answered + (Word)t.seen[i];
+    answered += (Word)t.seen[i];
   }
   expect(
     answered == 100 && t.wrong == 0 && g_batch.over(),
@@ -222,7 +222,7 @@ fn main() -> int32 {
   g_m.run();
   answered = 0;
   for i in 0..1000 {
-    answered = answered + (Word)t.seen[i];
+    answered += (Word)t.seen[i];
   }
   expect(answered == PIECES && t.twice == 0 && t.wrong == 0,
          "with more room every piece is still answered once ({answered} of {PIECES}, {t.twice} " +
@@ -233,7 +233,7 @@ fn main() -> int32 {
   var undone: Word = g_m.work(DOUBLE, 300, &fill, &took, (rawptr)&t);
   answered = 0;
   for i in 0..1000 {
-    answered = answered + (Word)t.seen[i];
+    answered += (Word)t.seen[i];
   }
   expect(
     undone == 0 && answered == 300 && t.twice == 0 && t.wrong == 0,

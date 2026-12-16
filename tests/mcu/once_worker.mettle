@@ -26,9 +26,9 @@ var g_forgot: Word = 0;
 
 fn move(n: Word) -> Word {
   if (n >= 0 && n < 64) {
-    g_runs[n] = g_runs[n] + 1;
+    g_runs[n]++;
     if (g_runs[n] > 1) {
-      g_twice = g_twice + 1;
+      g_twice++;
     }
   }
   return n + 1000;
@@ -38,7 +38,7 @@ fn ticker(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag != TICK) {
     return 0;
   }
-  g_idle = g_idle + 1;
+  g_idle++;
   if (g_board.served != g_served) {
     g_served = g_board.served;
     g_idle = 0;

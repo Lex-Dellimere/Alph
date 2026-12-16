@@ -27,14 +27,14 @@ fn biggest_step(reading: Word, bytes: uint8*, count: Word) -> Word {
       most = step;
     }
     before = sample;
-    i = i + 2;
+    i += 2;
   }
   return most;
 }
 
 fn checked(reading: Word, step: Word, ctx: rawptr) {
   if (step > LIMIT) {
-    g_jolts = g_jolts + 1;
+    g_jolts++;
   }
 }
 
@@ -43,7 +43,7 @@ fn main() -> int32 {
     for s in 0..16 {
       var sample: Word = 20000 + (Word)(((Word)r * 37 + (Word)s * 91) % 400);
       if (r % 97 == 0 && s == 7) {
-        sample = sample + 5000;
+        sample += 5000;
       }
       g_readings[(Word)r * EACH + (Word)s * 2] = (uint8)(sample % 256);
       g_readings[(Word)r * EACH + (Word)s * 2 + 1] = (uint8)(sample / 256);

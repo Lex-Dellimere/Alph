@@ -39,7 +39,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -48,18 +48,18 @@ fn path(to: uint8*, suffix: uint8) {
   var n: int32 = 0;
   while (base[n] != 0) {
     to[n] = (uint8)base[n];
-    n = n + 1;
+    n++;
   }
   var pid: int64 = syscall(ALPH_NR_GETPID);
   var digits: int32 = 0;
   var p: int64 = pid;
   while (p > 0) {
-    digits = digits + 1;
-    p = p / 10;
+    digits++;
+    p /= 10;
   }
   for i in 0..digits {
     to[n + digits - 1 - i] = (uint8)(48 + pid % 10);
-    pid = pid / 10;
+    pid /= 10;
   }
   to[n + digits] = suffix;
   to[n + digits + 1] = 0;
@@ -205,7 +205,7 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
         expect(same(&w->many[k * 64], &w->out[k * 97], 64), "read {k} holds the bytes at {k * 97}");
       }
     }
-    w->left = w->left - 1;
+    w->left--;
     if (w->left > 0) {
       return 0;
     }
@@ -249,7 +249,7 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (step == 14) {
-    w->round = w->round + 1;
+    w->round++;
     if (w->round < 20) {
       swap(a, w);
       return 0;

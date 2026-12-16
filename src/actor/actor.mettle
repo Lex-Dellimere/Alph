@@ -85,7 +85,7 @@ export const ALPH_ROOM_MOST: Word = 16383;
 @inline fn alph_mail_at(room: Word, head: int16, count: int16, held: int8) -> Word {
   var at: Word = (Word)(head + count - held);
   if (at >= room) {
-    at = at - room;
+    at -= room;
   }
   return at;
 }
@@ -139,7 +139,7 @@ theorem alph_mail_steps_in_room(
     return &a->first;
   }
   var at = alph_mail_at(room, a->head, a->count, a->held);
-  a->count = a->count + 1;
+  a->count++;
   return &a->mail[at];
 }
 
@@ -152,7 +152,7 @@ theorem alph_mail_steps_in_room(
     alph_msg_copy(out, &a->mail[a->head]);
     a->head = alph_mail_after(room, a->head);
   }
-  a->count = a->count - 1;
+  a->count--;
 }
 
 // puts m back in front of a's others: the one first held moves to the front of the mailbox. the
@@ -164,7 +164,7 @@ fn alph_mail_back(room: Word, a: AlphActor*, m: AlphMsg*) {
   }
   alph_msg_copy(&a->first, m);
   a->held = 1;
-  a->count = a->count + 1;
+  a->count++;
 }
 
 // a layer's hook for an actor that fails or ends: clear runs on the actor's thread with the node,
@@ -332,7 +332,7 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
   a->alive = 0;
   a->pid = alph_next_pid(a->pid);
   alph_release(n, a);
-  n->live = n->live - 1;
+  n->live--;
 }
 
 // every actor gets an even share of mail as its mailbox, ALPH_ROOM_MOST messages at most.
@@ -499,7 +499,7 @@ fn alph_spawn(
     if (alive == 2 && n->frees == 0) {
       n->frees = 1;
     }
-    n->live = n->live + 1;
+    n->live++;
     pid = a->pid;
   }
   n->gate.leave(was);
@@ -679,7 +679,7 @@ export fn AlphNode_put_run__ptr(
   var was = n->gate.enter();
   while (took < count && alph_pid_place(to[took]) == n->place &&
          n->deliver(to[took], &m[took]) == ALPH_OK) {
-    took = took + 1;
+    took++;
   }
   // a free actor waiting here may be taken by an idle core
   alph_leave(n, was, ALPH_LEND != 0 && took > 0 && n->lendable());
@@ -749,7 +749,7 @@ export fn AlphNode_put_args__ptr(
   if (alph_is(a, to)) {
     while (took < count && a->count < n->room) {
       alph_msg_set(alph_mail_slot(n->room, a), m->tag, m->from, (Word)words[took], m->ref);
-      took = took + 1;
+      took++;
     }
     if (took > 0) {
       alph_ready(n, a);
@@ -840,7 +840,7 @@ export fn AlphActor_when_idle__ptr(a: AlphActor*, tag: Word) -> Word provides Al
   if (out != ALPH_OK && n->idle_count < n->idle_room) {
     n->idles[n->idle_count].to = a->pid;
     n->idles[n->idle_count].tag = tag;
-    n->idle_count = n->idle_count + 1;
+    n->idle_count++;
     n->gate.wake();
     out = ALPH_OK;
   }
@@ -861,10 +861,10 @@ fn alph_idle_tell(n: AlphNode*) -> Word requires AlphGated {
     m.tag = n->idles[i].tag;
     var out = n->deliver(n->idles[i].to, &m);
     if (out == ALPH_OK) {
-      told = told + 1;
+      told++;
     } else if (out == ALPH_FULL) {
       n->idles[kept] = n->idles[i];
-      kept = kept + 1;
+      kept++;
     }
   }
   n->idle_count = kept;
@@ -921,7 +921,7 @@ export fn AlphNode_wait_room__ptr(
     if (out != ALPH_OK && free >= 0) {
       n->rooms[free].to = to;
       n->rooms[free].waiter = waiter;
-      n->waiting = n->waiting + 1;
+      n->waiting++;
       out = ALPH_OK;
     }
   }
@@ -942,10 +942,10 @@ fn alph_rooms_wake(n: AlphNode*, pid: AlphPid) provides AlphGated {
       if (count < 8 && r->waiter != 0 && r->to == pid) {
         wake[count] = r->waiter;
         r->waiter = 0;
-        count = count + 1;
+        count++;
       }
     }
-    n->waiting = n->waiting - count;
+    n->waiting -= count;
     n->gate.leave(was);
     for k in 0..count {
       n->put(wake[k], &m);
@@ -1012,11 +1012,11 @@ export fn AlphActor_ask__ptr(
   if (ALPH_LEND != 0 && n->gate.lends()) {
     // a lent actor runs beside its node's own thread
     var was = n->gate.enter();
-    n->refs = n->refs + 1;
+    n->refs++;
     ref = n->refs;
     n->gate.leave(was);
   } else {
-    n->refs = n->refs + 1;
+    n->refs++;
     ref = n->refs;
   }
   var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: ref };
@@ -1183,7 +1183,7 @@ fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool provides AlphGa
     if (end != 0) {
       end = alph_turn_ended(home, a, end);
     }
-    ran = ran + 1;
+    ran++;
   }
   n->guard = outer;
   var gone: AlphPid = a->pid;
@@ -1281,7 +1281,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
     if (end != 0) {
       end = alph_turn_ended(n, a, end);
     }
-    done = done + 1;
+    done++;
     if (end != 0 || done >= take) {
       break;
     }
@@ -1297,7 +1297,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
     end = a->handle(a, m);
     n->guard.disarm();
   }
-  n->ran = n->ran + done;
+  n->ran += done;
   return alph_turn_tail(n, a, end);
 }
 
@@ -1312,7 +1312,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
     if (end != 0) {
       end = alph_turn_ended(n, a, end);
     }
-    at = at + step;
+    at += step;
     if (end != 0 || at >= last || n->stopped != 0) {
       break;
     }
@@ -1325,7 +1325,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
     n->guard.disarm();
   }
   var done: Word = (Word)((at - first) / step);
-  n->ran = n->ran + done;
+  n->ran += done;
   t->runs = 0;
   t->ran(n, t->lane, done);
   return alph_turn_tail(n, a, end);
@@ -1414,7 +1414,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
       alph_enqueue(n, a);
       break;
     }
-    left = left - 1;
+    left--;
     n->next_up = 0;
     if (ALPH_ENDS != 0 && a->doom != 0) {
       was = alph_doom(n, a, was);
@@ -1436,7 +1436,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     if (end != 0) {
       return alph_turn_back_with(n, end);
     }
-    n->ran = n->ran + 1;
+    n->ran++;
     was = n->gate.enter();
     if (a->count > 0 || (ALPH_ENDS != 0 && a->doom != 0)) {
       alph_enqueue(n, a);
@@ -1537,7 +1537,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
       n->running = a;
       n->take = 1;
       n->done = 0;
-      since = since + 1;
+      since++;
       n->gate.leave(was);
       if (offer) {
         offer = false;
@@ -1552,7 +1552,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
       if (end != 0) {
         end = alph_turn_ended(n, a, end);
       }
-      n->ran = n->ran + 1;
+      n->ran++;
       was = alph_turn_tail(n, a, end);
       continue;
     }
@@ -1568,7 +1568,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     var pid: AlphPid = a->pid;
     n->running = a;
     n->take = take;
-    since = since + take;
+    since += take;
     n->gate.leave(was);
     if (ALPH_ROOMS != 0 && roomy) {
       alph_rooms_wake(n, pid);

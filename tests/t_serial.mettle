@@ -12,7 +12,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -27,8 +27,8 @@ fn digits(out: uint8*, n: int32) -> int32 {
   }
   while (v > 0) {
     text[count] = (uint8)(48 + v % 10);
-    v = v / 10;
-    count = count + 1;
+    v /= 10;
+    count++;
   }
   for i in 0..count {
     out[i] = text[count - 1 - i];
@@ -51,9 +51,9 @@ fn main() -> int32 {
   var at: int32 = 0;
   while (prefix[at] != 0) {
     path[at] = (uint8)prefix[at];
-    at = at + 1;
+    at++;
   }
-  at = at + digits(&path[at], number);
+  at += digits(&path[at], number);
   path[at] = 0;
 
   var line = alph_serial_open((cstring)&path[0], 115200);
@@ -84,7 +84,7 @@ fn main() -> int32 {
     if (n <= 0) {
       break;
     }
-    have = have + n;
+    have += n;
   }
   var same = have == 8;
   for i in 0..8 {
@@ -101,7 +101,7 @@ fn main() -> int32 {
     if (n <= 0) {
       break;
     }
-    have = have + n;
+    have += n;
   }
   same = have == 8;
   for i in 0..8 {

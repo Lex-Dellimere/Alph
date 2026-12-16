@@ -33,7 +33,7 @@ export fn alph_reach(p: Program, wanted: fn(Function) -> bool) -> AlphReach {
   var found: int64 = -1;
   while (head < tail) {
     var at: int64 = queue[head];
-    head = head + 1;
+    head++;
     if (wanted(p.functions[at])) {
       found = at;
       break;
@@ -43,7 +43,7 @@ export fn alph_reach(p: Program, wanted: fn(Function) -> bool) -> AlphReach {
       if (to >= 0 && from[to] < 0) {
         from[to] = at;
         queue[tail] = to;
-        tail = tail + 1;
+        tail++;
       }
     }
     if (p.functions[at].has_indirect_calls && !pointers) {
@@ -53,7 +53,7 @@ export fn alph_reach(p: Program, wanted: fn(Function) -> bool) -> AlphReach {
           from[to] = at;
           jumped[to] = true;
           queue[tail] = to;
-          tail = tail + 1;
+          tail++;
         }
       }
     }

@@ -65,7 +65,7 @@ fn alph_asks_tell(s: AlphBoardAsks*, at: Word, status: Word, out: Word) {
   s->told_ref[s->told] = s->ref[at];
   s->told_status[s->told] = status;
   s->told_out[s->told] = out;
-  s->told = s->told + 1;
+  s->told++;
   s->ref[at] = 0;
 }
 

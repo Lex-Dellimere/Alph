@@ -139,7 +139,7 @@ export fn alph_cpu_release() -> int32 {
       alph_cpu_wait(k);
       k->ending = 0;
       k->used = 0;
-      ended = ended + 1;
+      ended++;
     }
   }
   alph_sys_publish(&g_kept_lock, 0);
@@ -202,20 +202,20 @@ fn alph_cpu_first(cpu: int32) -> int32 {
   var at: int32 = 0;
   for i in 0..head.length {
     path[at] = (uint8)head[i];
-    at = at + 1;
+    at++;
   }
   var tens: int32 = 1000;
   while (tens > 1 && cpu / tens == 0) {
-    tens = tens / 10;
+    tens /= 10;
   }
   while (tens > 0) {
     path[at] = (uint8)(48 + cpu / tens % 10);
-    at = at + 1;
-    tens = tens / 10;
+    at++;
+    tens /= 10;
   }
   for i in 0..tail.length {
     path[at] = (uint8)tail[i];
-    at = at + 1;
+    at++;
   }
   path[at] = 0;
   var fd = alph_sys_open((cstring)&path[0], 0, 0);
@@ -229,7 +229,7 @@ fn alph_cpu_first(cpu: int32) -> int32 {
   var digits: int64 = 0;
   while (digits < got && text[digits] >= 48 && text[digits] <= 57) {
     first = first * 10 + (int32)(text[digits] - 48);
-    digits = digits + 1;
+    digits++;
   }
   return if (digits > 0) first else cpu;
 }
@@ -247,7 +247,7 @@ export fn alph_cpu_pick(out: int32*, count: int32) -> bool {
       if (picked < count && ((g_cpu_free[cpu / 64] >> (uint64)(cpu % 64)) & 1) != 0 &&
           (alph_cpu_first((int32)cpu) == (int32)cpu) == (pass == 0)) {
         out[picked] = (int32)cpu;
-        picked = picked + 1;
+        picked++;
       }
     }
   }

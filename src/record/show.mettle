@@ -29,7 +29,7 @@ export fn alph_record_show(r: AlphRecord[], most: Word) {
     if (left[i] > most) {
       left[i] = most;
     }
-    total = total + left[i];
+    total += left[i];
     if (r[i].head->per_ms == 0) {
       timed = false;
     }
@@ -59,10 +59,10 @@ export fn alph_record_show(r: AlphRecord[], most: Word) {
       }
     }
     var s: AlphSeen* = r[pick].back(left[pick] - 1);
-    left[pick] = left[pick] - 1;
-    total = total - 1;
+    left[pick]--;
+    total--;
     if (skip > 0) {
-      skip = skip - 1;
+      skip--;
       continue;
     }
     if (timed) {

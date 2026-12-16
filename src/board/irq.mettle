@@ -26,7 +26,7 @@ fn alph_irq_trap(source: int32) {
       if (quiet != 0) {
         quiet(q->source);
       }
-      q->count = q->count + 1;
+      q->count++;
       var m: AlphMsg = { tag: q->tag, from: 0, arg: q->source, ref: q->count };
       g_node->put(q->to, &m);
     }
@@ -55,7 +55,7 @@ export fn alph_irq(source: Word, to: AlphPid, tag: Word, quiet: fn(Word) -> void
   q->tag = tag;
   q->count = 0;
   q->quiet = quiet;
-  g_count = g_count + 1;
+  g_count++;
   mettle_irq_restore(was);
   mettle_board_irq_enable((int32)source);
   return ALPH_OK;

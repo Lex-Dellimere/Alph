@@ -21,7 +21,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -36,12 +36,12 @@ fn forks(env: cstring*) -> bool {
     var e = (uint8*)env[i];
     var k: int64 = 0;
     while (k < 12 && e[k] == want[k]) {
-      k = k + 1;
+      k++;
     }
     if (k == 12 && e[12] == 0) {
       return true;
     }
-    i = i + 1;
+    i++;
   }
   return false;
 }
@@ -74,7 +74,7 @@ fn runner(a: AlphActor*, m: AlphMsg*) -> Word {
       r->results[i] = -99;
       if (r->fds[i] < 0 || g_poll.want(r->fds[i], ALPH_READ, a->pid, ENDED) != ALPH_OK) {
         r->results[i] = -98;
-        r->back = r->back + 1;
+        r->back++;
       }
     }
   } else {
@@ -82,12 +82,12 @@ fn runner(a: AlphActor*, m: AlphMsg*) -> Word {
       if (r->fds[i] == (int64)m->arg) {
         r->results[i] = alph_proc_result(r->fds[i]);
         if (r->results[i] == ALPH_RUNNING) {
-          r->early = r->early + 1;
+          r->early++;
           g_poll.want(r->fds[i], ALPH_READ, a->pid, ENDED);
           return 0;
         }
         g_poll.close(r->fds[i]);
-        r->back = r->back + 1;
+        r->back++;
       }
     }
   }
@@ -105,7 +105,7 @@ fn drain(fd: int64, into: uint8*, room: int64) -> int64 {
     if (n <= 0) {
       break;
     }
-    got = got + n;
+    got += n;
   }
   into[got] = 0;
   return got;
@@ -117,7 +117,7 @@ fn same(bytes: uint8*, text: cstring) -> bool {
     if (bytes[i] != (uint8)text[i]) {
       return false;
     }
-    i = i + 1;
+    i++;
   }
   return bytes[i] == 0;
 }
@@ -126,12 +126,12 @@ fn same(bytes: uint8*, text: cstring) -> bool {
 fn hex(bytes: uint8*) -> int64 {
   var i: int64 = 0;
   while (bytes[i] != 0 && bytes[i] != 9) {
-    i = i + 1;
+    i++;
   }
   if (bytes[i] == 0) {
     return -1;
   }
-  i = i + 1;
+  i++;
   var n: int64 = 0;
   while (true) {
     var b = (int64)bytes[i];
@@ -142,7 +142,7 @@ fn hex(bytes: uint8*) -> int64 {
     } else {
       break;
     }
-    i = i + 1;
+    i++;
   }
   return n;
 }
@@ -365,7 +365,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var right: Word = 0;
   for i in 0..MANY {
     if (r.results[i] == (int64)i) {
-      right = right + 1;
+      right++;
     }
   }
   expect(right == MANY, "twenty programs at once each give their own result ({right})");

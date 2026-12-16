@@ -35,11 +35,11 @@ fn answerer(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (m->arg != g_next && m->arg != 0) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   }
   g_next = m->arg + 1;
   if (a->reply(m, PONG, m->arg + 1) != ALPH_OK) {
-    g_wrong = g_wrong + 1;
+    g_wrong++;
   }
   return 0;
 }

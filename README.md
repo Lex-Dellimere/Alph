@@ -36,7 +36,7 @@ struct Counter {
 
 fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
   var c: Counter* = (Counter*)a->state;
-  c->total = c->total + m->arg;
+  c->total += m->arg;
   if (c->total >= 6) {
     println("total {c->total}");
     a->node->stop();

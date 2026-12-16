@@ -19,7 +19,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -29,7 +29,7 @@ fn square(n: Word) -> Word {
 
 fn fails(first: Word, bytes: uint8*, each: Word, count: Word, outs: Word*) -> Word {
   if (count > 1) {
-    g_gpu_failed = g_gpu_failed + 1;
+    g_gpu_failed++;
     return 1;
   }
   outs[0] = square(first);
@@ -64,14 +64,14 @@ fn main() -> int32 {
   while (g_m[0].seats[2].workers[SQUARE] == 0 && waited < 3000) {
     g_m[0].core[0].node.turn();
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_m[0].seats[2].workers[SQUARE] != 0, "the asker finds the helper's worker");
   var undone: Word = g_m[0].pieces_into(SQUARE, g_outs);
   var right: Word = 0;
   for i in 0..TOTAL {
     if (g_outs[i] == (Word)(i * i + 7)) {
-      right = right + 1;
+      right++;
     }
   }
   expect(undone == 0 && right == TOTAL, "every answer is right ({right} of {TOTAL})");

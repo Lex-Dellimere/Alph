@@ -41,7 +41,7 @@ fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
     g_wall = alph_ns();
     g_cpu = bench_cpu_ns();
   }
-  g_pings = g_pings + 1;
+  g_pings++;
   a->reply(m, PONG, m->arg + 1);
   if (g_pings == WARM + K) {
     g_wall = alph_ns() - g_wall;
@@ -57,12 +57,12 @@ fn client(a: AlphActor*, m: AlphMsg*) -> Word {
   var now = alph_ns();
   if (m->tag == PONG) {
     if (m->arg != c->n + 1) {
-      c->bad = c->bad + 1;
+      c->bad++;
     }
     if (c->n >= WARM) {
       g_rtt[c->n - WARM] = now - c->at;
     }
-    c->n = c->n + 1;
+    c->n++;
     if (c->n == WARM + K) {
       a->cores()->stop();
       return 0;
@@ -85,7 +85,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var i: Word = 0;
   while (argv[2][i] != 0) {
     gap = gap * 10 + (int64)(argv[2][i] - 48);
-    i = i + 1;
+    i++;
   }
   var first: Word = 0;
   var other: Word = 2;

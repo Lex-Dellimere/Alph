@@ -26,7 +26,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -55,14 +55,14 @@ fn mortal(a: AlphActor*, m: AlphMsg*) -> Word {
     }
     return 0;
   }
-  s->notes = s->notes + 1;
+  s->notes++;
   return 0;
 }
 
 fn mortal_reset(state: rawptr) {
   var s = (Mortal*)state;
   s->notes = 0;
-  s->resets = s->resets + 1;
+  s->resets++;
 }
 
 // records every ALPH_ENDED and stops the cores at the one it waits for.
@@ -82,10 +82,10 @@ fn probe(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   if (m->tag != ALPH_ENDED) {
-    p->notes = p->notes + 1;
+    p->notes++;
     return 0;
   }
-  p->ended = p->ended + 1;
+  p->ended++;
   p->from = m->from;
   p->reason = m->arg;
   p->ref = m->ref;
@@ -129,9 +129,9 @@ fn waits(a: AlphActor*, m: AlphMsg*) -> Word {
     g_result = true;
   } else if (m->tag == ALPH_ENDED) {
     if (!g_result) {
-      g_early = g_early + 1;
+      g_early++;
     }
-    g_rounds = g_rounds + 1;
+    g_rounds++;
     if (g_rounds == ROUNDS) {
       a->cores()->stop();
       return 0;
@@ -191,10 +191,10 @@ fn writer(a: AlphActor*, m: AlphMsg*) -> Word {
 fn reader(a: AlphActor*, m: AlphMsg*) -> Word {
   var r = &g_reader;
   if (m->arg != r->next) {
-    r->bad = r->bad + 1;
+    r->bad++;
   }
   r->next = m->arg + 1;
-  r->got = r->got + 1;
+  r->got++;
   if (m->tag == CRASH) {
     var nothing = (Word*)a->node->life;
     nothing = (Word*)((int64)nothing - (int64)nothing);
@@ -207,7 +207,7 @@ fn reader(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn reader_reset(state: rawptr) {
-  g_reader.resets = g_reader.resets + 1;
+  g_reader.resets++;
 }
 
 // two actors pass a number back and forth, each the other's next turn. the kept one crashes on
@@ -222,7 +222,7 @@ var g_pass_resets: Word = 0;
 
 fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->arg != g_pass_next) {
-    g_pass_bad = g_pass_bad + 1;
+    g_pass_bad++;
   }
   g_pass_next = m->arg + 1;
   if (m->arg == PASSES) {
@@ -239,7 +239,7 @@ fn passer(a: AlphActor*, m: AlphMsg*) -> Word {
 }
 
 fn pass_reset(state: rawptr) {
-  g_pass_resets = g_pass_resets + 1;
+  g_pass_resets++;
 }
 
 fn passes() {
@@ -289,7 +289,7 @@ fn free_watches() -> Word {
   var free: Word = 0;
   for i in 0..8 {
     if (g_tied_watches[i].ref == 0) {
-      free = free + 1;
+      free++;
     }
   }
   return free;

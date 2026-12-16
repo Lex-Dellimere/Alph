@@ -44,7 +44,7 @@ var g_heard_at: Word = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -66,7 +66,7 @@ fn serve(fd: int64) {
       for i in 0..e->held - put {
         e->bytes[i] = e->bytes[i + put];
       }
-      e->held = e->held - put;
+      e->held -= put;
       continue;
     }
     var got = alph_read(fd, &e->bytes[0], HOLD);
@@ -90,7 +90,7 @@ fn server(a: AlphActor*, m: AlphMsg*) -> Word {
       if (fd < 0) {
         break;
       }
-      g_taken = g_taken + 1;
+      g_taken++;
       if (fd < 64) {
         g_echo[fd].open = 1;
         g_echo[fd].held = 0;
@@ -162,7 +162,7 @@ fn talk(fds: int64*) -> int64 {
         if (n <= 0) {
           return 1000000;
         }
-        sent = sent + n;
+        sent += n;
       }
     }
     for c in 0..CONNS {
@@ -172,15 +172,15 @@ fn talk(fds: int64*) -> int64 {
         if (n <= 0) {
           return 1000000;
         }
-        got = got + n;
+        got += n;
       }
       for i in 0..4000 {
         if (back[i] != byte_of((int64)c, at + i)) {
-          wrong = wrong + 1;
+          wrong++;
         }
       }
     }
-    at = at + 4000;
+    at += 4000;
   }
   return wrong;
 }
@@ -206,7 +206,7 @@ fn run(look: Word) {
   for c in 0..CONNS {
     fds[c] = client(port);
     if (fds[c] >= 0) {
-      connected = connected + 1;
+      connected++;
     }
   }
   expect(connected == CONNS, "eight connections are made ({connected})");
@@ -223,7 +223,7 @@ fn run(look: Word) {
     var waited: int32 = 0;
     while (mettle_atomic_compare_exchange_i32(&g_notes, 0, 0) != i + 1 && waited < 2000) {
       Sleep(1);
-      waited = waited + 1;
+      waited++;
     }
     Sleep(5);
   }
@@ -252,7 +252,7 @@ fn busy(a: AlphActor*, m: AlphMsg*) -> Word {
     a->cores()->stop();
     return 0;
   }
-  g_busy_runs = g_busy_runs + 1;
+  g_busy_runs++;
   if (g_busy_runs == 1) {
     g_poll.want(g_busy_fd, ALPH_READ, a->pid, READY);
   } else if (g_busy_runs == 1000) {

@@ -238,7 +238,7 @@ fn alph_files_ask(f: AlphFiles*, a: AlphActor*, op: Word, tag: Word) -> AlphFile
   var q: AlphFileAsk* = 0;
   if (i >= 0) {
     f->free = f->asks[i].next;
-    f->refs = f->refs + 1;
+    f->refs++;
     q = &f->asks[i];
     q->op = op;
     q->to = a->pid;
@@ -270,7 +270,7 @@ fn alph_files_path_helper(f: AlphFiles*, path: cstring) -> AlphFileHelper* {
     var n: int32 = 0;
     while (path[n] != 0) {
       key = (Word)((key * 31 + (Word)path[n]) & 1073741823);
-      n = n + 1;
+      n++;
     }
   }
   return alph_files_helper_at(f, key);

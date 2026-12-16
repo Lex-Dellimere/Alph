@@ -35,7 +35,7 @@ var g_points: Point[300000];
 @alph_piece fn sum(n: Word, bytes: uint8*, each: Word) -> Word {
   var s: Word = n * 1000;
   for i in 0..each {
-    s = s + (Word)bytes[i] * (Word)(i + 1);
+    s += (Word)bytes[i] * (Word)(i + 1);
   }
   return s;
 }
@@ -52,7 +52,7 @@ var g_points: Point[300000];
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -75,27 +75,27 @@ fn main() -> int32 {
   var wrong: Word = 0;
   for i in 0..TOTAL {
     if (g_outs[i] != mix((Word)i)) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   expect(wrong == 0, "{wrong} mix answers wrong");
   undone = g_m.pieces_of_into(SUM, g_bytes, EACH, g_outs);
-  gpu = gpu + g_m.rows_by[ALPH_GPU];
+  gpu += g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} sum pieces undone");
   wrong = 0;
   for i in 0..TOTAL {
     if (g_outs[i] != sum((Word)i, &g_bytes[i * EACH], EACH)) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   expect(wrong == 0, "{wrong} sum answers wrong");
   undone = near__all(&g_m, NEAR, g_points, g_outs);
-  gpu = gpu + g_m.rows_by[ALPH_GPU];
+  gpu += g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} near pieces undone");
   wrong = 0;
   for i in 0..TOTAL {
     if (g_outs[i] != near((Word)i, &g_points[i])) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   expect(wrong == 0, "{wrong} near answers wrong");
@@ -106,7 +106,7 @@ fn main() -> int32 {
   wrong = 0;
   for i in 0..TOTAL {
     if (g_outs[i] != (Word)(i * 2 + 1)) {
-      wrong = wrong + 1;
+      wrong++;
     }
   }
   expect(wrong == 0, "{wrong} half answers wrong");
@@ -114,7 +114,7 @@ fn main() -> int32 {
     var cores: Word = 0;
     for i in 0..g_m.places.count {
       if (g_m.places.places[i].way == ALPH_CPU) {
-        cores = cores + 1;
+        cores++;
       }
     }
     expect(cores == 3, "with no gpu its core works for the cores ({cores} places on cores)");

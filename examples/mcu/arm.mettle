@@ -19,7 +19,7 @@ fn angle(joint: Word) -> Word {
 }
 
 fn move(by: Word) -> Word {
-  g_at = g_at + by;
+  g_at += by;
   return g_at;
 }
 

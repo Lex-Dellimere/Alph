@@ -268,7 +268,7 @@ fn alph_unlock(g: AlphGate*) {
   var lock: volatile int32* = (volatile int32*)&h->lock;
   while (mettle_atomic_exchange_i32(&h->lock, 1) != 0) {
     while (*lock != 0) {
-      tries = tries + 1;
+      tries++;
       if (tries == SPINS) {
         tries = 0;
         syscall(ALPH_NR_SCHED_YIELD);
@@ -314,8 +314,8 @@ fn alph_gate_cpus() {
   for i in 0..(int32)(size / 8) {
     var left: uint64 = mask[i];
     while (left != 0) {
-      cpus = cpus + 1;
-      left = left & (left - 1);
+      cpus++;
+      left &= left - 1;
     }
   }
   g_cpus = if (cpus > 0) cpus else 1;
@@ -433,7 +433,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
       return;
     }
     alph_sys_relax();
-    looks = looks + 1;
+    looks++;
     if (looks == 8) {
       looks = 0;
       if (alph_gate_lending(g) && g->borrow(g->lender, false)) {
@@ -475,11 +475,11 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
   }
   alph_gate_here(g->seat - 1);
   var slept: int64 = alph_ns() - began;
-  g->slept = g->slept + slept;
+  g->slept += slept;
   if ((int64)g->spins * 1000 + slept <= (int64)g->most * 1000) {
     g->spins = if (g->spins * 2 > g->most) g->most else g->spins * 2;
   } else if (g->spins > LEAST_SPINS && (slept > LONG_NS || g->spins > IDLE_SPINS)) {
-    g->spins = g->spins / 2;
+    g->spins /= 2;
   }
 }
 

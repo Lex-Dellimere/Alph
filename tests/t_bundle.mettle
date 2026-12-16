@@ -40,7 +40,7 @@ var g_failures: int32 = 0;
 fn expect(ok: bool, what: string) {
   if (!ok) {
     println("FAIL {what}");
-    g_failures = g_failures + 1;
+    g_failures++;
   }
 }
 
@@ -115,10 +115,10 @@ fn sink(a: AlphActor*, m: AlphMsg*) -> Word {
   var want: AlphMsg = shaped(m->arg);
   if (m->arg <= g_s.last[own] || m->arg >= g_s.total || sink_of(m->arg) != a->pid ||
       m->tag != want.tag || m->from != want.from || (m->ref != 0) != (want.ref != 0)) {
-    g_s.bad = g_s.bad + 1;
+    g_s.bad++;
   }
   g_s.last[own] = m->arg;
-  g_s.got = g_s.got + 1;
+  g_s.got++;
   if (g_s.got == g_s.total) {
     a->send(g_source, DONE, 0);
   }
@@ -147,8 +147,8 @@ fn source(a: AlphActor*, m: AlphMsg*) -> Word {
     if (!pass(a, g_src.sent)) {
       return 0;
     }
-    g_src.sent = g_src.sent + 1;
-    burst = burst + 1;
+    g_src.sent++;
+    burst++;
   }
   if (g_src.sent < g_src.total) {
     a->send(a->pid, MORE, 0);
@@ -195,7 +195,7 @@ fn main() -> int32 {
   var waited: int32 = 0;
   while (!g_a_link.reaches(2) && waited < 3000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   expect(g_a_link.reaches(2), "A hears B");
 
@@ -234,7 +234,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_s.note_at == 0 && waited < 1000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var kept: Word = g_s.note_at - g_src.sent_at;
   expect(g_s.note_at != 0 && g_s.note_at < g_src.ended_at && kept < 150,
@@ -248,7 +248,7 @@ fn main() -> int32 {
   waited = 0;
   while (g_s.note_at == 0 && waited < 1000) {
     Sleep(1);
-    waited = waited + 1;
+    waited++;
   }
   var flushed: Word = g_s.note_at - g_src.sent_at;
   expect(g_s.note_at != 0 && flushed < 150, "and with flush it leaves at once ({flushed} ms)");
