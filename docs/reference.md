@@ -1167,7 +1167,13 @@ every actor gets an even share of mail as its mailbox, ALPH_ROOM_MOST messages a
 ### `alph_node_lay`
 
 ```mettle
-export fn alph_node_lay(n: AlphNode*, actors: AlphActor*, slots: Word, mail: AlphMsg*, room: Word)
+export fn alph_node_lay(
+  n: AlphNode*,
+  actors: AlphActor*,
+  slots: Word,
+  mail: AlphMsg*,
+  room: Word
+)
 ```
 
 init without slices, for the board: slots actors, slots * room messages.
