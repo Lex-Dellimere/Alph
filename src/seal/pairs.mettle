@@ -325,7 +325,7 @@ fn alph_pairs_hello(
   out: uint8*
 ) -> bool {
   var stamp: uint8[8];
-  var when: int64 = (int64)alph_pairs_wall();
+  var when = (int64)alph_pairs_wall();
   if (!alph_kk_start(s, &p->s_pk, &x->public) || cr_x25519_keypair(e_pk, e_sk) != CR_OK) {
     return false;
   }
@@ -447,7 +447,7 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
     return false;
   }
   alph_pairs_enter(p);
-  var ok: bool = x->asking != 0 && x->asked == asked;
+  var ok = x->asking != 0 && x->asked == asked;
   if (ok) {
     x->last_recv = x->recv;
     x->last = x->had;
@@ -489,8 +489,8 @@ fn alph_pairs_shake(
   count: int64
 ) {
   var reply: uint8[96];
-  var ok: bool = false;
-  var answered: bool = false;
+  var ok = false;
+  var answered = false;
   if (kind == HELLO && count == HELLO_BYTES) {
     alph_pairs_enter(p);
     ok = x->asking != 0 && alph_pairs_lower(p, x);
@@ -516,7 +516,7 @@ fn alph_pairs_shake(
 }
 
 fn alph_pairs_known(ctx: rawptr, first: Word) -> bool {
-  var p: AlphSealPairs* = (AlphSealPairs*)ctx;
+  var p = (AlphSealPairs*)ctx;
   alph_pairs_enter(p);
   var x: AlphPair* = alph_pairs_find(p, first);
   alph_pairs_leave(p);
@@ -524,11 +524,11 @@ fn alph_pairs_known(ctx: rawptr, first: Word) -> bool {
 }
 
 fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int64) -> int64 {
-  var p: AlphSealPairs* = (AlphSealPairs*)ctx;
+  var p = (AlphSealPairs*)ctx;
   var key: CrKey32;
   var asked: Word = 0;
   var mine: int64 = 0;
-  var aes: bool = false;
+  var aes = false;
   var gen: int32 = 0;
   alph_pairs_enter(p);
   var x: AlphPair* = alph_pairs_find(p, to);
@@ -682,7 +682,7 @@ fn alph_pairs_open(
   born: Word*,
   which: Word*
 ) -> int64 {
-  var p: AlphSealPairs* = (AlphSealPairs*)ctx;
+  var p = (AlphSealPairs*)ctx;
   if (count < HEAD + TAG) {
     return -1;
   }
@@ -768,6 +768,7 @@ export fn AlphSealPairs_init__ptr(
   if (link->sealer != 0) {
     return ALPH_GONE;
   }
+  *p = { link: link, pairs: pairs.data, room: (Word)pairs.length };
   for i in 0..32 {
     p->s_sk.b[i] = secret[i];
   }
@@ -775,13 +776,6 @@ export fn AlphSealPairs_init__ptr(
       cr_random_bytes(&p->salt[0], 4) != CR_OK) {
     return ALPH_GONE;
   }
-  p->link = link;
-  p->pairs = pairs.data;
-  p->room = (Word)pairs.length;
-  p->count = 0;
-  p->lock = 0;
-  p->sealed = 0;
-  p->refused = 0;
   p->opens = if (crx_aes_hw_available() == 1) AES_OPENS else 0;
   link->seal = &alph_pairs_seal;
   link->open = &alph_pairs_open;
@@ -796,25 +790,14 @@ export fn AlphSealPairs_add__ptr(p: AlphSealPairs*, first: Word, public: uint8*)
   if (p->count == p->room) {
     return ALPH_FULL;
   }
-  var x: AlphPair* = &p->pairs[p->count];
-  x->first = first;
+  var x = &p->pairs[p->count];
+  *x = { first: first };
   for i in 0..32 {
     x->public.b[i] = public[i];
   }
   if (cr_x25519_shared(&x->ss, &p->s_sk, &x->public) != CR_OK) {
     return ALPH_GONE;
   }
-  x->ready = 0;
-  x->next = 0;
-  x->last = 0;
-  x->had = 0;
-  x->spoilt = 0;
-  x->asking = 0;
-  x->stamp = 0;
-  x->heard = 0;
-  x->missed = 0;
-  x->gcm = 0;
-  x->gen = 0;
   p->count = p->count + 1;
   return ALPH_OK;
 }

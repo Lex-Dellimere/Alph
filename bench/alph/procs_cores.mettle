@@ -77,7 +77,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_argv[1] = 0;
   g_cores.init(g_core, g_actors, g_mail);
   for i in 0..CORES {
-    if (g_polls[i].init_own(&g_core[i].node, &g_ears[i * 64], 64) != ALPH_OK) {
+    if (g_polls[i].init_own(&g_core[i].node, { data: &g_ears[i * 64], length: 64 }) != ALPH_OK) {
       println("FAIL no poll");
       return 1;
     }

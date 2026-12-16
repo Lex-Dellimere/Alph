@@ -103,13 +103,13 @@ fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool requires AlphGated {
 
 // an actor of the poll's node failed: the descriptors it was to be told about are closed.
 fn alph_poll_cleared(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) provides AlphGated {
-  var p: AlphPoll* = (AlphPoll*)of;
+  var p = (AlphPoll*)of;
   if (why == ALPH_END || p->stopping != 0) {
     return;
   }
   var was: int32 = p->gate.enter();
   for i in 0..p->born {
-    var e: AlphEar* = &p->ears[i];
+    var e = &p->ears[i];
     if (e->fd >= 0 && e->to == a->pid) {
       // closed only while still asked about here: one the actor closed may be another's by now
       if (syscall(ALPH_NR_EPOLL_CTL, p->epoll, EPOLL_DEL, e->fd, 0) == 0) {
@@ -139,7 +139,7 @@ fn alph_poll_owe(p: AlphPoll*, e: AlphEar*) requires AlphGated {
 // tries the ears with word owed, oldest first, until one still has no room. called inside the gate.
 fn alph_poll_settle(p: AlphPoll*) requires AlphGated {
   while (p->owing >= 0) {
-    var e: AlphEar* = &p->ears[p->owing];
+    var e = &p->ears[p->owing];
     if (e->fd >= 0 && e->owed != 0 && !alph_poll_tell(p, e)) {
       return;
     }
@@ -214,7 +214,7 @@ fn alph_poll_events(p: AlphPoll*, events: AlphEpollEvent*, n: int64) {
 }
 
 fn alph_poll_main(arg: cstring) -> uint32 provides AlphGated {
-  var p: AlphPoll* = (AlphPoll*)arg;
+  var p = (AlphPoll*)arg;
   while (p->stopping == 0) {
     var n: int64 = alph_sys_epoll_wait(p->epoll, &p->events[0], 256, 10);
     var was: int32 = p->gate.enter();
@@ -226,7 +226,7 @@ fn alph_poll_main(arg: cstring) -> uint32 provides AlphGated {
 
 // the node's nap (see ALPH_NAP_SLEEP in the port). true when something is ready.
 fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
-  var p: AlphPoll* = (AlphPoll*)napper;
+  var p = (AlphPoll*)napper;
   if (p->epoll < 0 || how == ALPH_NAP_HALT) {
     return false;
   }
@@ -246,7 +246,7 @@ fn alph_poll_nap(napper: rawptr, how: int32) -> bool {
 
 // the gate's tell: gives the actors what the last look found ready, inside the node's gate.
 fn alph_poll_give(napper: rawptr) -> bool requires AlphGated {
-  var p: AlphPoll* = (AlphPoll*)napper;
+  var p = (AlphPoll*)napper;
   if (p->epoll < 0) {
     return false;
   }
@@ -266,26 +266,22 @@ fn alph_poll_give(napper: rawptr) -> bool requires AlphGated {
 }
 
 fn alph_poll_rouse(napper: rawptr) {
-  var p: AlphPoll* = (AlphPoll*)napper;
+  var p = (AlphPoll*)napper;
   var one: int64 = 1;
   syscall(ALPH_NR_WRITE, p->rouser, (int64)&one, 8);
 }
 
 fn alph_poll_setup(p: AlphPoll*, node: AlphNode*, ears: AlphEar[], own: Word) {
+  *p = {
+    node: node,
+    ears: ears.data,
+    room: (Word)ears.length,
+    owing: -1,
+    owing_last: -1,
+    own: own,
+    rouser: -1
+  };
   p->gate.init();
-  p->node = node;
-  p->ears = ears.data;
-  p->room = (Word)ears.length;
-  p->stopping = 0;
-  p->thread = 0;
-  p->born = 0;
-  p->strays = 0;
-  p->owing = -1;
-  p->owing_last = -1;
-  p->own = own;
-  p->rouser = -1;
-  p->got = 0;
-  p->look = 0;
   p->epoll = syscall(ALPH_NR_EPOLL_CREATE1, EPOLL_CLOEXEC);
 }
 
@@ -375,7 +371,7 @@ fn alph_poll_ask(
     return ALPH_GONE;
   }
   mine = alph_poll_find(p, fd);
-  var stray: bool = false;
+  var stray = false;
   if (mine < 0 && fd >= 0 && fd < (int64)p->room) {
     alph_poll_reach(p, (Word)fd);
     if (p->ears[fd].fd < 0) {
@@ -396,9 +392,9 @@ fn alph_poll_ask(
     p->gate.leave(was);
     return ALPH_FULL;
   }
-  var e: AlphEar* = &p->ears[mine];
+  var e = &p->ears[mine];
   // a descriptor new to its ear is most likely new to epoll as well
-  var fresh: bool = e->fd != fd;
+  var fresh = e->fd != fd;
   if (e->fd != fd || e->to != to) {
     // another descriptor in the slot, or another actor asking: what was ready for
     // the last one is not theirs.

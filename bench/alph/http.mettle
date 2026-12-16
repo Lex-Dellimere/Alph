@@ -157,7 +157,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var mail: AlphMsg[] = { data: &g_mail[0], length: g_count * SLOTS * 8 };
   g_cores.init(cores, actors, mail);
   for k in 0..g_count {
-    if (g_polls[k].init_own(&g_core[k].node, &g_ears[k * EARS], EARS) != ALPH_OK) {
+    var ears: AlphEar[] = { data: &g_ears[k * EARS], length: EARS };
+    if (g_polls[k].init_own(&g_core[k].node, ears) != ALPH_OK) {
       println("FAIL no poll");
       return 1;
     }

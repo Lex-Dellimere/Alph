@@ -44,14 +44,8 @@ export struct AlphBatch {
 
 // ties a batch to the places its pieces will go to. call it once, before begin.
 export fn AlphBatch_init__ptr(b: AlphBatch*, places: AlphPlaces*) {
-  b->places = places;
-  b->total = 0;
-  b->next = 0;
-  b->back = 0;
-  b->out = 0;
-  b->begun = 0;
+  *b = { places: places, room: OUT };
   b->slots = &b->own[0];
-  b->room = OUT;
 }
 
 // a slot for each piece out at once, in place of the own 16. call after init, no batch running.
@@ -65,12 +59,12 @@ export fn AlphBatch_wide__ptr(b: AlphBatch*, slots: AlphBatchSlot[]) {
 fn alph_batch_more(b: AlphBatch*, a: AlphActor*) {
   while (b->free_count > 0 && (b->again_count > 0 || b->next < b->total)) {
     var i: Word = b->next;
-    var retried: bool = b->again_count > 0;
+    var retried = b->again_count > 0;
     if (retried) {
       i = b->slots[b->again_count - 1].again;
     }
     var slot: Word = b->slots[b->free_count - 1].free;
-    var job: AlphJob* = &b->slots[slot].job;
+    var job = &b->slots[slot].job;
     job->kind = b->kind;
     job->size = 1;
     job->home = ALPH_NOWHERE;
@@ -178,7 +172,7 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
   if (m->tag != ALPH_DONE) {
     return false;
   }
-  var job: AlphJob* = (AlphJob*)m->arg;
+  var job = (AlphJob*)m->arg;
   var off: int64 = (int64)job - (int64)b->slots;
   if (off < 0 || off >= (int64)b->room * (int64)sizeof(AlphBatchSlot)) {
     return false;

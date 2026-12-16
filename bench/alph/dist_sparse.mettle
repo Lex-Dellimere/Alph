@@ -98,7 +98,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     port_other = PORT_C;
   }
   g_cores.init(g_core, g_actors, g_mail);
-  g_link.init(&g_cores, first, &g_peers[0], 1);
+  g_link.init(&g_cores, first, g_peers);
   g_link.peer(other, 1, alph_ip4(127, 0, 0, 1), port_other);
   if (server) {
     g_cores.spawn_on(0, &echo, (rawptr)0);

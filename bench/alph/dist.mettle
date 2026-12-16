@@ -133,7 +133,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     port_other = PORT_C;
   }
   g_cores.init(g_core, g_actors, g_mail);
-  g_link.init(&g_cores, first, &g_peers[0], 1);
+  g_link.init(&g_cores, first, g_peers);
   g_link.peer(other, 1, alph_ip4(127, 0, 0, 1), port_other);
   if (argv[2][0] == 107) {
     var mine: uint8[32];
@@ -142,7 +142,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
     key(1 + first, &mine[0]);
     key(1 + other, &theirs[0]);
     alph_seal_public(&theirs[0], &public[0]);
-    if (g_pairs.init(&g_link, &mine[0], &g_pair[0], 1) != ALPH_OK ||
+    if (g_pairs.init(&g_link, &mine[0], g_pair) != ALPH_OK ||
         g_pairs.add(other, &public[0]) != ALPH_OK) {
       println("FAIL no seal");
       return 1;

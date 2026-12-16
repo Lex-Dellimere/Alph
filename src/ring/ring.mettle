@@ -212,7 +212,7 @@ fn alph_ring_enter(r: AlphRing*, wait: Word) -> int64 {
     syscall(NR_REGISTER, r->fd, REGISTER_ENABLE_RINGS, 0, 0);
   }
   var tail: uint32 = r->queued;
-  var head: uint32 = (uint32)alph_sys_seen(r->sq_head);
+  var head = (uint32)alph_sys_seen(r->sq_head);
   var pending: int64 = (int64)(tail - head);
   alph_sys_release(r->sq_tail, (int32)tail);
   return syscall(NR_ENTER, r->fd, pending, (int64)wait, ENTER_GETEVENTS, 0, 0);
@@ -220,11 +220,11 @@ fn alph_ring_enter(r: AlphRing*, wait: Word) -> int64 {
 
 // the next free SQE, zeroed. the SQ is sent to the kernel first when it is full.
 fn alph_ring_sqe(r: AlphRing*) -> AlphSqe* {
-  var head: uint32 = (uint32)alph_sys_seen(r->sq_head);
+  var head = (uint32)alph_sys_seen(r->sq_head);
   if (r->queued - head >= r->sq_entries) {
     alph_ring_enter(r, 0);
   }
-  var s: AlphSqe* = &r->sqes[r->queued & r->sq_mask];
+  var s = &r->sqes[r->queued & r->sq_mask];
   var z: AlphSqe;
   *s = z;
   r->queued = r->queued + 1;
@@ -266,7 +266,7 @@ fn alph_ring_free_note(r: AlphRing*, n: Word) {
 
 fn alph_ring_take_note(r: AlphRing*, fd: Word, bytes: uint8*, count: Word) -> Word {
   var n: Word = r->note_free;
-  var note: AlphRingNote* = &r->notes[n];
+  var note = &r->notes[n];
   r->note_free = note->next;
   r->notes_left = r->notes_left - 1;
   note->fd = fd;
@@ -280,9 +280,9 @@ fn alph_ring_take_note(r: AlphRing*, fd: Word, bytes: uint8*, count: Word) -> Wo
 }
 
 fn alph_ring_issue(r: AlphRing*, n: Word) {
-  var note: AlphRingNote* = &r->notes[n];
+  var note = &r->notes[n];
   var s: AlphSqe* = alph_ring_sqe(r);
-  var at: rawptr = (rawptr)note->bytes;
+  var at = (rawptr)note->bytes;
   s->opcode = OP_SEND;
   s->fd = (int32)note->fd;
   s->addr = (uint64)(Word)at;
@@ -294,7 +294,7 @@ fn alph_ring_issue(r: AlphRing*, n: Word) {
 // the kernel sends one note of a descriptor at a time: two sends in flight on one stream can
 // interleave their bytes when the first goes out in parts.
 fn alph_ring_out(r: AlphRing*, n: Word) {
-  var f: AlphRingFd* = &r->fds[r->notes[n].fd];
+  var f = &r->fds[r->notes[n].fd];
   if (f->out_first < 0) {
     f->out_first = n;
     f->out_last = n;
@@ -308,7 +308,7 @@ fn alph_ring_out(r: AlphRing*, n: Word) {
 // a closed descriptor forgets its reads, and the notes waiting behind the one in flight are
 // dropped: their senders hear ECANCELED at the next turn.
 fn alph_ring_forget(r: AlphRing*, fd: Word) {
-  var f: AlphRingFd* = &r->fds[fd];
+  var f = &r->fds[fd];
   f->turn = f->turn + 1;
   f->to = 0;
   f->asked = 0;
@@ -331,7 +331,7 @@ fn alph_ring_forget(r: AlphRing*, fd: Word) {
 
 fn alph_ring_ask_rouse(r: AlphRing*) {
   var s: AlphSqe* = alph_ring_sqe(r);
-  var word: rawptr = (rawptr)&r->rouse_word;
+  var word = (rawptr)&r->rouse_word;
   s->opcode = OP_READ;
   s->fd = (int32)r->rouser;
   s->addr = (uint64)(Word)word;
@@ -351,8 +351,8 @@ fn alph_ring_put_buffer(r: AlphRing*, bid: Word) {
 
 // the tail goes out with the first entry's bid in one 4-byte store.
 fn alph_ring_publish_buffers(r: AlphRing*) {
-  var first: int32* = (int32*)&r->buf_ring[0].bid;
-  var bid: int32 = (int32)r->buf_ring[0].bid;
+  var first = (int32*)&r->buf_ring[0].bid;
+  var bid = (int32)r->buf_ring[0].bid;
   alph_sys_release(first, (int32)((r->buf_tail & 65535) << 16) | bid);
 }
 
@@ -398,7 +398,7 @@ fn alph_ring_tell(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
 // inside the gate: what waited for room first, then the completions, while held has room.
 fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   while (r->held_count > 0) {
-    var h: AlphRingHeld* = &r->held[r->held_first];
+    var h = &r->held[r->held_first];
     var out: Word = r->node->deliver(h->to, &h->msg);
     if (out == ALPH_FULL) {
       return false;
@@ -411,7 +411,7 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
   }
   while (r->dropped >= 0 && r->held_count < r->held_room) {
     var n: Word = r->dropped;
-    var note: AlphRingNote* = &r->notes[n];
+    var note = &r->notes[n];
     r->dropped = note->next;
     if (note->to != 0) {
       var m: AlphMsg = { tag: note->tag, from: 0, arg: note->fd, ref: ECANCELED };
@@ -420,23 +420,23 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
     alph_ring_free_note(r, n);
   }
   var head: uint32 = (uint32)*r->cq_head;
-  var tail: uint32 = (uint32)alph_sys_seen(r->cq_tail);
-  var any: bool = head != tail;
-  var rearm: bool = false;
+  var tail = (uint32)alph_sys_seen(r->cq_tail);
+  var any = head != tail;
+  var rearm = false;
   while (head != tail && r->held_count < r->held_room) {
     var c: AlphCqe = r->cqes[head & r->cq_mask];
     head = head + 1;
     var what: Word = (Word)(c.user_data >> 56);
     var turn: Word = (Word)((c.user_data >> 32) & 16777215);
     var fd: Word = (Word)(c.user_data & 4294967295);
-    var more: bool = (c.flags & CQE_F_MORE) != 0;
+    var more = (c.flags & CQE_F_MORE) != 0;
     if (what == ROUSE) {
       alph_ring_ask_rouse(r);
       continue;
     }
     if (what == OUT) {
-      var note: AlphRingNote* = &r->notes[fd];
-      var of: AlphRingFd* = &r->fds[note->fd];
+      var note = &r->notes[fd];
+      var of = &r->fds[note->fd];
       if (note->turn == of->turn && of->out_first == fd) {
         of->out_first = note->next;
         if (note->next < 0) {
@@ -455,8 +455,8 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
     if (what == QUIET || fd >= r->room) {
       continue;
     }
-    var f: AlphRingFd* = &r->fds[fd];
-    var stale: bool = f->turn != turn || f->to == 0;
+    var f = &r->fds[fd];
+    var stale = f->turn != turn || f->to == 0;
     if (what == RECV && (c.flags & CQE_F_BUFFER) != 0 && (stale || c.res <= 0)) {
       alph_ring_put_buffer(r, (Word)(c.flags >> 16));
       rearm = true;
@@ -519,7 +519,7 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
 // the node's nap (see ALPH_NAP_SLEEP in the port): it waits for a completion or a rouse, looks,
 // or on ALPH_NAP_HALT cancels all. true when something came.
 fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
-  var r: AlphRing* = (AlphRing*)napper;
+  var r = (AlphRing*)napper;
   if (how == ALPH_NAP_HALT) {
     alph_ring_cancel_all(r);
     return false;
@@ -534,7 +534,7 @@ fn alph_ring_nap(napper: rawptr, how: int32) -> bool {
     return true;
   }
   if (how == ALPH_NAP_PEEK || how == ALPH_NAP_LOOK) {
-    var sq_head: uint32 = (uint32)alph_sys_seen(r->sq_head);
+    var sq_head = (uint32)alph_sys_seen(r->sq_head);
     if (r->queued != sq_head || r->armed > 0) {
       alph_ring_enter(r, 0);
     }
@@ -554,14 +554,12 @@ fn alph_ring_cancel_all(r: AlphRing*) {
   if (r->enabled == 0) {
     return;
   }
-  var c: AlphSyncCancel;
-  var z: AlphSyncCancel;
-  c = z;
+  var c: AlphSyncCancel = {};
   c.fd = -1;
   c.flags = CANCEL_ALL | CANCEL_ANY;
   c.sec = -1;
   c.nsec = -1;
-  var at: rawptr = (rawptr)&c;
+  var at = (rawptr)&c;
   syscall(NR_REGISTER, r->fd, REGISTER_SYNC_CANCEL, (int64)(Word)at, 1);
   alph_ring_enter(r, 0);
 }
@@ -572,7 +570,7 @@ fn alph_ring_here(r: AlphRing*, pid: AlphPid) -> bool {
 }
 
 fn alph_ring_rouse(napper: rawptr) {
-  var r: AlphRing* = (AlphRing*)napper;
+  var r = (AlphRing*)napper;
   var one: int64 = 1;
   syscall(ALPH_NR_WRITE, r->rouser, (int64)&one, 8);
 }
@@ -588,7 +586,8 @@ export fn AlphRing_init__ptr(
   bufs: uint8[],
   size: Word
 ) -> Word {
-  var room: Word = (Word)fds.length;
+  *r = {};
+  var room = (Word)fds.length;
   var count: Word = 1;
   while (count * 2 * size <= (Word)bufs.length) {
     count = count * 2;
@@ -597,13 +596,11 @@ export fn AlphRing_init__ptr(
     r->fd = -1;
     return ALPH_GONE;
   }
-  var p: AlphUringParams;
-  var z: AlphUringParams;
-  p = z;
+  var p: AlphUringParams = {};
   p.flags = SETUP_CQSIZE | SETUP_R_DISABLED | SETUP_SUBMIT_ALL | SETUP_SINGLE_ISSUER |
       SETUP_DEFER_TASKRUN;
   p.cq_entries = (uint32)(entries * 4);
-  var at: rawptr = (rawptr)&p;
+  var at = (rawptr)&p;
   r->fd = syscall(NR_SETUP, (int64)entries, (int64)(Word)at);
   if (r->fd < 0 || (p.features & FEAT_SINGLE_MMAP) == 0) {
     r->fd = -1;
@@ -634,13 +631,10 @@ export fn AlphRing_init__ptr(
     return ALPH_GONE;
   }
   r->node = node;
-  r->enabled = 0;
   r->fds = fds.data;
   r->room = room;
   r->held = held.data;
   r->held_room = (Word)held.length;
-  r->held_first = 0;
-  r->held_count = 0;
   r->sq_head = (int32*)(rings + (int64)p.sq_head);
   r->sq_tail = (int32*)(rings + (int64)p.sq_tail);
   r->sq_mask = *(uint32*)(rings + (int64)p.sq_mask);
@@ -660,34 +654,18 @@ export fn AlphRing_init__ptr(
   r->bufs = bufs.data;
   r->buf_size = size;
   r->buf_count = count;
-  r->lent = 0;
   r->buf_ring = (AlphRingBuf*)buf_ring;
-  r->buf_tail = 0;
   r->buf_mask = (uint32)(count - 1);
-  r->starved = 0;
-  r->armed = 0;
-  r->rouse_word = 0;
-  r->notes = 0;
   r->note_free = -1;
-  r->notes_left = 0;
   r->dropped = -1;
-  r->slot_size = 0;
   for i in 0..room {
-    fds[i].to = 0;
-    fds[i].tag = 0;
-    fds[i].turn = 0;
-    fds[i].starved = 0;
-    fds[i].asked = 0;
-    fds[i].out_first = -1;
-    fds[i].out_last = -1;
+    fds[i] = { out_first: -1, out_last: -1 };
   }
-  var reg: AlphPbufReg;
-  var zr: AlphPbufReg;
-  reg = zr;
+  var reg: AlphPbufReg = {};
   reg.ring_addr = (uint64)buf_ring;
   reg.ring_entries = (uint32)count;
   reg.bgid = GROUP;
-  var reg_at: rawptr = (rawptr)&reg;
+  var reg_at = (rawptr)&reg;
   if (syscall(NR_REGISTER, r->fd, REGISTER_PBUF_RING, (int64)(Word)reg_at, 1) < 0) {
     syscall(ALPH_NR_CLOSE, r->fd);
     r->fd = -1;
@@ -708,11 +686,11 @@ export fn AlphRing_init__ptr(
 // to hears tag per connection: arg its descriptor, with TCP_NODELAY, or a failure that ends the
 // accepts. ref listener. asked again, to and tag change. ALPH_GONE: listener past room, to away
 export fn AlphRing_accept__ptr(r: AlphRing*, listener: int64, to: AlphPid, tag: Word) -> Word {
-  var fd: Word = (Word)listener;
+  var fd = (Word)listener;
   if (fd < 0 || fd >= r->room || !alph_ring_here(r, to)) {
     return ALPH_GONE;
   }
-  var f: AlphRingFd* = &r->fds[fd];
+  var f = &r->fds[fd];
   f->to = to;
   f->tag = tag;
   if (f->asked == 0) {
@@ -796,7 +774,7 @@ export fn AlphRing_send__ptr(
 // a note for each send or write in flight or waiting, each with an even share of slots for write
 // to copy into. slots may be empty when only send is used.
 export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[]) {
-  var count: Word = (Word)notes.length;
+  var count = (Word)notes.length;
   r->notes = notes.data;
   r->note_free = -1;
   r->notes_left = 0;
@@ -812,7 +790,7 @@ export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[]
 // sends a copy of bytes, so they are free again at once. a failure is not told: the reads of fd
 // see it. ALPH_FULL when no note is free or bytes pass a slot's size.
 export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word {
-  var count: Word = (Word)bytes.length;
+  var count = (Word)bytes.length;
   if (fd < 0 || (Word)fd >= r->room) {
     return ALPH_GONE;
   }
@@ -828,7 +806,7 @@ export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word {
 // stops fd's requests, the send in flight included, and closes it. sends still waiting are dropped
 // and their senders hear ECANCELED (-125).
 export fn AlphRing_close__ptr(r: AlphRing*, fd: int64) {
-  var busy: bool = true;
+  var busy = true;
   if (fd >= 0 && (Word)fd < r->room) {
     busy = r->fds[(Word)fd].asked != 0 || r->fds[(Word)fd].out_first >= 0;
     alph_ring_forget(r, (Word)fd);
@@ -857,7 +835,7 @@ export fn AlphRing_submit__ptr(r: AlphRing*) {
 // the node stops, whose stop cancelled every request. sends still queued are dropped.
 export fn AlphRing_stop__ptr(r: AlphRing*) {
   if (r->fd >= 0) {
-    var head: uint32 = (uint32)alph_sys_seen(r->sq_head);
+    var head = (uint32)alph_sys_seen(r->sq_head);
     while (head != r->queued) {
       var s: AlphSqe* = &r->sqes[head & r->sq_mask];
       if (s->opcode == OP_CLOSE) {

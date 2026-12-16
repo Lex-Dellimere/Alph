@@ -459,6 +459,14 @@ build_board() {
       "$METTLE" --release tests/mcu/message_board.mettle --target riscv32-none --board qemu-virt \
         --emit-flat "$OUT/message_board.bin" -I ports/mcu > "$log" 2>&1 || status=1
       ;;
+    bench)
+      for src in bench/alph/*.mettle; do
+        name=$(basename "$src" .mettle)
+        (cd bench && "$METTLE" --build -s --release "alph/$name.mettle" -I ../ports/host -I . \
+          -o "../$OUT/bench_$name" > "../$OUT/bench_$name.log" 2>&1) ||
+          { echo "$name" >> "$OUT/bench.unbuilt"; status=1; }
+      done
+      ;;
     refused)
       # each must stop the build with the text after "refused:" on its first line
       for src in tests/refused/*.mettle; do
@@ -569,11 +577,11 @@ fi
 
 board_steps=()
 if [ "$boards" -eq 1 ]; then
-  board_steps=(pico2 arm64 riscv64 refused)
+  board_steps=(pico2 arm64 riscv64 refused bench)
   [ "$qemu" -eq 1 ] &&
     board_steps+=(blink tether relay arm harts pair two once clock sure irq heap message)
   rm -f "$OUT"/*.built "$OUT"/*.out "$OUT"/*.secs "$OUT/pico2.unbuilt" "$OUT/arm64.unbuilt" \
-    "$OUT/riscv64.unbuilt" "$OUT/refused.wrong"
+    "$OUT/riscv64.unbuilt" "$OUT/refused.wrong" "$OUT/bench.unbuilt"
 fi
 
 echo "..    building ${#tests[@]} programs in ${#MODES[@]} mode(s) and ${#board_steps[@]} board" \
@@ -1095,6 +1103,18 @@ step_refused() {
   done < "$OUT/refused.wrong"
 }
 
+# the bench programs build, so a change to the api cannot leave them behind.
+step_bench() {
+  local name
+  if built bench; then
+    echo "ok    bench [$(find bench/alph -name '*.mettle' | wc -l) programs build]"
+    return
+  fi
+  while read -r name; do
+    echo "FAIL  bench/alph/$name does not build (see $OUT/bench_$name.log)"
+  done < "$OUT/bench.unbuilt"
+}
+
 # a sure line that loses about a quarter of the frames each way and damages some: 300 requests and
 # replies arrive once each and in order.
 # then the machine on the line leaves mid questions and returns as a new run, and then a machine
@@ -1237,7 +1257,7 @@ board_step() {
 }
 if [ "$boards" -eq 1 ]; then
   echo "..    board steps ($((SECONDS - started))s so far)"
-  together=(pico2 arm64 riscv64 refused)
+  together=(pico2 arm64 riscv64 refused bench)
   alone=()
   if [ "$qemu" -eq 1 ]; then
     together+=(blink tether relay arm device lines harts pair two once sure heap message)
@@ -1246,7 +1266,7 @@ if [ "$boards" -eq 1 ]; then
   pool board_step "${together[@]}"
   JOBS=1 pool board_step "${alone[@]}"
   for step in blink tether relay pico2 arm device lines harts pair two once clock sure irq heap \
-      message arm64 riscv64 refused; do
+      message arm64 riscv64 refused bench; do
     [ -f "$OUT/$step.out" ] || continue
     cat "$OUT/$step.out"
     fails=$((fails + $(grep -c '^FAIL' "$OUT/$step.out")))
