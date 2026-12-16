@@ -481,6 +481,73 @@ fn alph_machine_serve_owed(a: AlphActor*, s: AlphServing*) {
   }
 }
 
+// a job taken here is done: its answer goes back, or comes round again while the way is full.
+fn alph_machine_serve_done(a: AlphActor*, s: AlphServing*, msg: AlphMsg*) {
+  var m = s->machine;
+  var t = (AlphTaken*)msg->arg;
+  var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: t->job.out, ref: t->ref };
+  var sent: Word = ALPH_OK;
+  // noted once: this message comes round again when the answer could not be sent.
+  var spoilt = t->job.status == ALPH_CRASHED || t->job.status == ALPH_LOST;
+  if (t->once == 1 && t->job.status == ALPH_OK) {
+    m->done[s->kind].done(t->from, t->ref, t->job.out);
+  } else if (t->once == 1 && spoilt) {
+    // it may have been done in part: a copy sent again is refused, never run
+    m->done[s->kind].spoil(t->from, t->ref, t->job.status);
+  } else if (t->once == 1) {
+    m->done[s->kind].undo(t->from, t->ref);
+  }
+  if (t->once == 1) {
+    t->once = 2;
+  }
+  if (t->job.status != ALPH_OK) {
+    answer.tag = ALPH_REFUSED;
+    answer.arg = t->job.status;
+    sent = a->node->put(t->from, &answer);
+  } else if (t->job.back_count > 0 && t->once == 0) {
+    // a job done at most once gives no bytes back.
+    var back = if (t->whole_back != 0) t->whole_back->bytes else &t->back[0];
+    for i in 0..8 {
+      back[i] = (uint8)(((int64)t->job.out >> ((int64)i * 8)) & 255);
+    }
+    if (t->job.back_count > ALPH_BACK_BYTES) {
+      t->whole_back->count = t->job.back_count + 8;
+      sent = m->link.send_long(a->pid, t->from, ALPH_WORKED_LONG, t->ref, t->whole_back);
+      if (sent == ALPH_OK) {
+        t->whole_back = 0;  // the link owns it
+      }
+    } else {
+      sent = m->link.send_bytes(
+        a->pid,
+        t->from,
+        ALPH_WORKED_BYTES,
+        t->ref,
+        { data: back, length: t->job.back_count + 8 }
+      );
+    }
+  } else {
+    sent = a->node->put(t->from, &answer);
+  }
+  if (sent == ALPH_FULL) {
+    // the way back is full: the answer is tried again, put back now or, with no room here,
+    // before the next message is read.
+    if (a->node->put(a->pid, msg) != ALPH_OK) {
+      t->owed = 1;
+      s->owed++;
+    }
+    return;
+  }
+  if (t->whole != 0) {
+    m->link.free(t->whole);
+    t->whole = 0;
+  }
+  if (t->whole_back != 0) {
+    m->link.free(t->whole_back);
+    t->whole_back = 0;
+  }
+  t->busy = 0;
+}
+
 fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   var s = (AlphServing*)a->state;
   var m = s->machine;
@@ -488,68 +555,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     alph_machine_serve_owed(a, s);
   }
   if (msg->tag == ALPH_DONE) {
-    var t = (AlphTaken*)msg->arg;
-    var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: t->job.out, ref: t->ref };
-    var sent: Word = ALPH_OK;
-    // noted once: this message comes round again when the answer could not be sent.
-    var spoilt = t->job.status == ALPH_CRASHED || t->job.status == ALPH_LOST;
-    if (t->once == 1 && t->job.status == ALPH_OK) {
-      m->done[s->kind].done(t->from, t->ref, t->job.out);
-    } else if (t->once == 1 && spoilt) {
-      // it may have been done in part: a copy sent again is refused, never run
-      m->done[s->kind].spoil(t->from, t->ref, t->job.status);
-    } else if (t->once == 1) {
-      m->done[s->kind].undo(t->from, t->ref);
-    }
-    if (t->once == 1) {
-      t->once = 2;
-    }
-    if (t->job.status != ALPH_OK) {
-      answer.tag = ALPH_REFUSED;
-      answer.arg = t->job.status;
-      sent = a->node->put(t->from, &answer);
-    } else if (t->job.back_count > 0 && t->once == 0) {
-      // a job done at most once gives no bytes back.
-      var back = if (t->whole_back != 0) t->whole_back->bytes else &t->back[0];
-      for i in 0..8 {
-        back[i] = (uint8)(((int64)t->job.out >> ((int64)i * 8)) & 255);
-      }
-      if (t->job.back_count > ALPH_BACK_BYTES) {
-        t->whole_back->count = t->job.back_count + 8;
-        sent = m->link.send_long(a->pid, t->from, ALPH_WORKED_LONG, t->ref, t->whole_back);
-        if (sent == ALPH_OK) {
-          t->whole_back = 0;  // the link owns it
-        }
-      } else {
-        sent = m->link.send_bytes(
-          a->pid,
-          t->from,
-          ALPH_WORKED_BYTES,
-          t->ref,
-          { data: back, length: t->job.back_count + 8 }
-        );
-      }
-    } else {
-      sent = a->node->put(t->from, &answer);
-    }
-    if (sent == ALPH_FULL) {
-      // the way back is full: the answer is tried again, put back now or, with no room here,
-      // before the next message is read.
-      if (a->node->put(a->pid, msg) != ALPH_OK) {
-        t->owed = 1;
-        s->owed++;
-      }
-      return 0;
-    }
-    if (t->whole != 0) {
-      m->link.free(t->whole);
-      t->whole = 0;
-    }
-    if (t->whole_back != 0) {
-      m->link.free(t->whole_back);
-      t->whole_back = 0;
-    }
-    t->busy = 0;
+    alph_machine_serve_done(a, s, msg);
     return 0;
   }
   if (msg->tag == ALPH_HELLO) {

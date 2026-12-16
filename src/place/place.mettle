@@ -1150,7 +1150,7 @@ fn alph_place_worked(a: AlphActor*, x: AlphPlace*, m: AlphMsg*) -> bool provides
   var whole: AlphLong* = 0;
   var got: uint8* = 0;
   var got_count: Word = 0;
-  if (m->tag == ALPH_WORKED_BYTES) {
+  if (m->tag == ALPH_WORKED_BYTES && m->arg != 0) {
     parcel = (AlphParcel*)m->arg;
     got = &parcel->bytes[0];
     got_count = parcel->count;

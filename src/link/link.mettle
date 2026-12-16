@@ -1986,6 +1986,69 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* provide
   return p;
 }
 
+// a peer gave up the mail at k->seq: what was kept of a long message it was sending goes.
+fn alph_link_void(l: AlphLink*, p: AlphPeer*, k: AlphPacket*) provides AlphGated {
+  if (p->filling != 0) {
+    l->free(p->filling);
+    p->filling = 0;
+  }
+  p->skipping = 1;
+  // pieces kept early may be of a long message its sender gave up: they go too.
+  for i in 0..WINDOW {
+    if (p->early[i].kind == PART || p->early[i].kind == LONG) {
+      alph_link_unhold(l, p, (uint32)i);
+    }
+  }
+  var was = p->gate.enter();
+  p->got = k->seq;
+  alph_link_owe(p, true);
+  p->gate.leave(was);
+}
+
+// a piece of a long message. the first takes a long buffer: with none free it is sent again, and
+// with none big enough here the pieces are dropped and the mail that ends them has no bytes.
+fn alph_link_part(l: AlphLink*, p: AlphPeer*, k: AlphPacket*) provides AlphGated {
+  var n = (Word)(int64)k->unused;
+  if (k->arg == 0) {
+    if (p->filling != 0) {
+      l->free(p->filling);
+      p->filling = 0;
+    }
+    p->skipping = 0;
+    if (l->long_room == 0 || (Word)k->ref > l->longs[0].room) {
+      p->skipping = 1;
+    } else {
+      p->filling = alph_link_long(l, 0);
+      if (p->filling == 0) {
+        var was = p->gate.enter();
+        alph_link_owe(p, false);
+        p->gate.leave(was);
+        return;
+      }
+    }
+  }
+  var g = p->filling;
+  if (g != 0 && (Word)k->arg == g->count && g->count + n <= g->room) {
+    var piece = if (p->taking != 0) &p->taking->bytes[0] else (uint8*)k + MAIL_BYTES;
+    for i in 0..n {
+      g->bytes[g->count + (Word)i] = piece[i];
+    }
+    g->count += n;
+  } else if (g != 0) {
+    l->free(g);
+    p->filling = 0;
+    p->skipping = 1;
+  }
+  var was = p->gate.enter();
+  p->got = k->seq;
+  alph_link_owe(p, true);
+  var pieces = p->owed;
+  p->gate.leave(was);
+  if (pieces >= ACK_EVERY) {
+    alph_link_say(l, p);
+  }
+}
+
 // takes mail k from peer p. a parcel or piece whose byte count is 0, too large or past the got
 // bytes of the datagram is dropped.
 fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provides AlphGated {
@@ -2015,68 +2078,11 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provid
     return;
   }
   if (k->kind == VOID) {
-    if (p->filling != 0) {
-      l->free(p->filling);
-      p->filling = 0;
-    }
-    p->skipping = 1;
-    // pieces kept early may be of a long message its sender gave up: they go too.
-    for i in 0..WINDOW {
-      if (p->early[i].kind == PART || p->early[i].kind == LONG) {
-        alph_link_unhold(l, p, (uint32)i);
-      }
-    }
-    was = p->gate.enter();
-    p->got = k->seq;
-    alph_link_owe(p, true);
-    p->gate.leave(was);
+    alph_link_void(l, p, k);
     return;
   }
   if (k->kind == PART) {
-    // the first piece takes a long buffer. with none free it is sent again. with none big enough
-    // here the pieces are taken and dropped, and the mail that ends them arrives with no bytes.
-    var n = (Word)(int64)k->unused;
-    if (k->arg == 0) {
-      if (p->filling != 0) {
-        l->free(p->filling);
-        p->filling = 0;
-      }
-      p->skipping = 0;
-      if (l->long_room == 0 || (Word)k->ref > l->longs[0].room) {
-        p->skipping = 1;
-      } else {
-        p->filling = alph_link_long(l, 0);
-        if (p->filling == 0) {
-          was = p->gate.enter();
-          alph_link_owe(p, false);
-          p->gate.leave(was);
-          return;
-        }
-      }
-    }
-    var g = p->filling;
-    if (g != 0 && (Word)k->arg == g->count && g->count + n <= g->room) {
-      var piece: uint8* = (uint8*)k + MAIL_BYTES;
-      if (p->taking != 0) {
-        piece = &p->taking->bytes[0];
-      }
-      for i in 0..n {
-        g->bytes[g->count + (Word)i] = piece[i];
-      }
-      g->count += n;
-    } else if (g != 0) {
-      l->free(g);
-      p->filling = 0;
-      p->skipping = 1;
-    }
-    was = p->gate.enter();
-    p->got = k->seq;
-    alph_link_owe(p, true);
-    var pieces = p->owed;
-    p->gate.leave(was);
-    if (pieces >= ACK_EVERY) {
-      alph_link_say(l, p);
-    }
+    alph_link_part(l, p, k);
     return;
   }
   var whole_long: AlphLong* = 0;
