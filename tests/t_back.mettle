@@ -45,7 +45,7 @@ fn wanted(piece: Word) -> Word {
 }
 
 fn fill_job(job: AlphJob*) -> Word {
-  var n: Word = job->in;
+  var n = job->in;
   if (n > job->back_room) {
     n = job->back_room;
   }

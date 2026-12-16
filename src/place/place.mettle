@@ -859,8 +859,8 @@ fn alph_place_ran(
 
 fn alph_place_answer(a: AlphActor*, x: AlphPlace*) {
   while (x->unsent != 0) {
-    var job: AlphJob* = x->unsent;
-    var after: AlphJob* = job->next;
+    var job = x->unsent;
+    var after = job->next;
     var r: AlphMsg = { tag: ALPH_DONE, from: a->pid, arg: (Word)job, ref: job->ref };
     if (a->node->put(job->asker, &r) == ALPH_FULL) {
       if (x->nudged == 0 && a->send(a->pid, ALPH_NUDGE, 0) == ALPH_OK) {
@@ -937,10 +937,10 @@ fn alph_place_lose(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
 }
 
 fn alph_place_lose_all(p: AlphPlaces*, x: AlphPlace*, worker: AlphPid) {
-  var job: AlphJob* = x->open;
+  var job = x->open;
   x->open = 0;
   while (job != 0) {
-    var after: AlphJob* = job->next;
+    var after = job->next;
     if (job->far_to == worker && job->far_ref >= ONCE) {
       alph_place_lose(p, x, job);
     } else {
@@ -989,9 +989,9 @@ fn alph_place_send_once(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
 
 // the ref for a job done at most once, or 0 when the job cannot go out yet.
 fn alph_place_once_ref(a: AlphActor*, x: AlphPlace*, job: AlphJob*) -> Word {
-  var kind: Word = job->kind;
+  var kind = job->kind;
   var least: Word = 0;
-  var open: AlphJob* = x->open;
+  var open = x->open;
   while (open != 0) {
     if (open->kind == kind && open->far_ref >= ONCE && (least == 0 || open->far_ref < least)) {
       least = open->far_ref;
@@ -1054,11 +1054,11 @@ fn alph_place_park(x: AlphPlace*, job: AlphJob*) {
 
 // sends the jobs parked here that now have a ref, oldest first. the others stay parked.
 fn alph_place_unpark(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
-  var job: AlphJob* = x->parked;
+  var job = x->parked;
   x->parked = 0;
   x->parked_last = 0;
   while (job != 0) {
-    var after: AlphJob* = job->next;
+    var after = job->next;
     var out: Word = ALPH_GONE;
     if (job->kind < 16 && x->workers[job->kind] != 0) {
       job->far_to = x->workers[job->kind];
@@ -1101,7 +1101,7 @@ fn alph_place_look_later(a: AlphActor*, p: AlphPlaces*, x: AlphPlace*) {
 // the handler of every place.
 export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated {
   var x = (AlphPlace*)a->state;
-  var p: AlphPlaces* = x->places;
+  var p = x->places;
   if (m->tag == ALPH_NUDGE) {
     x->nudged = 0;
   }
@@ -1109,7 +1109,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
     // once put on the core the job is its and nothing here touches it.
     var job = (AlphJob*)m->arg;
     var k = &p->kinds[job->kind];
-    var to: AlphPlace* = job->to;
+    var to = job->to;
     var began = alph_place_ns();
     var out: Word = ALPH_GONE;
     job->asker = m->from;
@@ -1172,7 +1172,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
     x->answers++;
     x->answered = alph_place_ns();
     var gap: Word = x->answered - x->paced;
-    var job: AlphJob* = x->open;
+    var job = x->open;
     var before: AlphJob* = 0;
     while (job != 0 && (job->far_ref != m->ref || (m->ref >= ONCE && job->far_to != m->from))) {
       before = job;
@@ -1269,7 +1269,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
         if (m->arg == ALPH_LOST || (job->far_ref >= ONCE && job->far_resent != 0)) {
           // the worker does not know this run, or the job went out more than
           // once: it cannot be told done or not.
-          var kind: Word = job->kind;
+          var kind = job->kind;
           if (m->arg == ALPH_GONE) {
             alph_place_shut_far(p, x, kind, true);
           }
@@ -1333,10 +1333,10 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
         alph_place_shut_far(p, x, (Word)i, false);
       }
     }
-    var job: AlphJob* = x->open;
+    var job = x->open;
     x->open = 0;
     while (job != 0) {
-      var after: AlphJob* = job->next;
+      var after = job->next;
       if (job->far_to == m->from && job->far_ref >= ONCE) {
         // done or not, no one can say: its worker is said hello to again.
         x->once_known[job->kind] = 0;
@@ -1363,10 +1363,10 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
       x->looking = 0;  // arg 0 comes from the timer, and AlphPlaces_look's words carry another
     }
     var now = alph_place_ns();
-    var job: AlphJob* = x->open;
+    var job = x->open;
     x->open = 0;
     while (job != 0) {
-      var after: AlphJob* = job->next;
+      var after = job->next;
       // the limit uses the last time: the estimate grows when jobs are given up on.
       var t: AlphAt;
       var gate = p->gate.enter();

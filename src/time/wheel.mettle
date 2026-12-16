@@ -79,7 +79,7 @@ fn alph_wheel_empty(w: AlphWheel*) {
     w->spokes[i] = NONE;
   }
   w->free = NONE;
-  var i: Word = w->room;
+  var i = w->room;
   while (i > 0) {
     i--;
     w->slots[i].ref = 0;
@@ -96,7 +96,7 @@ fn alph_wheel_rearm(w: AlphWheel*) {
     w->alarm.clear();
     return;
   }
-  var t: Word = w->done;
+  var t = w->done;
   while (true) {
     t++;
     if (w->spokes[(Word)(t & w->mask)] != NONE) {
@@ -202,7 +202,7 @@ export fn AlphWheel_after__ptr(
   arg: Word
 ) -> Word provides AlphGated {
   var was = w->gate.enter();
-  var i: Word = w->free;
+  var i = w->free;
   if (i == NONE) {
     w->gate.leave(was);
     return ALPH_FULL;

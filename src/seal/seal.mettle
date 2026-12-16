@@ -51,7 +51,7 @@ fn alph_seal_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int6
   while (mettle_atomic_exchange_i32(&s->lock, 1) != 0) {
   }
   s->count++;
-  var mine: int64 = s->count;
+  var mine = s->count;
   mettle_atomic_compare_exchange_i32(&s->lock, 0, 1);
   alph_seal_put(&out[0], (int64)s->link->cores->first, 4);
   alph_seal_put(&out[4], (int64)s->link->born, 8);

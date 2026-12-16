@@ -217,7 +217,7 @@ fn alph_ring_enter(r: AlphRing*, wait: Word) -> int64 {
     r->enabled = 1;
     syscall(NR_REGISTER, r->fd, REGISTER_ENABLE_RINGS, 0, 0);
   }
-  var tail: uint32 = r->queued;
+  var tail = r->queued;
   var head = (uint32)alph_sys_seen(r->sq_head);
   var pending: int64 = (int64)(tail - head);
   alph_sys_release(r->sq_tail, (int32)tail);
@@ -431,7 +431,7 @@ fn alph_ring_orphan(r: AlphRing*, to: AlphPid, what: Word, m: AlphMsg*) {
   if (what == OUT) {
     return;
   }
-  var fd: Word = m->arg;
+  var fd = m->arg;
   if (what == ACCEPT) {
     if (fd >= 0) {
       syscall(ALPH_NR_CLOSE, (int64)fd);

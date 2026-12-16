@@ -239,7 +239,7 @@ fn lanes_wide(v: IRValue) -> bool {
   var first: int64 = if (v.text[0] == '-') 1 else 0;
   var n: uint64 = 0;
   for i in first..(int64)v.text.length {
-    var c: int64 = (int64)v.text[i];
+    var c = (int64)v.text[i];
     if (c < 48 || c > 57) {
       return false;
     }

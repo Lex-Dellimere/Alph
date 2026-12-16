@@ -13,7 +13,7 @@ export fn alph_board_start() {
 
 // consecutive readings are alike, so each bit folds 64 readings.
 export fn alph_board_fresh() -> Word {
-  var bit: volatile uint32* = (volatile uint32*)1074692128;
+  var bit = (volatile uint32*)1074692128;
   var out: Word = 0;
   for i in 0..18 {
     var folded: uint32 = 0;

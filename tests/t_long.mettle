@@ -101,7 +101,7 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
     return 0;
   }
   var g = (AlphLong*)m->arg;
-  var n: Word = m->ref;
+  var n = m->ref;
   var sum: Word = 0;
   if (g == 0) {
     c->none++;

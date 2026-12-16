@@ -58,7 +58,7 @@ fn fill(h: AlphHeaps*, a: AlphActor*, size: Word, salt: Word, keep: bool) -> boo
   var blocks: uint8*[16];
   var good = true;
   for i in 0..16 {
-    var p: uint8* = (uint8*)h->alloc(a, size);
+    var p = (uint8*)h->alloc(a, size);
     if (p == 0 || ((int64)p & 15) != 0) {
       return false;
     }

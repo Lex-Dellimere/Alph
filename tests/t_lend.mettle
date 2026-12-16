@@ -94,7 +94,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
       }
     }
   }
-  var x: Word = m->arg;
+  var x = m->arg;
   for i in 0..20000 {
     x = x * 6364136223846793005 + 1442695040888963407;
   }
@@ -195,7 +195,7 @@ fn run(free: bool) -> Word {
 }
 
 fn flag(at: int32*) -> bool {
-  var seen: volatile int32* = (volatile int32*)at;
+  var seen = (volatile int32*)at;
   return *seen != 0;
 }
 

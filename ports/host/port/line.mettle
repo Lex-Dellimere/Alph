@@ -56,7 +56,7 @@ export fn alph_line_which() -> Word {
 }
 
 fn alph_line_main(arg: cstring) -> uint32 {
-  var l: Line* = (Line*)arg;
+  var l = (Line*)arg;
   var bytes: uint8[256];
   while (true) {
     var got: int64 = syscall(ALPH_NR_READ, l->fd, (int64)&bytes[0], 256);
@@ -71,7 +71,7 @@ fn alph_line_main(arg: cstring) -> uint32 {
 }
 
 fn alph_line_held() -> Line* {
-  var me: int32 = (int32)GetCurrentThreadId();
+  var me = (int32)GetCurrentThreadId();
   for i in 0..g_count {
     if (g_lines[i].holder == me) {
       return &g_lines[i];

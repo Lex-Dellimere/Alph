@@ -112,7 +112,7 @@ fn worker(a: AlphActor*, m: AlphMsg*) -> Word {
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == ALPH_DONE) {
     var job = (AlphJob*)m->arg;
-    var id: Word = job->in;
+    var id = job->in;
     if (job->status == ALPH_OK) {
       if (g_state[id] != 1 || job->out != (Word)(id * 2) + 1) {
         g_wrong++;

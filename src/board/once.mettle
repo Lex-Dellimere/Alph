@@ -16,8 +16,8 @@ export struct AlphBoardOnce {
 }
 
 fn alph_board_serve_once(a: AlphActor*, m: AlphMsg*) -> Word {
-  var k: AlphBoardOnce* = (AlphBoardOnce*)a->state;
-  var run: fn(Word) -> Word = k->run;
+  var k = (AlphBoardOnce*)a->state;
+  var run = k->run;
   var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: 0, ref: m->ref };
   if (m->tag == ALPH_HELLO) {
     if (!k->memory.hello(m->from, m->ref)) {

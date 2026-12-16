@@ -224,7 +224,7 @@ fn alph_tether_take(ctx: rawptr, byte: int32) {
     }
     return;
   }
-  var had: Word = t->have;
+  var had = t->have;
   t->have = 0;
   t->escaped = 0;
   if (had == 0) {
@@ -405,7 +405,7 @@ fn alph_sure_take(ctx: rawptr, byte: int32) provides AlphGated {
     return;
   }
   var had: Word = t->have;
-  var next: Word = s->next;
+  var next = s->next;
   var f = &t->frame[0];
   s->next = 0;
   t->have = 0;

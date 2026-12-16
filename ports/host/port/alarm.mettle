@@ -39,7 +39,7 @@ export fn alph_ms(ms: Word) -> Word {
 
 // ring re-arms from what still waits, so clearing armed here loses no set.
 fn alph_alarm_main(arg: cstring) -> uint32 {
-  var al: AlphAlarm* = (AlphAlarm*)arg;
+  var al = (AlphAlarm*)arg;
   var ts: int64[2];
   while (true) {
     var seen = mettle_atomic_compare_exchange_i32(&al->changes, 0, 0);

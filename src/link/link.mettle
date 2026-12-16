@@ -838,7 +838,7 @@ fn alph_link_timed(p: AlphPeer*, took: Word) requires AlphGated {
 // called inside the peer's gate.
 fn alph_link_push(l: AlphLink*, p: AlphPeer*) requires AlphGated {
   while (p->longs != 0 && p->alive != 0 && p->sent - p->acked < WINDOW - WINDOW / 4) {
-    var g: AlphLong* = p->longs;
+    var g = p->longs;
     p->sent++;
     var at: uint32 = p->sent % WINDOW;
     var k = &p->window[at];
@@ -922,7 +922,7 @@ fn alph_link_fresh(l: AlphLink*, p: AlphPeer*, life: uint32) provides AlphGated 
     p->part[i] = 0;
   }
   while (p->longs != 0) {
-    var g: AlphLong* = p->longs;
+    var g = p->longs;
     p->longs = g->next;
     l->free(g);
   }
@@ -1192,7 +1192,7 @@ fn alph_link_unstage(l: AlphLink*, st: AlphStage*, wait: bool) provides AlphGate
       syscall(ALPH_NR_SCHED_YIELD);
     }
   }
-  var head: int32 = st->head;
+  var head = st->head;
   var tail = alph_sys_seen(&st->tail);
   var p: AlphPeer* = 0;
   var place: Word = -1;
@@ -1333,7 +1333,7 @@ fn alph_link_far(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
 // last took, with a drain owed and room left, goes into the stage here: all other mail as before.
 fn alph_link_node_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var st = (AlphStage*)n->gate.sender;
-  var tail: int32 = st->tail;
+  var tail = st->tail;
   if (alph_pid_place(to) != st->place || st->waiting == 0 || st->peer == 0 ||
       st->peer->alive == 0 || !n->gate.mine() ||
       ((tail - alph_sys_seen(&st->head)) & (2 * STAGE - 1)) >= STAGE ||
@@ -2072,7 +2072,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provid
     was = p->gate.enter();
     p->got = k->seq;
     alph_link_owe(p, true);
-    var pieces: Word = p->owed;
+    var pieces = p->owed;
     p->gate.leave(was);
     if (pieces >= ACK_EVERY) {
       alph_link_say(l, p);
@@ -2203,7 +2203,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provid
   }
   p->got = k->seq;
   alph_link_owe(p, true);
-  var owed: Word = p->owed;
+  var owed = p->owed;
   p->gate.leave(was);
   if (owed >= ACK_EVERY) {
     alph_link_say(l, p);
@@ -2290,7 +2290,7 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) provides AlphGated {
     seq++;
   }
   while (p->longs != 0) {
-    var g: AlphLong* = p->longs;
+    var g = p->longs;
     if (g->at > 0) {
       begun = true;
     }
@@ -2584,7 +2584,7 @@ fn alph_link_took(l: AlphLink*, p: AlphPeer*, took: Word) -> Word provides AlphG
     p->owed_at = p->heard_at;
   }
   p->owed += took;
-  var owed: Word = p->owed;
+  var owed = p->owed;
   p->gate.leave(was);
   if (owed >= ACK_EVERY) {
     alph_link_say(l, p);

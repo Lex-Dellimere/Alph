@@ -157,7 +157,7 @@ var g_old: int32 = 0;
 // the new process, which never returns: it puts back the signals' plain handling, sets its
 // descriptors, group and folder, then runs the program, or notes why it could not and exits.
 fn alph_proc_child(arg: rawptr) {
-  var s: AlphSpawn* = (AlphSpawn*)arg;
+  var s = (AlphSpawn*)arg;
   var plain: int64[4];
   var had: int64[4];
   for i in 0..4 {

@@ -51,7 +51,7 @@ fn number() -> Word {
 
 fn member(a: AlphActor*, m: AlphMsg*) -> Word {
   var me = (Member*)a->state;
-  var arg: Word = m->arg;
+  var arg = m->arg;
   me->got++;
   if (arg <= me->last) {
     me->bad++;

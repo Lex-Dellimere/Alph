@@ -13,8 +13,8 @@ var g_memory: uint8[2048];
 var g_ok: Word = 0;
 
 fn user(a: AlphActor*, m: AlphMsg*) -> Word {
-  var p: uint8* = (uint8*)g_heaps.alloc(a, 40);
-  var q: uint8* = (uint8*)g_heaps.alloc(a, 200);
+  var p = (uint8*)g_heaps.alloc(a, 40);
+  var q = (uint8*)g_heaps.alloc(a, 200);
   if (p != 0 && q != 0 && g_heaps.held(a) == 512 && g_heaps.left == g_heaps.pages - 2) {
     p[0] = 7;
     q[199] = 9;

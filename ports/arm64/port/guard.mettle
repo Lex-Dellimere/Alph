@@ -78,7 +78,7 @@ var g_guard_told: int32 = 0;
 // the runtime calls these on a crash. this one runs inside a signal handler, so it only reads.
 fn alph_guard_point(stack: int64) -> int64 {
   for i in 0..GUARDS {
-    var g: AlphGuard* = (AlphGuard*)g_guards[i];
+    var g = (AlphGuard*)g_guards[i];
     if (g != 0 && g->armed != 0 && stack >= g->lo && stack < g->hi) {
       return (int64)g;
     }
@@ -87,7 +87,7 @@ fn alph_guard_point(stack: int64) -> int64 {
 }
 
 fn alph_guard_wait(slot: int64) -> int64 {
-  var g: AlphGuard* = (AlphGuard*)slot;
+  var g = (AlphGuard*)slot;
   g->armed = 0;
   g->crashes++;
   // the runtime has reported this crash, as recovery is quiet only after the first

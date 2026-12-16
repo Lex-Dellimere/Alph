@@ -1295,7 +1295,7 @@ fn alph_machine_pieces_of(
     return 1;
   }
   for i in 0..count {
-    var out: int64 = (int64)with(first + (Word)i, job->bytes + (Word)((Word)i * each), each);
+    var out = (int64)with(first + (Word)i, job->bytes + (Word)((Word)i * each), each);
     for b in 0..8 {
       job->back[(Word)i * 8 + (Word)b] = (uint8)((out >> ((int64)b * 8)) & 255);
     }
@@ -1386,7 +1386,7 @@ fn alph_machine_pieces(job: AlphJob*) -> Word {
     return 1;
   }
   for i in 0..count {
-    var out: int64 = (int64)f(first + (Word)i);
+    var out = (int64)f(first + (Word)i);
     for b in 0..8 {
       job->back[(Word)i * 8 + (Word)b] = (uint8)((out >> ((int64)b * 8)) & 255);
     }
@@ -1517,7 +1517,7 @@ fn alph_machine_rows_far(m: AlphMachine*, job: AlphJob*, slot: Word) {
   if (want > (Word)((m->run_total - from) / 2)) {
     want = (Word)((m->run_total - from) / 2);
   }
-  var x: AlphPlace* = job->to;
+  var x = job->to;
   if (m->run_each > 0 && x->too_big != 0 && (Word)(want * m->run_each) >= x->too_big) {
     want = (Word)((x->too_big - 1) / m->run_each);
   }

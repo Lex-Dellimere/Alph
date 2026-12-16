@@ -145,7 +145,7 @@ fn alph_files_helper(arg: cstring) -> uint32 {
   while (true) {
     var seen = mettle_atomic_compare_exchange_i32(&h->posted, 0, 0);
     alph_files_enter(f);
-    var i: Word = h->first;
+    var i = h->first;
     if (i >= 0) {
       h->first = f->asks[i].next;
       if (h->first < 0) {
@@ -234,7 +234,7 @@ export fn AlphFiles_stop__ptr(f: AlphFiles*) {
 
 fn alph_files_ask(f: AlphFiles*, a: AlphActor*, op: Word, tag: Word) -> AlphFileAsk* {
   alph_files_enter(f);
-  var i: Word = f->free;
+  var i = f->free;
   var q: AlphFileAsk* = 0;
   if (i >= 0) {
     f->free = f->asks[i].next;
@@ -305,7 +305,7 @@ fn alph_files_wake(h: AlphFileHelper*) {
 }
 
 fn alph_files_post(f: AlphFiles*, q: AlphFileAsk*) -> Word {
-  var ref: Word = q->ref;
+  var ref = q->ref;
   alph_files_enter(f);
   var h = alph_files_queue(f, q);
   alph_files_leave(f);

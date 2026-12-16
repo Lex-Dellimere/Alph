@@ -63,7 +63,7 @@ fn alph_board_serve(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag != ALPH_WORK) {
     return 0;
   }
-  var run: fn(Word) -> Word = k->run;
+  var run = k->run;
   var answer: AlphMsg = { tag: ALPH_WORKED, from: a->pid, arg: run(m->arg), ref: m->ref };
   k->board->served++;
   a->node->put(m->from, &answer);

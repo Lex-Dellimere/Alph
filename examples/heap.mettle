@@ -26,7 +26,7 @@ fn lister(a: AlphActor*, m: AlphMsg*) -> Word {
   var l = (List*)a->state;
   if (m->tag == ADD) {
     for i in 0..m->arg {
-      var c: Cell* = (Cell*)g_m.heaps.alloc(a, (Word)sizeof(Cell));
+      var c = (Cell*)g_m.heaps.alloc(a, (Word)sizeof(Cell));
       if (c == 0) {
         return 0;
       }

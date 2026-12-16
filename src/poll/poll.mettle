@@ -75,7 +75,7 @@ fn alph_poll_deliver(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word provides Al
 fn alph_poll_tell(p: AlphPoll*, e: AlphEar*) -> bool requires AlphGated {
   var m: AlphMsg = { tag: e->tag, from: 0, arg: (Word)e->fd, ref: e->owed };
   var out: Word = ALPH_OK;
-  var n: AlphNode* = p->node;
+  var n = p->node;
   if (p->own != 0 && alph_pid_place(e->to) == n->place) {
     var i = alph_pid_slot(e->to);
     if (i < n->slots && (Word)n->actors[i].count * 4 >= n->room) {
@@ -249,7 +249,7 @@ fn alph_poll_give(napper: rawptr) -> bool requires AlphGated {
   if (p->got <= 0 && p->node->first != 0) {
     p->look = 1;
   }
-  var n: int64 = p->got;
+  var n = p->got;
   p->got = 0;
   if (n > 0 || p->owing >= 0) {
     var was = p->gate.enter();

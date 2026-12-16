@@ -48,7 +48,7 @@ export fn alph_thread_stack(bytes: uint64) {
 }
 
 fn alph_cpu_kept(arg: cstring) -> uint32 {
-  var k: AlphKept* = (AlphKept*)arg;
+  var k = (AlphKept*)arg;
   while (true) {
     while (mettle_atomic_compare_exchange_i32(&k->go, 0, 1) != 1) {
       syscall(ALPH_NR_FUTEX, (int64)&k->go, FUTEX_WAIT, 0, 0);

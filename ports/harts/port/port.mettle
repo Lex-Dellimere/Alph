@@ -75,7 +75,7 @@ export fn AlphGate_leave__ptr(g: AlphGate*, was: int32) {
 // wfi returns on a pending interrupt even with interrupts off, so a wake that
 // comes after the lock is let go and before the wfi is not missed.
 export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) {
-  var hart: int32 = (int32)mettle_csr_mhartid();
+  var hart = (int32)mettle_csr_mhartid();
   g->hart = hart;
   g->asleep = 1;
   mettle_atomic_compare_exchange_i32(&g->lock, 0, 1);

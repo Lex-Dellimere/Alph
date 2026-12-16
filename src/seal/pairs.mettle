@@ -272,7 +272,7 @@ fn alph_pairs_head(p: AlphSealPairs*, out: uint8*, count: int64, salt: int64) {
 }
 
 fn alph_pairs_raw(p: AlphSealPairs*, first: Word, bytes: uint8*, count: int64) {
-  var l: AlphLink* = p->link;
+  var l = p->link;
   for i in 0..l->count {
     if (l->peers[i].first == first) {
       l->wire.send(l->peers[i].ip, l->peers[i].port, bytes, count);
@@ -380,7 +380,7 @@ fn alph_pairs_answer(p: AlphSealPairs*, x: AlphPair*, hello: uint8*, out: uint8*
   var none: uint8[1];
   var send: CrKey32;
   var recv: CrKey32;
-  var when: Word = (Word)alph_pairs_get(&hello[4], 8);
+  var when = (Word)alph_pairs_get(&hello[4], 8);
   var now = alph_pairs_now();
   if (when <= x->stamp || (x->spoilt != 0 && now - x->spoilt < SPOILT_NS) ||
       !alph_kk_start(&s, &x->public, &p->s_pk)) {
@@ -426,7 +426,7 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
   var send: CrKey32;
   var recv: CrKey32;
   alph_pairs_enter(p);
-  var asked: Word = x->asked;
+  var asked = x->asked;
   var asking = x->asking;
   for i in 0..32 {
     s.ck[i] = x->ck[i];
@@ -683,8 +683,8 @@ fn alph_pairs_open(
   if (count < HEAD + TAG) {
     return -1;
   }
-  var from: Word = (Word)alph_pairs_get(&sealed[0], 4);
-  var number: Word = (Word)alph_pairs_get(&sealed[12], 8);
+  var from = (Word)alph_pairs_get(&sealed[0], 4);
+  var number = (Word)alph_pairs_get(&sealed[12], 8);
   var kind = alph_pairs_get(&sealed[20], 4);
   alph_pairs_enter(p);
   var x = alph_pairs_find(p, from);

@@ -54,7 +54,7 @@ fn expect(ok: bool, what: string) {
 fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
   if (m->tag == BYTES) {
     var p = (AlphParcel*)m->arg;
-    var sum: Word = p->count;
+    var sum = p->count;
     for i in 0..p->count {
       sum += (Word)p->bytes[i];
     }
