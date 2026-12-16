@@ -9,8 +9,6 @@ import "port/clock";
 const FUTEX_WAIT: int64 = 128;  // FUTEX_WAIT with FUTEX_PRIVATE_FLAG
 const FUTEX_WAKE: int64 = 129;
 
-extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
-
 export struct AlphAlarm {
   // goes up with every set and stop, so the thread looks again
   changes: int32;

@@ -1,6 +1,6 @@
 // linux system calls on 64-bit arm: open, fork and epoll_wait are openat, clone and epoll_pwait.
 
-// the runtime's atomic swaps, for every layer
+// the runtime's atomics, for every layer
 export extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
     "mettle_atomic_exchange_i32";
 export extern fn mettle_atomic_compare_exchange_i32(
@@ -8,6 +8,8 @@ export extern fn mettle_atomic_compare_exchange_i32(
   exchange: int32,
   comparand: int32
 ) -> int32 with none = "mettle_atomic_compare_exchange_i32";
+export extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
+export extern fn mettle_atomic_dec_i32(target: int32*) -> int32 with none = "mettle_atomic_dec_i32";
 
 export const ALPH_NR_READ: int64 = 63;
 export const ALPH_NR_RT_SIGPROCMASK: int64 = 135;

@@ -6,8 +6,6 @@ import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
-extern fn mettle_atomic_dec_i32(target: int32*) -> int32 with none = "mettle_atomic_dec_i32";
-
 const GO: Word = -36;
 const TELL: Word = -37;
 // chunks a core does in one turn before its other actors run
