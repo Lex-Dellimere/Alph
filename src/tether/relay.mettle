@@ -15,13 +15,6 @@ const FUTEX_WAKE: int64 = 129;
 const ROOM: int32 = 64;  // queue size: when full, a sender gets ALPH_FULL and remote mail drops
 const TICK_MS: Word = 50;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
 
 struct Waiting {

@@ -2,6 +2,7 @@
 
 import "cryptex/cryptex";
 import "port/port";
+import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/link/link";
@@ -20,14 +21,6 @@ export struct AlphSeal {
   lock: int32;
   count: int64;
 }
-
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 fn alph_seal_put(out: uint8*, value: int64, bytes: int64) {
   for i in 0..bytes {

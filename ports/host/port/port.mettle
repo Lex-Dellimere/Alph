@@ -59,14 +59,6 @@ const AWAKE: int16 = 0;
 const LOOKING: int16 = 1;  // spinning: a wake only has to change state
 const ASLEEP: int16 = 2;   // in the kernel: a wake changes wakes and makes a system call
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
-
 // the threads that run a node or the link and the cpus the process may use. each such thread has a
 // seat: the cpu it last waited on plus 1, 0 while it sleeps.
 const SEATS: int32 = 64;

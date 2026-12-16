@@ -10,9 +10,6 @@ import "port/wire";
 import "alph/actor/actor";
 import "alph/cores/cores";
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-
 // to the watcher: arg is the first place of a machine that is reachable.
 export const ALPH_UP: Word = -4;
 // to the watcher: arg is the first place of a machine that is lost.

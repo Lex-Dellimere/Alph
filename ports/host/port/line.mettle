@@ -9,14 +9,6 @@ const MSG_NOSIGNAL: int64 = 16384;
 const EINTR: int64 = -4;
 const ENOTSOCK: int64 = -88;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
-
 const MSG_DONTWAIT: int64 = 64;
 const EAGAIN: int64 = -11;
 

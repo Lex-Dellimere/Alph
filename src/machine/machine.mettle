@@ -1,6 +1,7 @@
 // a machine: the layers in one call, sized for 16 cores, 64 actors a core and 32 other machines.
 
 import "port/port";
+import "port/sys";
 import "alph/actor/actor";
 import "alph/cores/cores";
 import "alph/time/time";
@@ -46,11 +47,6 @@ const BOARD_JOBS: Word = 4;
 const LONG_AGO: Word = -4611686018427387904;
 
 extern fn mettle_atomic_inc_i32(target: int32*) -> int32 with none = "mettle_atomic_inc_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
 
 // a board this machine shares work with.
 struct AlphOnLine {

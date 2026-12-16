@@ -29,14 +29,6 @@ const AES_SEALED: int64 = 4611686018427387904;
 const AES_OPENS: int64 = 2305843009213693952;
 const LIFE: int64 = 2305843009213693951;
 
-extern fn mettle_atomic_exchange_i32(target: int32*, value: int32) -> int32 with none =
-    "mettle_atomic_exchange_i32";
-extern fn mettle_atomic_compare_exchange_i32(
-  target: int32*,
-  exchange: int32,
-  comparand: int32
-) -> int32 with none = "mettle_atomic_compare_exchange_i32";
-
 // one other machine, known by its first place and its public key.
 export struct AlphPair {
   first: Word;
