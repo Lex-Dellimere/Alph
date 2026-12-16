@@ -45,7 +45,7 @@ fn alph_wheel_append(w: AlphWheel*, head: Word*, i: Word) {
     return;
   }
   var first: AlphWheelTimer* = &w->slots[*head];
-  var last: Word = first->prev;
+  var last = first->prev;
   x->next = *head;
   x->prev = last;
   w->slots[last].next = i;
@@ -124,7 +124,7 @@ fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
     if (*head == NONE) {
       continue;
     }
-    var last: Word = w->slots[*head].prev;
+    var last = w->slots[*head].prev;
     var i: Word = *head;
     while (true) {
       var x = &w->slots[i];
@@ -148,8 +148,8 @@ fn alph_wheel_ring(ctx: rawptr) provides AlphGated {
   if (again != NONE) {
     var head: Word* = &w->spokes[(Word)((now + 1) & w->mask)];
     if (*head != NONE) {
-      var a_last: Word = w->slots[again].prev;
-      var h_last: Word = w->slots[*head].prev;
+      var a_last = w->slots[again].prev;
+      var h_last = w->slots[*head].prev;
       w->slots[a_last].next = *head;
       w->slots[*head].prev = a_last;
       w->slots[h_last].next = again;

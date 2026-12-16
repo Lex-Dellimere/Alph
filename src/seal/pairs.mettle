@@ -427,7 +427,7 @@ fn alph_pairs_answered(p: AlphSealPairs*, x: AlphPair*, answer: uint8*) -> bool 
   var recv: CrKey32;
   alph_pairs_enter(p);
   var asked: Word = x->asked;
-  var asking: Word = x->asking;
+  var asking = x->asking;
   for i in 0..32 {
     s.ck[i] = x->ck[i];
     s.h[i] = x->h[i];
@@ -693,12 +693,12 @@ fn alph_pairs_open(
     alph_pairs_leave(p);
     return -1;
   }
-  var ready: Word = x->ready;
+  var ready = x->ready;
   var next: Word = x->next;
   var last: Word = x->last;
-  var key: CrKey32 = x->recv;
-  var next_key: CrKey32 = x->next_recv;
-  var last_key: CrKey32 = x->last_recv;
+  var key = x->recv;
+  var next_key = x->next_recv;
+  var last_key = x->last_recv;
   alph_pairs_leave(p);
   if (number == 0) {
     alph_pairs_shake(p, x, from, kind, sealed, count);

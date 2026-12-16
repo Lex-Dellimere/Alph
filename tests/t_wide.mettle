@@ -114,8 +114,8 @@ fn main() -> int32 {
   for i in 0..600 {
     answered += (Word)g_seen[i];
   }
-  var by1: Word = g_m[1].served;
-  var by2: Word = g_m[2].served;
+  var by1 = g_m[1].served;
+  var by2 = g_m[2].served;
   expect(
     g_batch.over() && answered == PIECES && g_wrong == 0,
     "every piece is answered once and rightly ({answered} of {PIECES}, {g_wrong} wrong)"

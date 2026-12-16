@@ -329,7 +329,7 @@ fn alph_ring_done_note(r: AlphRing*, n: Word) {
 }
 
 fn alph_ring_take_note(r: AlphRing*, fd: Word, bytes: uint8*, count: Word) -> Word {
-  var n: Word = r->note_free;
+  var n = r->note_free;
   var note = &r->notes[n];
   r->note_free = note->next;
   r->notes_left--;
@@ -477,7 +477,7 @@ fn alph_ring_reap(r: AlphRing*) -> bool requires AlphGated {
     r->held_count--;
   }
   while (r->dropped >= 0 && r->held_count < r->held_room) {
-    var n: Word = r->dropped;
+    var n = r->dropped;
     var note = &r->notes[n];
     r->dropped = note->next;
     if (note->to != 0) {

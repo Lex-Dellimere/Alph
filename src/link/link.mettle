@@ -456,7 +456,7 @@ fn alph_link_parcel(l: AlphLink*, keep: Word) -> AlphParcel* {
 fn alph_link_take(l: AlphLink*, keep: Word) -> AlphParcel* {
   var mine: AlphParcel* = 0;
   if (l->parcel_free > keep) {
-    var at: Word = l->parcel_next;
+    var at = l->parcel_next;
     for i in 0..l->parcel_room {
       if (at >= l->parcel_room) {
         at = 0;
@@ -1551,7 +1551,7 @@ fn alph_link_pump(l: AlphLink*, p: AlphPeer*) requires AlphGated {
     return;
   }
   if ((int32)(p->high - first) >= 0) {
-    var again: uint32 = p->high;
+    var again = p->high;
     if ((int32)(last - again) < 0) {
       again = last;
     }
@@ -2054,7 +2054,7 @@ fn alph_link_mail(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, got: int64) provid
         }
       }
     }
-    var g: AlphLong* = p->filling;
+    var g = p->filling;
     if (g != 0 && (Word)k->arg == g->count && g->count + n <= g->room) {
       var piece: uint8* = (uint8*)k + MAIL_BYTES;
       if (p->taking != 0) {
@@ -2783,7 +2783,7 @@ fn alph_link_main(arg: cstring) -> uint32 {
     }
     // with a message to be sent again or given soon, the link waits for a datagram no longer than
     // until then.
-    var hurry: Word = l->parked_try;
+    var hurry = l->parked_try;
     for i in 0..l->count {
       if (l->peers[i].hurry != 0 && (hurry == 0 || l->peers[i].hurry < hurry)) {
         hurry = l->peers[i].hurry;
@@ -2887,7 +2887,7 @@ fn alph_link_round(l: AlphLink*, most: Word, idle: bool) {
     got = alph_link_recv_now(l, whole, &raw[0], &ip, &port);
   }
   while (got > 0) {
-    var parked: Word = l->parked_count;
+    var parked = l->parked_count;
     alph_link_take_in(l, whole, &raw[0], got, ip, port);
     heard++;
     // a mailbox filled: the core runs its actors before more is read
@@ -2923,7 +2923,7 @@ fn alph_link_next(l: AlphLink*) -> Word {
     next = l->parked_try;
   }
   for i in 0..l->count {
-    var hurry: Word = l->peers[i].hurry;
+    var hurry = l->peers[i].hurry;
     if (hurry != 0 && (next == 0 || hurry < next)) {
       next = hurry;
     }

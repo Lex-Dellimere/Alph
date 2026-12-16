@@ -341,7 +341,7 @@ fn main() -> int32 {
   // what does not fit waits at the link or is sent again, and cwnd is not cut for it.
   g_slow_got = 0;
   g_slow_bad = 0;
-  var cut: Word = g_a_peers[0].ssthresh;
+  var cut = g_a_peers[0].ssthresh;
   var sent: Word = 0;
   var tries: Word = 0;
   while (sent < 40 && tries < 20000) {
@@ -373,7 +373,7 @@ fn main() -> int32 {
   g_slow_got = 0;
   g_slow_bad = 0;
   g_slow_stuck = 1;
-  var shed: Word = g_b_link.shed;
+  var shed = g_b_link.shed;
   sent = 0;
   tries = 0;
   while (sent < 20 && tries < 20000) {
@@ -415,7 +415,7 @@ fn main() -> int32 {
     Sleep(1);
     waited++;
   }
-  var full: Word = g_b_link.full;
+  var full = g_b_link.full;
   sent = 1;
   tries = 0;
   while (g_b_link.full == full && tries < 20000) {
@@ -434,8 +434,8 @@ fn main() -> int32 {
   }
   Sleep(20);
   var was: int32 = g_a_peers[0].gate.enter();
-  var on_wire: uint32 = g_a_peers[0].wired;
-  var queued: uint32 = g_a_peers[0].sent;
+  var on_wire = g_a_peers[0].wired;
+  var queued = g_a_peers[0].sent;
   g_a_peers[0].gate.leave(was);
   was = g_b_peers[0].gate.enter();
   var room_to: uint32 = g_b_peers[0].got_said + g_b_peers[0].room_said;
@@ -542,7 +542,7 @@ fn main() -> int32 {
   g_tally_bad = 0;
   var again: Word = g_a_link.resent;
   var kept: Word = g_b_link.kept;
-  var lost: Word = g_a_link.lost;
+  var lost = g_a_link.lost;
   g_a_link.lose = 5;
   sent = 0;
   for i in 0..60 {

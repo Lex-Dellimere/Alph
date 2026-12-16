@@ -141,7 +141,7 @@ fn alph_files_do(q: AlphFileAsk*) -> Word {
 
 fn alph_files_helper(arg: cstring) -> uint32 {
   var h = (AlphFileHelper*)arg;
-  var f: AlphFiles* = h->files;
+  var f = h->files;
   while (true) {
     var seen = mettle_atomic_compare_exchange_i32(&h->posted, 0, 0);
     alph_files_enter(f);

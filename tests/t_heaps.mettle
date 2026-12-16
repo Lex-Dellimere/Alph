@@ -163,7 +163,7 @@ fn main() -> int32 {
   g_heaps.init(g_heap, g_memory, PAGE);
   expect(g_heaps.add(&g_core[0].node) && g_heaps.add(&g_core[1].node), "both cores are added");
   expect(!g_heaps.add(&g_core[0].node), "a node finds no heaps left");
-  var all: Word = g_heaps.pages;
+  var all = g_heaps.pages;
   expect(all >= 33 && g_heaps.left == all, "the memory is cut into pages, all free");
   var p: Probe;
   p.ended = 0;

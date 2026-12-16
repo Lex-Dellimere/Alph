@@ -413,7 +413,7 @@ export fn AlphGate_sleep__ptr(g: AlphGate*, was: int32) requires AlphGated {
   if (g->seat == 0) {
     g->seat = alph_gate_in() + 1;
   }
-  var seen: int32 = g->wakes;
+  var seen = g->wakes;
   var h = alph_hot(g);
   h->state = LOOKING;
   alph_unlock(g);

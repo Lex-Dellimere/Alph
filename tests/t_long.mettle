@@ -271,7 +271,7 @@ fn main() -> int32 {
   }
   expect(g_a_link.reaches(2), "A hears B");
 
-  var lost: Word = g_a_link.lost;
+  var lost = g_a_link.lost;
   g_a_link.lose = 7;
   g_b_link.lose = 9;
   s.to = g_checker;

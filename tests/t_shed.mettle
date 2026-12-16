@@ -138,7 +138,7 @@ fn main() -> int32 {
   expect(until_above(parked, 0, 2000), "some of them wait at B's link ({g_b_link.parked_count})");
 
   // notes for the first actor until B's park is full and one is refused, then dropped
-  var full: Word = g_b_link.full;
+  var full = g_b_link.full;
   var tries: Word = 0;
   while (g_b_link.full == full && tries < 2000) {
     send(first, BURST);
@@ -149,18 +149,18 @@ fn main() -> int32 {
   var shed: volatile Word* = (volatile Word*)&g_b_link.shed;
   expect(until_above(shed, 0, 3000),
          "and after half a second B drops what that actor will not take");
-  var at_full: Word = g_b_link.parked_count;
+  var at_full = g_b_link.parked_count;
 
   // the second actor reads: its parked notes leave, so the park has room again
   g_held[1].stuck = 0;
   var got: volatile Word* = &g_held[1].got;
   expect(until_above(got, SECOND - 1, 3000), "the second actor reads its {SECOND} notes ({*got})");
   thread_sleep_ms(50);
-  var with_room: Word = g_b_link.parked_count;
+  var with_room = g_b_link.parked_count;
   expect(with_room < at_full, "which leaves room in B's park ({with_room} of {at_full})");
 
   // more for the first actor, still not reading: dropped, though the park could take them
-  var dropped: Word = g_b_link.shed;
+  var dropped = g_b_link.shed;
   send(first, LATE);
   expect(until_above(shed, dropped + LATE - 1, 3000),
          "mail for the actor that does not read is still dropped ({g_b_link.shed - dropped})");

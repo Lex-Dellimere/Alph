@@ -285,7 +285,7 @@ fn main() -> int32 {
   );
 
   var f: uint8[48];
-  var dropped: Word = g_tether.dropped;
+  var dropped = g_tether.dropped;
   var len: int64 = message(&f[0], 104);
   speak(&f[0], len);
   var bad: uint8[7];

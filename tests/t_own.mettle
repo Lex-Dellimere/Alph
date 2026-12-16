@@ -126,8 +126,8 @@ fn main() -> int32 {
 
   g_m[0].cores.send(pid, GO, 0);
   g_m[0].run();
-  var by_slow: Word = g_m[1].served;
-  var by_quick: Word = g_m[2].served;
+  var by_slow = g_m[1].served;
+  var by_quick = g_m[2].served;
   expect(
     g_back == JOBS && g_wrong == 0,
     "every job is answered rightly ({g_back} of {JOBS}, {g_wrong} wrong)"

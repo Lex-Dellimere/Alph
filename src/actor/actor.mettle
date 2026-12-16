@@ -509,7 +509,7 @@ fn alph_spawn(
 fn alph_enqueue(n: AlphNode*, a: AlphActor*) requires AlphGated {
   a->next = 0;
   if (ALPH_URGENT != 0 && a->urgent != 0) {
-    var after: AlphActor* = n->urgent_last;
+    var after = n->urgent_last;
     n->urgent_last = a;
     if (after == 0) {
       a->next = n->first;
@@ -1152,7 +1152,7 @@ fn alph_lend(n: AlphNode*, home: AlphNode*, alone: bool) -> bool provides AlphGa
     home->gate.offer();
   }
   // each save here writes over the one alph_run made, which is put back after
-  var outer: AlphGuard = n->guard;
+  var outer = n->guard;
   var ran: Word = 0;
   var end: Word = 0;
   while (end == 0 && ran < ALPH_GATHER && n->stopped == 0) {
@@ -1226,7 +1226,7 @@ fn alph_unrun(
 // ends an actor that AlphNode_end named: its mail is dropped, and the layers and on_end's hook hear
 // of it as of any end. called inside the gate, which it leaves and enters again.
 fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGated {
-  var why: Word = a->doom;
+  var why = a->doom;
   a->doom = 0;
   a->count = 0;
   a->head = 0;
@@ -1305,7 +1305,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
 // ended with end. a stop leaves the letters not yet run in the lane. returns inside the gate.
 @noinline fn alph_lane_rest(n: AlphNode*, a: AlphActor*, at: Word, end: Word) -> int32 {
   var t: AlphLaneTurn* = n->turn;
-  var step: Word = t->stride;
+  var step = t->stride;
   var first = (Word)t->first;
   var last: Word = first + t->count * step;
   while (true) {
@@ -1384,7 +1384,7 @@ fn alph_doom(n: AlphNode*, a: AlphActor*, was: int32) -> int32 requires AlphGate
 // runs a free actor of the node put_near gave mail, inside n's gate, which it leaves and enters
 // again. n counts as away meanwhile, so its own free actors may be lent.
 fn alph_settle(n: AlphNode*, was: int32) -> int32 requires AlphGated {
-  var home: AlphNode* = n->owes;
+  var home = n->owes;
   n->owes = 0;
   n->away = 1;
   n->gate.leave(was);
@@ -1406,8 +1406,8 @@ export const ALPH_DIRECT_RUN: Word = 64;
   n->take = 1;
   n->done = 0;
   while (n->next_up != 0 && n->stopped == 0) {
-    var a: AlphActor* = n->next_up;
-    var m: AlphMsg* = n->next_free;
+    var a = n->next_up;
+    var m = n->next_free;
     if (left == 0 && a->count < n->room) {
       n->next_up = 0;
       alph_mail_back(n->room, a, m);
@@ -1586,7 +1586,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     n->stopped = 0;
   }
   if (ALPH_LEND != 0 && n->owes != 0) {
-    var home: AlphNode* = n->owes;
+    var home = n->owes;
     n->owes = 0;
     n->gate.leave(was);
     home->gate.poke();

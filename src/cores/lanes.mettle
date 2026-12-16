@@ -90,7 +90,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
     }
   }
   var at = &l->mail[l->tail];
-  var lap: int32 = l->lap;
+  var lap = l->lap;
   at->to = to;
   alph_msg_copy(&at->msg, m);
   l->tail = next;
@@ -111,7 +111,7 @@ fn alph_lane_put(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
 // a run of letters for an actor with no mail stays in the lane, and its turn reads them in place.
 fn alph_lane_take(n: AlphNode*, l: AlphLane*) {
   var head: int32 = l->head;
-  var lap: int32 = l->lap_taken;
+  var lap = l->lap_taken;
   while (alph_sys_seen(&l->box[head].lap) == lap) {
     var w: volatile Word* = (volatile Word*)&l->box[head];
     var to = (AlphPid)w[1];

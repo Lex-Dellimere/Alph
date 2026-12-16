@@ -178,7 +178,7 @@ export fn AlphBatch_took__ptr(b: AlphBatch*, a: AlphActor*, m: AlphMsg*) -> bool
     return false;
   }
   var slot: Word = (Word)(off / (int64)sizeof(AlphBatchSlot));
-  var piece: Word = b->slots[slot].piece;
+  var piece = b->slots[slot].piece;
   b->out--;
   b->slots[b->free_count].free = slot;
   b->free_count++;

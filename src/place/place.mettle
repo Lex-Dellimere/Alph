@@ -807,7 +807,7 @@ fn alph_place_ran(
   failed: Word
 ) provides AlphGated {
   var k = &p->kinds[job->kind];
-  var way: Word = x->way;
+  var way = x->way;
   var t: AlphAt;
   var was = p->gate.enter();
   alph_place_left(p, x, job);
@@ -825,7 +825,7 @@ fn alph_place_ran(
       t.last[0] = ns;
     }
   } else {
-    var at: Word = job->at;
+    var at = job->at;
     var seen: Word = ns;
     if (seen < 1) {
       seen = 1;
@@ -843,7 +843,7 @@ fn alph_place_ran(
     // every other way and machine with its own times has gone that much longer untimed.
     k->done[(Word)(at % SIZES)] = k->done[(Word)(at % SIZES)] + ns;
     alph_place_timed(&t);
-    var home: Word = job->home;
+    var home = job->home;
     job->home = job->was_home;
     for other in 0..WAYS {
       if (other != way) {
@@ -890,7 +890,7 @@ fn alph_place_forget(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) provides Alph
 // runs a way under a guard of its own, so a crash in it fails its job while the place goes on.
 // returns what the way returned, with *crashed set when it crashed.
 fn alph_place_way(n: AlphNode*, way: fn(AlphJob*) -> Word, job: AlphJob*, crashed: bool*) -> Word {
-  var outer: AlphGuard = n->guard;
+  var outer = n->guard;
   var failed: Word = 0;
   *crashed = true;
   n->guard.arm();
@@ -1376,7 +1376,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
       if (limit < p->patience) {
         limit = p->patience;
       }
-      var since: Word = job->began;
+      var since = job->began;
       var lost = false;
       var place = alph_pid_place(job->far_to);
       if (job->far_ref >= ONCE && p->link != 0 && p->link->down(place)) {

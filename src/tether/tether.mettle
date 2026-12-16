@@ -399,7 +399,7 @@ fn alph_sure_heard(s: AlphSure*, f: uint8*) provides AlphGated {
 
 fn alph_sure_take(ctx: rawptr, byte: int32) provides AlphGated {
   var s = (AlphSure*)ctx;
-  var t: AlphTether* = s->t;
+  var t = s->t;
   if (byte != END) {
     alph_tether_take((rawptr)t, byte);
     return;
@@ -451,7 +451,7 @@ export fn AlphTether_keep__ptr(
   to: AlphPid,
   m: AlphMsg*
 ) -> Word provides AlphGated {
-  var s: AlphSure* = t->sure;
+  var s = t->sure;
   if (s == 0) {
     return t->send(to, m);
   }
@@ -485,7 +485,7 @@ fn alph_sure_longer(ticks: Word) -> Word {
 // one side of a sure line calls it about every round trip (20 to 100 ms on a serial line). a kept
 // message not acked for a tick is sent again, and a quiet tick asks for a resend.
 export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
-  var s: AlphSure* = t->sure;
+  var s = t->sure;
   if (s == 0) {
     return;
   }

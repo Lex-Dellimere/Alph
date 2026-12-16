@@ -225,10 +225,10 @@ fn main() -> int32 {
   for i in 0..7 {
     g_cores.spawn(&idle, 0);
   }
-  var least: Word = g_core[0].node.live;
+  var least = g_core[0].node.live;
   var most: Word = least;
   for i in 1..CORES {
-    var live: Word = g_core[i].node.live;
+    var live = g_core[i].node.live;
     if (live < least) {
       least = live;
     }

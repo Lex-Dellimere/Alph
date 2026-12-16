@@ -56,7 +56,7 @@ fn alph_heap_empty(heap: AlphHeap*) {
 fn alph_heaps_clear(n: AlphNode*, a: AlphActor*, why: Word, of: rawptr) provides AlphGated {
   var heap = alph_heap_of(a);
   if (heap->first != NONE) {
-    var h: AlphHeaps* = heap->pool;
+    var h = heap->pool;
     var was = h->gate.enter();
     h->links[heap->last] = h->spare;
     h->spare = heap->first;
@@ -130,7 +130,7 @@ fn alph_heap_grow(h: AlphHeaps*, heap: AlphHeap*) -> bool provides AlphGated {
     return false;
   }
   var was = h->gate.enter();
-  var i: Word = h->spare;
+  var i = h->spare;
   if (i != NONE) {
     h->spare = h->links[i];
     h->left--;

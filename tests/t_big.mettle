@@ -225,7 +225,7 @@ fn main() -> int32 {
   }
   expect(in_use() == 0, "every long buffer is back in its pool ({in_use()} are not)");
 
-  var served: Word = g_m[1].served;
+  var served = g_m[1].served;
   g_wrong = 0;
   g_m[0].cores.send(pid, GO, BOTH);
   g_m[0].run();

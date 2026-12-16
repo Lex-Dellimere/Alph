@@ -239,7 +239,7 @@ fn main() -> int32 {
     g_places.late > 0,
     "because they were given up on and placed again ({g_places.late} times)"
   );
-  var late: Word = g_places.late;
+  var late = g_places.late;
 
 // with a patience of 100 ms, a job that takes 300 ms once is given up on and done elsewhere. its
 // late answer still teaches alph how long work there can take.

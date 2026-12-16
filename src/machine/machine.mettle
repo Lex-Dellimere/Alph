@@ -467,7 +467,7 @@ fn alph_machine_steward(a: AlphActor*, msg: AlphMsg*) -> Word {
 
 // puts ALPH_DONE back for each owed answer of the kind, while there is room.
 fn alph_machine_serve_owed(a: AlphActor*, s: AlphServing*) {
-  var m: AlphMachine* = s->machine;
+  var m = s->machine;
   for i in 0..TAKEN {
     var t = &m->taken[i];
     if (t->owed != 0 && t->job.kind == s->kind) {
@@ -483,7 +483,7 @@ fn alph_machine_serve_owed(a: AlphActor*, s: AlphServing*) {
 
 fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
   var s = (AlphServing*)a->state;
-  var m: AlphMachine* = s->machine;
+  var m = s->machine;
   if (s->owed > 0) {
     alph_machine_serve_owed(a, s);
   }
@@ -1579,7 +1579,7 @@ fn alph_machine_rows_gpu(m: AlphMachine*, job: AlphJob*, slot: Word) {
     return;
   }
   // twice a core's job at least: a job for the GPU costs the same to start however long it is
-  var want: Word = m->gpu_run;
+  var want = m->gpu_run;
   if (want < m->run * 2) {
     want = m->run * 2;
   }

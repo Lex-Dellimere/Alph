@@ -132,7 +132,7 @@ fn alph_table_look(t: AlphTable*, key: Word, value: Word*) -> bool {
   while (step <= t->mask) {
     var x = &t->groups[g];
     var seq = alph_sys_seen(&x->seq);
-    var ctrl: uint64 = x->ctrl;
+    var ctrl = x->ctrl;
     var hits = alph_table_zeros(ctrl ^ want);
     var found = false;
     var v: Word = 0;
@@ -174,7 +174,7 @@ fn alph_table_seek(t: AlphTable*, key: Word, s: AlphTableSpot*) -> bool requires
   s->free = 0;
   while (step <= t->mask) {
     var x = &t->groups[g];
-    var ctrl: uint64 = x->ctrl;
+    var ctrl = x->ctrl;
     var hits = alph_table_zeros(ctrl ^ want);
     while (hits != 0) {
       var j = alph_table_slot(hits);
