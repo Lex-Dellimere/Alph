@@ -772,7 +772,7 @@ export fn AlphRing_send__ptr(
   bytes: uint8[],
   to: AlphPid,
   tag: Word
-) -> Word {
+) -> Word forbids alloc {
   if (fd < 0 || (Word)fd >= r->room || (to != 0 && !alph_ring_here(r, to))) {
     return ALPH_GONE;
   }
@@ -804,7 +804,7 @@ export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[]
 
 // sends a copy of bytes, so they are free again at once. a failure is not told: the reads of fd
 // see it. ALPH_FULL when no note is free or bytes pass a slot's size.
-export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word {
+export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word forbids alloc {
   var count = (Word)bytes.length;
   if (fd < 0 || (Word)fd >= r->room) {
     return ALPH_GONE;

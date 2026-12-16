@@ -179,7 +179,7 @@ fn alph_tether_byte(byte: int32) {
 }
 
 // puts a message on the line, whoever it is for.
-export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word {
+export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc {
   var out: uint8[47];
   var n: Word = alph_tether_pack(&out[0], to);
   n = n + alph_tether_pack(&out[n], m->from);

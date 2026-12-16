@@ -294,7 +294,7 @@ export fn AlphCores_guest__ptr(c: AlphCores*, lanes: AlphLane[], mail: AlphLette
 
 // from the guest's thread: sends m to an actor on one of the cores through the guest's lane, with
 // no gate. ALPH_FULL when the lane is full, ALPH_GONE for a place none of the cores has.
-export fn AlphCores_guest_send__ptr(c: AlphCores*, to: AlphPid, m: AlphMsg*) -> Word {
+export fn AlphCores_guest_send__ptr(c: AlphCores*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc {
   var core: Word = alph_pid_place(to) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {
     return ALPH_GONE;
@@ -309,7 +309,7 @@ export fn AlphCores_guest_args__ptr(
   to: AlphPid,
   m: AlphMsg*,
   args: int64[]
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   var count: Word = (Word)args.length;
   var core: Word = alph_pid_place(to) - c->first;
   if (c->guests == 0 || core < 0 || core >= c->count) {

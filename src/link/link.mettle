@@ -3235,7 +3235,7 @@ export fn AlphLink_send_bytes__ptr(
   tag: Word,
   ref: Word,
   bytes: uint8[]
-) -> Word {
+) -> Word forbids alloc {
   return alph_link_bytes(l, from, to, tag, ref, 0, bytes.data, (Word)bytes.length);
 }
 
@@ -3313,7 +3313,7 @@ export fn AlphLink_send_long__ptr(
   tag: Word,
   ref: Word,
   buffer: AlphLong*
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   var place: Word = alph_pid_place(to);
   var p: AlphPeer* = alph_link_peer(l, place);
   if (p == 0 || place < p->first || place >= p->first + p->count || buffer->count < 0 ||
@@ -3351,7 +3351,7 @@ export fn AlphLink_send_much__ptr(
   tag: Word,
   ref: Word,
   bytes: uint8[]
-) -> Word {
+) -> Word forbids alloc {
   return l->send_with(from, to, tag, ref, 0, bytes);
 }
 
@@ -3364,7 +3364,7 @@ export fn AlphLink_send_with__ptr(
   ref: Word,
   word: Word,
   bytes: uint8[]
-) -> Word {
+) -> Word forbids alloc {
   var count = (Word)bytes.length;
   if (count <= ALPH_PARCEL_BYTES) {
     return alph_link_bytes(l, from, to, tag, ref, word, bytes.data, count);

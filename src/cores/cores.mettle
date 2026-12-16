@@ -290,7 +290,12 @@ export fn AlphCores_urgent__ptr(c: AlphCores*, pid: AlphPid, on: bool) -> Word {
 }
 
 // sends from outside an actor.
-export fn AlphCores_send__ptr(c: AlphCores*, to: AlphPid, tag: Word, arg: Word) -> Word {
+export fn AlphCores_send__ptr(
+  c: AlphCores*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc {
   return c->cores[0].node.send(to, tag, arg);
 }
 

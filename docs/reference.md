@@ -1846,7 +1846,12 @@ calls AlphNode_urgent on the core that holds pid.
 ### `AlphCores_send__ptr`
 
 ```mettle
-export fn AlphCores_send__ptr(c: AlphCores*, to: AlphPid, tag: Word, arg: Word) -> Word
+export fn AlphCores_send__ptr(
+  c: AlphCores*,
+  to: AlphPid,
+  tag: Word,
+  arg: Word
+) -> Word forbids alloc
 ```
 
 Call it as `c->send(to, tag, arg)`, or `c.send(to, tag, arg)` on a value.
@@ -1985,7 +1990,7 @@ false when lanes is short or a share is under 2. call after lanes, before run.
 ### `AlphCores_guest_send__ptr`
 
 ```mettle
-export fn AlphCores_guest_send__ptr(c: AlphCores*, to: AlphPid, m: AlphMsg*) -> Word
+export fn AlphCores_guest_send__ptr(c: AlphCores*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc
 ```
 
 Call it as `c->guest_send(to, m)`, or `c.guest_send(to, m)` on a value.
@@ -2001,7 +2006,7 @@ export fn AlphCores_guest_args__ptr(
   to: AlphPid,
   m: AlphMsg*,
   args: int64[]
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `c->guest_args(to, m, args)`, or `c.guest_args(to, m, args)` on a value.
@@ -3798,7 +3803,7 @@ export fn AlphGroups_send__ptr(
   group: Word,
   tag: Word,
   arg: Word
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `g->send(a, group, tag, arg)`, or `g.send(a, group, tag, arg)` on a value.
@@ -3877,7 +3882,11 @@ changes meanwhile is read whole, before the change or after it.
 ### `AlphTable_put__ptr`
 
 ```mettle
-export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word provides AlphGated
+export fn AlphTable_put__ptr(
+  t: AlphTable*,
+  key: Word,
+  value: Word
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `t->put(key, value)`, or `t.put(key, value)` on a value.
@@ -4422,7 +4431,7 @@ export fn AlphLink_send_bytes__ptr(
   tag: Word,
   ref: Word,
   bytes: uint8[]
-) -> Word
+) -> Word forbids alloc
 ```
 
 Call it as `l->send_bytes(from, to, tag, ref, bytes)`, or `l.send_bytes(from, to, tag, ref, bytes)` on a value.
@@ -4462,7 +4471,7 @@ export fn AlphLink_send_long__ptr(
   tag: Word,
   ref: Word,
   buffer: AlphLong*
-) -> Word provides AlphGated
+) -> Word provides AlphGated forbids alloc
 ```
 
 Call it as `l->send_long(from, to, tag, ref, buffer)`, or `l.send_long(from, to, tag, ref, buffer)` on a value.
@@ -4480,7 +4489,7 @@ export fn AlphLink_send_much__ptr(
   tag: Word,
   ref: Word,
   bytes: uint8[]
-) -> Word
+) -> Word forbids alloc
 ```
 
 Call it as `l->send_much(from, to, tag, ref, bytes)`, or `l.send_much(from, to, tag, ref, bytes)` on a value.
@@ -4499,7 +4508,7 @@ export fn AlphLink_send_with__ptr(
   ref: Word,
   word: Word,
   bytes: uint8[]
-) -> Word
+) -> Word forbids alloc
 ```
 
 Call it as `l->send_with(from, to, tag, ref, word, bytes)`, or `l.send_with(from, to, tag, ref, word, bytes)` on a value.
@@ -5090,7 +5099,7 @@ export fn AlphRing_send__ptr(
   bytes: uint8[],
   to: AlphPid,
   tag: Word
-) -> Word
+) -> Word forbids alloc
 ```
 
 Call it as `r->send(fd, bytes, to, tag)`, or `r.send(fd, bytes, to, tag)` on a value.
@@ -5112,7 +5121,7 @@ to copy into. slots may be empty when only send is used.
 ### `AlphRing_write__ptr`
 
 ```mettle
-export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word
+export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word forbids alloc
 ```
 
 Call it as `r->write(fd, bytes)`, or `r.write(fd, bytes)` on a value.
@@ -5926,7 +5935,7 @@ what a sure line keeps. a tether that is not sure has none of it.
 ### `AlphTether_send__ptr`
 
 ```mettle
-export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word
+export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word forbids alloc
 ```
 
 Call it as `t->send(to, m)`, or `t.send(to, m)` on a value.

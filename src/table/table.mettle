@@ -269,7 +269,11 @@ fn alph_table_tidy(t: AlphTable*) -> Word {
 
 // puts value under key, in place of the value there. ALPH_FULL when keys fill 7 slots in 8, or 27
 // in 32 when the slots of keys taken fill the rest.
-export fn AlphTable_put__ptr(t: AlphTable*, key: Word, value: Word) -> Word provides AlphGated {
+export fn AlphTable_put__ptr(
+  t: AlphTable*,
+  key: Word,
+  value: Word
+) -> Word provides AlphGated forbids alloc {
   var s: AlphTableSpot;
   var was: int32 = t->gate.enter();
   if (alph_table_seek(t, key, &s)) {

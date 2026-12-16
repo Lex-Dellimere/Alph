@@ -116,7 +116,7 @@ export fn AlphGroups_send__ptr(
   group: Word,
   tag: Word,
   arg: Word
-) -> Word provides AlphGated {
+) -> Word provides AlphGated forbids alloc {
   var pids: AlphPid[BATCH];
   var sent: Word = 0;
   var at: Word = 0;
