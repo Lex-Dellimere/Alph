@@ -1283,7 +1283,7 @@ var g_piece: AlphPiece[8];
 const RUN_SHIFT: Word = 40;
 // the bytes of answers a job's slot holds, and so the most pieces in one job.
 const OUT_ROOM: Word = 4096;
-const RUN_MOST: Word = OUT_ROOM / 8;
+const RUN_MOST: Word = (Word)(OUT_ROOM / 8);
 // the work a job should hold, in ns, so that handing it out costs little.
 const RUN_NS: Word = 250000;
 const RUN_TRIED: Word = 32;
