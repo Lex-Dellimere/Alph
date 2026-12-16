@@ -429,15 +429,14 @@ export fn AlphMachine_piece_gpu__ptr(
   m: AlphMachine*,
   kind: Word,
   run: fn(Word, uint8*, Word, Word, Word*) -> Word,
-  outs: Word*,
-  room: Word
+  outs: Word[]
 )
 ```
 
-Call it as `m->piece_gpu(kind, run, outs, room)`, or `m.piece_gpu(kind, run, outs, room)` on a value.
+Call it as `m->piece_gpu(kind, run, outs)`, or `m.piece_gpu(kind, run, outs)` on a value.
 
 run(first, bytes, each, count, outs) does count pieces on the gpu's core, answers in outs, and
-returns non-zero with no gpu. outs has room for room answers, two jobs. call it after piece.
+returns non-zero with no gpu. outs holds the answers of two jobs. call it after piece.
 
 ### `AlphMachine_rule__ptr`
 

@@ -99,7 +99,7 @@ fn main() -> int32 {
     g_m[i].longs({ data: &g_longs[(Word)i * 1056000], length: 1056000 }, 66000);
     g_m[i].piece(SQUARE, &square);
   }
-  g_m[1].piece_gpu(SQUARE, &gpu, &g_outs[0], 16384);
+  g_m[1].piece_gpu(SQUARE, &gpu, g_outs);
   for i in 0..2 {
     expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");

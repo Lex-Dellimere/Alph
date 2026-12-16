@@ -54,7 +54,7 @@ fn main() -> int32 {
   for i in 0..2 {
     g_m[i].piece(SQUARE, &square);
     if (i == 1) {
-      g_m[i].piece_gpu(SQUARE, &fails, &g_gpu_outs[0], 256);
+      g_m[i].piece_gpu(SQUARE, &fails, g_gpu_outs);
     }
     expect(g_m[i].share(SQUARE) == ALPH_OK, "the machine shares the kind");
     expect(g_m[i].start(port + (int64)i) == ALPH_OK, "the machine listens");

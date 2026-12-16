@@ -1465,18 +1465,17 @@ export fn AlphMachine_piece_rows__ptr(
 }
 
 // run(first, bytes, each, count, outs) does count pieces on the gpu's core, answers in outs, and
-// returns non-zero with no gpu. outs has room for room answers, two jobs. call it after piece.
+// returns non-zero with no gpu. outs holds the answers of two jobs. call it after piece.
 export fn AlphMachine_piece_gpu__ptr(
   m: AlphMachine*,
   kind: Word,
   run: fn(Word, uint8*, Word, Word, Word*) -> Word,
-  outs: Word*,
-  room: Word
+  outs: Word[]
 ) {
   if (kind >= 0 && kind < 8) {
     g_piece[kind].gpu = run;
-    m->gpu_outs[kind] = outs;
-    m->gpu_room[kind] = room;
+    m->gpu_outs[kind] = outs.data;
+    m->gpu_room[kind] = (Word)outs.length;
     m->places.kind(kind, &alph_machine_pieces, &alph_machine_pieces_gpu);
     m->places.fit(kind, &alph_machine_rows_fit, (rawptr)m);
   }

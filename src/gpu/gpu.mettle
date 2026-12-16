@@ -213,7 +213,7 @@ fn alph_piece_setup(t: Text*, f: FunctionInfo, shape: int32, item: string) {
   }
   text_add(t, "fn {name}__on(m: AlphMachine*, kind: Word) {{\n");
   alph_piece_cores(t, f, shape);
-  text_add(t, "  m->piece_gpu(kind, &{name}__gpu, &{name}__outs[0], {ALPH_GPU_ROOM});\n}\n\n");
+  text_add(t, "  m->piece_gpu(kind, &{name}__gpu, {name}__outs);\n}\n\n");
   text_add(t, "fn {name}__on_exact(m: AlphMachine*, kind: Word) {{\n");
   if (alph_piece_floats(f)) {
     alph_piece_cores(t, f, shape);

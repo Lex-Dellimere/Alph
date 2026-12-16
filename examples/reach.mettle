@@ -109,7 +109,7 @@ fn main() -> int32 {
 
   g_m.init(4, 0, true);
   g_m.piece_of(REACH, &reach);
-  g_m.piece_gpu(REACH, &reach_gpu, &g_answers[0], AT_ONCE);
+  g_m.piece_gpu(REACH, &reach_gpu, g_answers);
   var undone: Word = g_m.pieces_of(REACH, g_poses, EACH, &tried, 0);
   g_m.shut();
 
