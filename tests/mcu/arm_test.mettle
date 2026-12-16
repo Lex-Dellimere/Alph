@@ -75,7 +75,7 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
       g_wrong++;
     }
   } else {
-    g_primes = g_primes + job->out;
+    g_primes += job->out;
   }
 }
 

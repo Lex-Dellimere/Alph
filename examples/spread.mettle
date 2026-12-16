@@ -61,7 +61,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     }
     return 0;
   }
-  b->primes = b->primes + m->arg;
+  b->primes += m->arg;
   b->back++;
   if (b->next < CHUNKS) {
     a->send(m->from, COUNT, b->next);

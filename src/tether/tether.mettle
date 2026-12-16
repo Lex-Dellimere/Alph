@@ -390,7 +390,7 @@ fn alph_sure_heard(s: AlphSure*, f: uint8*) provides AlphGated {
     if ((Word)f[0] == MSG) {
       s->next = (Word)f[1] + 128;
     } else if ((Word)f[0] == CHASE) {
-      s->resent = s->resent + s->posted;
+      s->resent += s->posted;
       s->posted = 0;
     }
   }
@@ -498,7 +498,7 @@ export fn AlphTether_tick__ptr(t: AlphTether*) provides AlphGated {
     s->stale = 0;
   }
   if (s->stale > s->again) {
-    s->resent = s->resent + s->posted;
+    s->resent += s->posted;
     s->posted = 0;
     s->stale = 1;
     s->again = alph_sure_longer(s->again);

@@ -90,7 +90,7 @@ fn answered(b: AlphBatch*, job: AlphJob*, piece: Word) {
   if (!ok) {
     g_wrong++;
   }
-  g_bytes = g_bytes + job->back_count;
+  g_bytes += job->back_count;
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {

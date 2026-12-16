@@ -115,7 +115,7 @@ fn each_once(t: Tally*, count: Word) -> bool {
 fn chunks_run(t: Tally*) -> Word {
   var n: Word = 0;
   for i in 0..CORES {
-    n = n + t->runs[i];
+    n += t->runs[i];
   }
   return n;
 }

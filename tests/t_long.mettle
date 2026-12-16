@@ -116,7 +116,7 @@ fn checker(a: AlphActor*, m: AlphMsg*) -> Word {
     if (g->bytes[i] != byte_of(n, (Word)i)) {
       c->bad++;
     }
-    sum = sum + (Word)g->bytes[i];
+    sum += (Word)g->bytes[i];
   }
   if (c->hoard != 0 && c->keeping < 2) {
     c->kept[c->keeping] = g;

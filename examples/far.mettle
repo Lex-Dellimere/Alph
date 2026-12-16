@@ -112,7 +112,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     var done = (AlphJob*)m->arg;
     if (done->status == ALPH_OK) {
       b->back++;
-      b->primes = b->primes + done->out;
+      b->primes += done->out;
       if (done->way == ALPH_FAR) {
         b->there++;
       } else {

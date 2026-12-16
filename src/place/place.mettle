@@ -722,7 +722,7 @@ fn alph_place_route(
 }
 
 fn alph_place_left(p: AlphPlaces*, x: AlphPlace*, job: AlphJob*) {
-  x->backlog = x->backlog - job->owed;
+  x->backlog -= job->owed;
   x->waiting--;
   if (x->waiting == 0) {
     x->busy = 0;  // the next answer follows idle time: no sample of its pace

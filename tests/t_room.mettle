@@ -138,8 +138,8 @@ fn many() {
     expect(s->sent == PER, "sender {i} sent {s->sent}");
     expect(s->wrong == 0, "sender {i} got {s->wrong} wrong results");
     expect(s->woken == s->waits, "sender {i} waited {s->waits} times and was woken {s->woken}");
-    waits = waits + s->waits;
-    retries = retries + s->retries;
+    waits += s->waits;
+    retries += s->retries;
   }
   expect(g_sink.bad == 0, "the sink got {g_sink.bad} notes out of order");
   expect(g_sink.got == SENDERS * PER, "the sink got {g_sink.got}");

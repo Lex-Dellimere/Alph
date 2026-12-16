@@ -128,7 +128,7 @@ a node runs actors on one thread. from [examples/count.mettle](../examples/count
 import "alph/actor/actor";
 
 fn counter(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Counter* = (Counter*)a->state;
+  var c = (Counter*)a->state;
   c->total += m->arg;
   if (c->total >= 6) {
     a->node->stop();
@@ -236,8 +236,8 @@ g_time.after(1, clock_pid, TICK, 0);  // the clock actor sets its own next timer
 
 ```mettle
 fn echo(a: AlphActor*, m: AlphMsg*) -> Word {
-  var c: Conn* = (Conn*)a->state;
-  var got: int64 = alph_read(c->fd, &c->bytes[0], 64);
+  var c = (Conn*)a->state;
+  var got = alph_read(c->fd, &c->bytes[0], 64);
   if (got == ALPH_LATER) {
     g_poll.want(c->fd, ALPH_READ, a->pid, READY);
     return 0;
@@ -262,7 +262,7 @@ var g_files: AlphFiles;
 var g_asks: AlphFileAsk[64];
 
 g_files.init(&g_cores, g_asks, 2);  // 64 calls in flight, 2 helper threads
-var ref: Word = g_files.read(a, fd, buf, 0, READ);
+var ref = g_files.read(a, fd, buf, 0, READ);
 ```
 
 - `open(a, path, flags, mode, tag)`, `close`, `read(a, fd, bytes, at, tag)`, `write`, `sync`, `size`, `rename(a, from, to, tag)` and `remove(a, path, tag)` each return a ref, or `ALPH_FULL` when every ask is in use. paths and buffers must stay as they are until the answer comes.
@@ -274,7 +274,7 @@ var ref: Word = g_files.read(a, fd, buf, 0, READ);
 
 ```mettle
 g_life.init(&g_cores, g_watches, g_keeps);
-var ref: Word = g_life.watch(watcher, far);
+var ref = g_life.watch(watcher, far);
 g_life.keep(kept, &mortal_reset, 2);
 g_life.tie(reader, parser);
 ```
@@ -339,7 +339,7 @@ g_sessions.init(g_groups);  // 1,024 groups: 8,192 slots, 7,168 keys at most
 g_sessions.put(id, (Word)(int64)session);
 var at: Word = 0;
 if (g_sessions.get(id, &at)) {
-  var s: Session* = (Session*)(int64)at;
+  var s = (Session*)(int64)at;
 }
 ```
 

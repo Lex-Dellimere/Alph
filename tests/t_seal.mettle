@@ -56,7 +56,7 @@ fn ponger(a: AlphActor*, m: AlphMsg*) -> Word {
     var p = (AlphParcel*)m->arg;
     var sum: Word = p->count;
     for i in 0..p->count {
-      sum = sum + (Word)p->bytes[i];
+      sum += (Word)p->bytes[i];
     }
     g_b_link.release(p);
     a->reply(m, SUM, sum);

@@ -991,7 +991,7 @@ export fn AlphMachine_batch__ptr(m: AlphMachine*, b: AlphBatch*) {
   for i in 0..m->places.count {
     room += (Word)(m->seats[i].wide * 2);
     if (m->seats[i].wide == 0) {
-      room = room + m->seats[i].limit;
+      room += m->seats[i].limit;
     }
   }
   if (room > 512 - m->slots_used) {
@@ -1678,7 +1678,7 @@ fn alph_machine_rows_more(a: AlphActor*, m: AlphMachine*) {
     }
     alph_machine_far_done(m, job, slot, false);
     if (asked == ALPH_GONE) {
-      m->run_undone = m->run_undone + m->rows_len[slot];
+      m->run_undone += m->rows_len[slot];
       b->gone++;
       continue;
     }

@@ -61,7 +61,7 @@ fn boss(a: AlphActor*, m: AlphMsg*) -> Word {
     }
     return 0;
   }
-  b->sum = b->sum + (uint64)m->arg;
+  b->sum += (uint64)m->arg;
   b->back += g_per;
   if (b->next < b->pieces) {
     a->send(m->from, PIECE, b->next);

@@ -1522,7 +1522,7 @@ export const ALPH_DIRECT_RUN: Word = 64;
     if (ALPH_GATHER != 0 && n->turn != 0 && n->turn->queued == a) {
       was = alph_lane_turn(n, a, was, offer, gathered);
       offer = false;
-      since = since + n->turn->count;
+      since += n->turn->count;
       continue;
     }
     if (ALPH_ENDS != 0 && a->doom != 0) {

@@ -1626,7 +1626,7 @@ fn alph_link_grow(p: AlphPeer*, count: Word) {
   } else {
     p->grown += count;
     if (p->grown >= p->cwnd) {
-      p->grown = p->grown - p->cwnd;
+      p->grown -= p->cwnd;
       p->cwnd++;
     }
   }

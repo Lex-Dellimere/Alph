@@ -52,7 +52,7 @@ fn each_chunk(b: AlphBatch*, job: AlphJob*, chunk: Word) {
 }
 
 fn counted(b: AlphBatch*, job: AlphJob*, chunk: Word) {
-  g_primes = g_primes + job->out;
+  g_primes += job->out;
 }
 
 fn boss(a: AlphActor*, m: AlphMsg*) -> Word {

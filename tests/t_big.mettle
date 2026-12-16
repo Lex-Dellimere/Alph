@@ -74,7 +74,7 @@ fn byte_of(n: Word, i: Word) -> uint8 {
 fn flip(job: AlphJob*) -> Word {
   var sum: Word = 0;
   for i in 0..job->count {
-    sum = sum + (Word)job->bytes[i];
+    sum += (Word)job->bytes[i];
     job->back[i] = job->bytes[job->count - 1 - (Word)i] ^ 90;
   }
   job->back_count = job->count;
@@ -85,7 +85,7 @@ fn flip(job: AlphJob*) -> Word {
 fn sum_once(job: AlphJob*) -> Word {
   var sum: Word = 0;
   for i in 0..job->count {
-    sum = sum + (Word)job->bytes[i];
+    sum += (Word)job->bytes[i];
   }
   g_runs[job->in]++;
   job->out = sum;

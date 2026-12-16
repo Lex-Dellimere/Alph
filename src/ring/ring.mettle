@@ -16,7 +16,6 @@ const SETUP_DEFER_TASKRUN: uint32 = 8192;
 const ENTER_GETEVENTS: int64 = 1;
 const REGISTER_ENABLE_RINGS: int64 = 12;
 const REGISTER_PBUF_RING: int64 = 22;
-const OFF_CQ_RING: int64 = 134217728;
 const OFF_SQES: int64 = 268435456;
 const FEAT_SINGLE_MMAP: uint32 = 1;
 const OP_READ: uint8 = 22;
