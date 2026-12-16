@@ -269,10 +269,7 @@ fn alph_next_pid(pid: AlphPid) -> AlphPid {
   var step: Word = (Word)((Word)1 << ALPH_INDEX_BITS);
   var last: Word = (Word)(((Word)1 << ALPH_PLACE_SHIFT) - step);
   var word = (Word)pid;
-  if ((Word)(word & last) == last) {
-    return (AlphPid)(word - last + step);
-  }
-  return (AlphPid)(word + step);
+  return if ((Word)(word & last) == last) (AlphPid)(word - last + step) else (AlphPid)(word + step);
 }
 
 theorem alph_pid_parts(
@@ -320,18 +317,12 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
 // the slot a pid names here, or 0 past the last.
 @inline fn alph_slot(n: AlphNode*, pid: AlphPid) -> AlphActor* {
   var i = alph_pid_slot(pid);
-  if (i >= n->slots) {
-    return 0;
-  }
-  return &n->actors[i];
+  return if (i >= n->slots) 0 else &n->actors[i];
 }
 
 // the slot of a pid of this place, or 0.
 @inline fn alph_here(n: AlphNode*, pid: AlphPid) -> AlphActor* {
-  if (alph_pid_place(pid) != n->place) {
-    return 0;
-  }
-  return alph_slot(n, pid);
+  return if (alph_pid_place(pid) != n->place) 0 else alph_slot(n, pid);
 }
 
 @inline fn alph_is(a: AlphActor*, pid: AlphPid) -> bool = a->alive != 0 && a->pid == pid;
@@ -785,10 +776,7 @@ export fn AlphNode_put_args__ptr(
     return 0;
   }
   var a = &n->actors[i];
-  if (a->alive != 1 || a->pid != to || a->queued != 0) {
-    return 0;
-  }
-  return a;
+  return if (a->alive != 1 || a->pid != to || a->queued != 0) 0 else a;
 }
 
 // for src/cores: queues a's turn to read count letters of lane from first on.
@@ -975,10 +963,7 @@ export fn AlphActor_room__ptr(a: AlphActor*, to: AlphPid) -> Word {
   if (alph_pid_place(to) == n->place) {
     return n->wait_room(to, a->pid);
   }
-  if (n->far_room == 0) {
-    return ALPH_FULL;
-  }
-  return n->far_room(n, to, a->pid);
+  return if (n->far_room == 0) ALPH_FULL else n->far_room(n, to, a->pid);
 }
 
 // sends from outside an actor: another thread, an interrupt, main.
@@ -1039,10 +1024,7 @@ export fn AlphActor_ask__ptr(
   }
   var m: AlphMsg = { tag: tag, from: a->pid, arg: arg, ref: ref };
   var out = n->put(to, &m);
-  if (out != ALPH_OK) {
-    return out;
-  }
-  return ref;
+  return if (out != ALPH_OK) out else ref;
 }
 
 // answers m: the same ref goes back to its sender.

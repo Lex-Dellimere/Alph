@@ -75,10 +75,7 @@ fn alph_cores_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
     }
     return home->put(to, m);
   }
-  if (c->far == 0) {
-    return ALPH_GONE;
-  }
-  return c->far(c, n, to, m);
+  return if (c->far == 0) ALPH_GONE else c->far(c, n, to, m);
 }
 
 // far for send_last: only the thread that runs n may leave a free actor's core asleep, as n's
@@ -99,10 +96,7 @@ fn alph_cores_near(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
 fn alph_cores_room(n: AlphNode*, to: AlphPid, waiter: AlphPid) -> Word {
   var c = (AlphCores*)n->world;
   var core: Word = alph_pid_place(to) - c->first;
-  if (core < 0 || core >= c->count) {
-    return ALPH_FULL;
-  }
-  return c->cores[core].node.wait_room(to, waiter);
+  return if (core < 0 || core >= c->count) ALPH_FULL else c->cores[core].node.wait_room(to, waiter);
 }
 
 // makes the cores some of the places of a wider world: theirs start at first,
@@ -285,28 +279,19 @@ fn alph_cores_offer(ctx: rawptr) {
 // whether a pid names a live actor on one of these cores.
 export fn AlphCores_alive__ptr(c: AlphCores*, pid: AlphPid) -> bool {
   var core: Word = alph_pid_place(pid) - c->first;
-  if (core < 0 || core >= c->count) {
-    return false;
-  }
-  return c->cores[core].node.alive(pid);
+  return if (core < 0 || core >= c->count) false else c->cores[core].node.alive(pid);
 }
 
 // ends actor pid at its next turn with reason why, as AlphNode_end does, on whichever core it is.
 export fn AlphCores_end__ptr(c: AlphCores*, pid: AlphPid, why: Word) -> Word {
   var core: Word = alph_pid_place(pid) - c->first;
-  if (core < 0 || core >= c->count) {
-    return ALPH_GONE;
-  }
-  return c->cores[core].node.end(pid, why);
+  return if (core < 0 || core >= c->count) ALPH_GONE else c->cores[core].node.end(pid, why);
 }
 
 // calls AlphNode_urgent on the core that holds pid.
 export fn AlphCores_urgent__ptr(c: AlphCores*, pid: AlphPid, on: bool) -> Word {
   var core: Word = alph_pid_place(pid) - c->first;
-  if (core < 0 || core >= c->count) {
-    return ALPH_GONE;
-  }
-  return c->cores[core].node.urgent(pid, on);
+  return if (core < 0 || core >= c->count) ALPH_GONE else c->cores[core].node.urgent(pid, on);
 }
 
 // sends from outside an actor.

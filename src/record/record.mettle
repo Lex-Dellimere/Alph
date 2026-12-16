@@ -138,10 +138,7 @@ export fn AlphRecord_on__ptr(r: AlphRecord*, n: AlphNode*) {
 
 // messages the record holds.
 export fn AlphRecord_held__ptr(r: AlphRecord*) -> Word {
-  if (r->head->count > r->mask) {
-    return r->mask + 1;
-  }
-  return r->head->count;
+  return if (r->head->count > r->mask) r->mask + 1 else r->head->count;
 }
 
 // messages recorded since setup, forgotten ones too.

@@ -148,10 +148,7 @@ export fn AlphDoor_tell__ptr(d: AlphDoor*, pid: AlphPid) {
 // ref, arg 0 for no such name. returns ALPH_GONE when the place is unreachable.
 export fn AlphDoor_find__ptr(d: AlphDoor*, a: AlphActor*, place: Word, name: Word) -> Word {
   var first = d->link->first_of(place);
-  if (first < 0) {
-    return ALPH_GONE;
-  }
-  return a->ask(alph_door_of(first), ALPH_WHERE, name);
+  return if (first < 0) ALPH_GONE else a->ask(alph_door_of(first), ALPH_WHERE, name);
 }
 
 // ties a, an actor here, to b on any machine, as AlphLife_tie does. a tie across machines also ends

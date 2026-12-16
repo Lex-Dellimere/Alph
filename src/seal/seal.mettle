@@ -104,10 +104,7 @@ fn alph_seal_open(
   *place = (uint32)alph_seal_get(&sealed[0], 4);
   *born = (Word)alph_seal_get(&sealed[4], 8);
   *which = (Word)alph_seal_get(&sealed[12], 8);
-  if (*which <= 0 || *born <= 0) {
-    return 0;
-  }
-  return plain;
+  return if (*which <= 0 || *born <= 0) 0 else plain;
 }
 
 // seals a link with a 32 byte key. call it once, between the link's init and start. returns

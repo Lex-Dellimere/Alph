@@ -391,10 +391,7 @@ fn alph_proc_ended(fd: int64, options: int64) -> int64 {
   if (info[4] == 0) {
     return ALPH_RUNNING;
   }
-  if (info[2] == CLD_EXITED) {
-    return (int64)info[6];
-  }
-  return ALPH_KILLED + (int64)info[6];
+  return if (info[2] == CLD_EXITED) (int64)info[6] else ALPH_KILLED + (int64)info[6];
 }
 
 // the exit status (0 to 255), or ALPH_KILLED plus the signal. ALPH_RUNNING while it

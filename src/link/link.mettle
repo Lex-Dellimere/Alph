@@ -425,10 +425,7 @@ fn alph_link_aim(l: AlphLink*, p: AlphPeer*) {
 }
 
 fn alph_link_to(l: AlphLink*, p: AlphPeer*) -> AlphWire* {
-  if (p->out.fd >= 0 && p->roams == 0) {
-    return &p->out;
-  }
-  return &l->wire;
+  return if (p->out.fd >= 0 && p->roams == 0) &p->out else &l->wire;
 }
 
 fn alph_link_out(l: AlphLink*, p: AlphPeer*, w: AlphWire*, bytes: uint8*, count: int64) {
@@ -568,10 +565,7 @@ fn alph_link_post(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, parcel: AlphParcel
 
 // the packet with k's sender, actor, tag and ref.
 @inline fn alph_link_header(p: AlphPeer*, k: AlphPacket*) -> AlphPacket* {
-  if (k->kind == MAIL && k->unused == BARE) {
-    return &p->run;
-  }
-  return k;
+  return if (k->kind == MAIL && k->unused == BARE) &p->run else k;
 }
 
 fn alph_link_begin(l: AlphLink*, many: AlphMany*, k: AlphPacket*) {
@@ -617,10 +611,7 @@ struct AlphBatch {
 
 // where the next datagram is built: in b itself, or apart for the seal to write into b.
 fn alph_link_spot(l: AlphLink*, b: AlphBatch*, plain: uint8*) -> uint8* {
-  if (l->seal != 0) {
-    return plain;
-  }
-  return &b->bytes[b->used];
+  return if (l->seal != 0) plain else &b->bytes[b->used];
 }
 
 // sends what b holds, the kernel cutting it into datagrams where it can, else one by one.
@@ -1341,10 +1332,7 @@ fn alph_link_far(c: AlphCores*, n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word 
   if (p == 0 && l->beyond != 0) {
     return l->beyond(l, to, m);
   }
-  if (p == 0 || p->alive == 0) {
-    return ALPH_GONE;
-  }
-  return alph_link_send(l, p, to, m, 0, 0);
+  return if (p == 0 || p->alive == 0) ALPH_GONE else alph_link_send(l, p, to, m, 0, 0);
 }
 
 // a node's far hook while the link is open. mail from the node's own thread for the place its stage
@@ -2474,17 +2462,11 @@ fn alph_link_recv_now(
 
 // where a datagram is read into and how many bytes fit, given room, the caller's own.
 fn alph_link_whole(l: AlphLink*, room: int64*) -> uint8* {
-  if (l->gathers) {
-    return (uint8*)&l->joined[0];
-  }
-  return (uint8*)room;
+  return if (l->gathers) (uint8*)&l->joined[0] else (uint8*)room;
 }
 
 fn alph_link_room(l: AlphLink*) -> int64 {
-  if (l->gathers) {
-    return 65536;
-  }
-  return ALPH_DATAGRAM;
+  return if (l->gathers) 65536 else ALPH_DATAGRAM;
 }
 
 // a RUN's args, the first message's among them.
@@ -2527,10 +2509,7 @@ fn alph_link_record(one: AlphPacket*) -> int64 {
   if (one->kind == PARCEL || one->kind == PART) {
     return MAIL_BYTES + (int64)one->unused;
   }
-  if (one->kind == BEAT || one->kind == WAIT || one->kind == MISSED) {
-    return ROOM_BYTES;
-  }
-  return 0;
+  return if (one->kind == BEAT || one->kind == WAIT || one->kind == MISSED) ROOM_BYTES else 0;
 }
 
 // delivers under one hold of a node's gate the MANY's next messages in order from at, checked, for
@@ -3523,10 +3502,7 @@ export fn AlphLink_first_of__ptr(l: AlphLink*, place: Word) -> Word {
 // how many places the machine starting at first has, 0 when there is none.
 export fn AlphLink_count_of__ptr(l: AlphLink*, first: Word) -> Word {
   var p = alph_link_peer(l, first);
-  if (p == 0) {
-    return 0;
-  }
-  return p->count;
+  return if (p == 0) 0 else p->count;
 }
 
 // whether place is on a known machine that is down now.

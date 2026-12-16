@@ -936,10 +936,7 @@ export fn AlphMachine_line__ptr(m: AlphMachine*, n: Word) -> AlphTether* {
   if (n == 0) {
     return &m->tether;
   }
-  if (n < 0 || n > 3) {
-    return 0;
-  }
-  return &m->more[n - 1];
+  return if (n < 0 || n > 3) 0 else &m->more[n - 1];
 }
 
 // a board on another machine's serial line: peer is that machine's first place and must be a
@@ -1122,10 +1119,7 @@ fn alph_machine_clock(m: AlphMachine*) -> Word {
 fn alph_machine_at(m: AlphMachine*, c: Word) -> Word {
   var t: Word = c + m->time_off;
   var slow: Word = m->time_floor + (c - m->time_floor_at) / 2;
-  if (slow > t) {
-    return slow;
-  }
-  return t;
+  return if (slow > t) slow else t;
 }
 
 // only the timekeeper moves the offset. the first move may step back, later ones never do.
@@ -1523,10 +1517,7 @@ fn alph_machine_far_of(m: AlphMachine*, x: AlphPlace*) -> Word {
 
 // the most pieces whose answers, and bytes, fit one long buffer.
 fn alph_machine_far_most(m: AlphMachine*) -> Word {
-  if (m->link.long_room == 0) {
-    return 0;
-  }
-  return (Word)((m->longs[0].room - 8) / (8 + m->run_each));
+  return if (m->link.long_room == 0) 0 else (Word)((m->longs[0].room - 8) / (8 + m->run_each));
 }
 
 // two jobs for each other machine are big, so a gpu there gets runs as long as

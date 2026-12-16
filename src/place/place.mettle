@@ -200,10 +200,7 @@ fn alph_place_ns() -> Word {
 }
 
 fn alph_place_away(job: AlphJob*, way: Word) -> Word {
-  if (job->home == ALPH_NOWHERE || job->home == way) {
-    return 0;
-  }
-  return 1;
+  return if (job->home == ALPH_NOWHERE || job->home == way) 0 else 1;
 }
 
 fn alph_place_row(job: AlphJob*, way: Word) -> Word {
@@ -223,10 +220,7 @@ fn alph_place_can(k: AlphKind*, job: AlphJob*, way: Word) -> bool {
   if (way == ALPH_CPU && job->home == ALPH_GPU && k->bring == 0) {
     return false;
   }
-  if (way == ALPH_FAR && (job->home != ALPH_NOWHERE || job->stay != 0)) {
-    return false;
-  }
-  return true;
+  return !(way == ALPH_FAR && (job->home != ALPH_NOWHERE || job->stay != 0));
 }
 
 fn alph_place_size(size: Word) -> Word {
@@ -542,10 +536,7 @@ fn alph_place_at(k: AlphKind*, x: AlphPlace*, kind: Word, at: Word, t: AlphAt*) 
 
 // ns of work done other ways since t's way was timed.
 fn alph_place_since(t: AlphAt*) -> Word {
-  if (t->done != 0) {
-    return *t->done - t->since[0];
-  }
-  return t->since[0];
+  return if (t->done != 0) *t->done - t->since[0] else t->since[0];
 }
 
 fn alph_place_timed(t: AlphAt*) {

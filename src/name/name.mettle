@@ -47,10 +47,7 @@ export fn AlphNames_set__ptr(n: AlphNames*, name: Word, pid: AlphPid) -> Word pr
     mine->pid = pid;
   }
   n->gate.leave(was);
-  if (mine == 0) {
-    return ALPH_FULL;
-  }
-  return ALPH_OK;
+  return if (mine == 0) ALPH_FULL else ALPH_OK;
 }
 
 // the pid with this name, or 0.

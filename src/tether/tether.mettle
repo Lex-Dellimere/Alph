@@ -159,10 +159,7 @@ theorem alph_tether_fold_back(
     return -1;
   }
   var pid: Word = (Word)((place << ALPH_PLACE_SHIFT) | (gen << ALPH_INDEX_BITS) | slot);
-  if (pid < 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != place) {
-    return -1;
-  }
-  return pid;
+  return if (pid < 0 || (Word)(pid >> ALPH_PLACE_SHIFT) != place) -1 else pid;
 }
 
 fn alph_tether_byte(byte: int32) {
@@ -203,10 +200,7 @@ export fn AlphTether_send__ptr(t: AlphTether*, to: AlphPid, m: AlphMsg*) -> Word
 fn alph_tether_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var t = (AlphTether*)n->world;
   var place = alph_pid_place(to);
-  if (place < t->first || place >= t->first + t->count) {
-    return ALPH_GONE;
-  }
-  return t->send(to, m);
+  return if (place < t->first || place >= t->first + t->count) ALPH_GONE else t->send(to, m);
 }
 
 fn alph_tether_take(ctx: rawptr, byte: int32) {
@@ -488,17 +482,11 @@ export fn AlphTether_keep__ptr(
 fn alph_sure_far(n: AlphNode*, to: AlphPid, m: AlphMsg*) -> Word {
   var t = (AlphTether*)n->world;
   var place = alph_pid_place(to);
-  if (place < t->first || place >= t->first + t->count) {
-    return ALPH_GONE;
-  }
-  return t->keep(to, m);
+  return if (place < t->first || place >= t->first + t->count) ALPH_GONE else t->keep(to, m);
 }
 
 fn alph_sure_longer(ticks: Word) -> Word {
-  if (ticks < 8) {
-    return (Word)(ticks * 2);
-  }
-  return ticks;
+  return if (ticks < 8) (Word)(ticks * 2) else ticks;
 }
 
 // one side of a sure line calls it about every round trip (20 to 100 ms on a serial line). a kept

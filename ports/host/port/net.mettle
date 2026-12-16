@@ -155,10 +155,7 @@ export fn alph_read(fd: int64, bytes: uint8*, room: int64) -> int64 {
   if (got == EAGAIN) {
     return ALPH_LATER;
   }
-  if (got < 0) {
-    return ALPH_BROKEN;
-  }
-  return got;
+  return if (got < 0) ALPH_BROKEN else got;
 }
 
 // writes as much as fits. returns how many bytes were taken, which may be
@@ -179,10 +176,7 @@ export fn alph_write(fd: int64, bytes: uint8*, count: int64) -> int64 {
   if (put == EAGAIN) {
     return ALPH_LATER;
   }
-  if (put < 0) {
-    return ALPH_BROKEN;
-  }
-  return put;
+  return if (put < 0) ALPH_BROKEN else put;
 }
 
 // ignores SIGPIPE: a write to a pipe whose reader has gone then fails with ALPH_BROKEN, where it

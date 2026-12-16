@@ -216,10 +216,7 @@ fn alph_sup_end(a: AlphActor*, s: AlphSup*, reason: Word) -> Word {
   s->phase = ENDING;
   s->low = 0;
   s->reason = reason;
-  if (s->at >= 0 && s->children[s->at].pid != 0) {
-    return 0;
-  }
-  return alph_sup_stop_next(a, s);
+  return if (s->at >= 0 && s->children[s->at].pid != 0) 0 else alph_sup_stop_next(a, s);
 }
 
 // a child ended: it is started again, with others by the strategy, or the supervisor gives up.
@@ -296,10 +293,7 @@ export fn alph_sup_run(a: AlphActor*, m: AlphMsg*) -> Word {
     return alph_sup_stop_next(a, s);
   }
   if (m->tag == ALPH_QUIT) {
-    if (s->phase == ENDING) {
-      return 0;
-    }
-    return alph_sup_end(a, s, ALPH_END);
+    return if (s->phase == ENDING) 0 else alph_sup_end(a, s, ALPH_END);
   }
   if (m->tag == LATE) {
     if (m->arg == s->turn && s->at >= 0 && s->children[s->at].pid != 0) {

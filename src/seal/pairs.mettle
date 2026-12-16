@@ -602,10 +602,7 @@ fn alph_pairs_seal(ctx: rawptr, to: Word, out: uint8*, plain: uint8*, count: int
     &nonce,
     &key
   );
-  if (got != CR_OK) {
-    return 0;
-  }
-  return HEAD + sealed;
+  return if (got != CR_OK) 0 else HEAD + sealed;
 }
 
 fn alph_pairs_gcm_open(
@@ -751,10 +748,7 @@ fn alph_pairs_open(
   *place = (uint32)from;
   *born = (Word)(life & LIFE);
   *which = number;
-  if (*born <= 0) {
-    return 0;
-  }
-  return plain;
+  return if (*born <= 0) 0 else plain;
 }
 
 // seals a link with this machine's 32 byte secret key, a pair for each machine given with add. call

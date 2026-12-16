@@ -149,10 +149,7 @@ export fn AlphGate_lend_by__ptr(
 
 // called outside the gate.
 export fn AlphGate_lend__ptr(g: AlphGate*, run: bool) -> bool {
-  if (!alph_gate_lending(g)) {
-    return false;
-  }
-  return g->borrow(g->lender, run);
+  return alph_gate_lending(g) && g->borrow(g->lender, run);
 }
 
 export fn AlphGate_lends__ptr(g: AlphGate*) -> bool {
@@ -544,10 +541,7 @@ export fn AlphGate_wake__ptr(g: AlphGate*) requires AlphGated {
 
 // the pid of the message in the hand, 0 when it is empty.
 @inline export fn AlphGate_handed__ptr(g: AlphGate*) -> AlphPid requires AlphGated {
-  if (ALPH_SOLO != 0) {
-    return 0;
-  }
-  return (AlphPid)alph_hot(g)->hand[0];
+  return if (ALPH_SOLO != 0) 0 else (AlphPid)alph_hot(g)->hand[0];
 }
 
 // empties the hand: its tag, from, arg and ref go to out[0] to out[3]. returns its pid.
