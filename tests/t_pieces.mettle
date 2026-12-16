@@ -259,7 +259,7 @@ fn main() -> int32 {
   );
 
   clear();
-  undone = g_m[0].pieces_of(ROWS, ROW_COUNT, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
+  undone = g_m[0].pieces_of(ROWS, g_rows, ROW, &took_row, (rawptr)(int64)ROW);
   var rows_run: Word = g_m[0].run;
   expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0,
          "every row is answered once and rightly on one machine " +
@@ -269,33 +269,38 @@ fn main() -> int32 {
     "rows go several to a job, no more than fit a message ({rows_run})"
   );
   clear();
-  expect(g_m[0].pieces_of(ROWS, 0, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW) == 0 &&
-         g_answers == 0,
-         "no rows is no work");
+  var none: uint8[] = { data: &g_rows[0], length: 0 };
+  expect(
+    g_m[0].pieces_of(ROWS, none, ROW, &took_row, (rawptr)(int64)ROW) == 0 && g_answers == 0,
+    "no rows is no work"
+  );
   clear();
-  expect(g_m[0].pieces_of(ROWS, 33, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW) == 0 &&
+  var some: uint8[] = { data: &g_rows[0], length: 33 * ROW };
+  expect(g_m[0].pieces_of(ROWS, some, ROW, &took_row, (rawptr)(int64)ROW) == 0 &&
          seen() == 33 && g_wrong == 0 && g_twice == 0,
          "thirty-three rows are thirty-three answers ({seen()})");
   clear();
+  var short: uint8[] = { data: &g_rows[0], length: 49 * ROW };
   expect(
-    g_m[0].pieces_of(ROWS, 50, 0, ROW, &took_row, (rawptr)(int64)ROW) == 50 && g_answers == 0,
-    "rows with no bytes are not done"
+    g_m[0].pieces_of_into(ROWS, short, ROW, { data: &g_outs[0], length: 50 }) == 50 &&
+    g_answers == 0,
+    "fewer rows than answers are not done"
   );
 
   // answers put in place: a run is as long as its time asks, so there are far fewer jobs.
   right(MANY, 0);
-  undone = g_m[0].pieces_into(SQUARE, MANY, &g_outs[0]);
+  undone = g_m[0].pieces_into(SQUARE, g_outs);
   var into_run: Word = g_m[0].run;
   expect(undone == 0 && right(MANY, 0) == MANY, "pieces_into puts every answer in its place");
   expect(
     into_run > 64 && g_m[0].worked.total < (Word)(MANY / 64),
     "in runs longer than 64 ({into_run}, {g_m[0].worked.total} jobs)"
   );
-  undone = g_m[0].pieces_of_into(ROWS, ROW_COUNT, &g_rows[0], ROW, &g_outs[0]);
+  undone = g_m[0].pieces_of_into(ROWS, g_rows, ROW, { data: &g_outs[0], length: ROW_COUNT });
   expect(undone == 0 && right(ROW_COUNT, ROW) == ROW_COUNT, "and so does pieces_of_into");
   expect(
-    g_m[0].pieces_into(SQUARE, 0, &g_outs[0]) == 0 && g_m[0].pieces_into(SQUARE, 9, 0) == 9,
-    "no pieces is no work, and with nowhere for answers none is done"
+    g_m[0].pieces_into(SQUARE, { data: &g_outs[0], length: 0 }) == 0,
+    "no pieces is no work"
   );
 
   // gpu jobs are much bigger than a core's. answers come back through program memory.
@@ -312,7 +317,7 @@ fn main() -> int32 {
     clear();
     g_gpu_jobs = 0;
     g_gpu_most = 0;
-    undone = g_g.pieces_of(ROWS, ROW_COUNT, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
+    undone = g_g.pieces_of(ROWS, g_rows, ROW, &took_row, (rawptr)(int64)ROW);
     expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0,
            "with a GPU every row is answered once and rightly ({seen()} of {ROW_COUNT}, " +
            "{g_twice} twice, {g_wrong} wrong)");
@@ -324,12 +329,12 @@ fn main() -> int32 {
            "a job for the GPU holds more rows than a core's, " +
            "and no more than half its room ({g_gpu_most} against {g_g.run})");
   }
-  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  undone = g_g.pieces_into(SQUARE, g_outs);
   expect(
     undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] > 0,
     "the GPU's answers are put in place too ({g_g.rows_by[ALPH_GPU]} there)"
   );
-  undone = g_g.pieces_of_into(ROWS, ROW_COUNT, &g_rows[0], ROW, &g_outs[0]);
+  undone = g_g.pieces_of_into(ROWS, g_rows, ROW, { data: &g_outs[0], length: ROW_COUNT });
   expect(
     undone == 0 && right(ROW_COUNT, ROW) == ROW_COUNT && g_g.rows_by[ALPH_GPU] > 0,
     "and those it gives back in its own memory are copied there " + "({g_g.rows_by[ALPH_GPU]})"
@@ -369,21 +374,21 @@ fn main() -> int32 {
   // runs into the program's array, for a GPU with room for 40 answers.
   g_g.piece_gpu(SQUARE, &rows_gpu, &g_gpu_outs[0], 40);
   g_gpu_most = 0;
-  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  undone = g_g.pieces_into(SQUARE, g_outs);
   expect(
     undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] > 0 && g_gpu_most <= 20,
     "the GPU is never given more than half its room ({g_gpu_most} at most, run {g_g.run})"
   );
   // a rule puts all of one call's pieces one way: a call of 50,000 on the GPU, then the cores
   g_g.rule(SQUARE, MANY);
-  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  undone = g_g.pieces_into(SQUARE, g_outs);
   expect(
     undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_CPU] == 0,
     "under a rule from 50,000 every piece of a call of as many goes to the GPU " +
     "({g_g.rows_by[ALPH_GPU]} there, {g_g.rows_by[ALPH_CPU]} on the cores)"
   );
   g_g.rule(SQUARE, MANY + 1);
-  undone = g_g.pieces_into(SQUARE, MANY, &g_outs[0]);
+  undone = g_g.pieces_into(SQUARE, g_outs);
   expect(
     undone == 0 && right(MANY, 0) == MANY && g_g.rows_by[ALPH_GPU] == 0,
     "and from 50,001 every piece goes to the cores ({g_g.rows_by[ALPH_CPU]} there)"
@@ -446,12 +451,18 @@ fn main() -> int32 {
   clear();
   g_m[0].link.lose = 11;
   g_m[1].link.lose = 13;
-  undone = g_m[0].pieces_of(ROWS, ROW_COUNT, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
+  undone = g_m[0].pieces_of(ROWS, g_rows, ROW, &took_row, (rawptr)(int64)ROW);
   expect(undone == 0 && seen() == ROW_COUNT && g_twice == 0 && g_wrong == 0,
          "with a helper, and messages lost, every row is answered once and " +
          "rightly ({seen()} of {ROW_COUNT}, {g_twice} twice, {g_wrong} wrong)");
   clear();
-  undone = g_m[0].pieces_of(ROWS_THERE, 6000, &g_rows[0], ROW, &took_row, (rawptr)(int64)ROW);
+  undone = g_m[0].pieces_of(
+    ROWS_THERE,
+    { data: &g_rows[0], length: 6000 * ROW },
+    ROW,
+    &took_row,
+    (rawptr)(int64)ROW
+  );
   g_m[0].link.lose = 0;
   g_m[1].link.lose = 0;
   var rows_there: Word = g_m[0].run;
@@ -462,17 +473,22 @@ fn main() -> int32 {
     g_m[0].worked.by_way[ALPH_FAR] == g_m[0].worked.total,
     "all of them there ({g_m[0].worked.by_way[ALPH_FAR]} jobs of {rows_there})"
   );
-  undone = g_m[0].pieces_into(THERE, 6000, &g_outs[0]);
+  undone = g_m[0].pieces_into(THERE, { data: &g_outs[0], length: 6000 });
   expect(
     undone == 0 && right(6000, 0) == 6000 && g_m[0].run <= 127,
     "answers from the other machine are put in place ({g_m[0].run} a job)"
   );
-  undone = g_m[0].pieces_of_into(ROWS_THERE, 6000, &g_rows[0], ROW, &g_outs[0]);
+  undone = g_m[0].pieces_of_into(
+    ROWS_THERE,
+    { data: &g_rows[0], length: 6000 * ROW },
+    ROW,
+    { data: &g_outs[0], length: 6000 }
+  );
   expect(undone == 0 && right(6000, ROW) == 6000, "rows' answers from there too");
 
   // rows of 2,000 bytes: one to a job, each in a long buffer.
   clear();
-  undone = g_m[0].pieces_of(BIG_THERE, BIG_COUNT, &g_big[0], BIG, &took_row, (rawptr)(int64)BIG);
+  undone = g_m[0].pieces_of(BIG_THERE, g_big, BIG, &took_row, (rawptr)(int64)BIG);
   expect(undone == 0 && seen() == BIG_COUNT && g_twice == 0 && g_wrong == 0 && g_m[0].run == 1,
          "rows of 2,000 bytes cross one to a job and are answered " +
          "rightly ({seen()} of {BIG_COUNT}, {g_wrong} wrong)");

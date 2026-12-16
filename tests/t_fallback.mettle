@@ -67,7 +67,7 @@ fn main() -> int32 {
     waited = waited + 1;
   }
   expect(g_m[0].seats[2].workers[SQUARE] != 0, "the asker finds the helper's worker");
-  var undone: Word = g_m[0].pieces_into(SQUARE, TOTAL, &g_outs[0]);
+  var undone: Word = g_m[0].pieces_into(SQUARE, g_outs);
   var right: Word = 0;
   for i in 0..TOTAL {
     if (g_outs[i] == (Word)(i * i + 7)) {

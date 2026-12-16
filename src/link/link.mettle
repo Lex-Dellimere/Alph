@@ -3244,10 +3244,9 @@ export fn AlphLink_send_bytes__ptr(
   to: AlphPid,
   tag: Word,
   ref: Word,
-  bytes: uint8*,
-  count: Word
+  bytes: uint8[]
 ) -> Word {
-  return alph_link_bytes(l, from, to, tag, ref, 0, bytes, count);
+  return alph_link_bytes(l, from, to, tag, ref, 0, bytes.data, (Word)bytes.length);
 }
 
 fn alph_link_bytes(
@@ -3361,10 +3360,9 @@ export fn AlphLink_send_much__ptr(
   to: AlphPid,
   tag: Word,
   ref: Word,
-  bytes: uint8*,
-  count: Word
+  bytes: uint8[]
 ) -> Word {
-  return l->send_with(from, to, tag, ref, 0, bytes, count);
+  return l->send_with(from, to, tag, ref, 0, bytes);
 }
 
 // as send_much, with a word the actor reads from the parcel's or the long buffer's ->word.
@@ -3375,11 +3373,11 @@ export fn AlphLink_send_with__ptr(
   tag: Word,
   ref: Word,
   word: Word,
-  bytes: uint8*,
-  count: Word
+  bytes: uint8[]
 ) -> Word {
+  var count: Word = (Word)bytes.length;
   if (count <= ALPH_PARCEL_BYTES) {
-    return alph_link_bytes(l, from, to, tag, ref, word, bytes, count);
+    return alph_link_bytes(l, from, to, tag, ref, word, bytes.data, count);
   }
   if (l->long_room == 0 || count > l->longs[0].room) {
     return ALPH_BIG;

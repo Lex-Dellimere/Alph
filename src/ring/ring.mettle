@@ -744,9 +744,13 @@ export fn AlphRing_recv__ptr(r: AlphRing*, fd: int64, to: AlphPid, tag: Word) ->
   return ALPH_OK;
 }
 
-// the bytes a recv handle names: (handle & 4294967295) of them, valid until give.
-export fn AlphRing_bytes__ptr(r: AlphRing*, handle: Word) -> uint8* {
-  return &r->bufs[(handle >> 32) * r->buf_size];
+// the bytes a recv handle names, valid until give.
+export fn AlphRing_bytes__ptr(r: AlphRing*, handle: Word) -> uint8[] {
+  var bytes: uint8[] = {
+    data: &r->bufs[(handle >> 32) * r->buf_size],
+    length: (int64)(handle & 4294967295)
+  };
+  return bytes;
 }
 
 // gives a recv handle's buffer back, and asks again for reads that waited for one.
@@ -767,13 +771,12 @@ export fn AlphRing_give__ptr(r: AlphRing*, handle: Word) {
   }
 }
 
-// sends count bytes, kept as they are until to (unless 0) hears tag with fd in arg and the count
-// or a failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
+// sends bytes, kept as they are until to (unless 0) hears tag with fd in arg and the count or a
+// failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
 export fn AlphRing_send__ptr(
   r: AlphRing*,
   fd: int64,
-  bytes: uint8*,
-  count: Word,
+  bytes: uint8[],
   to: AlphPid,
   tag: Word
 ) -> Word {
@@ -783,7 +786,7 @@ export fn AlphRing_send__ptr(
   if (r->note_free < 0) {
     return ALPH_FULL;
   }
-  var n: Word = alph_ring_take_note(r, (Word)fd, bytes, count);
+  var n: Word = alph_ring_take_note(r, (Word)fd, bytes.data, (Word)bytes.length);
   r->notes[n].to = to;
   r->notes[n].tag = tag;
   alph_ring_out(r, n);
@@ -806,9 +809,10 @@ export fn AlphRing_outs__ptr(r: AlphRing*, notes: AlphRingNote[], slots: uint8[]
   }
 }
 
-// sends a copy of count bytes, so bytes are free again at once. a failure is not told: the reads
-// of fd see it. ALPH_FULL when no note is free or count is past a slot's size.
-export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8*, count: Word) -> Word {
+// sends a copy of bytes, so they are free again at once. a failure is not told: the reads of fd
+// see it. ALPH_FULL when no note is free or bytes pass a slot's size.
+export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word {
+  var count: Word = (Word)bytes.length;
   if (fd < 0 || (Word)fd >= r->room) {
     return ALPH_GONE;
   }
@@ -816,7 +820,7 @@ export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8*, count: Wor
     return ALPH_FULL;
   }
   var slot: uint8* = &r->slot_bytes[r->note_free * r->slot_size];
-  mem_copy((cstring)slot, (cstring)bytes, (int64)count);
+  mem_copy((cstring)slot, (cstring)bytes.data, (int64)count);
   alph_ring_out(r, alph_ring_take_note(r, (Word)fd, slot, count));
   return ALPH_OK;
 }

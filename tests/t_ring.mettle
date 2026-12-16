@@ -71,8 +71,8 @@ fn flush(c: Conn*, fd: int64) {
   var put: Word = 0;
   for i in 0..c->held_count {
     var h: Word = c->held[i];
-    var n: Word = (Word)(h & 4294967295);
-    var from: uint8* = g_ring.bytes(h);
+    var from: uint8[] = g_ring.bytes(h);
+    var n: Word = (Word)from.length;
     for j in 0..n {
       c->out[put + j] = from[j];
     }
@@ -81,9 +81,9 @@ fn flush(c: Conn*, fd: int64) {
   }
   c->held_count = 0;
   if (put > 0 && c->kind == 0) {
-    expect(g_ring.write(fd, &c->out[0], put) == ALPH_OK, "a copy is sent");
+    expect(g_ring.write(fd, { data: &c->out[0], length: put }) == ALPH_OK, "a copy is sent");
   } else if (put > 0) {
-    g_ring.send(fd, &c->out[0], put, 0, 0);
+    g_ring.send(fd, { data: &c->out[0], length: put }, 0, 0);
   }
 }
 
@@ -106,19 +106,22 @@ fn conn(a: AlphActor*, m: AlphMsg*) -> Word {
     var to: AlphPid = if (c->kind == 3) a->pid else 0;
     for i in 0..STREAM {
       var at: uint8* = &g_pattern[i * PIECE];
-      expect(g_ring.send(c->fd, at, PIECE, to, SENT) == ALPH_OK, "a send takes a note");
+      expect(
+        g_ring.send(c->fd, { data: at, length: PIECE }, to, SENT) == ALPH_OK,
+        "a send takes a note"
+      );
     }
     return 0;
   }
   // the echo's notice comes after this actor ended, which closes nothing
   if (c->kind == 5 && m->ref > 0) {
-    var n: Word = (Word)(m->ref & 4294967295);
-    var from: uint8* = g_ring.bytes(m->ref);
+    var from: uint8[] = g_ring.bytes(m->ref);
+    var n: Word = (Word)from.length;
     for j in 0..n {
       c->out[j] = from[j];
     }
     g_ring.give(m->ref);
-    g_ring.send(c->fd, &c->out[0], n, a->pid, SENT);
+    g_ring.send(c->fd, { data: &c->out[0], length: n }, a->pid, SENT);
     var next: Conn* = &g_conns[g_conn_count];
     g_conn_count = g_conn_count + 1;
     next->fd = c->fd;

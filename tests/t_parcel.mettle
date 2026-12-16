@@ -126,7 +126,13 @@ fn sender(a: AlphActor*, m: AlphMsg*) -> Word {
     for i in 0..count {
       bytes[i] = byte_of(s->sent, (Word)i);
     }
-    var out: Word = g_a_link.send_bytes(a->pid, s->to, DATA, s->sent, &bytes[0], count);
+    var out: Word = g_a_link.send_bytes(
+      a->pid,
+      s->to,
+      DATA,
+      s->sent,
+      { data: &bytes[0], length: count }
+    );
     if (out == ALPH_FULL) {
       s->refused = s->refused + 1;
       a->send(a->pid, MORE, 0);
@@ -196,15 +202,18 @@ fn main() -> int32 {
 
   var few: uint8[8];
   expect(
-    g_a_link.send_bytes(0, g_checker, DATA, 0, &few[0], 8) == ALPH_GONE,
+    g_a_link.send_bytes(0, g_checker, DATA, 0, few) == ALPH_GONE,
     "bytes for a machine not yet heard are refused"
   );
   g_a_link.parcels(g_a_parcels);
   expect(
-    g_a_link.send_bytes(0, sender_pid, DATA, 0, &few[0], 1025) == ALPH_GONE,
+    g_a_link.send_bytes(0, sender_pid, DATA, 0, { data: &few[0], length: 1025 }) == ALPH_GONE,
     "more bytes than a parcel holds are refused"
   );
-  expect(g_a_link.send_bytes(0, sender_pid, DATA, 0, &few[0], 0) == ALPH_GONE, "and so are none");
+  expect(
+    g_a_link.send_bytes(0, sender_pid, DATA, 0, { data: &few[0], length: 0 }) == ALPH_GONE,
+    "and so are none"
+  );
 
   expect(
     g_a_link.start(port_a) == ALPH_OK && g_b_link.start(port_b) == ALPH_OK,
@@ -296,8 +305,9 @@ fn main() -> int32 {
   for i in 0..size_of(0) {
     bytes[i] = byte_of(0, (Word)i);
   }
+  var first: uint8[] = { data: &bytes[0], length: size_of(0) };
   expect(
-    g_a_link.send_bytes(sender_pid, near, DATA, 0, &bytes[0], size_of(0)) == ALPH_OK,
+    g_a_link.send_bytes(sender_pid, near, DATA, 0, first) == ALPH_OK,
     "bytes for an actor on this machine are taken"
   );
   g_a_core[1].node.turn();
@@ -311,8 +321,9 @@ fn main() -> int32 {
   for i in 0..size_of(1) {
     bytes[i] = byte_of(1, (Word)i);
   }
+  var second: uint8[] = { data: &bytes[0], length: size_of(1) };
   expect(
-    g_a_link.send_with(sender_pid, near, DATA, 1, 777, &bytes[0], size_of(1)) == ALPH_OK,
+    g_a_link.send_with(sender_pid, near, DATA, 1, 777, second) == ALPH_OK,
     "bytes are sent with a word"
   );
   g_a_core[1].node.turn();
@@ -326,9 +337,9 @@ fn main() -> int32 {
   var taken: Word = 0;
   g_rooms = 0;
   g_b_link.deaf = 1;
+  var eight: uint8[] = { data: &bytes[0], length: 8 };
   for i in 0..8 {
-    if (g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + (Word)i, &bytes[0],
-                            8) != ALPH_OK) {
+    if (g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + (Word)i, eight) != ALPH_OK) {
       break;
     }
     taken = taken + 1;
@@ -352,9 +363,9 @@ fn main() -> int32 {
   }
   g_a_link.deaf = 1;
   g_a_link.lose = 1;
-  g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next, &bytes[0], 8);
+  g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next, { data: &bytes[0], length: 8 });
   g_a_link.lose = 0;
-  g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + 1, &bytes[0], 8);
+  g_a_link.send_bytes(sender_pid, g_checker, DATA, c.next + 1, { data: &bytes[0], length: 8 });
   g_a_link.stop();
   waited = 0;
   while (g_b_link.early == 0 && waited < 200) {

@@ -360,24 +360,24 @@ export fn AlphFiles_read__ptr(
   f: AlphFiles*,
   a: AlphActor*,
   fd: int64,
-  bytes: uint8*,
-  count: Word,
+  bytes: uint8[],
   at: Word,
   tag: Word
 ) -> Word {
+  var count: Word = (Word)bytes.length;
   var q: AlphFileAsk* = alph_files_ask(f, a, READ, tag);
   if (q == 0) {
     return ALPH_FULL;
   }
   q->fd = fd;
-  q->bytes = bytes;
+  q->bytes = bytes.data;
   q->count = count;
   q->at = at;
   alph_files_enter(f);
   var clear: bool = fd >= 0 && f->busy[fd & 63] == 0;
   alph_files_leave(f);
   var piece: int64[2];
-  piece[0] = (int64)bytes;
+  piece[0] = (int64)bytes.data;
   piece[1] = (int64)count;
   var got: int64 = 0;
   if (clear) {
@@ -399,8 +399,7 @@ export fn AlphFiles_write__ptr(
   f: AlphFiles*,
   a: AlphActor*,
   fd: int64,
-  bytes: uint8*,
-  count: Word,
+  bytes: uint8[],
   at: Word,
   tag: Word
 ) -> Word {
@@ -409,8 +408,8 @@ export fn AlphFiles_write__ptr(
     return ALPH_FULL;
   }
   q->fd = fd;
-  q->bytes = bytes;
-  q->count = count;
+  q->bytes = bytes.data;
+  q->count = (Word)bytes.length;
   q->at = at;
   return alph_files_post(f, q);
 }

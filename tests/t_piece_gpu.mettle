@@ -69,7 +69,7 @@ fn main() -> int32 {
   sum__on(&g_m, SUM);
   near__on(&g_m, NEAR);
   half__on_exact(&g_m, HALF);
-  var undone: Word = g_m.pieces_into(MIX, TOTAL, &g_outs[0]);
+  var undone: Word = g_m.pieces_into(MIX, g_outs);
   var gpu: Word = g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} mix pieces undone");
   var wrong: Word = 0;
@@ -79,7 +79,7 @@ fn main() -> int32 {
     }
   }
   expect(wrong == 0, "{wrong} mix answers wrong");
-  undone = g_m.pieces_of_into(SUM, TOTAL, &g_bytes[0], EACH, &g_outs[0]);
+  undone = g_m.pieces_of_into(SUM, g_bytes, EACH, g_outs);
   gpu = gpu + g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} sum pieces undone");
   wrong = 0;
@@ -89,7 +89,7 @@ fn main() -> int32 {
     }
   }
   expect(wrong == 0, "{wrong} sum answers wrong");
-  undone = near__all(&g_m, NEAR, &g_points[0], TOTAL, &g_outs[0]);
+  undone = near__all(&g_m, NEAR, g_points, g_outs);
   gpu = gpu + g_m.rows_by[ALPH_GPU];
   expect(undone == 0, "{undone} near pieces undone");
   wrong = 0;
@@ -99,7 +99,7 @@ fn main() -> int32 {
     }
   }
   expect(wrong == 0, "{wrong} near answers wrong");
-  undone = g_m.pieces_into(HALF, TOTAL, &g_outs[0]);
+  undone = g_m.pieces_into(HALF, g_outs);
   expect(undone == 0 && g_m.rows_by[ALPH_GPU] == 0,
          "a piece with floats set up exact stays on the cores " +
          "({undone} undone, {g_m.rows_by[ALPH_GPU]} on the gpu)");

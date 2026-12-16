@@ -215,7 +215,7 @@ fn main() -> int32 {
   }
   d.sum = 0;
   expect(
-    g_a_link.send_bytes(driver_pid, g_ponger, BYTES, 0, &bytes[0], 1024) == ALPH_OK,
+    g_a_link.send_bytes(driver_pid, g_ponger, BYTES, 0, bytes) == ALPH_OK,
     "1,024 bytes are taken for a sealed link"
   );
   g_a.run();

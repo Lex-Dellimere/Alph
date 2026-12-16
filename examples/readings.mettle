@@ -52,7 +52,7 @@ fn main() -> int32 {
 
   g_m.init(4, 0, false);
   g_m.piece_of(CHECK, &biggest_step);
-  var undone: Word = g_m.pieces_of(CHECK, READINGS, &g_readings[0], EACH, &checked, 0);
+  var undone: Word = g_m.pieces_of(CHECK, g_readings, EACH, &checked, 0);
   g_m.shut();
   println("{g_jolts} jolts in {READINGS} readings, " +
           "checked {g_m.run} to a job on this machine's cores");

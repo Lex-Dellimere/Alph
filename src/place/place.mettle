@@ -1069,8 +1069,7 @@ fn alph_place_send_once(p: AlphPlaces*, a: AlphActor*, job: AlphJob*) -> Word {
       with,
       job->far_ref,
       job->in,
-      job->bytes,
-      job->count
+      { data: job->bytes, length: job->count }
     );
   }
   var ask: AlphMsg = { tag: ALPH_WORK_ONCE, from: a->pid, arg: job->in, ref: job->far_ref };
@@ -1559,8 +1558,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
           with,
           job->far_ref,
           job->in,
-          job->bytes,
-          job->count
+          { data: job->bytes, length: job->count }
         );
       } else {
         out = a->node->put(job->far_to, &ask);

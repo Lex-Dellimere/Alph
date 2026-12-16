@@ -98,7 +98,7 @@ fn write_all(a: AlphActor*, w: Walker*) {
   w->left = 4;
   for i in 0..4 {
     var at: Word = (Word)i * 2500;
-    w->refs[i] = g_files.write(a, w->fd, &w->out[at], 2500, at, DONE);
+    w->refs[i] = g_files.write(a, w->fd, { data: &w->out[at], length: 2500 }, at, DONE);
     if (w->refs[i] == ALPH_FULL) {
       expect(false, "step 2 found the ask list full");
       a->cores()->stop();
@@ -113,8 +113,14 @@ fn write_read(a: AlphActor*, w: Walker*) {
   w->left = 100;
   for i in 0..50 {
     var at: Word = (Word)i * 64;
-    w->refs[i * 2] = g_files.write(a, w->fd, &w->out[at], 64, 20000 + at, DONE);
-    w->refs[i * 2 + 1] = g_files.read(a, w->fd, &w->many[at], 64, 20000 + at, DONE);
+    w->refs[i * 2] = g_files.write(a, w->fd, { data: &w->out[at], length: 64 }, 20000 + at, DONE);
+    w->refs[i * 2 + 1] = g_files.read(
+      a,
+      w->fd,
+      { data: &w->many[at], length: 64 },
+      20000 + at,
+      DONE
+    );
     if (w->refs[i * 2] == ALPH_FULL || w->refs[i * 2 + 1] == ALPH_FULL) {
       expect(false, "step 13 found the ask list full at pair {i}");
       a->cores()->stop();
@@ -147,7 +153,13 @@ fn read_slices(a: AlphActor*, w: Walker*) {
   w->sent = 100;
   w->left = 100;
   for i in 0..100 {
-    w->refs[i] = g_files.read(a, w->fd, &w->many[(Word)i * 64], 64, (Word)i * 97, DONE);
+    w->refs[i] = g_files.read(
+      a,
+      w->fd,
+      { data: &w->many[(Word)i * 64], length: 64 },
+      (Word)i * 97,
+      DONE
+    );
     if (w->refs[i] == ALPH_FULL) {
       expect(false, "step 7 found the ask list full at read {i}");
       a->cores()->stop();
@@ -218,13 +230,13 @@ fn walker(a: AlphActor*, m: AlphMsg*) -> Word {
   }
   if (step == 4) {
     expect(m->arg == 10000, "size is 10,000 ({m->arg})");
-    wait_for(a, w, g_files.read(a, w->fd, &w->back[0], 10000, 0, DONE), 5);
+    wait_for(a, w, g_files.read(a, w->fd, { data: &w->back[0], length: 10000 }, 0, DONE), 5);
     return 0;
   }
   if (step == 5) {
     expect(m->arg == 10000, "read gets 10,000 bytes ({m->arg})");
     expect(same(&w->back[0], &w->out[0], 10000), "the bytes read are the bytes written");
-    wait_for(a, w, g_files.read(a, w->fd, &w->small[0], 64, 20000, DONE), 6);
+    wait_for(a, w, g_files.read(a, w->fd, { data: &w->small[0], length: 64 }, 20000, DONE), 6);
     return 0;
   }
   if (step == 6) {

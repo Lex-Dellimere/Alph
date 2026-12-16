@@ -470,18 +470,13 @@ and ctx. runs grow for a gpu and other machines. returns pieces not done, m->row
 ### `AlphMachine_pieces_into__ptr`
 
 ```mettle
-export fn AlphMachine_pieces_into__ptr(
-  m: AlphMachine*,
-  kind: Word,
-  total: Word,
-  outs: Word*
-) -> Word
+export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, outs: Word[]) -> Word
 ```
 
-Call it as `m->pieces_into(kind, total, outs)`, or `m.pieces_into(kind, total, outs)` on a value.
+Call it as `m->pieces_into(kind, outs)`, or `m.pieces_into(kind, outs)` on a value.
 
-as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
-time asks, where pieces stops at 512. the entries of undone pieces may hold anything.
+as pieces, a piece for each of outs, with its answer put there. a run is as long as its time
+asks, where pieces stops at 512. the entries of undone pieces may hold anything.
 
 ### `AlphMachine_pieces_of__ptr`
 
@@ -489,18 +484,17 @@ time asks, where pieces stops at 512. the entries of undone pieces may hold anyt
 export fn AlphMachine_pieces_of__ptr(
   m: AlphMachine*,
   kind: Word,
-  total: Word,
-  bytes: uint8*,
+  bytes: uint8[],
   each: Word,
   took: fn(Word, Word, rawptr) -> void,
   ctx: rawptr
 ) -> Word
 ```
 
-Call it as `m->pieces_of(kind, total, bytes, each, took, ctx)`, or `m.pieces_of(kind, total, bytes, each, took, ctx)` on a value.
+Call it as `m->pieces_of(kind, bytes, each, took, ctx)`, or `m.pieces_of(kind, bytes, each, took, ctx)` on a value.
 
-as pieces, for piece_of: bytes holds every piece's bytes, each a piece, and must stay until this
-returns. pieces bigger than a parcel need long buffers to leave this machine.
+as pieces, for piece_of: bytes cut in pieces of each bytes, kept until this returns. pieces
+bigger than a parcel need long buffers to leave this machine.
 
 ### `AlphMachine_pieces_of_into__ptr`
 
@@ -508,16 +502,16 @@ returns. pieces bigger than a parcel need long buffers to leave this machine.
 export fn AlphMachine_pieces_of_into__ptr(
   m: AlphMachine*,
   kind: Word,
-  total: Word,
-  bytes: uint8*,
+  bytes: uint8[],
   each: Word,
-  outs: Word*
+  outs: Word[]
 ) -> Word
 ```
 
-Call it as `m->pieces_of_into(kind, total, bytes, each, outs)`, or `m.pieces_of_into(kind, total, bytes, each, outs)` on a value.
+Call it as `m->pieces_of_into(kind, bytes, each, outs)`, or `m.pieces_of_into(kind, bytes, each, outs)` on a value.
 
-as pieces_of, with each answer put in outs[piece], which must hold total.
+as pieces_of, a piece for each of outs, its answer put there. none is done when bytes holds
+fewer than outs.
 
 ### `AlphMachine_run__ptr`
 
@@ -683,7 +677,7 @@ it only from the gpu place's core.
 ```
 
 writes f as a gpu kernel and a run for the cores, f__on(m, kind) for both, f__on_exact for the
-cores alone if f holds a float, f__all(m, kind, items, count, outs) for fn(n, x: T*). f is pure.
+cores alone if f holds a float, f__all(m, kind, items, outs) for fn(n, x: T*). f is pure.
 
 ## alph/board/board
 
@@ -4402,12 +4396,11 @@ export fn AlphLink_send_bytes__ptr(
   to: AlphPid,
   tag: Word,
   ref: Word,
-  bytes: uint8*,
-  count: Word
+  bytes: uint8[]
 ) -> Word
 ```
 
-Call it as `l->send_bytes(from, to, tag, ref, bytes, count)`, or `l.send_bytes(from, to, tag, ref, bytes, count)` on a value.
+Call it as `l->send_bytes(from, to, tag, ref, bytes)`, or `l.send_bytes(from, to, tag, ref, bytes)` on a value.
 
 sends a message with up to ALPH_PARCEL_BYTES bytes as a parcel in arg, to give back with release.
 ALPH_FULL: no parcel free or too much waits. ALPH_GONE: unreachable actor or too many bytes.
@@ -4461,12 +4454,11 @@ export fn AlphLink_send_much__ptr(
   to: AlphPid,
   tag: Word,
   ref: Word,
-  bytes: uint8*,
-  count: Word
+  bytes: uint8[]
 ) -> Word
 ```
 
-Call it as `l->send_much(from, to, tag, ref, bytes, count)`, or `l.send_much(from, to, tag, ref, bytes, count)` on a value.
+Call it as `l->send_much(from, to, tag, ref, bytes)`, or `l.send_much(from, to, tag, ref, bytes)` on a value.
 
 sends a message with any number of bytes: in a parcel when they fit, else copied into a long
 buffer. returns as send_bytes does, and ALPH_BIG when no long buffer here holds them.
@@ -4481,12 +4473,11 @@ export fn AlphLink_send_with__ptr(
   tag: Word,
   ref: Word,
   word: Word,
-  bytes: uint8*,
-  count: Word
+  bytes: uint8[]
 ) -> Word
 ```
 
-Call it as `l->send_with(from, to, tag, ref, word, bytes, count)`, or `l.send_with(from, to, tag, ref, word, bytes, count)` on a value.
+Call it as `l->send_with(from, to, tag, ref, word, bytes)`, or `l.send_with(from, to, tag, ref, word, bytes)` on a value.
 
 as send_much, with a word the actor reads from the parcel's or the long buffer's ->word.
 
@@ -5048,12 +5039,12 @@ failure below 0. asked again, what comes after goes to the new to. ALPH_GONE as 
 ### `AlphRing_bytes__ptr`
 
 ```mettle
-export fn AlphRing_bytes__ptr(r: AlphRing*, handle: Word) -> uint8*
+export fn AlphRing_bytes__ptr(r: AlphRing*, handle: Word) -> uint8[]
 ```
 
 Call it as `r->bytes(handle)`, or `r.bytes(handle)` on a value.
 
-the bytes a recv handle names: (handle & 4294967295) of them, valid until give.
+the bytes a recv handle names, valid until give.
 
 ### `AlphRing_give__ptr`
 
@@ -5071,17 +5062,16 @@ gives a recv handle's buffer back, and asks again for reads that waited for one.
 export fn AlphRing_send__ptr(
   r: AlphRing*,
   fd: int64,
-  bytes: uint8*,
-  count: Word,
+  bytes: uint8[],
   to: AlphPid,
   tag: Word
 ) -> Word
 ```
 
-Call it as `r->send(fd, bytes, count, to, tag)`, or `r.send(fd, bytes, count, to, tag)` on a value.
+Call it as `r->send(fd, bytes, to, tag)`, or `r.send(fd, bytes, to, tag)` on a value.
 
-sends count bytes, kept as they are until to (unless 0) hears tag with fd in arg and the count
-or a failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
+sends bytes, kept as they are until to (unless 0) hears tag with fd in arg and the count or a
+failure in ref. ALPH_FULL when no note is free, ALPH_GONE as for accept.
 
 ### `AlphRing_outs__ptr`
 
@@ -5097,13 +5087,13 @@ to copy into. slots may be empty when only send is used.
 ### `AlphRing_write__ptr`
 
 ```mettle
-export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8*, count: Word) -> Word
+export fn AlphRing_write__ptr(r: AlphRing*, fd: int64, bytes: uint8[]) -> Word
 ```
 
-Call it as `r->write(fd, bytes, count)`, or `r.write(fd, bytes, count)` on a value.
+Call it as `r->write(fd, bytes)`, or `r.write(fd, bytes)` on a value.
 
-sends a copy of count bytes, so bytes are free again at once. a failure is not told: the reads
-of fd see it. ALPH_FULL when no note is free or count is past a slot's size.
+sends a copy of bytes, so they are free again at once. a failure is not told: the reads of fd
+see it. ALPH_FULL when no note is free or bytes pass a slot's size.
 
 ### `AlphRing_close__ptr`
 
@@ -5258,14 +5248,13 @@ export fn AlphFiles_read__ptr(
   f: AlphFiles*,
   a: AlphActor*,
   fd: int64,
-  bytes: uint8*,
-  count: Word,
+  bytes: uint8[],
   at: Word,
   tag: Word
 ) -> Word
 ```
 
-Call it as `f->read(a, fd, bytes, count, at, tag)`, or `f.read(a, fd, bytes, count, at, tag)` on a value.
+Call it as `f->read(a, fd, bytes, at, tag)`, or `f.read(a, fd, bytes, at, tag)` on a value.
 
 a read the page cache can serve whole, with no other ask on fd queued, is done on the asking
 core and answered at once.
@@ -5277,14 +5266,13 @@ export fn AlphFiles_write__ptr(
   f: AlphFiles*,
   a: AlphActor*,
   fd: int64,
-  bytes: uint8*,
-  count: Word,
+  bytes: uint8[],
   at: Word,
   tag: Word
 ) -> Word
 ```
 
-Call it as `f->write(a, fd, bytes, count, at, tag)`, or `f.write(a, fd, bytes, count, at, tag)` on a value.
+Call it as `f->write(a, fd, bytes, at, tag)`, or `f.write(a, fd, bytes, at, tag)` on a value.
 
 answers how many bytes were written at `at`.
 

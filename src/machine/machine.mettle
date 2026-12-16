@@ -529,8 +529,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
           t->from,
           ALPH_WORKED_BYTES,
           t->ref,
-          back,
-          t->job.back_count + 8
+          { data: back, length: t->job.back_count + 8 }
         );
       }
     } else {
@@ -1899,56 +1898,48 @@ export fn AlphMachine_pieces__ptr(
   return alph_machine_run_all(m, kind, total, took, ctx, 0);
 }
 
-// as pieces, with each answer put in outs[piece], which must hold total. a run is as long as its
-// time asks, where pieces stops at 512. the entries of undone pieces may hold anything.
-export fn AlphMachine_pieces_into__ptr(
-  m: AlphMachine*,
-  kind: Word,
-  total: Word,
-  outs: Word*
-) -> Word {
-  if (outs == 0) {
-    return total;
-  }
+// as pieces, a piece for each of outs, with its answer put there. a run is as long as its time
+// asks, where pieces stops at 512. the entries of undone pieces may hold anything.
+export fn AlphMachine_pieces_into__ptr(m: AlphMachine*, kind: Word, outs: Word[]) -> Word {
   m->run_bytes = 0;
   m->run_each = 0;
-  return alph_machine_run_all(m, kind, total, 0, 0, outs);
+  return alph_machine_run_all(m, kind, (Word)outs.length, 0, 0, outs.data);
 }
 
-// as pieces, for piece_of: bytes holds every piece's bytes, each a piece, and must stay until this
-// returns. pieces bigger than a parcel need long buffers to leave this machine.
+// as pieces, for piece_of: bytes cut in pieces of each bytes, kept until this returns. pieces
+// bigger than a parcel need long buffers to leave this machine.
 export fn AlphMachine_pieces_of__ptr(
   m: AlphMachine*,
   kind: Word,
-  total: Word,
-  bytes: uint8*,
+  bytes: uint8[],
   each: Word,
   took: fn(Word, Word, rawptr) -> void,
   ctx: rawptr
 ) -> Word {
-  if (bytes == 0 || each <= 0) {
-    return total;
+  if (each <= 0) {
+    return 0;
   }
-  m->run_bytes = bytes;
+  m->run_bytes = bytes.data;
   m->run_each = each;
-  return alph_machine_run_all(m, kind, total, took, ctx, 0);
+  return alph_machine_run_all(m, kind, (Word)((Word)bytes.length / each), took, ctx, 0);
 }
 
-// as pieces_of, with each answer put in outs[piece], which must hold total.
+// as pieces_of, a piece for each of outs, its answer put there. none is done when bytes holds
+// fewer than outs.
 export fn AlphMachine_pieces_of_into__ptr(
   m: AlphMachine*,
   kind: Word,
-  total: Word,
-  bytes: uint8*,
+  bytes: uint8[],
   each: Word,
-  outs: Word*
+  outs: Word[]
 ) -> Word {
-  if (bytes == 0 || each <= 0 || outs == 0) {
+  var total: Word = (Word)outs.length;
+  if (each <= 0 || (Word)bytes.length < total * each) {
     return total;
   }
-  m->run_bytes = bytes;
+  m->run_bytes = bytes.data;
   m->run_each = each;
-  return alph_machine_run_all(m, kind, total, 0, 0, outs);
+  return alph_machine_run_all(m, kind, total, 0, 0, outs.data);
 }
 
 fn alph_machine_run_all(
