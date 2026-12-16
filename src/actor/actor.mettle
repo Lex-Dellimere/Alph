@@ -338,10 +338,7 @@ fn alph_release(n: AlphNode*, a: AlphActor*) {
 // every actor gets an even share of mail as its mailbox, ALPH_ROOM_MOST messages at most.
 export fn AlphNode_init__ptr(n: AlphNode*, actors: AlphActor[], mail: AlphMsg[]) {
   var slots = (Word)actors.length;
-  var room: Word = 0;
-  if (slots > 0) {
-    room = (Word)((Word)mail.length / slots);
-  }
+  var room: Word = if (slots > 0) (Word)((Word)mail.length / slots) else 0;
   alph_node_lay(n, actors.data, slots, mail.data, room);
 }
 

@@ -45,19 +45,13 @@ export fn alph_record_show(r: AlphRecord[], most: Word) {
       }
     }
   }
-  var skip: Word = 0;
-  if (timed && total > most) {
-    skip = total - most;
-  }
+  var skip: Word = if (timed && total > most) total - most else 0;
   while (total > 0) {
     var pick: Word = -1;
     var first: Word = 0;
     for i in 0..count {
       if (left[i] > 0) {
-        var t: Word = 0;
-        if (timed) {
-          t = r[i].when(r[i].back(left[i] - 1));
-        }
+        var t: Word = if (timed) r[i].when(r[i].back(left[i] - 1)) else 0;
         if (pick < 0 || t < first) {
           pick = (Word)i;
           first = t;

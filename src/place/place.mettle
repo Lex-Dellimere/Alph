@@ -838,11 +838,7 @@ fn alph_place_ran(
         low = before;
       }
       t.low[0] = low;
-      if (t.est[0] == 0) {
-        t.est[0] = low;
-      } else {
-        t.est[0] = t.est[0] + (Word)((seen - t.est[0]) / 8);
-      }
+      t.est[0] = if (t.est[0] == 0) low else t.est[0] + (Word)((seen - t.est[0]) / 8);
     }
     // every other way and machine with its own times has gone that much longer untimed.
     k->done[(Word)(at % SIZES)] = k->done[(Word)(at % SIZES)] + ns;
@@ -1237,11 +1233,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
         job->status = ALPH_OK;
         if (x->busy != 0 && job->kind < 16) {
           var pace: Word = x->pace[job->kind];
-          if (pace == 0) {
-            pace = gap;
-          } else {
-            pace = pace + (Word)((gap - pace) / 8);
-          }
+          pace = if (pace == 0) gap else pace + (Word)((gap - pace) / 8);
           if (pace < 1) {
             pace = 1;
           }
@@ -1463,10 +1455,7 @@ export fn alph_place_run(a: AlphActor*, m: AlphMsg*) -> Word provides AlphGated 
     var parked = job->far_to != 0 && k->once != 0;
     if (job->far_to != 0 && !parked) {
       if (job->count > 0 && p->link != 0) {
-        var with: Word = ALPH_WORK_BYTES;
-        if (job->count > ALPH_PARCEL_BYTES) {
-          with = ALPH_WORK_LONG;
-        }
+        var with: Word = if (job->count > ALPH_PARCEL_BYTES) ALPH_WORK_LONG else ALPH_WORK_BYTES;
         out = p->link->send_with(
           a->pid,
           job->far_to,

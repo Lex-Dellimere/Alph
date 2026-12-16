@@ -338,10 +338,7 @@ fn alph_cores_watch(arg: cstring) -> uint32 {
     for i in 0..c->count {
       var core = &c->cores[i];
       var n = &core->node;
-      var at: Word = 0;
-      if (n->guard.busy()) {
-        at = n->ran + n->done + 1;
-      }
+      var at: Word = if (n->guard.busy()) n->ran + n->done + 1 else 0;
       if (at != 0 && at == core->watched) {
         // told before the mark, so the actor hears of it before it hears of the end
         if (core->told != at) {

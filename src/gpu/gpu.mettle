@@ -231,10 +231,7 @@ fn alph_piece_setup(t: Text*, f: FunctionInfo, shape: int32, item: string) {
     return refuse("@alph_piece on '{f.name}': a piece is fn(n: Word) -> Word, " +
                   "fn(n: Word, x: T*) -> Word or fn(n: Word, bytes: uint8*, each: Word) -> Word");
   }
-  var item: string = "";
-  if (shape == ONE) {
-    item = alph_piece_item(f);
-  }
+  var item: string = if (shape == ONE) alph_piece_item(f) else "";
   var t: Text;
   text_add(&t, "import \"std/meta\";\nimport \"std/gpu\";\n");
   text_add(&t, "import \"alph/gpu/gpu\";\nimport \"alph/machine/machine\";\n\n");

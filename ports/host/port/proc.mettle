@@ -188,10 +188,7 @@ fn alph_proc_child(arg: rawptr) {
       syscall(ALPH_NR_DUP3, s->give[i], (int64)i, 0);
     }
   }
-  var error: int64 = 0;
-  if (p->dir != 0) {
-    error = syscall(ALPH_NR_CHDIR, (int64)p->dir);
-  }
+  var error: int64 = if (p->dir != 0) syscall(ALPH_NR_CHDIR, (int64)p->dir) else 0;
   if (error == 0) {
     error = alph_proc_exec(p->argv, s->env);
   }

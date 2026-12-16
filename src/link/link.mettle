@@ -544,10 +544,7 @@ export fn AlphLink_free__ptr(l: AlphLink*, buffer: AlphLong*) {
 }
 
 fn alph_link_post(l: AlphLink*, p: AlphPeer*, k: AlphPacket*, parcel: AlphParcel*) {
-  var bytes: uint8* = p->part[k->seq % WINDOW];
-  if (parcel != 0) {
-    bytes = &parcel->bytes[0];
-  }
+  var bytes: uint8* = if (parcel != 0) &parcel->bytes[0] else p->part[k->seq % WINDOW];
   if (bytes == 0 || (k->kind != PARCEL && k->kind != PART)) {
     alph_link_out(l, p, alph_link_to(l, p), (uint8*)k, MAIL_BYTES);
     return;
@@ -643,10 +640,7 @@ fn alph_link_ready(
   plain: uint8*
 ) -> uint8* {
   var at = &b->bytes[b->used];
-  var n: int64 = count;
-  if (l->seal != 0) {
-    n = l->seal(l->sealer, p->first, at, whole, count);
-  }
+  var n: int64 = if (l->seal != 0) l->seal(l->sealer, p->first, at, whole, count) else count;
   if (n > 0) {
     if (b->count > 0 && (b->last || n > b->part)) {
       alph_link_send_batch(l, p, b);
@@ -1659,11 +1653,7 @@ fn alph_link_new(l: AlphLink*, k: AlphPacket*, got: int64, born: Word, count: Wo
   }
   if (born == p->newest && count > p->heard) {
     var ahead: Word = count - p->heard;
-    if (ahead < 64) {
-      p->recent = (p->recent << (uint64)ahead) | 1;
-    } else {
-      p->recent = 1;
-    }
+    p->recent = if (ahead < 64) (p->recent << (uint64)ahead) | 1 else 1;
     p->heard = count;
     return true;
   }
@@ -1909,11 +1899,7 @@ fn alph_link_head(l: AlphLink*, k: AlphPacket*, got: int64) -> AlphPeer* provide
   if ((int32)(k->ack - p->acked) > 0 && (int32)(p->sent - k->ack) >= 0) {
     alph_link_grow(p, (Word)(k->ack - p->acked));
     var moved: uint32 = k->ack - p->acked;
-    if (moved < 63) {
-      p->sacked = p->sacked >> (uint64)moved;
-    } else {
-      p->sacked = 0;
-    }
+    p->sacked = if (moved < 63) p->sacked >> (uint64)moved else 0;
     var held = &p->held[0];
     var ends = &p->ends[0];
     var part = &p->part[0];
@@ -2319,23 +2305,15 @@ fn alph_link_give_up(l: AlphLink*, p: AlphPeer*) provides AlphGated {
     p->held[last] = 0;
     p->part[last] = 0;
     p->ends[last] = 0;
-    k->magic = MAGIC;
-    k->kind = VOID;
-    k->unused = 0;
-    k->from_place = (uint32)l->cores->first;
-    k->from_life = l->life;
-    k->to_life = p->life;
-    k->ack = p->got;
-    k->seq = p->sent;
-    k->to_place = 0;
-    k->to_gen = 0;
-    k->to_index = 0;
-    k->src_place = 0;
-    k->src_gen = 0;
-    k->src_index = 0;
-    k->tag = 0;
-    k->arg = 0;
-    k->ref = 0;
+    *k = {
+      magic: MAGIC,
+      kind: VOID,
+      from_place: (uint32)l->cores->first,
+      from_life: l->life,
+      to_life: p->life,
+      ack: p->got,
+      seq: p->sent
+    };
     if (p->sent - p->acked == 1) {
       p->waiting_since = alph_link_ns();
     }
@@ -2617,15 +2595,15 @@ fn alph_link_took(l: AlphLink*, p: AlphPeer*, took: Word) -> Word provides AlphG
 // hears each message of a MANY as the packet it was, and delivers at once the runs that need only a
 // put.
 fn alph_link_many(l: AlphLink*, many: AlphMany*) {
-  var k: AlphPacket;
-  k.magic = MAGIC;
-  k.kind = MAIL;
-  k.from_place = many->from_place;
-  k.from_life = many->from_life;
-  k.to_life = many->to_life;
-  k.ack = many->ack;
-  k.unused = 0;
-  k.seq = many->first;
+  var k: AlphPacket = {
+    magic: MAGIC,
+    kind: MAIL,
+    from_place: many->from_place,
+    from_life: many->from_life,
+    to_life: many->to_life,
+    ack: many->ack,
+    seq: many->first
+  };
   var p = alph_link_head(l, &k, MAIL_BYTES);
   if (p == 0) {
     return;
@@ -3263,10 +3241,7 @@ fn alph_link_bytes(
 // carried. call before start.
 export fn AlphLink_longs__ptr(l: AlphLink*, longs: AlphLong[], memory: uint8[]) {
   var room = (Word)longs.length;
-  var each: Word = 0;
-  if (room > 0) {
-    each = (Word)((Word)memory.length / room);
-  }
+  var each: Word = if (room > 0) (Word)((Word)memory.length / room) else 0;
   l->longs = longs.data;
   l->long_room = room;
   for i in 0..room {

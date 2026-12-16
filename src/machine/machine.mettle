@@ -510,10 +510,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       sent = a->node->put(t->from, &answer);
     } else if (t->job.back_count > 0 && t->once == 0) {
       // a job done at most once gives no bytes back.
-      var back = &t->back[0];
-      if (t->whole_back != 0) {
-        back = t->whole_back->bytes;
-      }
+      var back = if (t->whole_back != 0) t->whole_back->bytes else &t->back[0];
       for i in 0..8 {
         back[i] = (uint8)(((int64)t->job.out >> ((int64)i * 8)) & 255);
       }
@@ -614,10 +611,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
     why = ALPH_GONE;
     room = false;
   }
-  var in: Word = msg->arg;
-  if (parcel != 0) {
-    in = parcel->word;
-  }
+  var in: Word = if (parcel != 0) parcel->word else msg->arg;
   if (msg->tag == ALPH_WORK_LONG || msg->tag == ALPH_WORK_ONCE_LONG) {
     whole = (AlphLong*)msg->arg;
     if (whole == 0) {
@@ -697,11 +691,7 @@ fn alph_machine_serve(a: AlphActor*, msg: AlphMsg*) -> Word {
       t->once = once;
       // a machine's job waits behind no work here: with every core busy its asker does it. a
       // board's waits, and one done at most once, which cannot go elsewhere once sent again.
-      if (from_board || once != 0) {
-        why = m->places.ask(a, &t->job);
-      } else {
-        why = m->places.offer(a, &t->job);
-      }
+      why = if (from_board || once != 0) m->places.ask(a, &t->job) else m->places.offer(a, &t->job);
       if (why > 0) {
         if (once != 0) {
           m->done[s->kind].begin(msg->from, msg->ref);
@@ -976,10 +966,7 @@ export fn AlphMachine_share__ptr(m: AlphMachine*, kind: Word) -> Word {
 // memory cut in long buffers of each bytes, 16 at most, for jobs too big for a parcel. a job's
 // bytes, or its answer and 8 more, must fit one. call it on every machine, before start.
 export fn AlphMachine_longs__ptr(m: AlphMachine*, memory: uint8[], each: Word) {
-  var n: Word = 0;
-  if (each > 0) {
-    n = (Word)((Word)memory.length / each);
-  }
+  var n: Word = if (each > 0) (Word)((Word)memory.length / each) else 0;
   if (n > 16) {
     n = 16;
   }
@@ -1126,11 +1113,7 @@ fn alph_machine_at(m: AlphMachine*, c: Word) -> Word {
 fn alph_machine_follow(m: AlphMachine*, off: Word, first: bool) {
   mettle_atomic_inc_i32(&m->time_seq);
   var c = alph_machine_clock(m);
-  if (first) {
-    m->time_floor = LONG_AGO;
-  } else {
-    m->time_floor = alph_machine_at(m, c);
-  }
+  m->time_floor = if (first) LONG_AGO else alph_machine_at(m, c);
   m->time_floor_at = c;
   m->time_off = off;
   mettle_atomic_inc_i32(&m->time_seq);
@@ -1221,10 +1204,7 @@ fn alph_machine_timekeeper(a: AlphActor*, msg: AlphMsg*) -> Word {
       m->time_asked = 0;
     }
   }
-  var wait: Word = TIME_MS;
-  if (m->time_rounds < 8) {
-    wait = TIME_FIRST_MS;
-  }
+  var wait: Word = if (m->time_rounds < 8) TIME_FIRST_MS else TIME_MS;
   m->time.after_kept(wait, a->pid, TIME_TICK, 0);
   return 0;
 }
@@ -1594,10 +1574,7 @@ fn alph_machine_rows_gpu(m: AlphMachine*, job: AlphJob*, slot: Word) {
   var room: Word = (Word)(m->gpu_room[job->kind] / 2);
   var from: Word = m->rows_from[slot];
   var len: Word = m->rows_len[slot];
-  var half: Word = 0;
-  if (m->gpu_used[0] != 0) {
-    half = 1;
-  }
+  var half: Word = if (m->gpu_used[0] != 0) 1 else 0;
   if (m->gpu_outs[job->kind] == 0 || len > room || m->gpu_used[half] != 0) {
     return;
   }
