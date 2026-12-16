@@ -163,9 +163,7 @@ fn main() -> int32 {
   // below the ports the system hands out itself
   var port_a: int64 = 8000 + (syscall(ALPH_NR_GETPID) % 1000) * 2;
   var port_b: int64 = port_a + 1;
-  var d: Driver;
-  d.ups = 0;
-  d.downs = 0;
+  var d: Driver = {};
 
   // machine a is places 0 and 1, machine b is places 2 and 3.
   expect(

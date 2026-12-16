@@ -137,11 +137,7 @@ fn main() -> int32 {
     key[i] = (uint8)(i * 7 + 1);
     other[i] = (uint8)(i * 7 + 2);
   }
-  var d: Driver;
-  d.want = ROUNDS;
-  d.rounds = 0;
-  d.bad = 0;
-  d.notes = 0;
+  var d: Driver = { want: ROUNDS };
 
   g_a.init(g_a_core, g_a_actors, g_a_mail);
   g_a_link.init(&g_a, 0, g_a_peers);

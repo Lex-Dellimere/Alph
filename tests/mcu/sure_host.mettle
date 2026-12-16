@@ -132,9 +132,7 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   }
   var port: int64 = number(argv[1]);
   var mode = (uint8)argv[2][0];
-  var s: Asker;
-  s.board = alph_pid_of(1, 1, 0);
-  s.rounds = 150;
+  var s: Asker = { board: alph_pid_of(1, 1, 0), rounds: 150 };
   s.quit = mode == 115;  // second: a new run after first, 150 answers, then stop it
   var listening: int64 = -1;
   var line: int64 = ALPH_LATER;

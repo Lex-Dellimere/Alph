@@ -620,11 +620,7 @@ fn alph_ring_cancel_all(r: AlphRing*) {
   if (r->enabled == 0) {
     return;
   }
-  var c: AlphSyncCancel = {};
-  c.fd = -1;
-  c.flags = CANCEL_ALL | CANCEL_ANY;
-  c.sec = -1;
-  c.nsec = -1;
+  var c: AlphSyncCancel = { fd: -1, flags: CANCEL_ALL | CANCEL_ANY, sec: -1, nsec: -1 };
   var at = (rawptr)&c;
   syscall(NR_REGISTER, r->fd, REGISTER_SYNC_CANCEL, (int64)(Word)at, 1);
   alph_ring_enter(r, 0);
@@ -662,10 +658,11 @@ export fn AlphRing_init__ptr(
     r->fd = -1;
     return ALPH_GONE;
   }
-  var p: AlphUringParams = {};
-  p.flags = SETUP_CQSIZE | SETUP_R_DISABLED | SETUP_SUBMIT_ALL | SETUP_SINGLE_ISSUER |
-      SETUP_DEFER_TASKRUN;
-  p.cq_entries = (uint32)(entries * 4);
+  var p: AlphUringParams = {
+    flags: SETUP_CQSIZE | SETUP_R_DISABLED | SETUP_SUBMIT_ALL | SETUP_SINGLE_ISSUER |
+        SETUP_DEFER_TASKRUN,
+    cq_entries: (uint32)(entries * 4)
+  };
   var at = (rawptr)&p;
   r->fd = syscall(NR_SETUP, (int64)entries, (int64)(Word)at);
   if (r->fd < 0 || (p.features & FEAT_SINGLE_MMAP) == 0) {
@@ -729,10 +726,7 @@ export fn AlphRing_init__ptr(
   for i in 0..room {
     fds[i] = { out_first: -1, out_last: -1, wait_next: -2 };
   }
-  var reg: AlphPbufReg = {};
-  reg.ring_addr = (uint64)buf_ring;
-  reg.ring_entries = (uint32)count;
-  reg.bgid = GROUP;
+  var reg: AlphPbufReg = { ring_addr: (uint64)buf_ring, ring_entries: (uint32)count, bgid: GROUP };
   var reg_at = (rawptr)&reg;
   if (syscall(NR_REGISTER, r->fd, REGISTER_PBUF_RING, (int64)(Word)reg_at, 1) < 0) {
     syscall(ALPH_NR_CLOSE, r->fd);

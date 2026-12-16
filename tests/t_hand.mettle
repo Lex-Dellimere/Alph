@@ -160,10 +160,7 @@ fn main() -> int32 {
   g_cores.init(g_core, g_actors, g_mail);
   g_cores.rooms(g_rooms);
 
-  var p: Pinger;
-  p.round = 0;
-  p.bad = 0;
-  p.ponger = g_cores.spawn_on(0, &ponger, (rawptr)0);
+  var p: Pinger = { ponger: g_cores.spawn_on(0, &ponger, (rawptr)0) };
   var ping: AlphPid = g_cores.spawn_on(1, &pinger, (rawptr)&p);
   g_cores.send(ping, GO, 0);
   g_cores.run();
@@ -185,10 +182,7 @@ fn main() -> int32 {
   expect(c.expect == BURSTS * ROOM, "every item came ({c.expect} of {BURSTS * ROOM})");
   expect(c.bad == 0, "each burst came in order ({c.bad} did not)");
 
-  var r: Prober;
-  r.gone = 0;
-  r.bad = 0;
-  r.victim = g_cores.spawn_on(0, &victim, (rawptr)0);
+  var r: Prober = { victim: g_cores.spawn_on(0, &victim, (rawptr)0) };
   var probe: AlphPid = g_cores.spawn_on(1, &prober, (rawptr)&r);
   g_cores.send(probe, GO, 0);
   g_cores.run();

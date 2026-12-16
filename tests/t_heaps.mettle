@@ -165,9 +165,7 @@ fn main() -> int32 {
   expect(!g_heaps.add(&g_core[0].node), "a node finds no heaps left");
   var all = g_heaps.pages;
   expect(all >= 33 && g_heaps.left == all, "the memory is cut into pages, all free");
-  var p: Probe;
-  p.ended = 0;
-  p.want = 1;
+  var p: Probe = { want: 1 };
   var watcher: AlphPid = g_cores.spawn_on(0, &probe, (rawptr)&p);
   var u: User[6];
   for i in 0..6 {
@@ -257,9 +255,7 @@ fn main() -> int32 {
   g_machine.init(2, 0, false);
   var pages = g_machine.memory(g_machine_memory, PAGE);
   expect(pages >= 8 && g_machine.heaps.left == pages, "a machine cuts its memory into pages");
-  var mp: Probe;
-  mp.ended = 0;
-  mp.want = 1;
+  var mp: Probe = { want: 1 };
   var m_watcher: AlphPid = g_machine.cores.spawn_on(0, &probe, (rawptr)&mp);
   var mu: User;
   fresh(&mu, &g_machine.heaps);

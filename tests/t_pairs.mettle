@@ -140,12 +140,7 @@ fn main() -> int32 {
   expect(alph_seal_public(&secret_a[0], &public_a[0]) == ALPH_OK, "A's public key is made");
   expect(alph_seal_public(&secret_b[0], &public_b[0]) == ALPH_OK, "B's public key is made");
 
-  var d: Driver;
-  d.want = ROUNDS;
-  d.rounds = 0;
-  d.ref = 0;
-  d.bad = 0;
-  d.started = 0;
+  var d: Driver = { want: ROUNDS };
 
   g_a.init(g_a_core, g_a_actors, g_a_mail);
   g_a_link.init(&g_a, 0, g_a_peers);

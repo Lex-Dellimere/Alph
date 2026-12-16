@@ -126,9 +126,7 @@ fn kids(children: AlphChild*, k: Kid*, count: Word) {
 }
 
 fn ended_from_outside(watcher: AlphPid) {
-  var k: Kid;
-  k.index = 9;
-  k.pings = 0;
+  var k: Kid = { index: 9 };
   var x: AlphPid = g_cores.spawn_on(1, &kid, (rawptr)&k);
   expect(g_life.watch(watcher, x) > 0, "the probe watches an actor");
   for i in 0..3 {

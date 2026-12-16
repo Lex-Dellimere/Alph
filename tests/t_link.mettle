@@ -229,11 +229,7 @@ fn main() -> int32 {
   // below the ports the system hands out itself
   var port_a: int64 = 12000 + (syscall(ALPH_NR_GETPID) % 5000) * 4;
   var port_b: int64 = port_a + 1;
-  var d: Driver;
-  d.rounds = 0;
-  d.bad = 0;
-  d.ups = 0;
-  d.downs = 0;
+  var d: Driver = {};
 
   g_a.init(g_a_core, g_a_actors, g_a_mail);
   g_a_link.init(&g_a, 0, g_a_peers);

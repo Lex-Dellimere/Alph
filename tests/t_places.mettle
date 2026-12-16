@@ -360,9 +360,7 @@ fn main() -> int32 {
   );
   expect(g_brings == 1, "a bring that fails is tried once ({g_brings})");
 
-  var stray: AlphJob;
-  stray.kind = 6;
-  stray.size = 1;
+  var stray: AlphJob = { kind: 6, size: 1 };
   expect(g_places.ask(&g_actors[0], &stray) == ALPH_GONE, "a kind past the last is gone");
   stray.kind = -1;
   expect(g_places.ask(&g_actors[0], &stray) == ALPH_GONE, "a kind below 0 is gone");

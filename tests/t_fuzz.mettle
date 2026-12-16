@@ -215,10 +215,7 @@ fn fuzz_main(arg: cstring) -> uint32 {
 // starts A and C, sealed or not, pings C while the phantom sends, then pings C again.
 fn round(sealed: bool, port: int64, key: uint8*) {
   var here = alph_ip4(127, 0, 0, 1);
-  var d: Driver;
-  d.want = ROUNDS;
-  d.rounds = 0;
-  d.other = 0;
+  var d: Driver = { want: ROUNDS };
   g_sealed = sealed;
   g_port_a = port;
   g_sent = 0;

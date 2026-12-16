@@ -202,10 +202,7 @@ fn main() -> int32 {
   expect(drain.bad == 0, "each core's notes in order ({drain.bad} were not)");
   var refused: Word = sources[1].refused + sources[2].refused + sources[3].refused;
 
-  var asker: Pinger;
-  asker.ponger = g_cores.spawn_on(2, &ponger, 0);
-  asker.rounds = 0;
-  asker.bad = 0;
+  var asker: Pinger = { ponger: g_cores.spawn_on(2, &ponger, 0) };
   g_cores.send(g_cores.spawn_on(1, &pinger, (rawptr)&asker), GO, 0);
   g_cores.run();
   expect(asker.rounds == ROUNDS, "every round ran ({asker.rounds})");

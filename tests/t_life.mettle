@@ -309,10 +309,7 @@ fn noted(s: Mortal*) -> bool {
 fn ties() {
   g_tied.init(g_tied_core, g_tied_actors, g_tied_mail);
   g_tied_life.init(&g_tied, g_tied_watches, g_tied_keeps);
-  var p: Probe;
-  p.want = 1;
-  p.ended = 0;
-  p.notes = 0;
+  var p: Probe = { want: 1 };
   var watcher: AlphPid = g_tied.spawn_on(0, &probe, (rawptr)&p);
   var s: Mortal[8];
   for i in 0..8 {
@@ -410,10 +407,7 @@ fn ties() {
 fn main() -> int32 {
   g_cores.init(g_core, g_actors, g_mail);
   g_life.init(&g_cores, g_watches, g_keeps);
-  var p: Probe;
-  p.want = 1;
-  p.ended = 0;
-  p.notes = 0;
+  var p: Probe = { want: 1 };
   var watcher: AlphPid = g_cores.spawn_on(0, &probe, (rawptr)&p);
   var s: Mortal[4];
   for i in 0..4 {
