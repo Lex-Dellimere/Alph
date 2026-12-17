@@ -4,8 +4,9 @@
 import "mbuild/api";
 
 fn project() {
-  mb_package("alph", "0.7.0");
+  mb_package("alph", "0.7.1");
   mb_import_root("src");
+  mb_publish_include("LICENSE,README.md,docs,examples,ports,src,templates");
   mb_targets("linux");
   mb_flags("-I,ports/host");  // the x86-64 Linux port
   mb_bin("primes", "examples/primes.mettle");
@@ -28,5 +29,5 @@ fn project() {
 }
 
 fn deps() {
-  mb_dep_path("cryptex", "../cryptex");  // for alph/seal
+  mb_dep("cryptex", "v0.3.0");  // for alph/seal
 }

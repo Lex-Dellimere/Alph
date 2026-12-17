@@ -9,12 +9,21 @@ on an AMD Ryzen 7 8845HS a round trip between two actors takes 30 ns on one core
 add it to `mbuild.mettle`:
 
 ```mettle
+fn project() {
+  mb_package("app", "0.1.0");
+  mb_flags("-I,.mbuild/deps/alph/ports/host");  // alph's port for x86-64 linux
+  mb_profile("release");
+  mb_set("stack-trace", "true");  // -s, so alph can catch a failed check
+}
+
 fn deps() {
-  mb_dep("alph", "v0.7.0");
+  mb_dep("alph", "v0.7.1");
 }
 ```
 
-then `import "alph/actor/actor";`. build with `-s` so alph can catch a failed check, and name a port with `-I` (`ports/host` for x86-64 linux):
+then `import "alph/actor/actor";` and `mbuild run`. `mbuild new app --from alph` writes this file and a program with one actor.
+
+with the compiler alone, build with `-s` and name a port with `-I` (`ports/host` for x86-64 linux):
 
 ```bash
 mettle --build -s --release main.mettle -I ../alph/ports/host -o main

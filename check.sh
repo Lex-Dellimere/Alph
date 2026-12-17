@@ -122,9 +122,9 @@ if [ -n "$foreign" ]; then
   exit 1
 fi
 
-if [ ! -f mettle.deps ]; then
-  printf '%s\n' '# >>> mbuild: generated, edits inside this block are overwritten' 'alph=./src' \
-    'cryptex=../cryptex/src' '# <<< mbuild' > mettle.deps
+if [ ! -f mettle.deps ] && ! mbuild deps -q > /dev/null; then
+  echo "FAIL  mbuild deps could not fetch cryptex"
+  exit 1
 fi
 
 case "$JOBS" in
@@ -235,7 +235,7 @@ RV64_TRAPS=" t_batch t_heaps t_lend t_life t_limit t_poll t_record t_sup "
 # a static program cannot load the gpu's driver
 RV64_LEFT=" t_piece_gpu "
 # tests of the seal, built once cryptex builds for riscv64
-RV64_SEAL=" t_fuzz t_pairs t_rekey t_seal "
+RV64_SEAL=" t_fuzz t_pairs t_rekey t_rule t_seal "
 rv64_seal=0
 [ -f "$(sed -n 's/^cryptex=//p' mettle.deps 2> /dev/null)/core/sys_generic.mettle" ] && rv64_seal=1
 

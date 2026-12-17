@@ -8,9 +8,9 @@ root="$here/.."
 out="$root/build/b"
 mettle="${METTLE:-mettle}"
 mkdir -p "$out"
-if [ ! -f "$root/mettle.deps" ]; then
-  printf '%s\n' '# >>> mbuild: generated, edits inside this block are overwritten' 'alph=./src' \
-    'cryptex=../cryptex/src' '# <<< mbuild' > "$root/mettle.deps"
+if [ ! -f "$root/mettle.deps" ] && ! (cd "$root" && mbuild deps -q > /dev/null); then
+  echo "mbuild deps could not fetch cryptex"
+  exit 2
 fi
 cd "$here" || exit 2
 bad=0
